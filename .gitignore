@@ -1,0 +1,20 @@
+# Serveur (Python)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+/backend/staticfiles/
+
+# Navigateur (Node)
+node_modules/
+/frontend/dist/
+*.tsbuildinfo
+
+# Postes, secrets, outils
+.env
+.env.*
+*.log
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

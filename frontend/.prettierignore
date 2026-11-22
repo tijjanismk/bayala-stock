@@ -1,0 +1,5 @@
+dist
+package-lock.json
+# Fichiers générés (T11) : ils doivent rester identiques à la sortie des générateurs.
+src/api/openapi.json
+src/api/schema.d.ts

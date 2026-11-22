@@ -1,0 +1,3 @@
+# Fins de ligne LF partout (T16) : bash refuse les .sh en CRLF, et le
+# contrat d'API (openapi.json, schema.d.ts) se compare octet par octet.
+* text=auto eol=lf

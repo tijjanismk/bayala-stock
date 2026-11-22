@@ -1,0 +1,61 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bayala Stock",
+    "version": "0.1.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/sante": {
+      "get": {
+        "operationId": "sante",
+        "summary": "Sonde : le serveur et la base répondent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sante"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sante"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Sante": {
+        "properties": {
+          "etat": {
+            "enum": [
+              "ok",
+              "base injoignable"
+            ],
+            "title": "Etat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "etat"
+        ],
+        "title": "Sante",
+        "type": "object"
+      }
+    }
+  },
+  "servers": []
+}

@@ -1,0 +1,56 @@
+# La CI execute le meme script que le poste de developpement : scripts/verifier.sh.
+# Un rouge bloque la fusion dans main (docs/git.md). Pas de Docker (consigne du
+# porteur) : PostgreSQL 18 est installe par apt depuis le depot PGDG (T15).
+# Versions des actions verifiees le 2026-11-22.
+name: verifier
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-24.04
+    env:
+      BAYALA_DB_NAME: bayala_stock
+      BAYALA_DB_USER: bayala_stock
+      BAYALA_DB_PASSWORD: bayala_stock
+      BAYALA_DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer PostgreSQL 18 (depot PGDG, sans conteneur)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-18
+          sudo pg_ctlcluster 18 main status || sudo pg_ctlcluster 18 main start
+          # Le port depend des grappes deja presentes sur l'image : on le lit.
+          port=$(pg_lsclusters -h | awk '$1 == "18" { print $3 }')
+          echo "BAYALA_DB_PORT=$port" >> "$GITHUB_ENV"
+          sudo -u postgres psql -p "$port" -c "CREATE ROLE bayala_stock LOGIN PASSWORD 'bayala_stock' CREATEDB;"
+          sudo -u postgres psql -p "$port" -c "CREATE DATABASE bayala_stock OWNER bayala_stock;"
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.13.0"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Installer le serveur (versions verrouillees)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer le navigateur (versions verrouillees)
+        working-directory: frontend
+        run: npm ci
+
+      - name: Verifier (meme script qu'en local)
+        run: bash scripts/verifier.sh
