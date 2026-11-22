@@ -84,7 +84,8 @@ Conséquences non écrites, mais imposées par ce qui est demandé :
 - **Le stock d'un site ne descend jamais sous zéro**, même quand deux
   personnes livrent le dernier carton au même instant : le contrôle se
   fait dans la même transaction que l'écriture (H7).
-- **Par ligne de commande** : reste à livrer = commandé − livré − annulé.
+- **Par ligne de commande** : reste à livrer = commandé − livré + repris pour
+  erreur − annulé (H42).
 - **Le stock total compte la marchandise en transit** entre deux sites.
 - **Les changements de référentiel et de droits gardent qui, quand,
   avant et après** : le journal d'audit.
@@ -102,6 +103,20 @@ Conséquences non écrites, mais imposées par ce qui est demandé :
 - Saisie d'inventaire complète d'un site (H30).
 - Bon de livraison imprimé (demandé ainsi).
 - Plusieurs entreprises dans une même base, application mobile (H25).
+- Serveur MCP pour un assistant IA : prévu après la V1 (section suivante).
+
+## Prévu après la première version
+
+Demandé par le porteur le 2026-11-22, en dehors de la première mise en
+service :
+
+- **Serveur MCP** : un assistant IA interroge Bayala Stock par le protocole
+  MCP (ADR 0006, accepté). Il lit par une courte liste d'outils. Toute
+  écriture crée un brouillon, qu'une personne munie du droit « valider les
+  brouillons » valide ou rejette à l'écran ; seule l'origine MCP est
+  marquée. Il est désactivé par défaut, même installé, et ne s'allume que par
+  un réglage explicite. Ce qui part chez le fournisseur d'IA est fixé par
+  H39.
 
 ## Contraintes
 

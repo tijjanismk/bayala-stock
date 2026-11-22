@@ -16,33 +16,36 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   - `backend/metier/` : règles pures (calcul du reste à livrer, états d'un
     transfert, contrôles de quantité…), sans import de Django, testées sans
     base ; créé avec la première règle ;
-  - `backend/<domaine>/` : une application Django par domaine (nommées en
-    phase 3) : modèles, schémas et routes d'API, admin, migrations ;
-  - `backend/comptes/` : `Utilisateur` ; `backend/tests/` : tests du serveur ;
+  - `backend/<domaine>/` : `referentiels`, `stock`, `commandes`, `audit` (et
+    `assistant` après la V1) : modèles, schémas et routes d'API, admin, migrations ;
+  - `backend/comptes/` : `Utilisateur`, `SiteAutorise`, `perimetre.py` ; `backend/tests/` : tests ;
   - `frontend/src/` : écrans ; `src/api/` : client et types générés ;
     `src/components/ui/` : composants shadcn copiés ; `src/lib/` : utilitaires ;
   - `docs/`, `scripts/`, `.github/`.
 - Le serveur seul juge : il valide toute saisie, applique les droits et
   écrit le stock. L'écran masque ce qui n'est pas permis mais ne protège
   rien ; aucune règle métier dans le navigateur.
-- Contrat d'API : les types du navigateur sont générés depuis le schéma
-  OpenAPI (`npm run api`), jamais écrits à la main ; `verifier` échoue s'ils
-  sont périmés.
+- Contrat d'API : types du navigateur générés par `npm run api` depuis le
+  schéma OpenAPI, jamais à la main ; `verifier` échoue s'ils sont périmés.
+- Créer une opération ou une commande exige une clé d'idempotence, créée par l'écran (ADR 0007).
 - Qui agit vient de la session (cookie protégé par CSRF), jamais d'un
   paramètre de la requête. Comptes créés par l'administrateur, sans
   inscription libre ; mots de passe en Argon2.
 - Droits : un droit par geste (permissions Django), regroupés en groupes ;
-  le périmètre par site est vérifié en un seul endroit du serveur (H17).
-- Isolation par site : chaque opération et chaque mouvement porte son site ;
-  toute requête passe par le filtre central des sites autorisés.
-- Stock : jamais saisi ; c'est la somme des mouvements jusqu'à une date. Il
-  ne descend jamais sous zéro : contrôle dans la transaction d'écriture,
-  avec verrou de ligne PostgreSQL (H7).
+  liste dans `docs/schema-donnees.md` ; le chef a le droit « tous les sites ».
+- Isolation (ADR 0002, 0009) : opérations et mouvements portent leur site ;
+  `comptes/perimetre.py` dit où lire et où écrire ; routes et outils MCP déclarent leur porte (test).
+- Stock (ADR 0003, 0004) : jamais saisi ; somme des mouvements jusqu'à une
+  date. Stock présent : `stock.Solde`, tenu par la base, jamais écrit par
+  Python ; un seul service écrit les opérations et refuse tout stock négatif,
+  même à une date passée (H7, ADR 0004).
 - Traçabilité : rien de validé ne se modifie ni ne s'efface ; une erreur se
-  répare par une opération inverse tracée (H24). Chaque opération garde son
-  auteur, sa date réelle et sa date de saisie (H21). Référentiels et droits
-  passent au journal d'audit : qui, quand, avant, après.
-- Ce qui écrit plusieurs lignes tourne dans une transaction.
+  répare par un geste inverse tracé (H24). Chaque opération garde son auteur,
+  sa date réelle et sa date de saisie (H21). Référentiels, droits et
+  commandes modifiables passent au journal d'audit (ADR 0005).
+- La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
+  liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
+- Ce qui écrit plusieurs lignes tourne dans une transaction ; un geste sur une commande la verrouille d'abord, puis les soldes (ADR 0008).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).
@@ -54,9 +57,8 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 - Allure de TailPanel (tailpanel.dashboardpack.com) : barre latérale,
   cartes de chiffres, tableaux. Composants shadcn/ui ; aucun code de
   TailPanel sans licence (H31).
-- Responsive : utilisable sur téléphone, dès 320 px de large, comme sur le
-  portable des sites ; la mise en page part de l'écran étroit (décision du
-  porteur, 2026-11-22).
+- Responsive dès 320 px, sur téléphone comme sur le portable des sites ; la
+  mise en page part de l'écran étroit (décision du porteur, 2026-11-22).
 - Lisibilité : niveau d'accessibilité fixé au premier écran (skill `lisibilite`).
 - Impression : feuille de style d'impression du navigateur. Export Excel :
   produit par le serveur, depuis la même requête que l'écran.
@@ -87,30 +89,32 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 « boutique » ou « point de vente » (magasin), ni « entrepôt » (dépôt), ni
 « produit » (article), ni « revendeur » (client), ni « sortie »
-(livraison). Les noms de modèles se fixent en phase 3
-(`docs/schema-donnees.md`).
+(livraison). Tables : `docs/schema-donnees.md`.
 
 | Terme | Sens | Modèle |
 |---|---|---|
-| Site | lieu qui détient du stock : magasin ou dépôt (H1) | phase 3 |
-| Magasin | site qui livre les clients depuis son propre stock (H2) | phase 3 |
-| Dépôt | site rattaché à un magasin ; reçoit, transfère, ne livre pas (H1, H2) | phase 3 |
-| Article | marchandise suivie : code, nom, une seule unité (H14) | phase 3 |
-| Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | phase 3 |
-| Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | phase 3 |
-| Ligne de commande | un article et sa quantité ; reste à livrer = commandé − livré − annulé | phase 3 |
-| Livraison | marchandise remise au client pour une commande ; plusieurs par commande | phase 3 |
-| Annulation du non-livré | geste explicite, avec motif, qui solde le reste d'une ligne (H5) | phase 3 |
-| Retour | marchandise rendue, rattachée à une livraison, remise en stock (H13) | phase 3 |
-| Entrée | arrivée de marchandise sur un site, référence libre, sans fournisseur (H8) | phase 3 |
-| Transfert | d'un site à un autre : envoi, transit, réception, écart noté (H11, H12) | phase 3 |
-| Correction | ajustement de stock, droit dédié et motif obligatoire (H9) | phase 3 |
-| Stock initial | stock d'un site à l'ouverture, importé une fois (H10) | phase 3 |
-| Opération | geste validé et tracé : site, auteur, date réelle, date de saisie | phase 3 |
-| Mouvement | variation de stock écrite par une opération : site, article, quantité signée | phase 3 |
+| Site | lieu qui détient du stock : magasin ou dépôt (H1) | `referentiels.Site` |
+| Magasin | site qui livre les clients depuis son propre stock (H2) | `Site`, nature `magasin` |
+| Dépôt | site rattaché à un magasin ; reçoit, transfère, ne livre pas (H1, H2) | `Site`, nature `depot` |
+| Article | marchandise suivie : code, nom, une seule unité (H14) | `referentiels.Article` |
+| Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | `referentiels.Client` |
+| Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | `commandes.Commande` |
+| Ligne de commande | un article et sa quantité ; reste à livrer = commandé − livré + repris pour erreur − annulé | `commandes.LigneCommande` |
+| Livraison | marchandise remise au client pour une commande ; plusieurs par commande | `commandes.Livraison` |
+| Annulation du non-livré | geste explicite, avec motif, qui solde le reste d'une ligne (H5) | `commandes.Annulation` |
+| Retour | marchandise rendue, rattachée à une livraison, remise en stock ; cause : client ou erreur de saisie (H13, H42) | `commandes.Retour` |
+| Entrée | arrivée de marchandise sur un site, référence libre, sans fournisseur (H8) | `Operation`, nature `entree` |
+| Transfert | d'un site à un autre : envoi, transit, réception, écart noté (H11, H12) | `stock.Transfert`, `stock.Reception` |
+| Correction | ajustement de stock, droit dédié et motif obligatoire (H9) | `Operation`, nature `correction` |
+| Stock initial | stock d'un site à l'ouverture, importé une fois (H10) | `Operation`, nature `stock_initial` |
+| Opération | geste validé et tracé : site, auteur, date réelle, date de saisie | `stock.Operation` |
+| Mouvement | variation de stock écrite par une opération : site, article, quantité signée | `stock.Mouvement` |
 | Stock | somme des mouvements jusqu'à une date ; le total compte le transit | calculé |
+| Solde | stock présent d'un article sur un site, tenu par la base (ADR 0004) | `stock.Solde` |
 | Utilisateur | personne qui se connecte | `comptes.Utilisateur` |
 | Groupe | ensemble de droits donné à des utilisateurs (H17) | `auth.Group` |
 | Droit | permission d'accomplir un geste (H17) | `auth.Permission` |
-| Site autorisé | site sur lequel un utilisateur peut agir (H17) | phase 3 |
-| Journal d'audit | changements de référentiel et de droits : qui, quand, avant, après | phase 3 |
+| Site autorisé | site sur lequel un utilisateur peut agir (H17) | `comptes.SiteAutorise` |
+| Journal d'audit | changements de référentiel et de droits : qui, quand, avant, après | `audit.JournalAudit` |
+| Brouillon | écriture proposée par MCP, validée ou rejetée par une personne (après la V1) | `assistant.BrouillonCommande` |
+| Jeton MCP | clé d'un client MCP, au nom d'un utilisateur (après la V1) | `assistant.JetonMCP` |
