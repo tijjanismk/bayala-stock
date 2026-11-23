@@ -2,11 +2,12 @@
 
 Jamais sur une vraie base : `--base` doit nommer la base connectée, et la base ne
 doit contenir aucune opération. Tout passe par le service de M-3
-(`enregistrer_operation`), les huit natures jouées directement, lignes en transit
-comprises ; `maintenant` vaut la date réelle simulée, sinon l'antidatage borné à
-sept jours (H35) refuserait l'historique. La commande tient son propre stock et
-son transit : aucun retrait n'est refusé, aucun transit ne passe sous zéro (le
-service ne le contrôle pas).
+(`enregistrer_operation`), six natures jouées directement ; l'envoi et la
+réception passent par leurs gestes (`stock/transferts.py`, M-10), qui écrivent
+leur `Transfert` et leur `Reception` ; `maintenant` vaut la date réelle simulée,
+sinon l'antidatage borné à sept jours (H35) refuserait l'historique. La commande
+tient son propre stock : aucun retrait n'est refusé ; chaque envoi est reçu en
+entier le lendemain, parfois avec un écart (le transit reste à zéro ou plus).
 
 Forme du volume : quelques articles très demandés et une longue traîne (poids
 1 / rang), des livraisons sur les magasins, des entrées surtout sur les dépôts,
@@ -27,6 +28,7 @@ from metier.dates import FUSEAU, jour_a_bamako
 from referentiels.models import Article, Site
 from stock.models import Mouvement, Nature, Operation
 from stock.services import Ligne, enregistrer_operation
+from stock.transferts import envoyer_transfert, recevoir_transfert
 
 NOM_COMPTE = "volume"
 CODE_SITE = r"^(VM[0-9]{2,}|VD[0-9]{3,})$"  # codes créés par `preparer`
@@ -85,7 +87,8 @@ class Generateur:
         self.sortie = sortie
         self.hasard = random.Random(options["graine"])
         self.stock: dict[tuple[int, int], Decimal] = {}
-        self.envois: list[tuple[int, list[tuple[int, Decimal]]]] = []  # (destination, lignes)
+        # (transfert, destination, lignes) des envois à recevoir le lendemain
+        self.envois: list[tuple[int, int, list[tuple[int, Decimal]]]] = []
         self.mouvements = 0
 
     # Référentiels et compte
@@ -120,7 +123,11 @@ class Generateur:
             compte.set_unusable_password()
             compte.save()
         compte.user_permissions.add(
-            Permission.objects.get(content_type__app_label="comptes", codename="acces_tous_sites")
+            Permission.objects.get(content_type__app_label="comptes", codename="acces_tous_sites"),
+            *Permission.objects.filter(  # gestes du transfert (M-10)
+                content_type__app_label="stock",
+                codename__in=["envoyer_transfert", "recevoir_transfert"],
+            ),
         )
         self.compte = Utilisateur.objects.get(pk=compte.pk)
 
@@ -203,9 +210,8 @@ class Generateur:
         self.geste(Nature.CORRECTION, magasin, ensuite(), [Ligne(article, un)], motif="recompte")
         self.geste(Nature.RETOUR, magasin, ensuite(), [Ligne(article, un)], motif="rendu")
         self.geste(Nature.ANNULATION, magasin, ensuite(), [], motif="non livré")
-        envoi = [Ligne(article, -un), Ligne(article, un, site=magasin, en_transit=True)]
-        self.geste(Nature.ENVOI, depot, ensuite(), envoi)
-        self.recevoir(magasin, [(article, un)], ensuite())
+        transfert = self.envoyer(depot, magasin, [(article, un)], ensuite())
+        self.recevoir(transfert, magasin, [(article, un)], ensuite())
 
     def jouer_jour(self, jour: date, cible: int, tous: list[int]):
         """Joue des gestes jusqu'à `cible` mouvements, ou jusqu'à la fermeture."""
@@ -213,9 +219,9 @@ class Generateur:
         fermeture = datetime.combine(jour, FERMETURE, FUSEAU)
         # Réceptions des envois de la veille, d'abord.
         envois, self.envois = self.envois, []
-        for destination, lignes in envois:
+        for transfert, destination, lignes in envois:
             moment += timedelta(seconds=1)
-            self.recevoir(destination, lignes, moment)
+            self.recevoir(transfert, destination, lignes, moment)
         while self.mouvements < cible and moment < fermeture:
             # Cadence tirée du reste à faire (deux mouvements par geste au moins, en
             # moyenne) : jusqu'à 57 600 gestes par jour, au moins une seconde chacun.
@@ -245,12 +251,8 @@ class Generateur:
                 origine, destination = destination, origine
             choix = [(a, self.quantite(dispo)) for a, dispo in self.disponibles(origine, 5)]
             if choix:
-                lignes = [Ligne(article=a, quantite=-q) for a, q in choix] + [
-                    Ligne(article=a, quantite=q, site=destination, en_transit=True)
-                    for a, q in choix
-                ]
-                self.geste(Nature.ENVOI, origine, moment, lignes)
-                self.envois.append((destination, choix))
+                transfert = self.envoyer(origine, destination, choix, moment)
+                self.envois.append((transfert, destination, choix))
         elif tirage < 0.91:
             site = h.choice(tous)
             lignes = []
@@ -268,18 +270,41 @@ class Generateur:
         else:
             self.geste(Nature.ANNULATION, h.choice(self.magasins), moment, [], motif="non livré")
 
-    def recevoir(self, destination, envoyees, moment):
+    def envoyer(self, origine, destination, choix, moment) -> int:
+        """Envoi par son geste (M-10) ; rend le numéro du transfert."""
+        enregistrement = envoyer_transfert(
+            self.compte,
+            site=origine,
+            site_destination=destination,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            lignes=choix,
+            maintenant=moment,
+        )
+        for article, q in choix:
+            self.stock[(origine, article)] -= q
+        self.mouvements += 2 * len(choix)
+        return enregistrement.operation.pk
+
+    def recevoir(self, transfert, destination, envoyees, moment):
+        """Réception complète, parfois avec un écart d'une unité (H37), par son geste."""
         lignes, ecart = [], False
         for article, q in envoyees:
             recu = q
             if self.hasard.random() < 0.05 and q > 1:
                 recu, ecart = q - 1, True
-            lignes.append(Ligne(article=article, quantite=-q, site=destination, en_transit=True))
-            lignes.append(Ligne(article=article, quantite=recu))
-        self.geste(
-            Nature.RECEPTION,
-            destination,
-            moment,
-            lignes,
+            lignes.append((article, recu))
+        recevoir_transfert(
+            self.compte,
+            transfert=transfert,
+            site=destination,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            lignes=lignes,
             motif="un colis manque" if ecart else "",
+            maintenant=moment,
         )
+        for article, recu in lignes:
+            cle = (destination, article)
+            self.stock[cle] = self.stock.get(cle, Decimal(0)) + recu
+        self.mouvements += len(envoyees) + len(lignes)

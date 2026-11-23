@@ -1,4 +1,7 @@
-"""M-10 : règles pures de la réception d'un envoi (H33, H37, B8, T95), sans base."""
+"""M-10 : règles pures de la réception d'un envoi (H33, H37, B8, T95), sans base.
+
+La lecture du zéro reçu est celle de M-5 (`lire_quantite_ou_zero`), testée avec elle.
+"""
 
 from decimal import Decimal as D
 
@@ -6,24 +9,9 @@ import pytest
 
 from metier.erreurs import RefusMetier
 from metier.referentiels import controler_archivable
-from metier.transferts import controler_reception, lire_quantite_recue
+from metier.transferts import controler_reception
 
 ENVOYE = {1: D("10"), 2: D("4")}
-
-
-@pytest.mark.parametrize("valeur", ["0", "0.0", "0.000", "000", 0, D("0"), D("0.000")])
-def test_une_quantite_recue_peut_etre_nulle(valeur):
-    assert lire_quantite_recue(valeur) == D("0")
-
-
-@pytest.mark.parametrize("valeur", ["-1", -1, D("-0"), D("-2"), 0.0, False, "0,5", "1.0001"])
-def test_une_quantite_recue_negative_flottante_ou_mal_ecrite_est_refusee(valeur):
-    with pytest.raises(RefusMetier):
-        lire_quantite_recue(valeur)
-
-
-def test_une_quantite_recue_positive_est_lue_comme_les_autres():
-    assert lire_quantite_recue("2.5") == D("2.500")
 
 
 def test_une_reception_complete_n_a_pas_d_ecart():

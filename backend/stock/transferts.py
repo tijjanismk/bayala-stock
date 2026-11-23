@@ -11,9 +11,11 @@ Ordre (`stock/gestes.py`, T75) : rejeu de la clé, droit du geste, lignes, puis
 les contrôles propres ; un seul `atomic` contient l'appel au service et le
 détail (jamais d'envoi sans `Transfert`, ADR 0003). La réception verrouille son
 transfert (`FOR UPDATE`) avant les verrous du service : transfert, puis sites,
-articles et soldes (T98). Le transit d'un envoi ne devient jamais négatif : une
-seule réception par envoi (verrou, puis index unique en base), qui sort
-exactement l'envoyé de chaque article (H37, T96).
+articles et soldes (T98) ; un site qui n'est ni l'origine ni la destination lit
+« Envoi inconnu. », comme pour un envoi qui n'existe pas (ADR 0009). Le transit
+d'un envoi ne devient jamais négatif : une seule réception par envoi (verrou,
+puis index unique en base), qui sort exactement l'envoyé de chaque article (H37,
+T96).
 """
 
 from collections.abc import Iterable
@@ -25,8 +27,8 @@ from django.db import transaction
 from comptes.perimetre import exiger_site
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
-from metier.quantites import lire_quantite
-from metier.transferts import controler_reception, lire_quantite_recue
+from metier.quantites import lire_quantite, lire_quantite_ou_zero
+from metier.transferts import controler_reception
 from referentiels.models import Article, Site
 
 from .gestes import _refus, exiger_droit, lire_lignes, rejeu
@@ -35,6 +37,7 @@ from .services import Enregistrement, Ligne, enregistrer_operation
 
 DROIT_ENVOI = "stock.envoyer_transfert"
 DROIT_RECEPTION = "stock.recevoir_transfert"
+ENVOI_INCONNU = "Envoi inconnu."
 
 
 def envoyer_transfert(
@@ -51,15 +54,15 @@ def envoyer_transfert(
     `CleDejaUtilisee`.
 
     Le site de destination n'a pas à être dans le périmètre de l'utilisateur (T73).
-    Les refus de ligne du service gardent le rang de la saisie pour le site
-    d'origine (lignes 1 à n) ; ceux du transit portent le rang n + i.
+    Les refus de ligne du service sont ramenés au rang de la saisie (sortie de
+    l'origine comme transit vers la destination).
     """
     deja = rejeu(utilisateur, cle, Nature.ENVOI)
     if deja is not None:
         return deja
     exiger_droit(utilisateur, DROIT_ENVOI, "d'envoyer un transfert")
     lues = lire_lignes(lignes, lire_quantite, "Un envoi porte au moins un article.", site)
-    origine = _id_de_site(site)
+    origine = exiger_site(utilisateur, site).pk  # résolu : « 3 » et 3 sont le même site
     destination = _id_de_site(site_destination)
     if destination is None:
         raise RefusMetier("Site de destination inconnu.")
@@ -71,11 +74,13 @@ def envoyer_transfert(
         Ligne(article=ligne.article, quantite=ligne.quantite, site=destination, en_transit=True)
         for ligne in lues
     ]
+    rangs = list(range(1, len(lues) + 1)) * 2
     with transaction.atomic():
-        enregistrement = enregistrer_operation(
+        enregistrement = _au_rang_de_la_saisie(
+            rangs,
             utilisateur,
             nature=Nature.ENVOI,
-            site=site,
+            site=origine,
             date_reelle=date_reelle,
             cle=cle,
             lignes=sorties + transit,
@@ -112,7 +117,7 @@ def recevoir_transfert(
     site_reception = exiger_site(utilisateur, site)
     lues = lire_lignes(
         lignes,
-        lire_quantite_recue,
+        lire_quantite_ou_zero,
         "Une réception porte chaque article de l'envoi.",
         site_reception,
     )
@@ -121,7 +126,7 @@ def recevoir_transfert(
     motif = motif.strip()
     transfert_id = getattr(transfert, "pk", transfert)
     if not _est_id(transfert_id):
-        raise RefusMetier("Envoi inconnu.")
+        raise RefusMetier(ENVOI_INCONNU)
     if not isinstance(date_reelle, datetime):
         raise RefusMetier("La date réelle d'une réception est une date et une heure.")
 
@@ -132,21 +137,20 @@ def recevoir_transfert(
             .filter(pk=transfert_id)
             .first()
         )
-        if envoi is None:
-            raise RefusMetier("Envoi inconnu.")
+        # Un site tiers n'apprend rien de l'envoi, pas même son état (ADR 0009) : même
+        # refus que pour un envoi inconnu.
+        if envoi is None or site_reception.pk not in (
+            envoi.operation.site_id,
+            envoi.site_destination_id,
+        ):
+            raise RefusMetier(ENVOI_INCONNU)
+        destination = envoi.site_destination_id
         # Une même clé envoyée deux fois en même temps attendait ce verrou (ADR 0007).
         deja = rejeu(utilisateur, cle, Nature.RECEPTION)
         if deja is not None:
             return deja
         if Reception.objects.filter(transfert_id=envoi.pk).exists():
             raise RefusMetier(f"L'envoi n° {envoi.pk} a déjà sa réception (H11).")
-        origine = envoi.operation.site_id
-        destination = envoi.site_destination_id
-        if site_reception.pk not in (origine, destination):
-            raise RefusMetier(
-                "Seul le site de destination reçoit cet envoi, ou son site d'origine "
-                "pour un retour à l'expéditeur (H33)."
-            )
         controler_ordre(date_reelle, envoi.operation.date_reelle, geste="réception", parent="envoi")
 
         envoye = dict(
@@ -157,11 +161,14 @@ def recevoir_transfert(
         recu = [(ligne.article, ligne.quantite) for ligne in lues]
         _juger(envoye, recu, motif, site_reception.pk)
 
+        rang_saisi = {article: rang for rang, (article, _) in enumerate(recu, start=1)}
         lignes_service = [
             Ligne(article=article, quantite=-quantite, site=destination, en_transit=True)
             for article, quantite in envoye.items()
         ] + [Ligne(article=article, quantite=quantite) for article, quantite in recu if quantite]
-        enregistrement = enregistrer_operation(
+        rangs = [rang_saisi[ligne.article] for ligne in lignes_service]
+        enregistrement = _au_rang_de_la_saisie(
+            rangs,
             utilisateur,
             nature=Nature.RECEPTION,
             site=site_reception,
@@ -174,6 +181,19 @@ def recevoir_transfert(
         if not enregistrement.deja_enregistree:
             Reception.objects.create(operation=enregistrement.operation, transfert=envoi)
     return enregistrement
+
+
+def _au_rang_de_la_saisie(rangs: list[int], utilisateur, **operation) -> Enregistrement:
+    """`enregistrer_operation`, ses refus de ligne ramenés au rang de la saisie : `rangs[i]`
+    est le rang saisi de la ligne i + 1 du service (comme `stock/stock_initial.py`)."""
+    try:
+        return enregistrer_operation(utilisateur, **operation)
+    except RefusMetier as refus:
+        lignes = refus.details.get("lignes", [])
+        for ligne in lignes:
+            ligne["rang"] = rangs[ligne["rang"] - 1]
+        lignes.sort(key=lambda ligne: ligne["rang"])  # stable : la sortie avant le transit
+        raise
 
 
 def _juger(envoye: dict, recu: list, motif: str, site_id: int) -> None:

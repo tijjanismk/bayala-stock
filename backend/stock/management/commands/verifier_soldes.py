@@ -5,7 +5,9 @@ mouvements sans solde. Un solde à zéro sans mouvement n'est pas un écart (le
 service de M-3 crée les soldes manquants à zéro avant de les verrouiller).
 Le transit est contrôlé aussi (M-10, T96) : transit négatif d'un (site,
 article), envoi reçu dont le transit ne s'annule pas, transit posé ailleurs que
-sur la destination de son envoi, mouvement en transit hors envoi ou réception.
+sur la destination de son envoi, mouvement en transit hors envoi ou réception,
+envoi dont la somme des mouvements n'est pas nulle, Transfert ou Reception liés
+à une opération d'une autre nature.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -69,6 +71,29 @@ ECARTS_DE_TRANSIT = {
           AND NOT EXISTS (SELECT 1 FROM stock_transfert t WHERE t.operation_id = m.operation_id)
           AND NOT EXISTS (SELECT 1 FROM stock_reception r WHERE r.operation_id = m.operation_id)
     """,
+    "envoi dont la somme des mouvements n'est pas nulle": """
+        SELECT site.code, article.code, SUM(m.quantite), t.operation_id
+        FROM stock_transfert t
+        JOIN stock_operation o ON o.id = t.operation_id
+        JOIN stock_mouvement m ON m.operation_id = t.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        JOIN referentiels_article article ON article.id = m.article_id
+        GROUP BY site.code, article.code, t.operation_id
+        HAVING SUM(m.quantite) <> 0
+    """,
+    "Transfert ou Reception lié à une opération d'une autre nature": """
+        SELECT site.code, NULL, NULL, t.operation_id
+        FROM stock_transfert t
+        JOIN stock_operation o ON o.id = t.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature <> 'envoi'
+        UNION ALL
+        SELECT site.code, NULL, NULL, r.transfert_id
+        FROM stock_reception r
+        JOIN stock_operation o ON o.id = r.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature <> 'reception'
+    """,
 }
 
 
@@ -101,10 +126,8 @@ class Command(BaseCommand):
         transit = ecarts_de_transit()
         for libelle, site, article, quantite, envoi in transit:
             de_l_envoi = f" (envoi n° {envoi})" if envoi is not None else ""
-            self.stdout.write(
-                f"Écart de transit : {libelle}{de_l_envoi} : site {site}, "
-                f"article {article}, quantité {quantite}"
-            )
+            ligne = f", article {article}, quantité {quantite}" if article is not None else ""
+            self.stdout.write(f"Écart de transit : {libelle}{de_l_envoi} : site {site}{ligne}")
         if ecarts or transit:
             raise CommandError(
                 f"{len(ecarts)} écart(s) entre les soldes et les mouvements, "

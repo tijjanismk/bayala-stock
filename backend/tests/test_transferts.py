@@ -213,6 +213,37 @@ def test_un_envoi_vers_un_site_hors_du_perimetre_de_l_expediteur_est_permis(
     assert transit(tiers, riz) == D("2")
 
 
+def test_un_envoi_vers_le_meme_site_ecrit_autrement_est_refuse(chef, awa, magasin, riz):
+    """H12 : l'origine est comparée une fois résolue (« 3 » et 3 sont le même site)."""
+    stocker(chef, magasin, riz, "5")
+    avant = comptes()
+
+    with pytest.raises(RefusMetier, match="autre site"):
+        envoyer(awa, str(magasin.pk), magasin.pk, (riz, "1"))
+
+    assert comptes() == avant
+
+
+def test_un_envoi_vers_une_destination_archivee_est_refuse_au_rang_de_la_saisie(
+    chef, awa, magasin, tiers, riz, mil
+):
+    stocker(chef, magasin, riz, "5")
+    stocker(chef, magasin, mil, "5")
+    tiers.archive = True
+    tiers.save()
+    avant = comptes()
+
+    with pytest.raises(RefusMetier) as refus:
+        envoyer(awa, magasin, tiers, (riz, "1"), (mil, "1"))
+
+    lignes = refus.value.details["lignes"]
+    assert [(x["rang"], x["site_id"], x["en_transit"]) for x in lignes] == [
+        (1, tiers.pk, True), (2, tiers.pk, True)
+    ]  # fmt: skip
+    assert all("archivé" in x["message"] for x in lignes)
+    assert comptes() == avant
+
+
 def test_un_envoi_qui_depasse_le_stock_d_origine_est_refuse_sans_rien_ecrire(
     chef, awa, magasin, depot, riz
 ):
@@ -402,10 +433,48 @@ def test_une_reception_par_un_site_qui_n_est_ni_l_origine_ni_la_destination_est_
 ):
     avant = comptes()
 
-    with pytest.raises(RefusMetier, match="Seul le site de destination"):
+    with pytest.raises(RefusMetier, match="^Envoi inconnu.$"):
         recevoir(chef, envoi, tiers, (riz, "10"), (mil, "4"))
 
     assert comptes() == avant
+
+
+def test_un_tiers_lit_le_meme_refus_quel_que_soit_l_etat_de_l_envoi(
+    envoi, chef, dia, depot, tiers, riz, mil
+):
+    """ADR 0009 : ni l'existence, ni l'état d'un envoi ne se lisent d'un site tiers."""
+    messages = []
+    for transfert in (envoi.operation.pk, 999999):  # en transit, inconnu
+        with pytest.raises(RefusMetier) as refus:
+            recevoir_transfert(
+                chef,
+                transfert=transfert,
+                site=tiers,
+                date_reelle=timezone.now(),
+                cle=uuid.uuid4(),
+                lignes=[(riz.pk, "10"), (mil.pk, "4")],
+            )
+        messages.append(refus.value.message)
+    recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"))
+    with pytest.raises(RefusMetier) as refus:  # déjà reçu
+        recevoir(chef, envoi, tiers, (riz, "10"), (mil, "4"))
+    messages.append(refus.value.message)
+
+    assert messages == ["Envoi inconnu."] * 3
+
+
+def test_un_refus_du_service_a_la_reception_garde_le_rang_de_la_saisie(
+    envoi, chef, dia, depot, riz, mil
+):
+    """Le service numérote ses lignes (transit d'abord) : ramenées au rang saisi."""
+    stocker(chef, depot, riz, "999999995")  # plafond : 999 999 999,999
+
+    with pytest.raises(RefusMetier) as refus:
+        recevoir(dia, envoi, depot, (mil, "4"), (riz, "10"))
+
+    (ligne,) = refus.value.details["lignes"]
+    assert ligne["rang"] == 2 and ligne["code"] == "RIZ50" and not ligne["en_transit"]
+    assert "ne dépasse pas" in ligne["message"]
 
 
 def test_une_reception_sur_un_site_hors_perimetre_est_refusee_avant_de_lire_l_envoi(
@@ -606,6 +675,35 @@ def test_verifier_soldes_signale_un_transit_hors_envoi_ou_reception(
 
     assert "mouvement en transit hors envoi ou réception : site D1, article RIZ50" in sortie
     assert "transit négatif" not in sortie
+
+
+def test_verifier_soldes_signale_un_envoi_dont_la_somme_n_est_pas_nulle(
+    ecart_provoque, envoi, depot, capsys
+):
+    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite="sac")
+    mouvement_brut(envoi.operation, depot, sorgho, "1")  # transit sans sortie de l'origine
+
+    sortie = ecarts_signales(capsys)
+
+    assert (
+        f"envoi dont la somme des mouvements n'est pas nulle (envoi n° {envoi.operation.pk}) : "
+        "site M1, article SORGHO, quantité 1.000" in sortie
+    )
+
+
+def test_verifier_soldes_signale_un_detail_lie_a_une_operation_d_une_autre_nature(
+    ecart_provoque, envoi, chef, magasin, depot, capsys
+):
+    correction = operation_brute(magasin, chef, Nature.CORRECTION)
+    Transfert.objects.create(operation=correction, site_destination=depot)
+    entree = operation_brute(depot, chef, Nature.ENTREE)
+    Reception.objects.create(operation=entree, transfert=envoi.operation.transfert)
+
+    sortie = ecarts_signales(capsys)
+
+    libelle = "Transfert ou Reception lié à une opération d'une autre nature"
+    assert f"{libelle} (envoi n° {correction.pk}) : site M1" in sortie
+    assert f"{libelle} (envoi n° {envoi.operation.pk}) : site D1" in sortie
 
 
 def test_verifier_soldes_ne_trouve_rien_apres_envoi_et_reception(

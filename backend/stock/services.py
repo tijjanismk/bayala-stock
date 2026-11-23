@@ -7,7 +7,8 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    ADR 0002), date réelle (`metier.dates`, droits `antidater` et
    `antidater_long`), motif des natures qui l'exigent, quantités ; une ligne en
    transit hors envoi et réception est refusée (T73, M-10) ;
-3. dans une transaction : verrou partagé des sites touchés, puis des articles,
+3. dans une transaction (celle du geste, après son verrou de la commande ou du
+   transfert, T98) : verrou partagé des sites touchés, puis des articles,
    triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
    initial du site de l'opération (B7) ; lignes
    refusées : article ou site archivé, ligne hors transit sur un autre site
@@ -22,9 +23,10 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde.
 
 Règles pour les gestes (M-4 et après) :
-- ordre global des verrous : la commande (ADR 0008), puis les sites, les
-  articles et les soldes, chacun trié ; un geste qui verrouille d'abord autre
-  chose ouvre sa transaction, prend son verrou, puis appelle ce service ;
+- ordre global des verrous : la commande (ADR 0008) ou le transfert (réception,
+  T98), puis les sites, les articles et les soldes, chacun trié ; un geste qui
+  verrouille d'abord autre chose ouvre sa transaction, prend son verrou, puis
+  appelle ce service ;
 - un geste lit la clé (`operation_deja_enregistree`) avant ses propres
   contrôles, et n'écrit pas ses lignes de détail si l'opération est déjà
   enregistrée (`Enregistrement.deja_enregistree`) ;

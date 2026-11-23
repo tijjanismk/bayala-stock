@@ -134,7 +134,7 @@ def test_une_entree_ecrit_l_operation_ses_mouvements_et_tient_le_solde(chef, mag
     assert solde(magasin, riz) == D("10") and solde(magasin, mil) == D("2.5")
 
 
-def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, riz, mil):
+def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, riz):
     date = timezone.now() - timedelta(minutes=5)
     geste(chef, magasin, (riz, "10"), date=date)
     resultat = geste(
@@ -142,15 +142,14 @@ def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, 
         magasin,
         Ligne(article=riz.pk, quantite=D("-4")),
         Ligne(article=riz.pk, quantite=D("4"), site=depot.pk, en_transit=True),
-        Ligne(article=mil.pk, quantite=D("3")),
         nature=Nature.ENVOI,
     )
 
     operation = Operation.objects.get(pk=resultat.operation.pk)
     dates = set(operation.mouvements.values_list("date_reelle", flat=True))
     assert dates == {operation.date_reelle}
-    assert operation.mouvements.count() == 3
-    assert solde(magasin, riz) == D("6") and solde(magasin, mil) == D("3")
+    assert operation.mouvements.count() == 2
+    assert solde(magasin, riz) == D("6")
 
 
 def test_une_operation_sans_ligne_est_permise(chef, magasin):
@@ -561,6 +560,7 @@ def test_deux_operations_croisees_sur_les_deux_memes_articles_ne_s_interbloquent
             Ligne(article=premier.pk, quantite=D("-1")),
             Ligne(article=second.pk, quantite=D("-1")),
             Ligne(article=premier.pk, quantite=D("1"), site=depot.pk, en_transit=True),
+            Ligne(article=second.pk, quantite=D("1"), site=depot.pk, en_transit=True),
             nature=Nature.ENVOI,
         )
 
@@ -621,6 +621,7 @@ def test_deux_operations_croisees_lancees_ensemble_ne_s_interbloquent_jamais(
                 Ligne(article=premier.pk, quantite=D("-1")),
                 Ligne(article=second.pk, quantite=D("-1")),
                 Ligne(article=premier.pk, quantite=D("1"), site=autre_site.pk, en_transit=True),
+                Ligne(article=second.pk, quantite=D("1"), site=autre_site.pk, en_transit=True),
                 nature=Nature.ENVOI,
             )
 
