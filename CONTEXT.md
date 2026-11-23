@@ -2,7 +2,7 @@
 
 Référence courte, 120 lignes au plus. Le périmètre est dans
 `docs/cadrage.md`, les décisions dans `docs/adr/`, les hypothèses dans
-`docs/hypotheses.md`, l'état dans `docs/plan/en-cours.md`.
+`docs/hypotheses.md`, l'état dans `docs/plan/en-cours.md`, les consignes par tâche dans `docs/plan/consignes.md`.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 - Arborescence :
   - `backend/config/` : réglages, routes, API racine (`api.py`), wsgi ; pas de métier ;
   - `backend/metier/` : règles pures (calcul du reste à livrer, états d'un
-    transfert, contrôles de quantité…), sans import de Django, testées sans
+    transfert, contrôles de quantité…), sans import de Django ni horloge, testées sans
     base ; créé avec la première règle ;
   - `backend/<domaine>/` : `referentiels`, `stock`, `commandes`, `audit` (et
     `assistant` après la V1) : modèles, schémas et routes d'API, admin, migrations ;
@@ -45,7 +45,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
-- Ce qui écrit plusieurs lignes tourne dans une transaction ; ordre des verrous : la commande (ADR 0008) ou le transfert (T98), puis les sites touchés, les articles et les soldes, chacun trié (`stock/services.py`, T70).
+- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008) ou transfert (T98), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).
@@ -75,14 +75,14 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   8601 dans l'API.
 - Identifiants métier attribués une fois, jamais modifiés ; pas de
   suppression physique : état « archivé ».
-- Tests : pytest + pytest-django (base de test créée par l'outil) ;
+- Tests : pytest + pytest-django (base de test créée par l'outil ; une base par worktree, `BAYALA_DB_NAME`) ;
   `backend/metier/` testé sans base ; Vitest + Testing Library, réseau
   simulé. Chaque tâche livre ses critères d'acceptation en tests.
 - Qualité : ruff (lint, format) ; ESLint, Prettier, `tsc` strict.
   `scripts/verifier.*` est la seule définition de « vert ».
 - Fins de ligne LF (`.gitattributes`) ; scripts PowerShell sans accent.
 - Commits en français, `type(portée): résumé` (`docs/git.md`).
-- Limites : `CLAUDE.md` 60 lignes, ce fichier 120, `en-cours.md` 20.
+- Limites : `CLAUDE.md` 60 lignes, ce fichier 120, `en-cours.md` 20 lignes de 200 caractères au plus.
 
 ## Vocabulaire
 
