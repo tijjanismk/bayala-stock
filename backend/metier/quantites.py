@@ -63,6 +63,22 @@ def exiger_positive(valeur: object, nom: str) -> Decimal:
     return quantite
 
 
+def exiger_signee(valeur: object, nom: str) -> Decimal:
+    """Exige la quantité d'un mouvement : `Decimal` fini, non nul, signé, trois décimales
+    au plus et valeur absolue sous le plafond de `numeric(12,3)` (T74)."""
+    quantite = exiger_decimal(valeur, nom)
+    if quantite == 0:
+        raise RefusMetier(f"« {nom} » n'est jamais nulle.", nom=nom)
+    exposant = quantite.as_tuple().exponent
+    if isinstance(exposant, int) and exposant < -DECIMALES:
+        raise RefusMetier(f"« {nom} » a trois décimales au plus.", nom=nom)
+    if abs(quantite) > PLAFOND:
+        raise RefusMetier(
+            f"« {nom} » ne dépasse pas {afficher_quantite(PLAFOND)} en valeur absolue.", nom=nom
+        )
+    return quantite
+
+
 def afficher_quantite(quantite: Decimal) -> str:
     """Écrit une quantité à la française, sans zéros inutiles : 12,5 ; 3."""
     texte = f"{quantite:f}"

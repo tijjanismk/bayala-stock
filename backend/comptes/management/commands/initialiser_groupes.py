@@ -18,8 +18,11 @@ from django.db import transaction
 PROPOSITION: dict[str, list[str]] = {
     "Gestionnaire de magasin": [
         "referentiels.gerer_clients",
+        "stock.antidater",
     ],
-    "Gestionnaire de dépôt": [],
+    "Gestionnaire de dépôt": [
+        "stock.antidater",
+    ],
     "Chef": [
         "audit.voir_journal_audit",
         "comptes.acces_tous_sites",
@@ -27,6 +30,8 @@ PROPOSITION: dict[str, list[str]] = {
         "referentiels.gerer_articles",
         "referentiels.gerer_clients",
         "referentiels.importer_referentiels",
+        "stock.antidater",
+        "stock.antidater_long",
     ],
     "Administrateur": [
         "audit.voir_journal_audit",

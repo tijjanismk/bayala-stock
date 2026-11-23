@@ -12,8 +12,13 @@ from comptes.management.commands import initialiser_groupes as commande
 pytestmark = pytest.mark.django_db
 
 ATTENDU = {
-    "Gestionnaire de magasin": {"referentiels.gerer_clients"},
-    "Gestionnaire de dépôt": set(),
+    "Gestionnaire de magasin": {
+        "referentiels.gerer_clients",
+        "stock.antidater",
+    },
+    "Gestionnaire de dépôt": {
+        "stock.antidater",
+    },
     "Chef": {
         "audit.voir_journal_audit",
         "comptes.acces_tous_sites",
@@ -21,6 +26,8 @@ ATTENDU = {
         "referentiels.gerer_articles",
         "referentiels.gerer_clients",
         "referentiels.importer_referentiels",
+        "stock.antidater",
+        "stock.antidater_long",
     },
     "Administrateur": {
         "audit.voir_journal_audit",
@@ -82,7 +89,9 @@ def test_un_droit_ajoute_a_la_main_reste_et_est_signale():
 
     sortie = lancer()
 
-    assert etat()["Gestionnaire de dépôt"] == {"referentiels.gerer_clients"}
+    assert etat()["Gestionnaire de dépôt"] == ATTENDU["Gestionnaire de dépôt"] | {
+        "referentiels.gerer_clients"
+    }
     assert "en plus de la proposition, gardé : referentiels.gerer_clients" in sortie
 
 

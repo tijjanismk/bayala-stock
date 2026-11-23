@@ -1,0 +1,374 @@
+"""Le service unique qui enregistre une opération et ses mouvements (ADR 0004, M-3).
+
+Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre :
+1. clé d'idempotence déjà connue : même auteur et même nature, l'opération est
+   rendue sans rien écrire ; sinon `CleDejaUtilisee` (ADR 0007, T72) ;
+2. saisie : site de l'opération dans le périmètre en écriture (`exiger_site`,
+   ADR 0002), date réelle (`metier.dates`, droits `antidater` et
+   `antidater_long`), motif des natures qui l'exigent, quantités ;
+3. dans une transaction : verrou partagé des sites touchés, puis des articles,
+   triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
+   initial du site de l'opération (B7) ; lignes
+   refusées : article ou site archivé, ligne hors transit sur un autre site
+   que celui de l'opération (ADR 0002, 0003, T73) ;
+4. soldes manquants créés à zéro, puis verrouillés (`FOR UPDATE`), triés par
+   site puis article (ADR 0004) ; Python n'écrit jamais leur quantité ; puis
+   nouvelle lecture de la clé ;
+5. chaque retrait hors transit contrôlé à sa date et après (`controler_retrait`,
+   T71), chaque entrée sous le plafond du solde ; tous les refus de ligne réunis
+   en un seul `RefusMetier` (T74) ;
+6. insertion de l'opération (la base pose `date_saisie`), puis des mouvements,
+   qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde.
+
+Règles pour les gestes (M-4 et après) :
+- ordre global des verrous : la commande (ADR 0008), puis les sites, les
+  articles et les soldes, chacun trié ; un geste qui verrouille d'abord autre
+  chose ouvre sa transaction, prend son verrou, puis appelle ce service ;
+- un geste lit la clé (`operation_deja_enregistree`) avant ses propres
+  contrôles, et n'écrit pas ses lignes de détail si l'opération est déjà
+  enregistrée (`Enregistrement.deja_enregistree`) ;
+- un seul appel à ce service par transaction ;
+- le geste juge ses droits et s'il exige des lignes ; il lit les quantités
+  saisies avec `metier.quantites.lire_quantite`.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
+
+from comptes.perimetre import SiteNonAutorise, exiger_site
+from metier.dates import controler_date_reelle, controler_ordre
+from metier.disponibilite import controler_retrait
+from metier.erreurs import RefusMetier
+from metier.quantites import PLAFOND, afficher_quantite, exiger_signee
+from metier.referentiels import controler_utilisable
+from referentiels.models import Article, Site
+
+from .models import AVEC_MOTIF, Mouvement, Nature, Operation
+
+CONTRAINTE_CLE = "stock_operation_cle_unique"
+CONTRAINTE_STOCK_INITIAL = "stock_operation_un_stock_initial_par_site"
+
+
+@dataclass(frozen=True)
+class Ligne:
+    """Un mouvement demandé : article, quantité signée, site (celui de l'opération par défaut).
+
+    Seule une ligne en transit peut porter un autre site que celui de l'opération.
+    """
+
+    article: int
+    quantite: Decimal
+    site: int | None = None
+    en_transit: bool = False
+
+
+@dataclass(frozen=True)
+class Enregistrement:
+    """Ce que rend le service : l'opération relue en base, et si elle existait déjà."""
+
+    operation: Operation
+    deja_enregistree: bool
+
+
+class CleDejaUtilisee(Exception):
+    """La clé désigne le geste d'un autre utilisateur, ou d'une autre nature ; l'API la
+    rend en 409 (ADR 0007). Le message ne dit rien de ce geste."""
+
+    message = "Cette clé désigne déjà un autre geste : rien n'a été enregistré."
+
+    def __init__(self):
+        super().__init__(self.message)
+
+
+def operation_deja_enregistree(utilisateur, cle: UUID, nature: str) -> Enregistrement | None:
+    """L'opération de cette clé si elle existe, ou `None` ; `CleDejaUtilisee` si elle est
+    d'un autre auteur ou d'une autre nature (ADR 0007)."""
+    operation = Operation.objects.filter(cle=cle).first()
+    if operation is None:
+        return None
+    if operation.auteur_id != utilisateur.pk or operation.nature != nature:
+        raise CleDejaUtilisee()
+    return Enregistrement(operation, deja_enregistree=True)
+
+
+def enregistrer_operation(
+    utilisateur,
+    *,
+    nature: str,
+    site: Site | int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: Iterable[Ligne] = (),
+    motif: str = "",
+    reference: str = "",
+    maintenant: datetime | None = None,
+) -> Enregistrement:
+    """Enregistre l'opération et ses mouvements, ou lève l'erreur qui dit pourquoi.
+
+    Erreurs : `SiteNonAutorise` (403), `CleDejaUtilisee` (409), `RefusMetier`
+    (saisie refusée ; `details["lignes"]` liste les lignes refusées).
+    """
+    if not isinstance(cle, UUID):
+        raise RefusMetier("La clé d'un geste est un UUID.")
+    if nature not in Nature.values:
+        raise RefusMetier("Nature d'opération inconnue.", nature=nature)
+    if not utilisateur.is_authenticated or not utilisateur.is_active:
+        raise SiteNonAutorise()
+
+    deja = operation_deja_enregistree(utilisateur, cle, nature)
+    if deja is not None:
+        return deja
+
+    site_operation = exiger_site(utilisateur, site)
+    controler_date_reelle(
+        date_reelle,
+        maintenant or timezone.now(),
+        antidater=utilisateur.has_perm("stock.antidater"),
+        antidater_long=utilisateur.has_perm("stock.antidater_long"),
+    )
+    if nature in AVEC_MOTIF and not motif.strip():
+        raise RefusMetier("Une correction, une annulation ou un retour porte un motif.")
+    lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
+    _controler_doublons(lignes)
+
+    try:
+        with transaction.atomic():
+            return _enregistrer(
+                utilisateur, nature, site_operation.pk, date_reelle, cle, lignes, motif, reference
+            )
+    except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
+        return deja.enregistrement
+
+
+class _DejaEnregistree(Exception):
+    """Lève hors de la transaction le geste trouvé en cours de route : les soldes créés
+    à zéro pour lui sont défaits avec elle."""
+
+    def __init__(self, enregistrement: Enregistrement):
+        super().__init__()
+        self.enregistrement = enregistrement
+
+
+def _contrainte(erreur: IntegrityError) -> str | None:
+    diagnostic = getattr(erreur.__cause__, "diag", None)
+    return getattr(diagnostic, "constraint_name", None)
+
+
+def _ligne_complete(ligne: Ligne, site_operation: int) -> Ligne:
+    return Ligne(
+        article=ligne.article,
+        quantite=exiger_signee(ligne.quantite, "quantité d'un mouvement"),
+        site=ligne.site if ligne.site is not None else site_operation,
+        en_transit=ligne.en_transit,
+    )
+
+
+def _controler_doublons(lignes: list[Ligne]) -> None:
+    vus = set()
+    for ligne in lignes:
+        cle = (ligne.site, ligne.article, ligne.en_transit)
+        if cle in vus:
+            raise RefusMetier(
+                "Un article ne figure qu'une fois par opération, site et état (B8).",
+                article_id=ligne.article,
+            )
+        vus.add(cle)
+
+
+def _enregistrer(
+    utilisateur,
+    nature: str,
+    site_operation: int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: list[Ligne],
+    motif: str,
+    reference: str,
+) -> Enregistrement:
+    sites = _verrouiller(Site, {site_operation} | {ligne.site for ligne in lignes}, "Site inconnu.")
+    if sites[site_operation].archive:  # archivé entre le contrôle et le verrou
+        raise SiteNonAutorise()
+
+    articles = _verrouiller(Article, {ligne.article for ligne in lignes}, "Article inconnu.")
+    _controler_stock_initial(nature, site_operation, date_reelle)
+
+    refus: list[dict] = []
+    utilisables: list[tuple[int, Ligne]] = []
+    for rang, ligne in enumerate(lignes, start=1):
+        site = sites[ligne.site]
+        try:
+            if not ligne.en_transit and ligne.site != site_operation:
+                raise RefusMetier(
+                    "Hors transit, un mouvement est sur le site de l'opération, "
+                    f"pas sur « {site} »."
+                )
+            controler_utilisable(articles[ligne.article].archive, str(articles[ligne.article]))
+            controler_utilisable(site.archive, str(site))
+        except RefusMetier as erreur:
+            refus.append(_refus_de_ligne(rang, ligne, articles[ligne.article], erreur, False))
+        else:
+            utilisables.append((rang, ligne))
+
+    hors_transit = [(rang, ligne) for rang, ligne in utilisables if not ligne.en_transit]
+    soldes = _verrouiller_soldes({(ligne.site, ligne.article) for _, ligne in hors_transit})
+    # Le second de deux envois simultanés de la même clé attendait le verrou d'un solde ;
+    # sans solde commun, c'est l'index unique qui le fera attendre (plus bas).
+    deja = operation_deja_enregistree(utilisateur, cle, nature)
+    if deja is not None:
+        raise _DejaEnregistree(deja)
+    for rang, ligne in hors_transit:
+        solde = soldes[(ligne.site, ligne.article)]
+        try:
+            if ligne.quantite < 0:
+                _controler_retrait(ligne, solde, date_reelle)
+            elif solde + ligne.quantite > PLAFOND:
+                raise RefusMetier(
+                    f"Le stock ne dépasse pas {afficher_quantite(PLAFOND)} : "
+                    f"il est de {afficher_quantite(solde)}."
+                )
+        except RefusMetier as erreur:
+            refus.append(_refus_de_ligne(rang, ligne, articles[ligne.article], erreur, True))
+
+    if refus:
+        refus.sort(key=lambda ligne: ligne["rang"])
+        message = refus[0]["message"] if len(refus) == 1 else f"{len(refus)} lignes refusées."
+        raise RefusMetier(message, lignes=refus)
+
+    try:
+        with transaction.atomic():
+            operation = Operation.objects.create(
+                nature=nature,
+                site_id=site_operation,
+                auteur=utilisateur,
+                date_reelle=date_reelle,
+                motif=motif,
+                reference=reference,
+                cle=cle,
+            )
+    except IntegrityError as erreur:
+        contrainte = _contrainte(erreur)
+        if contrainte == CONTRAINTE_STOCK_INITIAL:
+            raise RefusMetier("Ce site a déjà son stock initial (H34).") from None
+        if contrainte != CONTRAINTE_CLE:
+            raise
+        # Même clé envoyée en même temps sur un autre site : l'index unique a
+        # fait attendre ce second envoi, qui relit le geste enregistré.
+        deja = operation_deja_enregistree(utilisateur, cle, nature)
+        if deja is None:
+            raise
+        raise _DejaEnregistree(deja) from None
+
+    Mouvement.objects.bulk_create(
+        Mouvement(
+            operation=operation,
+            site_id=ligne.site,
+            article_id=ligne.article,
+            quantite=ligne.quantite,
+            en_transit=ligne.en_transit,
+            date_reelle=operation.date_reelle,  # recopiée (ADR 0003)
+        )
+        for ligne in lignes
+    )
+    # Relue en base : le premier envoi et un rejeu rendent la même chose (dates en UTC).
+    return Enregistrement(Operation.objects.get(pk=operation.pk), deja_enregistree=False)
+
+
+def _verrouiller(modele, ids: set[int], inconnu: str) -> dict:
+    """Verrou partagé (`FOR SHARE`), trié par id, puis lecture des lignes (T70).
+
+    Un archivage simultané (UPDATE) attend la fin du geste ; deux gestes sur le
+    même site ou le même article ne s'attendent pas : l'attente est par solde.
+    """
+    if not ids:
+        return {}
+    with connection.cursor() as curseur:
+        curseur.execute(
+            f"SELECT id FROM {modele._meta.db_table} WHERE id = ANY(%s) ORDER BY id FOR SHARE",
+            [sorted(ids)],
+        )
+        trouves = {ligne[0] for ligne in curseur.fetchall()}
+    if trouves != ids:
+        raise RefusMetier(inconnu)
+    return modele.objects.in_bulk(ids)
+
+
+def _controler_stock_initial(nature: str, site_operation: int, date_reelle: datetime) -> None:
+    """Aucun geste avant le stock initial de son site ; sans stock initial, rien (B7)."""
+    if nature == Nature.STOCK_INITIAL:
+        return
+    initial = (
+        Operation.objects.filter(site_id=site_operation, nature=Nature.STOCK_INITIAL)
+        .values_list("date_reelle", flat=True)
+        .first()
+    )
+    if initial is not None:
+        controler_ordre(
+            date_reelle, initial, geste=Nature(nature).label, parent="stock initial du site"
+        )
+
+
+def _verrouiller_soldes(couples: set[tuple[int, int]]) -> dict[tuple[int, int], Decimal]:
+    """Crée les soldes manquants à zéro, puis les verrouille, triés (site, article).
+
+    La quantité vient du défaut de la colonne ; le déclencheur la tient (ADR 0004).
+    """
+    if not couples:
+        return {}
+    tries = sorted(couples)
+    sites = [site for site, _ in tries]
+    articles = [article for _, article in tries]
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "INSERT INTO stock_solde (site_id, article_id) "
+            "SELECT * FROM unnest(%s::bigint[], %s::bigint[]) AS c(site_id, article_id) "
+            "ORDER BY site_id, article_id "
+            "ON CONFLICT (site_id, article_id) DO NOTHING",
+            [sites, articles],
+        )
+        curseur.execute(
+            "SELECT site_id, article_id, quantite FROM stock_solde "
+            "WHERE (site_id, article_id) IN "
+            "(SELECT * FROM unnest(%s::bigint[], %s::bigint[])) "
+            "ORDER BY site_id, article_id FOR UPDATE",
+            [sites, articles],
+        )
+        return {(site, article): quantite for site, article, quantite in curseur.fetchall()}
+
+
+def _controler_retrait(ligne: Ligne, solde: Decimal, date_reelle: datetime) -> None:
+    """Stock à l'instant du retrait = solde verrouillé − mouvements postérieurs (T71)."""
+    posterieurs = list(
+        Mouvement.objects.filter(
+            site_id=ligne.site,
+            article_id=ligne.article,
+            en_transit=False,
+            date_reelle__gt=date_reelle,
+        )
+        .order_by("date_reelle", "id")
+        .values_list("quantite", flat=True)
+    )
+    stock_a_la_date = solde - sum(posterieurs, Decimal(0))
+    controler_retrait(stock_a_la_date, posterieurs, -ligne.quantite)
+
+
+def _refus_de_ligne(
+    rang: int, ligne: Ligne, article: Article, erreur: RefusMetier, nommer: bool
+) -> dict:
+    """Une ligne refusée : son rang (à partir de 1), son article, son site, le pourquoi."""
+    return {
+        "rang": rang,
+        "article_id": article.pk,
+        "code": article.code,
+        "nom": article.nom,
+        "site_id": ligne.site,
+        "en_transit": ligne.en_transit,
+        "message": f"{article} : {erreur.message}" if nommer else erreur.message,
+        "disponible": erreur.details.get("disponible"),
+        "manque": erreur.details.get("manque"),
+    }
