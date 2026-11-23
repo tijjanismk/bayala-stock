@@ -27,6 +27,10 @@
 3. Une revue en conversation vierge (`docs/rituels-ia.md`) a rendu son
    verdict, et ses remarques sont traitées ou consignées.
 
+GitHub Free ne protège pas la branche d'un dépôt privé (refus 403,
+constaté le 2026-11-23) : rien n'empêche techniquement un envoi direct
+sur `main`. Ces trois conditions tiennent par discipline.
+
 ## Versions
 
 - Tags `vX.Y.Z` sur `main` : X change quand une installation existante
