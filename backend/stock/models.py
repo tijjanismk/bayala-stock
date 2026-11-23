@@ -7,7 +7,7 @@ La base tient les règles (déclencheurs de la migration `0001_initial`) :
 - l'unité d'un article est figée dès son premier mouvement (B1), et un site ou
   un article qui a un solde ou du transit ne s'archive pas (B3, T54).
 Les permissions se réduisent à « voir » (T26) ; l'admin est en lecture seule.
-Le seul service qui écrit les opérations vient en M-3.
+Le seul service qui écrit les opérations est `stock/services.py` (M-3).
 """
 
 from django.conf import settings
@@ -63,6 +63,11 @@ class Operation(models.Model):
         verbose_name_plural = "opérations"
         ordering = ["-date_reelle", "-id"]
         default_permissions = ["view"]
+        # Lus par le service d'enregistrement (M-3, T34, T70) ; libellés du schéma.
+        permissions = [
+            ("antidater", "Saisir à la date de la veille ou de l'avant-veille, sur ses sites"),
+            ("antidater_long", "Saisir jusqu'à sept jours en arrière"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(nature__in=Nature.values),
