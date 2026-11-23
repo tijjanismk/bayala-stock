@@ -493,6 +493,7 @@ ceux de la base.
 | solde tenu à chaque insertion | Mouvement → Solde | ADR 0004 |
 | journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits), Group (et ses droits), SiteAutorise, Commande, LigneCommande | ADR 0005 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
+| refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
 | unité figée dès le premier mouvement (B1) | Article | H14 |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
