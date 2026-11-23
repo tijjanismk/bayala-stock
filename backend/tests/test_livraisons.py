@@ -31,6 +31,7 @@ from commandes.services import (
 )
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
+from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
 from referentiels.models import Article, Client, Site
 from stock.entrees import saisir_entree
@@ -88,12 +89,12 @@ def gestionnaire(django_user_model, magasin, autre_magasin):
     return avec_droits(utilisateur, "saisir_commande", "livrer")
 
 
-def entree(chef, site, *lignes):
+def entree(chef, site, *lignes, date=None):
     """Met du stock sur le site : (article, quantité)."""
     saisir_entree(
         chef,
         site=site,
-        date_reelle=timezone.now() - timedelta(seconds=30),
+        date_reelle=date or timezone.now() - timedelta(seconds=30),
         cle=uuid.uuid4(),
         lignes=[(a.pk, q) for a, q in lignes],
     )
@@ -156,6 +157,35 @@ def soldes_verifies_apres_chaque_test(db):
     """`verifier_soldes` sans écart après chaque scénario (ADR 0004)."""
     yield
     call_command("verifier_soldes", stdout=io.StringIO())
+
+
+def verifier_invariants_des_livraisons():
+    """Invariants de l'ADR 0003 et de T28, sur toutes les livraisons et commandes."""
+    assert not Operation.objects.filter(nature=Nature.LIVRAISON, livraison__isnull=True).exists()
+    for faite in Livraison.objects.select_related("operation", "commande"):
+        assert faite.operation.nature == Nature.LIVRAISON
+        assert faite.operation.site_id == faite.commande.magasin_id
+        detail = {}
+        for ligne in faite.lignes.select_related("ligne_commande"):
+            assert ligne.ligne_commande.commande_id == faite.commande_id
+            detail[ligne.ligne_commande.article_id] = -ligne.quantite
+        mouvements = Mouvement.objects.filter(operation_id=faite.pk)
+        assert {m.article_id: m.quantite for m in mouvements} == detail
+        assert len(mouvements) == len(detail)
+        assert all(m.site_id == faite.operation.site_id and not m.en_transit for m in mouvements)
+    for commande in Commande.objects.all():
+        livre = sommes_livrees(commande)
+        lignes = list(commande.lignes.all())
+        assert all(livre[ligne.pk] <= ligne.quantite for ligne in lignes)
+        un_reste = any(livre[ligne.pk] < ligne.quantite for ligne in lignes)
+        assert (commande.soldee_le is None) == un_reste  # T28
+
+
+@pytest.fixture(autouse=True)
+def livraisons_verifiees_apres_chaque_test(db):
+    """Invariants des livraisons après chaque scénario (ADR 0003, T28)."""
+    yield
+    verifier_invariants_des_livraisons()
 
 
 def relue(commande):
@@ -278,6 +308,7 @@ def test_stock_insuffisant_donne_le_manque_et_propose_l_annulation_sans_rien_ann
         D("3"),
         D("2"),
     )
+    assert ligne["present_suffit"] is False
     assert comptes() == (0, 0, 0)
     commande = relue(commande)
     assert commande.figee_le is None and commande.soldee_le is None
@@ -323,6 +354,66 @@ def test_sans_le_droit_ou_inactif_le_refus_dit_pas_le_droit(
             livraison(utilisateur, commande, (riz, "1"))
         assert refus.value.details["droit"] == "commandes.livrer"
     assert comptes() == (0, 0, 0)
+
+
+def il_y_a(jours):
+    return timezone.now() - timedelta(days=jours)
+
+
+def commande_datee(chef, client, site, date, *lignes):
+    return creer_commande(
+        chef,
+        client=client,
+        magasin=site,
+        date_reelle=date,
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=a.pk, quantite=D(q)) for a, q in lignes],
+    ).commande
+
+
+def test_soldee_le_est_la_date_reelle_la_plus_tardive_des_livraisons(
+    chef, client_awa, magasin, riz
+):
+    """Avec l'antidatage, la livraison saisie en dernier peut être datée plus tôt (T101)."""
+    entree(chef, magasin, (riz, "10"), date=il_y_a(3))
+    commande = commande_datee(chef, client_awa, magasin, il_y_a(3), (riz, "10"))
+    premiere = livraison(chef, commande, (riz, "6"), date=il_y_a(1))
+
+    seconde = livraison(chef, commande, (riz, "4"), date=il_y_a(2))  # solde, datée plus tôt
+
+    soldee_le = relue(commande).soldee_le
+    assert soldee_le == premiere.livraison.operation.date_reelle
+    assert soldee_le > seconde.livraison.operation.date_reelle
+
+
+def test_livrer_une_commande_soldee_est_refuse(gestionnaire, commande, riz, mil):
+    livraison(gestionnaire, commande, (riz, "10"), (mil, "4"))
+
+    with pytest.raises(RefusMetier) as refus:
+        livraison(gestionnaire, commande, (riz, "1"))
+
+    assert "dépasse le reste à livrer (0)" in refus.value.details["lignes"][0]["message"]
+    assert comptes() == (1, 1, 2)
+
+
+def test_stock_insuffisant_a_la_date_mais_suffisant_aujourd_hui_ne_propose_pas_l_annulation(
+    chef, client_awa, magasin, riz
+):
+    """Une date mal choisie n'est pas une rupture (H43, T104)."""
+    entree(chef, magasin, (riz, "5"), date=il_y_a(3))
+    entree(chef, magasin, (riz, "10"))
+    commande = commande_datee(chef, client_awa, magasin, il_y_a(3), (riz, "10"))
+
+    with pytest.raises(RefusMetier) as refus:
+        livraison(chef, commande, (riz, "8"), date=il_y_a(2))
+
+    erreur = refus.value
+    (ligne,) = erreur.details["lignes"]
+    assert (ligne["manque"], ligne["present_suffit"]) == (D("3"), True)
+    assert "annulation_possible" not in erreur.details
+    assert "annulation du non-livré" not in erreur.message
+    assert comptes() == (0, 0, 0)
+    livraison(chef, commande, (riz, "8"))  # aujourd'hui, le stock suffit
 
 
 # Clé d'idempotence (ADR 0007)
@@ -427,20 +518,7 @@ def test_quantites_des_lignes_de_livraison_et_des_mouvements_egales(
     livraison(gestionnaire, commande, (riz, "6"), (mil, "1.25"))
     livraison(gestionnaire, commande, (riz, "4"), (mil, "2.75"))
 
-    for faite in Livraison.objects.all():
-        detail = dict(
-            faite.lignes.values_list("ligne_commande__article_id").annotate(q=Sum("quantite"))
-        )
-        mouvements = dict(
-            Mouvement.objects.filter(operation_id=faite.pk)
-            .values_list("article_id")
-            .annotate(q=Sum("quantite"))
-        )
-        assert mouvements == {article: -q for article, q in detail.items()}
-        assert all(
-            m.site_id == faite.commande.magasin_id and not m.en_transit
-            for m in Mouvement.objects.filter(operation_id=faite.pk)
-        )
+    verifier_invariants_des_livraisons()  # aussi après chaque test (fixture)
 
 
 # Journal (ADR 0005, T80) : `figee_le` y va, `soldee_le` non
@@ -519,6 +597,61 @@ def test_un_magasin_qui_a_une_commande_non_soldee_ne_s_archive_pas(
     assert Site.objects.get(pk=magasin.pk).archive
 
 
+# Les trois formules du reste à livrer d'un article (M-8 et M-9 les étendront ensemble)
+
+
+class _Defait(Exception):
+    """Défait l'archivage essayé en SQL quand la base l'a laissé passer."""
+
+
+def reste_selon_les_trois_formules(article, ligne):
+    """(règle pure de `metier/`, déclencheur SQL, ORM de `clean()`) : un reste positif ?
+
+    Le stock de l'article doit être nul : sinon la règle « encore du stock » refuse avant."""
+    zero = D("0")
+    livre = sommes_livrees(ligne.commande_id)[ligne.pk]
+    pure = (
+        reste_a_livrer(commande=ligne.quantite, livre=livre, repris_pour_erreur=zero, annule=zero)
+        > 0
+    )
+    try:
+        with transaction.atomic():
+            sql("UPDATE referentiels_article SET archive = true WHERE id = %s", article.pk)
+            raise _Defait
+    except IntegrityError as erreur:
+        assert "reste à livrer" in str(erreur)
+        base = True
+    except _Defait:
+        base = False
+    article = Article.objects.get(pk=article.pk)
+    article.archive = True
+    try:
+        article.full_clean()
+        orm = False
+    except ValidationError as erreur:
+        assert "reste à livrer" in str(erreur)
+        orm = True
+    return pure, base, orm
+
+
+def test_les_trois_formules_du_reste_a_livrer_disent_la_meme_chose(
+    gestionnaire, chef, client_awa, magasin, riz, mil
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "5"))
+    ligne_riz = commande.lignes.get(article=riz)
+    ligne_mil = commande.lignes.get(article=mil)
+
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)  # rien livré
+    entree(chef, magasin, (riz, "4"))
+    livraison(gestionnaire, commande, (riz, "4"))
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)  # 6 restent
+    entree(chef, magasin, (riz, "6"))
+    livraison(gestionnaire, commande, (riz, "6"))
+    assert relue(commande).soldee_le is None  # le mil reste dû
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    assert reste_selon_les_trois_formules(mil, ligne_mil) == (True, True, True)
+
+
 # Concurrence (ADR 0008, B10)
 
 
@@ -588,7 +721,9 @@ def test_une_modification_de_10_a_4_puis_une_livraison_de_10_simultanee(
         changer_quantite(gestionnaire, commande, article=riz.pk, quantite="4")
         assert autre.bloque()
 
-    assert isinstance(autre.fin().erreur, RefusMetier)  # le reste relu sous le verrou vaut 4
+    erreur = autre.fin().erreur  # le reste relu sous le verrou vaut 4
+    assert isinstance(erreur, RefusMetier)
+    assert "dépasse le reste à livrer (4)" in erreur.details["lignes"][0]["message"]
     assert livre_sur(commande, riz) == D("0")
     assert LigneCommande.objects.get(commande=commande, article=riz).quantite == D("4")
 
@@ -601,7 +736,8 @@ def test_une_livraison_de_10_puis_une_modification_a_4_simultanee(gestionnaire, 
         livraison(gestionnaire, commande, (riz, "10"))
         assert autre.bloque()
 
-    assert isinstance(autre.fin().erreur, RefusMetier)  # la commande est figée
+    erreur = autre.fin().erreur
+    assert isinstance(erreur, RefusMetier) and "figée" in erreur.message
     assert livre_sur(commande, riz) == D("10")
     assert LigneCommande.objects.get(commande=commande, article=riz).quantite == D("10")
 

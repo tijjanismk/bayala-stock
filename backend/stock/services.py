@@ -373,4 +373,5 @@ def _refus_de_ligne(
         "message": f"{article} : {erreur.message}" if nommer else erreur.message,
         "disponible": erreur.details.get("disponible"),
         "manque": erreur.details.get("manque"),
+        "present_suffit": erreur.details.get("present_suffit"),  # M-7 (H43, T104)
     }

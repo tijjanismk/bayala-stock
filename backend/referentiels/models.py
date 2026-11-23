@@ -11,13 +11,16 @@ l'unité figée dès le premier mouvement (B1) et l'archivage refusé tant qu'il
 reste un solde ou du transit (B3). Le contrôle d'archivage est aussi fait par
 `clean()`, pour que l'admin affiche le refus au lieu d'une erreur. De même, un
 client qui a une commande non soldée ne s'archive pas : déclencheur posé par la
-migration de `commandes` (B3, T83), même contrôle dans `Client.clean()`.
+migration de `commandes` (B3, T83), même contrôle dans `Client.clean()` ; et un
+article qui a un reste à livrer, un magasin qui a une commande non soldée (M-7, H55).
 """
+
+from decimal import Decimal
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models.functions import Length, Trim
+from django.db.models.functions import Coalesce, Length, Trim
 from django.db.models.lookups import GreaterThan
 
 from metier.erreurs import RefusMetier
@@ -79,11 +82,26 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
             controler_magasin_sans_commande_ouverte(str(instance), ouverte)
         else:
             LigneCommande = apps.get_model("commandes", "LigneCommande")
+            LigneLivraison = apps.get_model("commandes", "LigneLivraison")
+            # Une sous-requête par cumul (M-8 et M-9 ajouteront annulé et repris) :
+            # deux `Sum` sur deux relations inverses gonfleraient les sommes.
+            livre = (
+                LigneLivraison.objects.filter(ligne_commande=models.OuterRef("pk"))
+                .values("ligne_commande")
+                .annotate(total=models.Sum("quantite"))
+                .values("total")
+            )
             reste = (
                 LigneCommande.objects.filter(
                     article_id=instance.pk, commande__soldee_le__isnull=True
                 )
-                .annotate(livre=models.Sum("lignes_livraison__quantite", default=0))
+                .annotate(
+                    livre=Coalesce(
+                        models.Subquery(livre, output_field=models.DecimalField()),
+                        models.Value(Decimal("0")),
+                        output_field=models.DecimalField(),
+                    )
+                )
                 .filter(quantite__gt=models.F("livre"))
                 .exists()
             )

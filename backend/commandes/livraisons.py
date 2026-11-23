@@ -18,11 +18,13 @@ Ordre (T100) :
      le verrou (`restes_a_livrer`) ;
    - un seul appel à `enregistrer_operation` (site = magasin, −q par ligne), qui juge
      date, archivage et stock ; stock insuffisant : son refus est relevé avec le
-     manque de chaque ligne et dit que l'annulation du non-livré est possible, sans
-     rien annuler ni figer (H5, T104) ;
+     manque de chaque ligne et, pour un manque réel (le stock d'aujourd'hui ne suffit
+     pas non plus), dit que l'annulation du non-livré est possible, sans rien annuler
+     ni figer (H5, H43, T104) ;
    - détail `Livraison` et `LigneLivraison`, puis un seul UPDATE de la commande :
      `figee_le` à la première livraison (heure du serveur, T101), `soldee_le` quand
-     tout reste est nul (date réelle de la livraison qui solde, T101 ; T28).
+     tout reste est nul (date réelle la plus tardive des livraisons, T101 ; T28), par
+     `figer_et_solder` de `commandes/services.py`.
 """
 
 from collections.abc import Iterable
@@ -32,7 +34,6 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import transaction
-from django.utils import timezone
 
 from metier.commandes import controler_livraison, controler_site_de_livraison
 from metier.dates import controler_ordre
@@ -47,6 +48,7 @@ from .models import Commande, LigneCommande, LigneLivraison, Livraison
 from .services import (
     _lever,
     _refus_de_ligne,
+    figer_et_solder,
     restes_a_livrer,
     verrouiller_commande,
 )
@@ -114,7 +116,9 @@ def livrer(
             )
         except RefusMetier as refus:
             refusees = refus.details.get("lignes") or []
-            if any(ligne.get("manque") for ligne in refusees):
+            # Un manque réel seulement : si le stock d'aujourd'hui suffit, la date choisie
+            # est en cause, pas une rupture (H43, T104).
+            if any(x.get("manque") and not x.get("present_suffit") for x in refusees):
                 raise RefusMetier(
                     f"{refus.message} {ANNULATION_POSSIBLE}",
                     lignes=refusees,
@@ -129,7 +133,7 @@ def livrer(
             LigneLivraison(livraison=livraison, ligne_commande=ligne, quantite=q)
             for ligne, q in servies
         )
-        _figer_et_solder(commande, enregistrement, maintenant)
+        figer_et_solder(commande, maintenant=maintenant)
         return LivraisonFaite(Livraison.objects.get(pk=livraison.pk), deja_enregistree=False)
 
 
@@ -162,20 +166,3 @@ def _servir(commande: Commande, lues: list[Ligne]) -> list[tuple[LigneCommande, 
             servies.append((ligne, demandee.quantite))
     _lever(refus)
     return servies
-
-
-def _figer_et_solder(
-    commande: Commande, enregistrement: Enregistrement, maintenant: datetime | None
-) -> None:
-    """Un seul UPDATE : `figee_le` à la première livraison, `soldee_le` si tout reste est
-    nul (`restes_a_livrer`, relu sous le même verrou, livraison qu'on vient d'écrire
-    comprise)."""
-    champs = []
-    if commande.figee_le is None:
-        commande.figee_le = maintenant or timezone.now()
-        champs.append("figee_le")
-    if commande.soldee_le is None and not any(restes_a_livrer(commande).values()):
-        commande.soldee_le = enregistrement.operation.date_reelle
-        champs.append("soldee_le")
-    if champs:
-        commande.save(update_fields=champs)
