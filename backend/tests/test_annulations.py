@@ -28,6 +28,7 @@ from commandes.services import (
     restes_a_livrer,
     sommes_annulees,
     sommes_livrees,
+    sommes_reprises,
 )
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -208,9 +209,13 @@ def invariants_apres_chaque_test(request, db):
         )
     for commande in Commande.objects.all():
         livre, annule = sommes_livrees(commande), sommes_annulees(commande)
+        repris = sommes_reprises(commande)  # M-9 : le repris pour erreur redevient dû
         lignes = list(commande.lignes.all())
-        assert all(livre[ligne.pk] + annule[ligne.pk] <= ligne.quantite for ligne in lignes)
-        un_reste = any(livre[ligne.pk] + annule[ligne.pk] < ligne.quantite for ligne in lignes)
+        servi = {
+            ligne.pk: livre[ligne.pk] - repris[ligne.pk] + annule[ligne.pk] for ligne in lignes
+        }
+        assert all(servi[ligne.pk] <= ligne.quantite for ligne in lignes)
+        un_reste = any(servi[ligne.pk] < ligne.quantite for ligne in lignes)
         assert (commande.soldee_le is None) == un_reste  # T28
         if Annulation.objects.filter(commande=commande).exists():
             assert commande.figee_le is not None  # ADR 0008

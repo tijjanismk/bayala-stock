@@ -2,14 +2,18 @@
 
 Jamais sur une vraie base : `--base` doit nommer la base connectée, et la base ne
 doit contenir aucune opération. Tout passe par le service de M-3
-(`enregistrer_operation`), quatre natures jouées directement (le retour attend son
-geste, M-9) ; l'envoi et la réception passent par leurs
+(`enregistrer_operation`), trois natures jouées directement (stock initial, entrée,
+correction) ; l'envoi et la réception passent par leurs
 gestes (`stock/transferts.py`, M-10), qui écrivent leur `Transfert` et leur
 `Reception` ; chaque livraison sert une vraie commande, créée juste avant par le
 service de M-6 et livrée en entier par `livrer` (M-7, T102) ; chaque annulation
 porte sur une commande d'une unité, créée juste avant et annulée en entier par
 `annuler_non_livre` (M-8, T108), article et cause tournant par un compteur, sans
-tirage de hasard de plus ; `maintenant` vaut
+tirage de hasard de plus ; chaque retour passe par `recevoir_retour` (M-9, T119) sur la
+dernière livraison du magasin tiré qui a encore à rendre, une unité au plus, cause
+tournant par un compteur (`client`, `erreur_saisie`) ; une reprise pour erreur est
+suivie, au même instant, de la livraison du reste qu'elle rouvre : toute commande finit
+soldée ; `maintenant` vaut
 la date réelle simulée, sinon l'antidatage borné à sept jours (H35) refuserait
 l'historique. La commande tient son propre stock : aucun retrait n'est refusé ;
 chaque envoi est reçu en entier le lendemain, parfois avec un écart (le transit
@@ -31,9 +35,10 @@ from django.db import connection
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
+from commandes.retours import recevoir_retour
 from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
-from metier.commandes import CAUSES_ANNULATION
+from metier.commandes import CAUSES_ANNULATION, CAUSES_RETOUR
 from metier.dates import FUSEAU, jour_a_bamako
 from referentiels.models import Article, Client, Site
 from stock.models import Mouvement, Nature, Operation
@@ -101,6 +106,10 @@ class Generateur:
         self.envois: list[tuple[int, int, list[tuple[int, Decimal]]]] = []
         self.mouvements = 0
         self.annulations = 0  # compteur : article et cause de chaque annulation (T108)
+        self.retours = 0  # compteur : cause de chaque retour (T119)
+        # par magasin, les lignes livrées qu'on peut encore rendre :
+        # [livraison, commande, article, quantité encore rendable]
+        self.livrees: dict[int, list[list]] = {}
 
     # Référentiels et compte
 
@@ -139,9 +148,9 @@ class Generateur:
                 content_type__app_label="stock",
                 codename__in=["envoyer_transfert", "recevoir_transfert"],
             ),
-            *Permission.objects.filter(  # commande, livraison, annulation (M-6 à M-8)
+            *Permission.objects.filter(  # commande, livraison, annulation, retour (M-6 à M-9)
                 content_type__app_label="commandes",
-                codename__in=["saisir_commande", "livrer", "annuler_non_livre"],
+                codename__in=["saisir_commande", "livrer", "annuler_non_livre", "recevoir_retour"],
             ),
         )
         self.client, _ = Client.objects.get_or_create(nom="Client volume")
@@ -224,7 +233,8 @@ class Generateur:
         self.geste(Nature.ENTREE, depot, ensuite(), [Ligne(article, un)], reference="BL 1")
         self.livrer(magasin, [(article, un)], ensuite())
         self.geste(Nature.CORRECTION, magasin, ensuite(), [Ligne(article, un)], motif="recompte")
-        self.geste(Nature.RETOUR, magasin, ensuite(), [Ligne(article, un)], motif="rendu")
+        self.retourner(magasin, ensuite(), "erreur_saisie")  # reprise, puis livraison du reste
+        self.retourner(magasin, ensuite(), "client")  # sur la livraison du reste
         self.annuler(magasin, ensuite())
         transfert = self.envoyer(depot, magasin, [(article, un)], ensuite())
         self.recevoir(transfert, magasin, [(article, un)], ensuite())
@@ -279,9 +289,7 @@ class Generateur:
                     lignes.append(Ligne(article=a, quantite=Decimal(h.randint(1, 3))))
             self.geste(Nature.CORRECTION, site, moment, lignes, motif="recompte")
         elif tirage < 0.97:
-            site = h.choice(self.magasins)
-            lignes = [Ligne(article=a, quantite=Decimal(h.randint(1, 5))) for a in self.choisir(2)]
-            self.geste(Nature.RETOUR, site, moment, lignes, motif="rendu par le client")
+            self.retourner(h.choice(self.magasins), moment)
         else:
             self.annuler(h.choice(self.magasins), moment)
 
@@ -297,7 +305,11 @@ class Generateur:
             lignes=[LigneDemandee(article=a, quantite=q) for a, q in choix],
             maintenant=moment,
         ).commande
-        livrer(
+        self.livrer_commande(commande.pk, magasin, choix, moment)
+
+    def livrer_commande(self, commande, magasin, choix, moment):
+        """Livraison par `livrer` (M-7) ; ses lignes deviennent rendables (M-9)."""
+        livraison = livrer(
             self.compte,
             commande,
             site=magasin,
@@ -305,10 +317,45 @@ class Generateur:
             cle=uuid.uuid4(),
             lignes=choix,
             maintenant=moment,
-        )
+        ).livraison
+        rendables = self.livrees.setdefault(magasin, [])
         for article, q in choix:
             self.stock[(magasin, article)] -= q
+            rendables.append([livraison.pk, commande, article, q])
         self.mouvements += len(choix)
+
+    def retourner(self, magasin, moment, cause=None):
+        """Un retour par `recevoir_retour` (M-9, T119) : la dernière ligne livrée du
+        magasin qui a encore à rendre, une unité au plus ; cause donnée (`chaque_nature`)
+        ou par compteur, sans tirage de hasard. Une reprise pour erreur rouvre la commande :
+        le reste rouvert est livré au même instant (B7 permet l'égalité), la commande
+        redevient soldée."""
+        rendables = self.livrees.get(magasin, [])
+        while rendables and rendables[-1][3] <= 0:
+            rendables.pop()
+        if not rendables:
+            return
+        livraison, commande, article, rendable = rendables[-1]
+        q = min(Decimal(1), rendable)
+        if cause is None:
+            cause = CAUSES_RETOUR[self.retours % len(CAUSES_RETOUR)]
+            self.retours += 1
+        recevoir_retour(
+            self.compte,
+            livraison,
+            site=magasin,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            cause=cause,
+            motif="rendu par le client" if cause == "client" else "livraison saisie en trop",
+            lignes=[(article, q)],
+            maintenant=moment,
+        )
+        rendables[-1][3] -= q
+        self.stock[(magasin, article)] = self.stock.get((magasin, article), Decimal(0)) + q
+        self.mouvements += 1
+        if cause == "erreur_saisie":
+            self.livrer_commande(commande, magasin, [(article, q)], moment)
 
     def annuler(self, magasin, moment):
         """Une commande d'une unité, du client du volume, créée puis annulée en entier au

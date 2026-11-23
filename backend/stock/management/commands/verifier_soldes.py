@@ -11,8 +11,11 @@ envoi dont la somme des mouvements n'est pas nulle, Transfert ou Reception liés
 Livraisons et annulations aussi (M-8, comme T96) : `Livraison` ou `Annulation` liée
 à une opération d'une autre nature ou d'un autre site que le magasin de sa
 commande, mouvement d'une annulation, opération `livraison` ou `annulation` sans
-son détail. Les tables des commandes sont lues en SQL : `stock` n'importe pas
-`commandes`.
+son détail. Retours aussi (M-9, T118) : `Retour` lié à une opération d'une autre
+nature ou d'un autre site que celui de sa livraison, opération `retour` sans son
+détail, mouvements d'un retour différents de ses lignes (par article : +quantité,
+hors transit, sur le site de l'opération). Les tables des commandes sont lues en SQL :
+`stock` n'importe pas `commandes`.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -143,11 +146,60 @@ ECARTS_DES_COMMANDES = {
            OR (o.nature = 'annulation'
                AND NOT EXISTS (SELECT 1 FROM commandes_annulation d WHERE d.operation_id = o.id))
     """,
+    # Retours (M-9, T118).
+    "Retour lié à une opération d'une autre nature": """
+        SELECT site.code, o.id
+        FROM commandes_retour d
+        JOIN stock_operation o ON o.id = d.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature <> 'retour'
+    """,
+    "Retour hors du site de sa livraison": """
+        SELECT site.code, o.id
+        FROM commandes_retour d
+        JOIN stock_operation o ON o.id = d.operation_id
+        JOIN stock_operation ol ON ol.id = d.livraison_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.site_id <> ol.site_id
+    """,
+    "opération retour sans son détail": """
+        SELECT site.code, o.id
+        FROM stock_operation o
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature = 'retour'
+          AND NOT EXISTS (SELECT 1 FROM commandes_retour d WHERE d.operation_id = o.id)
+    """,
+    "mouvements d'un retour différents de ses lignes": """
+        WITH mouvements AS (
+            SELECT m.operation_id, m.article_id,
+                   SUM(CASE WHEN m.en_transit OR m.site_id <> o.site_id OR m.quantite <= 0
+                            THEN NULL ELSE m.quantite END) AS quantite,
+                   COUNT(*) AS nombre
+            FROM stock_mouvement m
+            JOIN stock_operation o ON o.id = m.operation_id
+            WHERE o.nature = 'retour'
+            GROUP BY m.operation_id, m.article_id
+        ), lignes AS (
+            SELECT lr.retour_id AS operation_id, lc.article_id, SUM(lr.quantite) AS quantite
+            FROM commandes_ligneretour lr
+            JOIN commandes_lignelivraison lv ON lv.id = lr.ligne_livraison_id
+            JOIN commandes_lignecommande lc ON lc.id = lv.ligne_commande_id
+            GROUP BY lr.retour_id, lc.article_id
+        )
+        SELECT DISTINCT site.code, o.id
+        FROM mouvements m
+        FULL JOIN lignes l
+            ON l.operation_id = m.operation_id AND l.article_id = m.article_id
+        JOIN stock_operation o ON o.id = COALESCE(m.operation_id, l.operation_id)
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE m.operation_id IS NULL OR l.operation_id IS NULL
+           OR m.nombre <> 1 OR m.quantite IS DISTINCT FROM l.quantite
+    """,
 }
 
 
 def ecarts_des_commandes() -> list[tuple[str, str, int]]:
-    """(écart, site, opération) pour chaque écart des livraisons et annulations."""
+    """(écart, site, opération) pour chaque écart des livraisons, annulations et retours."""
     ecarts = []
     with connection.cursor() as curseur:
         for libelle, requete in ECARTS_DES_COMMANDES.items():
@@ -196,9 +248,9 @@ class Command(BaseCommand):
             raise CommandError(
                 f"{len(ecarts)} écart(s) entre les soldes et les mouvements, "
                 f"{len(transit)} écart(s) de transit, "
-                f"{len(commandes)} écart(s) des livraisons et annulations."
+                f"{len(commandes)} écart(s) des livraisons, annulations et retours."
             )
         self.stdout.write(
             "Aucun écart entre les soldes et les mouvements, ni dans le transit, "
-            "ni dans les livraisons et annulations."
+            "ni dans les livraisons, annulations et retours."
         )

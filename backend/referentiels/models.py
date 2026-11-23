@@ -72,8 +72,8 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
     non soldée (B3, H44, H55, M-7) : les mêmes règles que les déclencheurs
     `referentiels_*_reste_a_livrer()` de `commandes/0002`.
 
-    Reste d'une ligne = commandé − livré − annulé (M-8 ; M-9 ajoutera le repris), comme
-    `commandes/0003`.
+    Reste d'une ligne = commandé − livré − annulé + repris pour erreur (M-8, M-9), comme
+    `commandes/0004`.
     Les modèles des commandes sont lus sans import : `commandes` dépend de `referentiels`.
     """
     if not instance.archive or instance.pk is None:
@@ -90,16 +90,22 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
             controler_magasin_sans_commande_ouverte(str(instance), ouverte)
         else:
             LigneCommande = apps.get_model("commandes", "LigneCommande")
-            # Une sous-requête par cumul (M-9 ajoutera le repris) : deux `Sum` sur deux
-            # relations inverses dans un même `annotate` gonfleraient les sommes.
+            # Une sous-requête par cumul : deux `Sum` sur deux relations inverses dans un
+            # même `annotate` gonfleraient les sommes. Le repris pour erreur (retours de
+            # cause `erreur_saisie`) redevient dû (B12, H42).
             livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"))
             annule = _somme_par_ligne(apps.get_model("commandes", "LigneAnnulation"))
+            repris = _somme_par_ligne(
+                apps.get_model("commandes", "LigneRetour"),
+                "ligne_livraison__ligne_commande",
+                retour__cause="erreur_saisie",
+            )
             reste = (
                 LigneCommande.objects.filter(
                     article_id=instance.pk, commande__soldee_le__isnull=True
                 )
-                .annotate(livre=livre, annule=annule)
-                .filter(quantite__gt=models.F("livre") + models.F("annule"))
+                .annotate(livre=livre, annule=annule, repris=repris)
+                .filter(quantite__gt=models.F("livre") + models.F("annule") - models.F("repris"))
                 .exists()
             )
             controler_article_sans_reste(str(instance), reste)
@@ -107,12 +113,12 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
         raise ValidationError(refus.message) from refus
 
 
-def _somme_par_ligne(modele) -> Coalesce:
-    """Somme des quantités de `modele` d'une ligne de commande (sous-requête corrélée,
-    zéro si rien)."""
+def _somme_par_ligne(modele, lien: str = "ligne_commande", **filtre) -> Coalesce:
+    """Somme des quantités de `modele` liées par `lien` à une ligne de commande, restreintes
+    par `filtre` (sous-requête corrélée, zéro si rien)."""
     somme = (
-        modele.objects.filter(ligne_commande=models.OuterRef("pk"))
-        .values("ligne_commande")
+        modele.objects.filter(**{lien: models.OuterRef("pk")}, **filtre)
+        .values(lien)
         .annotate(total=models.Sum("quantite"))
         .values("total")
     )

@@ -68,6 +68,43 @@ def controler_cause_annulation(cause: object) -> str:
     return cause
 
 
+# Retour (M-9) : cause codée (B12, H42), magasin qui a livré (H32).
+
+CAUSES_RETOUR = ("client", "erreur_saisie")
+
+
+def controler_cause_retour(cause: object) -> str:
+    """Un retour porte une cause connue : client (il rend la marchandise ; le reste à
+    livrer ne change pas) ou erreur_saisie (reprise pour erreur : le reste est rouvert,
+    H42). La base le refuse aussi (B12)."""
+    if not isinstance(cause, str) or cause not in CAUSES_RETOUR:
+        raise RefusMetier(
+            "Un retour porte une cause : client ou erreur_saisie (B12, H42).",
+            causes=list(CAUSES_RETOUR),
+        )
+    return cause
+
+
+def controler_site_du_retour(site_id: object, site_livraison_id: int, libelle: str) -> None:
+    """Un retour rentre dans le stock du magasin qui a fait la livraison (H32) ; un autre
+    magasin renvoie le client, ou la marchandise suit un transfert."""
+    if site_id != site_livraison_id:
+        raise RefusMetier(
+            f"Seul le magasin qui a fait la livraison, « {libelle} », reçoit son retour (H32).",
+            magasin_id=site_livraison_id,
+        )
+
+
+def controler_client_pour_reprise(client_archive: bool, libelle: str) -> None:
+    """Une reprise pour erreur rouvre la commande : refusée pour un client archivé, qui
+    aurait sinon une commande non soldée (B3, H57)."""
+    if client_archive:
+        raise RefusMetier(
+            f"Le client « {libelle} » est archivé : une reprise pour erreur rouvrirait sa "
+            "commande ; désarchivez-le d'abord (H57).",
+        )
+
+
 def controler_retour(livre: Decimal, deja_retourne: Decimal, quantite: Decimal) -> None:
     """Les retours d'une ligne livrée, causes « client » et « erreur de saisie » confondues,
     ne dépassent pas le livré."""
