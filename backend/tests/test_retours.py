@@ -18,6 +18,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from audit.models import JournalAudit
 from commandes.livraisons import livrer
 from commandes.models import Commande, LigneRetour, Livraison, Retour
 from commandes.retours import recevoir_retour
@@ -462,6 +463,19 @@ def test_une_reprise_pour_un_client_archive_est_refusee(gestionnaire, livree, cl
     assert comptes() == (1, 1, 1)
 
 
+def test_une_reprise_n_ecrit_rien_au_journal_d_audit(gestionnaire, livree, riz):
+    """`soldee_le` est masquée dans le journal (ADR 0005, T80) ; `figee_le` ne change plus :
+    rouvrir la commande, puis la resolder, n'y écrit rien."""
+    avant = JournalAudit.objects.count()
+
+    retour(gestionnaire, livree, (riz, "2"), cause="erreur_saisie")
+    assert relue(livree.commande).soldee_le is None
+    livraison(gestionnaire, livree.commande, (riz, "2"), date=timezone.now())
+    assert relue(livree.commande).soldee_le is not None
+
+    assert JournalAudit.objects.count() == avant
+
+
 # Clé d'idempotence (ADR 0007)
 
 
@@ -606,6 +620,24 @@ def test_un_archivage_du_client_pendant_une_reprise_attend_puis_est_refuse(
 
 
 @concurrence
+def test_une_reprise_pendant_un_archivage_du_client_attend_puis_recoit_le_refus_h57(
+    gestionnaire, livree, client_awa, riz
+):
+    """L'archivage (commande soldée : permis) tient la ligne du client ; la reprise attend
+    son `FOR SHARE`, puis relit le client archivé et refuse (H57)."""
+    autre = Fil(lambda: retour(gestionnaire, livree, (riz, "2"), cause="erreur_saisie"))
+
+    with transaction.atomic():
+        Client.objects.filter(pk=client_awa.pk).update(archive=True)
+        assert autre.bloque()  # attend le verrou du client
+
+    erreur = autre.fin().erreur
+    assert isinstance(erreur, RefusMetier) and "(H57)" in erreur.message
+    assert comptes() == (0, 0, 0)
+    assert relue(livree.commande).soldee_le is not None
+
+
+@concurrence
 def test_deux_envois_simultanes_de_la_meme_cle_retournent_une_seule_fois(gestionnaire, livree, riz):
     cle = uuid.uuid4()
     autre = Fil(lambda: retour(gestionnaire, livree, (riz, "3"), cle=cle))
@@ -696,3 +728,71 @@ def test_verifier_soldes_signale_un_retour_sans_detail_et_des_mouvements_sans_li
     differents = "mouvements d'un retour différents de ses lignes"
     assert f"{differents} (opération n° {operation.pk}) : site M1" in sortie
     assert f"{differents} (opération n° {seul.pk})" in sortie
+
+
+def inserer_retour(operation, livree, cause="client"):
+    sql(
+        "INSERT INTO commandes_retour (operation_id, livraison_id, cause) VALUES (%s, %s, %s)",
+        operation.pk,
+        livree.pk,
+        cause,
+    )
+
+
+def inserer_ligne_de_retour(operation, ligne_livraison, quantite):
+    sql(
+        "INSERT INTO commandes_ligneretour (retour_id, ligne_livraison_id, quantite) "
+        "VALUES (%s, %s, %s)",
+        operation.pk,
+        ligne_livraison.pk,
+        quantite,
+    )
+
+
+def test_verifier_soldes_signale_un_retour_au_dela_du_livre(
+    ecart_provoque, chef, livree, magasin, riz, capsys
+):
+    ligne = livree.lignes.get(ligne_commande__article=riz)  # 10 livrés
+    operation = operation_brute(magasin, chef, Nature.RETOUR)
+    inserer_retour(operation, livree)
+    inserer_ligne_de_retour(operation, ligne, "11")
+
+    sortie = ecarts_signales(capsys)
+
+    trop = "retourné au-delà du livré d'une ligne de livraison"
+    assert f"{trop} (opération n° {livree.pk}) : site M1" in sortie
+
+
+def test_verifier_soldes_signale_une_ligne_de_retour_d_une_autre_livraison(
+    ecart_provoque, gestionnaire, chef, client_awa, magasin, riz, capsys
+):
+    entree(chef, magasin, (riz, "4"))
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "4"))
+    premiere = livraison(gestionnaire, commande, (riz, "2"))
+    seconde = livraison(gestionnaire, commande, (riz, "2"))
+    operation = operation_brute(magasin, chef, Nature.RETOUR)
+    inserer_retour(operation, premiere)
+    inserer_ligne_de_retour(operation, seconde.lignes.get(), "1")
+
+    sortie = ecarts_signales(capsys)
+
+    ailleurs = "ligne de retour d'une autre livraison que celle de son retour"
+    assert f"{ailleurs} (opération n° {operation.pk}) : site M1" in sortie
+
+
+def test_verifier_soldes_signale_un_retour_date_avant_sa_livraison(
+    ecart_provoque, chef, livree, magasin, capsys
+):
+    operation = Operation.objects.create(
+        nature=Nature.RETOUR,
+        site=magasin,
+        auteur=chef,
+        date_reelle=livree.operation.date_reelle - timedelta(hours=1),
+        motif="essai",
+        cle=uuid.uuid4(),
+    )
+    inserer_retour(operation, livree)
+
+    sortie = ecarts_signales(capsys)
+
+    assert f"retour daté avant sa livraison (opération n° {operation.pk}) : site M1" in sortie

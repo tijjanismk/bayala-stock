@@ -14,7 +14,9 @@ commande, mouvement d'une annulation, opération `livraison` ou `annulation` san
 son détail. Retours aussi (M-9, T118) : `Retour` lié à une opération d'une autre
 nature ou d'un autre site que celui de sa livraison, opération `retour` sans son
 détail, mouvements d'un retour différents de ses lignes (par article : +quantité,
-hors transit, sur le site de l'opération). Les tables des commandes sont lues en SQL :
+hors transit, sur le site de l'opération), retourné au-delà du livré d'une ligne de
+livraison, ligne de retour d'une autre livraison que celle de son retour, retour daté
+avant sa livraison. Les tables des commandes sont lues en SQL :
 `stock` n'importe pas `commandes`.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
@@ -194,6 +196,31 @@ ECARTS_DES_COMMANDES = {
         JOIN referentiels_site site ON site.id = o.site_id
         WHERE m.operation_id IS NULL OR l.operation_id IS NULL
            OR m.nombre <> 1 OR m.quantite IS DISTINCT FROM l.quantite
+    """,
+    "retourné au-delà du livré d'une ligne de livraison": """
+        SELECT DISTINCT site.code, ol.id
+        FROM commandes_lignelivraison lv
+        JOIN stock_operation ol ON ol.id = lv.livraison_id
+        JOIN referentiels_site site ON site.id = ol.site_id
+        WHERE lv.quantite < (SELECT SUM(lr.quantite) FROM commandes_ligneretour lr
+                             WHERE lr.ligne_livraison_id = lv.id)
+    """,
+    "ligne de retour d'une autre livraison que celle de son retour": """
+        SELECT DISTINCT site.code, o.id
+        FROM commandes_ligneretour lr
+        JOIN commandes_retour r ON r.operation_id = lr.retour_id
+        JOIN commandes_lignelivraison lv ON lv.id = lr.ligne_livraison_id
+        JOIN stock_operation o ON o.id = r.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE lv.livraison_id <> r.livraison_id
+    """,
+    "retour daté avant sa livraison": """
+        SELECT site.code, o.id
+        FROM commandes_retour r
+        JOIN stock_operation o ON o.id = r.operation_id
+        JOIN stock_operation ol ON ol.id = r.livraison_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.date_reelle < ol.date_reelle
     """,
 }
 
