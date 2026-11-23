@@ -1,8 +1,8 @@
 # Bayala Stock — règles d'architecture, conventions, vocabulaire
 
 Référence courte, 120 lignes au plus. Le périmètre est dans
-`docs/cadrage.md`, les décisions dans `docs/adr/`, les hypothèses dans
-`docs/hypotheses.md`, l'état dans `docs/plan/en-cours.md`, les consignes par tâche dans `docs/plan/consignes.md`.
+`docs/cadrage.md`, les décisions dans `docs/adr/` (index : `README.md`), ce qui reste à trancher dans
+`docs/hypotheses.md`, les choix validés dans `docs/choix-techniques.md`, l'état dans `docs/plan/en-cours.md`, les consignes par tâche dans `docs/plan/consignes.md`.
 
 ## Architecture
 
