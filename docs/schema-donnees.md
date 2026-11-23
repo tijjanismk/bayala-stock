@@ -42,7 +42,7 @@ et T34.
 - Archivage (B3, H44) : on n'archive ni un article ni un site qui a un solde
   non nul, de la marchandise en transit ou un reste à livrer, ni un client
   qui a une commande non soldée. Le contrôle vit dans le modèle, pour valoir
-  aussi dans l'admin.
+  aussi dans l'admin, et dans la base (déclencheur, T54).
 - Codes métier (site, article) saisis une fois ; un déclencheur refuse leur
   modification.
 - Clé d'idempotence (B6, ADR 0007) : opérations et commandes portent une
@@ -494,7 +494,9 @@ ceux de la base.
 | journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits), Group (et ses droits), SiteAutorise, Commande, LigneCommande | ADR 0005 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
-| unité figée dès le premier mouvement (B1) | Article | H14 |
+| unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
+| archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant en M-10, reste à livrer en M-6, M-7 |
+| verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |

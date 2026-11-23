@@ -1,0 +1,561 @@
+"""M-2 : opérations, mouvements, soldes ; les règles tenues par la base.
+
+ADR 0003 (insertion seule), 0004 (solde, T53), 0007 (clé) ; B1, B3, B6, B8 ;
+T26 (permissions, admin), T54 (règles sur les référentiels), T55 (verifier_soldes).
+Le service d'enregistrement vient en M-3 : ici, on écrit directement en base.
+"""
+
+import io
+import uuid
+from decimal import Decimal as D
+
+import psycopg
+import pytest
+from django.contrib.auth.models import Permission
+from django.core.management import CommandError, call_command
+from django.db import IntegrityError, OperationalError, connection, transaction
+from django.utils import timezone
+
+from referentiels.models import Article, Site
+from stock.models import Mouvement, Operation, Solde
+
+pytestmark = pytest.mark.django_db
+
+
+# Données
+
+
+@pytest.fixture
+def auteur(django_user_model):
+    return django_user_model.objects.create_user("awa", password="essai-local")
+
+
+@pytest.fixture
+def magasin():
+    return Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+
+
+@pytest.fixture
+def depot(magasin):
+    return Site.objects.create(
+        code="D1", nom="Dépôt de Kalaban", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+
+
+@pytest.fixture
+def riz():
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+
+
+def operation(site, auteur, nature="entree", motif="", cle=None, **champs):
+    return Operation.objects.create(
+        nature=nature,
+        site=site,
+        auteur=auteur,
+        date_reelle=timezone.now(),
+        motif=motif,
+        cle=cle or uuid.uuid4(),
+        **champs,
+    )
+
+
+def mouvement(op, article, quantite, site=None, en_transit=False):
+    return Mouvement.objects.create(
+        operation=op,
+        site=site or op.site,
+        article=article,
+        quantite=D(quantite),
+        en_transit=en_transit,
+        date_reelle=op.date_reelle,
+    )
+
+
+def entree(site, auteur, article, quantite):
+    op = operation(site, auteur)
+    mouvement(op, article, quantite)
+    return op
+
+
+def solde(site, article):
+    return (
+        Solde.objects.filter(site=site, article=article).values_list("quantite", flat=True).first()
+    )
+
+
+def sql(requete, *parametres):
+    with connection.cursor() as curseur:
+        curseur.execute(requete, parametres)
+
+
+def soldes_justes():
+    """`verifier_soldes` après un scénario (ADR 0004) : lève `CommandError` sur un écart."""
+    call_command("verifier_soldes", stdout=io.StringIO())
+    return True
+
+
+# Insertion seule (ADR 0003, critère « Intégrité »)
+
+
+@pytest.mark.parametrize(
+    "requete",
+    [
+        "UPDATE stock_operation SET motif = 'changé' WHERE id = %s",
+        "DELETE FROM stock_operation WHERE id = %s",
+        "UPDATE stock_mouvement SET quantite = 99 WHERE operation_id = %s",
+        "DELETE FROM stock_mouvement WHERE operation_id = %s",
+    ],
+)
+def test_modifier_ou_supprimer_une_operation_ou_un_mouvement_est_refuse_en_sql_brut(
+    requete, magasin, auteur, riz
+):
+    op = entree(magasin, auteur, riz, "10")
+
+    with pytest.raises(IntegrityError, match="ne se modifie ni ne s'efface"), transaction.atomic():
+        sql(requete, op.id)
+
+    assert Mouvement.objects.get(operation=op).quantite == D("10")
+    assert solde(magasin, riz) == D("10")
+
+
+def test_modifier_ou_supprimer_par_l_orm_est_refuse(magasin, auteur, riz):
+    op = entree(magasin, auteur, riz, "10")
+    mvt = op.mouvements.get()
+
+    op.reference = "changée"
+    with pytest.raises(IntegrityError), transaction.atomic():
+        op.save()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        mvt.delete()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        operation(magasin, auteur).delete()
+
+
+# Solde tenu par la base (ADR 0004, T53)
+
+
+def test_les_mouvements_tiennent_le_solde(magasin, auteur, riz):
+    entree(magasin, auteur, riz, "10")
+    assert solde(magasin, riz) == D("10")
+
+    entree(magasin, auteur, riz, "2.5")
+    op = operation(magasin, auteur, nature="correction", motif="sacs mouillés")
+    mouvement(op, riz, "-4")  # un retrait légitime passe (T53)
+
+    assert solde(magasin, riz) == D("8.500")
+    assert soldes_justes()
+
+
+def test_le_transit_n_entre_pas_dans_le_solde(magasin, depot, auteur, riz):
+    entree(magasin, auteur, riz, "10")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-3")
+    mouvement(envoi, riz, "3", site=depot, en_transit=True)
+
+    assert solde(magasin, riz) == D("7")
+    assert solde(depot, riz) is None
+
+    reception = operation(depot, auteur, nature="reception")
+    mouvement(reception, riz, "-3", en_transit=True)
+    mouvement(reception, riz, "3")
+
+    assert solde(depot, riz) == D("3")
+    assert soldes_justes()
+
+
+def test_un_mouvement_qui_rendrait_le_solde_negatif_fait_echouer_la_transaction(
+    magasin, auteur, riz
+):
+    entree(magasin, auteur, riz, "10")
+
+    with pytest.raises(IntegrityError, match="stock_solde_quantite_positive"), transaction.atomic():
+        op = operation(magasin, auteur, nature="correction", motif="casse")
+        mouvement(op, riz, "-10.001")
+
+    assert solde(magasin, riz) == D("10")
+    assert Operation.objects.count() == 1  # l'opération du retrait refusé n'existe pas
+    assert soldes_justes()
+
+
+def test_un_retrait_sans_aucun_stock_est_refuse(magasin, auteur, riz):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        op = operation(magasin, auteur, nature="correction", motif="casse")
+        mouvement(op, riz, "-1")
+
+    assert solde(magasin, riz) is None
+
+
+def test_un_mouvement_de_quantite_nulle_est_refuse(magasin, auteur, riz):
+    op = operation(magasin, auteur)
+    with pytest.raises(IntegrityError, match="quantite_non_nulle"), transaction.atomic():
+        mouvement(op, riz, "0")
+
+
+# Opération : nature, motif, stock initial, clé (H5, H9, H13, H34, B6)
+
+
+def test_une_nature_inconnue_est_refusee(magasin, auteur):
+    with pytest.raises(IntegrityError, match="nature_valide"), transaction.atomic():
+        operation(magasin, auteur, nature="sortie")
+
+
+@pytest.mark.parametrize("nature", ["correction", "annulation", "retour"])
+@pytest.mark.parametrize("motif", ["", "   "])
+def test_une_operation_a_motif_obligatoire_sans_motif_est_refusee(nature, motif, magasin, auteur):
+    with pytest.raises(IntegrityError, match="motif_obligatoire"), transaction.atomic():
+        operation(magasin, auteur, nature=nature, motif=motif)
+
+
+def test_une_entree_n_a_pas_besoin_de_motif_et_une_correction_motivee_passe(magasin, auteur):
+    operation(magasin, auteur, nature="entree")
+    operation(magasin, auteur, nature="correction", motif="inventaire du lundi")
+
+    assert Operation.objects.count() == 2
+
+
+def test_la_date_de_saisie_est_posee_par_la_base(magasin, auteur):
+    avant = timezone.now()
+    op = operation(magasin, auteur)
+
+    op.refresh_from_db()
+    assert op.date_saisie >= avant - timezone.timedelta(seconds=5)
+
+
+def test_un_second_stock_initial_sur_un_site_est_refuse(magasin, depot, auteur):
+    operation(magasin, auteur, nature="stock_initial")
+    operation(depot, auteur, nature="stock_initial")  # un autre site : permis
+    operation(magasin, auteur, nature="entree")
+
+    with pytest.raises(IntegrityError, match="un_stock_initial_par_site"), transaction.atomic():
+        operation(magasin, auteur, nature="stock_initial")
+
+
+def test_deux_operations_de_meme_cle_la_seconde_est_refusee(magasin, auteur):
+    cle = uuid.uuid4()
+    operation(magasin, auteur, cle=cle)
+
+    with pytest.raises(IntegrityError, match="cle"), transaction.atomic():
+        operation(magasin, auteur, cle=cle)
+
+
+def test_une_operation_sans_cle_est_refusee(magasin, auteur):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        sql(
+            "INSERT INTO stock_operation (nature, site_id, auteur_id, date_reelle) "
+            "VALUES ('entree', %s, %s, now())",
+            magasin.id,
+            auteur.id,
+        )
+
+
+# Un article une fois par opération, site et état (B8)
+
+
+def test_le_meme_article_deux_fois_dans_une_operation_est_refuse(magasin, auteur, riz):
+    op = operation(magasin, auteur)
+    mouvement(op, riz, "5")
+
+    with pytest.raises(IntegrityError, match="article_une_fois"), transaction.atomic():
+        mouvement(op, riz, "3")
+
+
+def test_le_meme_article_en_transit_et_hors_transit_sur_un_site_est_permis(
+    magasin, depot, auteur, riz
+):
+    entree(magasin, auteur, riz, "5")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-5")
+    mouvement(envoi, riz, "5", site=depot, en_transit=True)
+    reception = operation(depot, auteur, nature="reception")
+    mouvement(reception, riz, "-5", en_transit=True)
+    mouvement(reception, riz, "5")
+
+    assert reception.mouvements.count() == 2
+
+
+# Unité figée dès le premier mouvement (B1)
+
+
+def test_changer_l_unite_d_un_article_qui_a_un_mouvement_est_refuse(magasin, auteur, riz):
+    entree(magasin, auteur, riz, "1")
+
+    with pytest.raises(IntegrityError, match="unité"), transaction.atomic():
+        sql("UPDATE referentiels_article SET unite = 'kg' WHERE id = %s", riz.id)
+    riz.unite = "kg"
+    with pytest.raises(IntegrityError, match="unité"), transaction.atomic():
+        riz.save()
+
+
+def test_l_unite_d_un_article_sans_mouvement_se_change_et_le_nom_toujours(magasin, auteur, riz):
+    riz.unite = "kg"
+    riz.save()
+    entree(magasin, auteur, riz, "1")
+    riz.nom = "Riz brisé, sac de 50 kg"
+    riz.save()
+
+    riz.refresh_from_db()
+    assert (riz.unite, riz.nom) == ("kg", "Riz brisé, sac de 50 kg")
+
+
+# Archivage refusé tant qu'il reste un solde ou du transit (B3, H44, T54)
+
+
+def test_archiver_un_article_ou_un_site_qui_a_un_solde_est_refuse(magasin, auteur, riz):
+    entree(magasin, auteur, riz, "2")
+
+    with pytest.raises(IntegrityError, match="encore du stock"), transaction.atomic():
+        sql("UPDATE referentiels_article SET archive = true WHERE id = %s", riz.id)
+    with pytest.raises(IntegrityError, match="encore du stock"), transaction.atomic():
+        sql("UPDATE referentiels_site SET archive = true WHERE id = %s", magasin.id)
+
+
+def test_archiver_un_article_ou_un_site_qui_a_du_transit_est_refuse(magasin, depot, auteur, riz):
+    entree(magasin, auteur, riz, "2")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-2")
+    mouvement(envoi, riz, "2", site=depot, en_transit=True)  # le magasin n'a plus de solde
+
+    with pytest.raises(IntegrityError, match="en transit"), transaction.atomic():
+        sql("UPDATE referentiels_article SET archive = true WHERE id = %s", riz.id)
+    with pytest.raises(IntegrityError, match="en transit"), transaction.atomic():
+        sql("UPDATE referentiels_site SET archive = true WHERE id = %s", depot.id)
+
+
+def test_archiver_sans_solde_ni_transit_est_permis(magasin, depot, auteur, riz):
+    entree(magasin, auteur, riz, "2")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-2")
+    mouvement(envoi, riz, "2", site=depot, en_transit=True)
+    reception = operation(depot, auteur, nature="reception")
+    mouvement(reception, riz, "-2", en_transit=True)
+    mouvement(reception, riz, "2")
+    sortie = operation(depot, auteur, nature="correction", motif="sacs percés")
+    mouvement(sortie, riz, "-2")  # solde à zéro, transit clos
+
+    riz.archive = True
+    riz.save()
+    depot.archive = True
+    depot.save()
+
+    riz.refresh_from_db()
+    depot.refresh_from_db()
+    assert riz.archive and depot.archive
+
+
+def test_un_mouvement_sur_un_article_ou_un_site_archive_est_refuse(magasin, depot, auteur, riz):
+    sucre = Article.objects.create(code="SUC1", nom="Sucre 1 kg", archive=True)
+    depot.archive = True
+    depot.save()
+    op = operation(magasin, auteur)
+
+    with pytest.raises(IntegrityError, match="archivé"), transaction.atomic():
+        mouvement(op, sucre, "1")
+    with pytest.raises(IntegrityError, match="archivé"), transaction.atomic():
+        mouvement(op, riz, "1", site=depot)
+
+
+# Admin : le formulaire arrête l'erreur (T37), le stock en lecture seule (T26)
+
+
+def test_l_admin_refuse_d_archiver_un_article_qui_a_du_stock(admin_client, magasin, auteur, riz):
+    entree(magasin, auteur, riz, "2")
+
+    reponse = admin_client.post(
+        f"/admin/referentiels/article/{riz.id}/change/",
+        {"nom": riz.nom, "unite": riz.unite, "archive": "on"},
+    )
+
+    assert reponse.status_code == 200  # formulaire renvoyé avec l'erreur, pas de 500
+    assert "a encore du stock" in reponse.content.decode()
+    riz.refresh_from_db()
+    assert not riz.archive
+
+
+def test_l_admin_refuse_d_archiver_un_site_qui_a_du_transit(
+    admin_client, magasin, depot, auteur, riz
+):
+    entree(magasin, auteur, riz, "2")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-2")
+    mouvement(envoi, riz, "2", site=depot, en_transit=True)
+
+    reponse = admin_client.post(
+        f"/admin/referentiels/site/{depot.id}/change/",
+        {"nom": depot.nom, "magasin": magasin.id, "archive": "on"},
+    )
+
+    assert reponse.status_code == 200
+    assert "en transit" in reponse.content.decode()
+    depot.refresh_from_db()
+    assert not depot.archive
+
+
+def test_l_admin_archive_un_article_sans_stock(admin_client, riz):
+    reponse = admin_client.post(
+        f"/admin/referentiels/article/{riz.id}/change/",
+        {"nom": riz.nom, "unite": riz.unite, "archive": "on"},
+    )
+
+    assert reponse.status_code == 302
+    riz.refresh_from_db()
+    assert riz.archive
+
+
+def test_l_admin_refuse_de_changer_l_unite_d_un_article_qui_a_un_mouvement(
+    admin_client, magasin, auteur, riz
+):
+    entree(magasin, auteur, riz, "2")
+
+    reponse = admin_client.post(
+        f"/admin/referentiels/article/{riz.id}/change/",
+        {"nom": riz.nom, "unite": "kg"},
+    )
+
+    assert reponse.status_code == 200
+    assert "est figée" in reponse.content.decode()
+    riz.refresh_from_db()
+    assert riz.unite == "sac"
+
+
+def test_le_stock_n_a_que_des_permissions_voir():
+    codes = set(
+        Permission.objects.filter(content_type__app_label="stock").values_list(
+            "codename", flat=True
+        )
+    )
+
+    assert codes == {"view_operation", "view_mouvement", "view_solde"}
+
+
+@pytest.mark.parametrize("modele", ["operation", "mouvement", "solde"])
+def test_l_admin_du_stock_est_en_lecture_seule_meme_pour_un_superutilisateur(
+    admin_client, modele, magasin, auteur, riz
+):
+    op = entree(magasin, auteur, riz, "2")
+    ligne = {"operation": op, "mouvement": op.mouvements.get(), "solde": Solde.objects.get()}[
+        modele
+    ]
+    base = f"/admin/stock/{modele}/"
+
+    assert admin_client.get(base).status_code == 200
+    assert admin_client.get(f"{base}add/").status_code == 403
+    assert admin_client.get(f"{base}{ligne.pk}/delete/").status_code == 403
+    page = admin_client.get(f"{base}{ligne.pk}/change/")
+    assert page.status_code == 200
+    assert 'name="_save"' not in page.content.decode()
+    assert admin_client.post(f"{base}{ligne.pk}/change/", {}).status_code == 403
+
+
+# verifier_soldes (ADR 0004, T55)
+
+
+def test_verifier_soldes_ne_trouve_rien_apres_les_scenarios(magasin, depot, auteur, riz, capsys):
+    entree(magasin, auteur, riz, "10")
+    envoi = operation(magasin, auteur, nature="envoi")
+    mouvement(envoi, riz, "-4")
+    mouvement(envoi, riz, "4", site=depot, en_transit=True)
+    sql(  # un solde à zéro sans mouvement, comme ceux que créera le service de M-3
+        "INSERT INTO stock_solde (site_id, article_id, quantite) VALUES (%s, %s, 0)",
+        depot.id,
+        riz.id,
+    )
+
+    call_command("verifier_soldes")
+
+    assert "Aucun écart" in capsys.readouterr().out
+
+
+def test_verifier_soldes_trouve_un_solde_modifie_en_sql(magasin, auteur, riz, capsys):
+    entree(magasin, auteur, riz, "10")
+    sql("UPDATE stock_solde SET quantite = 12 WHERE site_id = %s", magasin.id)
+
+    with pytest.raises(CommandError, match="1 écart"):
+        call_command("verifier_soldes")
+
+    assert "site M1, article RIZ50 : solde 12.000, mouvements 10.000" in capsys.readouterr().out
+
+
+def test_verifier_soldes_trouve_des_mouvements_sans_solde(magasin, auteur, riz, capsys):
+    entree(magasin, auteur, riz, "10")
+    sql("DELETE FROM stock_solde WHERE site_id = %s", magasin.id)
+
+    with pytest.raises(CommandError, match="1 écart"):
+        call_command("verifier_soldes")
+
+    assert "solde 0, mouvements 10.000" in capsys.readouterr().out
+
+
+# Les déclencheurs de la base (schéma, « Déclencheurs, en un coup d'œil »)
+
+
+DECLENCHEURS_ATTENDUS = {
+    "stock_operation": {"t_stock_operation_insertion_seule"},
+    "stock_mouvement": {
+        "t_stock_mouvement_insertion_seule",
+        "t_stock_mouvement_controler",
+        "t_stock_mouvement_solde",
+    },
+    "stock_solde": set(),
+}
+
+
+def test_les_declencheurs_du_stock_sont_ceux_attendus():
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            SELECT c.relname, t.tgname
+            FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+            WHERE NOT t.tgisinternal AND c.relname LIKE 'stock\\_%%'
+            """
+        )
+        presents = {table: set() for table in DECLENCHEURS_ATTENDUS}
+        for table, nom in curseur.fetchall():
+            presents.setdefault(table, set()).add(nom)
+
+    assert presents == DECLENCHEURS_ATTENDUS
+
+
+# Écritures simultanées (T56) : un archivage ou un changement d'unité attend la
+# fin de la transaction d'un mouvement, puis voit ce mouvement.
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("changement", "refus"),
+    [("archive = true", "encore du stock"), ("unite = 'kg'", "est figée")],
+)
+def test_un_changement_d_article_attend_un_mouvement_en_cours(changement, refus, auteur):
+    magasin = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    reglages = connection.settings_dict
+    autre = psycopg.connect(
+        dbname=reglages["NAME"],
+        user=reglages["USER"],
+        password=reglages["PASSWORD"],
+        host=reglages["HOST"],
+        port=reglages["PORT"],
+    )
+    try:
+        with autre.cursor() as curseur:  # premier mouvement, pas encore validé
+            curseur.execute(
+                "INSERT INTO stock_operation (nature, site_id, auteur_id, date_reelle, cle) "
+                "VALUES ('entree', %s, %s, now(), gen_random_uuid()) RETURNING id",
+                (magasin.id, auteur.id),
+            )
+            (operation_id,) = curseur.fetchone()
+            curseur.execute(
+                "INSERT INTO stock_mouvement (operation_id, site_id, article_id, quantite, "
+                "date_reelle) VALUES (%s, %s, %s, 5, now())",
+                (operation_id, magasin.id, riz.id),
+            )
+        modifier = f"UPDATE referentiels_article SET {changement} WHERE id = %s"
+
+        with pytest.raises(OperationalError) as attente, transaction.atomic():
+            sql("SET LOCAL lock_timeout = '300ms'")
+            sql(modifier, riz.id)  # attend le verrou partagé du mouvement
+        assert isinstance(attente.value.__cause__, psycopg.errors.LockNotAvailable)
+
+        autre.commit()
+        with pytest.raises(IntegrityError, match=refus), transaction.atomic():
+            sql(modifier, riz.id)
+    finally:
+        autre.close()
