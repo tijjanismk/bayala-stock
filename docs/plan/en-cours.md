@@ -10,7 +10,7 @@ Pièges récents : un essai de fusion se tire de la base de fusion ; une seule m
 Décisions de la session (porteur, 2026-11-23) :
 - S-3 : T48 à T52 ; M-2 : T53 à T56, pas d'ADR 0011 ; nuit déléguée à l'orchestrateur (méthode dans `journal.md`) ;
 - découpe du contexte en journal, consignes et décisions à prendre (« Oui, applique-le »).
-Décisions à prendre : 38, voir `docs/plan/decisions-a-prendre.md`.
+Décisions à prendre : 38, dont 26 déjà en place dans le code (un « non » défait du code), voir `docs/plan/decisions-a-prendre.md`.
 Consignes par tâche : `docs/plan/consignes.md` (sections Gestes, Dépôt et par tâche).
 Historique : `docs/plan/journal.md`.
 Hypothèses à confirmer : voir `docs/hypotheses.md` (H1 à H31 sauf H6 et H14 ; T et H de la nuit marqués « à confirmer »).
