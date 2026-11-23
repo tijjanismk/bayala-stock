@@ -1,0 +1,89 @@
+"""Quantités : décimal exact à trois décimales, strictement positif, plafonné (H15, T42)."""
+
+from decimal import Decimal
+
+import pytest
+
+from metier.erreurs import RefusMetier
+from metier.quantites import afficher_quantite, lire_quantite
+
+
+@pytest.mark.parametrize(
+    ("valeur", "attendu"),
+    [
+        ("1", Decimal("1.000")),
+        ("0.5", Decimal("0.500")),
+        ("12.125", Decimal("12.125")),
+        ("0.001", Decimal("0.001")),
+        ("999999999.999", Decimal("999999999.999")),
+        (Decimal("2.5"), Decimal("2.500")),
+        (7, Decimal("7.000")),
+    ],
+)
+def test_quantites_acceptees(valeur, attendu):
+    resultat = lire_quantite(valeur)
+    assert resultat == attendu
+    assert resultat.as_tuple().exponent == -3
+
+
+@pytest.mark.parametrize(
+    "valeur",
+    [
+        "0",
+        "0.000",
+        Decimal("-1"),
+        Decimal("0"),
+        0,
+        -3,
+    ],
+)
+def test_zero_et_negatif_refuses(valeur):
+    with pytest.raises(RefusMetier, match="strictement positive"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize("valeur", ["1.2345", "1.5000", Decimal("1.2345"), Decimal("1.5000")])
+def test_quatre_decimales_refusees(valeur):
+    with pytest.raises(RefusMetier, match="trois décimales"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize("valeur", [1.5, 2.0, True, False])
+def test_flottant_et_booleen_refuses(valeur):
+    with pytest.raises(RefusMetier, match="flottant"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize(
+    "valeur",
+    ["-1", "1,5", "1e3", "NaN", "Infinity", "+1", " 1", "1 ", "", ".5", "5.", "1_000", "١"],
+)
+def test_ecritures_refusees(valeur):
+    with pytest.raises(RefusMetier, match="chiffres et un point"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize("valeur", [Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")])
+def test_decimal_non_fini_refuse(valeur):
+    with pytest.raises(RefusMetier, match="fini"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize("valeur", ["1000000000", "1000000000.000", 10**9, Decimal("1e9")])
+def test_plafond_de_numeric_12_3(valeur):
+    with pytest.raises(RefusMetier, match="ne dépasse pas 999999999,999"):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize("valeur", [None, [1], {"q": 1}, b"1"])
+def test_autres_types_refuses(valeur):
+    with pytest.raises(RefusMetier):
+        lire_quantite(valeur)
+
+
+@pytest.mark.parametrize(
+    ("quantite", "texte"),
+    [(Decimal("12.500"), "12,5"), (Decimal("3.000"), "3"), (Decimal("0.125"), "0,125")],
+)
+def test_affichage_a_la_francaise(quantite, texte):
+    assert afficher_quantite(quantite) == texte
