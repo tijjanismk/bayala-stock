@@ -16,3 +16,4 @@ Gabarit : [0000-modele.md](0000-modele.md) ; un nouvel ADR vise 120 lignes au pl
 | [0007](0007-cle-d-idempotence.md) | Clé d'idempotence `uuid` sur Operation et Commande ; le même geste renvoyé ne s'écrit qu'une fois | M-2, M-3, M-6, écrans d'écriture |
 | [0008](0008-verrou-de-la-commande.md) | Verrou de la commande avant les soldes ; commande figée dès la première livraison ou annulation | M-6 à M-9 |
 | [0009](0009-perimetre-en-lecture.md) | Périmètre en lecture et en écriture, sites archivés, transferts vus des deux côtés | S-3, M-10, M-11, A-2 |
+| [0010](0010-tests-en-parallele.md) | Suite serveur en parallèle (pytest-xdist, `-n auto --dist loadfile`) dans `verifier` et la CI | toute tâche qui ajoute des tests |

@@ -14,6 +14,7 @@ dependencies = [
 dev = [
     "pytest>=9.2,<9.3",
     "pytest-django>=4.14,<4.15",
+    "pytest-xdist>=3.8,<3.9",
     "ruff>=0.17,<0.18",
 ]
 
@@ -32,3 +33,7 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "SIM"]
 DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["tests"]
 addopts = "--strict-markers"
+# Jamais de « -m » dans addopts : verifier et la CI jouent tous les tests (T122).
+markers = [
+    "lent: plusieurs connexions ou gros volume ; « -m 'not lent' » l'écarte en développement (T122)",
+]

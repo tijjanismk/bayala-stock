@@ -45,7 +45,8 @@ etape "serveur : format" backend "$python" -m ruff format --check .
 etape "serveur : migrations manquantes" backend "$python" manage.py makemigrations --check --dry-run
 etape "serveur : migrations" backend "$python" manage.py migrate --noinput
 etape "serveur : verifications du cadre" backend "$python" manage.py check
-etape "serveur : tests" backend "$python" -m pytest -q
+# Tests en parallele, un fichier par processus et une base par processus (ADR 0010).
+etape "serveur : tests" backend "$python" -m pytest -q -n auto --dist loadfile
 
 # Contrat d'API : regenere dans un dossier temporaire, compare aux fichiers commites.
 tmp="node_modules/.tmp/contrat-api"

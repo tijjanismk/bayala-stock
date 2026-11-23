@@ -22,6 +22,7 @@ def generer(**options):
     return sortie.getvalue()
 
 
+@pytest.mark.lent
 def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
     sortie = generer(**PETIT)
 
@@ -69,8 +70,10 @@ def test_refuse_une_autre_base_que_celle_connectee():
 
 
 def test_refuse_une_base_qui_a_deja_des_operations():
-    generer(**PETIT)
+    # Le plus petit volume suffit à poser des opérations (T124) ; PETIT est vérifié plus haut.
+    generer(**{**PETIT, "mouvements": 1, "jours": 1})
     avant = Operation.objects.count()
+    assert avant > 0
     with pytest.raises(CommandError, match="déjà des opérations"):
         generer(**PETIT)
     assert Operation.objects.count() == avant
@@ -152,6 +155,7 @@ def vider_et_decaler_les_sequences(decalage):
             )
 
 
+@pytest.mark.lent
 def test_la_meme_graine_donne_le_meme_volume_quelles_que_soient_les_cles():
     """Deux passages sur une base vidée, clés primaires décalées entre les deux."""
     petit = {**PETIT, "mouvements": 120, "jours": 2}

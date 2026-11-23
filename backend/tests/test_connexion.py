@@ -10,6 +10,7 @@ from django.core.management import call_command
 from django.test import Client
 
 from comptes.models import SiteAutorise, Utilisateur
+from config import settings as reglages_du_projet
 from config.api import api
 from referentiels.models import Site
 
@@ -337,3 +338,12 @@ def test_une_route_sans_auth_declaree_exige_la_session_et_le_jeton(navigateur):
     assert route["security"] == [{"SessionRequise": []}]
     reponse = poster(navigateur, "/api/deconnexion", avec_jeton=False)
     assert reponse.status_code == 403
+
+
+def test_la_production_hache_les_mots_de_passe_en_argon2():
+    """Les tests hachent en MD5 pour aller vite (T121) ; le module de réglages, que lit la
+    production, garde Argon2 en premier (T6)."""
+    assert reglages_du_projet.PASSWORD_HASHERS[0] == (
+        "django.contrib.auth.hashers.Argon2PasswordHasher"
+    )
+    assert settings.PASSWORD_HASHERS == ["django.contrib.auth.hashers.MD5PasswordHasher"]
