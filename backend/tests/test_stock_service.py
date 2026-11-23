@@ -133,7 +133,7 @@ def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, 
         magasin,
         Ligne(article=riz.pk, quantite=D("-4")),
         Ligne(article=riz.pk, quantite=D("4"), site=depot.pk, en_transit=True),
-        Ligne(article=mil.pk, quantite=D("3"), site=depot.pk),
+        Ligne(article=mil.pk, quantite=D("3")),
         nature=Nature.CORRECTION,
     )
 
@@ -141,7 +141,7 @@ def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, 
     dates = set(operation.mouvements.values_list("date_reelle", flat=True))
     assert dates == {operation.date_reelle}
     assert operation.mouvements.count() == 3
-    assert solde(magasin, riz) == D("6") and solde(depot, mil) == D("3")
+    assert solde(magasin, riz) == D("6") and solde(magasin, mil) == D("3")
 
 
 def test_une_operation_sans_ligne_est_permise(chef, magasin):
@@ -174,9 +174,14 @@ def test_les_refus_sont_donnes_ligne_par_ligne(chef, magasin, riz, mil):
         geste(chef, magasin, (riz, "-2"), (mil, "-1"), (mil_archive, "-1"))
 
     lignes = refus.value.details["lignes"]
-    assert [ligne["code"] for ligne in lignes] == ["SEL", "RIZ50", "MIL"]
-    assert "archivé" in lignes[0]["message"]
-    assert lignes[1]["manque"] == D("1") and lignes[2]["manque"] == D("1")
+    assert [(ligne["rang"], ligne["code"]) for ligne in lignes] == [
+        (1, "RIZ50"),
+        (2, "MIL"),
+        (3, "SEL"),
+    ]
+    assert lignes[0]["manque"] == D("1") and lignes[1]["manque"] == D("1")
+    assert "archivé" in lignes[2]["message"]
+    assert all(ligne["site_id"] == magasin.pk and not ligne["en_transit"] for ligne in lignes)
     assert refus.value.message == "3 lignes refusées."
 
 
@@ -191,7 +196,7 @@ def test_une_operation_refusee_n_ecrit_rien(chef, magasin, depot, riz, mil):
             magasin,
             (riz, "-1"),
             (mil, "-1"),
-            Ligne(article=mil.pk, quantite=D("5"), site=depot.pk),
+            Ligne(article=mil.pk, quantite=D("5"), site=depot.pk, en_transit=True),
         )
 
     assert comptes() == avant
@@ -211,7 +216,7 @@ def test_un_site_archive_est_refuse(chef, riz):
         geste(chef, ferme, (riz, "1"))
 
 
-def test_une_ligne_sur_un_site_hors_perimetre_n_est_pas_refusee_par_le_service(
+def test_une_ligne_en_transit_sur_un_site_hors_perimetre_n_est_pas_refusee(
     awa, magasin, depot, riz
 ):
     # Le transit chez le destinataire découle de l'opération (ADR 0002) : c'est au geste de juger.
@@ -327,15 +332,114 @@ def test_une_quantite_nulle_ou_flottante_est_refusee(chef, magasin, riz):
         geste(chef, magasin, Ligne(article=riz.pk, quantite=1.5))
 
 
+def test_une_ligne_hors_transit_sur_un_autre_site_est_refusee(chef, magasin, depot, riz):
+    # ADR 0002 et 0003 : hors transit, tout mouvement est sur le site de l'opération.
+    with pytest.raises(RefusMetier) as refus:
+        geste(chef, magasin, Ligne(article=riz.pk, quantite=D("1"), site=depot.pk))
+
+    (ligne,) = refus.value.details["lignes"]
+    assert ligne["rang"] == 1 and ligne["site_id"] == depot.pk and not ligne["en_transit"]
+    assert "site de l'opération" in ligne["message"]
+    assert comptes() == (0, 0, 0)
+
+
+def test_le_site_archive_d_une_ligne_est_refuse(chef, magasin, riz):
+    ferme = Site.objects.create(
+        code="D9", nom="Dépôt fermé", nature="depot", magasin=magasin, archive=True
+    )
+
+    with pytest.raises(RefusMetier) as refus:
+        geste(chef, magasin, Ligne(article=riz.pk, quantite=D("1"), site=ferme.pk, en_transit=True))
+
+    (ligne,) = refus.value.details["lignes"]
+    assert ligne["en_transit"] and "archivé" in ligne["message"]
+
+
+@pytest.mark.parametrize("valeur", ["1.0005", "0.0004", "1E+12", "-1E+12"])
+def test_une_quantite_hors_de_numeric_12_3_est_refusee_avant_toute_ecriture(
+    chef, magasin, riz, valeur
+):
+    with pytest.raises(RefusMetier):
+        geste(chef, magasin, Ligne(article=riz.pk, quantite=D(valeur)))
+    assert comptes() == (0, 0, 0)
+
+
+def test_un_solde_qui_deborderait_numeric_12_3_est_refuse(chef, magasin, riz):
+    geste(chef, magasin, (riz, "999999999.999"))
+
+    with pytest.raises(RefusMetier, match="ne dépasse pas") as refus:
+        geste(chef, magasin, (riz, "1"))
+    assert refus.value.details["lignes"][0]["code"] == "RIZ50"
+    assert comptes() == (1, 1, 1)
+
+
+def test_une_correction_sans_motif_est_refusee(chef, magasin, riz):
+    with pytest.raises(RefusMetier, match="porte un motif"):
+        enregistrer_operation(
+            chef,
+            nature=Nature.CORRECTION,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[Ligne(article=riz.pk, quantite=D("1"))],
+            motif="  ",
+        )
+
+
+def test_un_article_inconnu_est_refuse(chef, magasin):
+    with pytest.raises(RefusMetier, match="Article inconnu"):
+        geste(chef, magasin, Ligne(article=987654, quantite=D("1")))
+
+
+def test_une_nature_inconnue_est_refusee(chef, magasin, riz):
+    with pytest.raises(RefusMetier, match="Nature"):
+        geste(chef, magasin, (riz, "1"), nature="vente")
+
+
+def test_une_cle_qui_n_est_pas_un_uuid_est_refusee(chef, magasin, riz):
+    with pytest.raises(RefusMetier, match="UUID"):
+        geste(chef, magasin, (riz, "1"), cle="pas-une-cle")
+
+
+def test_un_utilisateur_inactif_est_refuse(awa, magasin, riz):
+    awa.is_active = False
+    awa.save()
+
+    with pytest.raises(SiteNonAutorise):
+        geste(awa, magasin, (riz, "1"))
+
+
 # Clé d'idempotence (ADR 0007, B6)
 
 
-def test_une_autre_contrainte_unique_n_est_pas_prise_pour_un_doublon_de_cle(chef, magasin, riz):
+def test_le_rejeu_rend_l_operation_comme_le_premier_envoi(chef, magasin, riz):
+    cle = uuid.uuid4()
+    premier = geste(chef, magasin, (riz, "40"), cle=cle).operation
+
+    second = geste(chef, magasin, (riz, "40"), cle=cle).operation
+
+    for champ in ("pk", "date_reelle", "date_saisie", "nature", "auteur_id", "cle"):
+        assert getattr(premier, champ) == getattr(second, champ)
+    assert premier.date_reelle.utcoffset() == second.date_reelle.utcoffset()
+
+
+def test_la_meme_cle_pour_une_autre_nature_est_refusee(chef, magasin, riz):
+    cle = uuid.uuid4()
+    geste(chef, magasin, (riz, "40"), cle=cle)
+
+    with pytest.raises(CleDejaUtilisee):
+        geste(chef, magasin, (riz, "-1"), cle=cle)
+    assert comptes() == (1, 1, 1)
+
+
+def test_un_second_stock_initial_est_refuse_et_n_est_pas_pris_pour_un_doublon_de_cle(
+    chef, magasin, riz
+):
     geste(chef, magasin, (riz, "1"), nature=Nature.STOCK_INITIAL)
 
-    with pytest.raises(IntegrityError, match="stock_operation_un_stock_initial_par_site"):
+    with pytest.raises(RefusMetier, match="déjà son stock initial"):
         geste(chef, magasin, (riz, "1"), nature=Nature.STOCK_INITIAL)
-    assert Operation.objects.count() == 1
+    assert comptes() == (1, 1, 1)
 
 
 def test_la_meme_cle_envoyee_deux_fois_rend_la_meme_operation(chef, magasin, riz):
@@ -420,27 +524,25 @@ def test_deux_operations_croisees_sur_les_deux_memes_articles_ne_s_interbloquent
     chef, magasin, depot, riz, mil
 ):
     geste(chef, magasin, (riz, "5"), (mil, "5"))
-    geste(chef, depot, (riz, "5"), (mil, "5"))
 
-    def croisee(site, autre_site, premier, second):
+    def croisee(premier, second):
         return geste(
             chef,
-            site,
+            magasin,
             Ligne(article=premier.pk, quantite=D("-1")),
             Ligne(article=second.pk, quantite=D("-1")),
-            Ligne(article=second.pk, quantite=D("1"), site=autre_site.pk),
+            Ligne(article=premier.pk, quantite=D("1"), site=depot.pk, en_transit=True),
             nature=Nature.CORRECTION,
         )
 
-    # Mêmes articles, ordre inverse, et chacune touche aussi le site de l'autre.
-    autre = Fil(lambda: croisee(depot, magasin, mil, riz))
+    # Mêmes articles, ordre inverse : la seconde attend le premier solde, sans interblocage.
+    autre = Fil(lambda: croisee(mil, riz))
     with transaction.atomic():
-        croisee(magasin, depot, riz, mil)
+        croisee(riz, mil)
         assert autre.bloque()
 
     assert autre.fin().erreur is None
-    assert solde(magasin, riz) == D("5") and solde(magasin, mil) == D("4")
-    assert solde(depot, mil) == D("5") and solde(depot, riz) == D("4")
+    assert solde(magasin, riz) == D("3") and solde(magasin, mil) == D("3")
 
 
 @concurrence
@@ -489,25 +591,43 @@ def test_deux_operations_croisees_lancees_ensemble_ne_s_interbloquent_jamais(
                 site,
                 Ligne(article=premier.pk, quantite=D("-1")),
                 Ligne(article=second.pk, quantite=D("-1")),
-                Ligne(article=premier.pk, quantite=D("1"), site=autre_site.pk),
+                Ligne(article=premier.pk, quantite=D("1"), site=autre_site.pk, en_transit=True),
                 nature=Nature.CORRECTION,
             )
 
         return lancer
 
-    for _ in range(10):
+    for i in range(10):
         depart = threading.Barrier(2)
+        # Même site et articles en ordre inverse, ou deux sites qui se citent l'un l'autre.
+        site, destinataire = (magasin, depot) if i % 2 else (depot, magasin)
         fils = [
             Fil(croisee(depart, magasin, depot, riz, mil)),
-            Fil(croisee(depart, depot, magasin, mil, riz)),
+            Fil(croisee(depart, site, destinataire, mil, riz)),
         ]
         for fil in fils:
             fil.start()
         # Un interblocage remonterait en `OperationalError` dans l'un des fils.
         assert [fil.fin().erreur for fil in fils] == [None, None]
 
-    assert solde(magasin, riz) == D("10") and solde(magasin, mil) == D("20")
-    assert solde(depot, mil) == D("10") and solde(depot, riz) == D("20")
+    # Fils 1 : magasin −1 riz, −1 mil (×10) ; fil 2 : moitié sur le magasin, moitié sur le dépôt.
+    assert solde(magasin, riz) == D("5") and solde(magasin, mil) == D("5")
+    assert solde(depot, riz) == D("15") and solde(depot, mil) == D("15")
+
+
+@concurrence
+def test_deux_operations_sur_le_meme_site_et_des_articles_differents_ne_s_attendent_pas(
+    chef, magasin, riz, mil
+):
+    geste(chef, magasin, (riz, "5"), (mil, "5"))
+    autre = Fil(lambda: geste(chef, magasin, (mil, "-1")))
+
+    with transaction.atomic():
+        geste(chef, magasin, (riz, "-1"))
+        assert not autre.bloque()  # l'attente est par solde, pas par site (T70)
+        assert autre.fin().erreur is None
+
+    assert solde(magasin, riz) == D("4") and solde(magasin, mil) == D("4")
 
 
 @concurrence

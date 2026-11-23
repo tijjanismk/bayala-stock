@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from metier.erreurs import RefusMetier
-from metier.quantites import afficher_quantite, lire_quantite
+from metier.quantites import afficher_quantite, exiger_signee, lire_quantite
 
 
 @pytest.mark.parametrize(
@@ -87,3 +87,25 @@ def test_autres_types_refuses(valeur):
 )
 def test_affichage_a_la_francaise(quantite, texte):
     assert afficher_quantite(quantite) == texte
+
+
+@pytest.mark.parametrize("valeur", ["5", "-5", "0.001", "-999999999.999", "1.000"])
+def test_quantite_signee_acceptee(valeur):
+    assert exiger_signee(Decimal(valeur), "quantité") == Decimal(valeur)
+
+
+@pytest.mark.parametrize(
+    ("valeur", "motif"),
+    [
+        (Decimal("0"), "jamais nulle"),
+        (Decimal("1.0005"), "trois décimales"),
+        (Decimal("-0.0004"), "trois décimales"),
+        (Decimal("1E+12"), "valeur absolue"),
+        (Decimal("-1000000000"), "valeur absolue"),
+        (1.5, "décimal exact"),
+        (3, "décimal exact"),
+    ],
+)
+def test_quantite_signee_refusee(valeur, motif):
+    with pytest.raises(RefusMetier, match=motif):
+        exiger_signee(valeur, "quantité")
