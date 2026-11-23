@@ -27,6 +27,7 @@ dans une requête, le middleware l'a déjà posé au même utilisateur et rien n
 change ; hors requête (console, test), le service signe quand même ses écritures.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -71,6 +72,7 @@ __all__ = [
     "commande_deja_enregistree",
     "creer_commande",
     "figer_et_solder",
+    "lignes_dans_le_reste",
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
@@ -481,6 +483,35 @@ def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
         )
         for ligne in lignes
     }
+
+
+def lignes_dans_le_reste(
+    commande: Commande, lues: list, controler: Callable[[Decimal, Decimal], None]
+) -> list[tuple[LigneCommande, Decimal]]:
+    """Pour un geste sur une commande verrouillée (livrer, annuler, puis M-9) : chaque
+    ligne demandée (`stock.services.Ligne`, lue par `lire_lignes`) devient (ligne de
+    commande, quantité) ; tous les refus réunis à la forme de T74 (article hors de la
+    commande, quantité refusée par `controler(reste, quantité)`, reste lu sous le verrou
+    par `restes_a_livrer`)."""
+    par_article = {ligne.article_id: ligne for ligne in commande.lignes.all()}
+    articles = Article.objects.in_bulk({demandee.article for demandee in lues})
+    restes = restes_a_livrer(commande)
+    refus: list[dict] = []
+    retenues = []
+    for rang, demandee in enumerate(lues, start=1):
+        article = articles[demandee.article]  # existe : lu par `lire_lignes`
+        ligne = par_article.get(demandee.article)
+        try:
+            if ligne is None:
+                raise RefusMetier("cet article n'est pas dans la commande.")
+            controler(restes[demandee.article], demandee.quantite)
+        except RefusMetier as erreur:
+            message = RefusMetier(f"{article} : {erreur.message}")
+            refus.append(_refus_de_ligne(rang, article, commande.magasin_id, message))
+        else:
+            retenues.append((ligne, demandee.quantite))
+    _lever(refus)
+    return retenues
 
 
 def figer_et_solder(commande: Commande, *, maintenant: datetime | None = None) -> None:

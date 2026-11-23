@@ -7,8 +7,9 @@ Ordre (T105, comme `livrer`, T100) :
    `CleDejaUtilisee` (ADR 0007, T72) ;
 2. droit `commandes.annuler_non_livre` (`RefusMetier` avec `details["droit"]`, T77) ;
    cause connue (`rupture`, `client`, `erreur` ; H43, la base le refuse aussi, B11) ;
-   motif non vide (H5) ; lignes : `None` pour toute la commande, sinon paires (id de
-   l'article, quantité) lues par `stock.gestes.lire_lignes` (au moins une) ;
+   motif non vide (H5) ; choix explicite (T106) : `lignes`, paires (id de l'article,
+   quantité) lues par `stock.gestes.lire_lignes` (au moins une), ou
+   `toute_la_commande=True`, jamais les deux ni aucun ;
 3. dans une seule transaction :
    - `verrouiller_commande` (FOR UPDATE de la commande en premier, puis périmètre du
      magasin : ADR 0008, B10) ; la clé relue sous ce verrou ;
@@ -39,22 +40,24 @@ from metier.commandes import controler_annulation, controler_cause_annulation
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
-from referentiels.models import Article
 from stock.gestes import exiger_droit, lire_lignes, rejeu
 from stock.models import Nature
-from stock.services import Enregistrement, Ligne, enregistrer_operation
+from stock.services import Enregistrement, enregistrer_operation
 
 from .models import Annulation, Commande, LigneAnnulation, LigneCommande
 from .services import (
-    _lever,
-    _refus_de_ligne,
     figer_et_solder,
+    lignes_dans_le_reste,
     restes_a_livrer,
     verrouiller_commande,
 )
 
 DROIT = "commandes.annuler_non_livre"
 GESTE = "d'annuler le non-livré"
+CHOIX = (
+    "Une annulation porte soit des lignes, soit toute la commande : "
+    "choisissez l'un des deux (T106)."
+)
 RIEN_A_ANNULER = "Rien à annuler : la commande n'a plus de reste à livrer."
 
 
@@ -76,10 +79,12 @@ def annuler_non_livre(
     cause: str,
     motif: str,
     lignes: Iterable[tuple[object, object]] | None = None,
+    toute_la_commande: bool = False,
     maintenant: datetime | None = None,
 ) -> AnnulationFaite:
     """Annule le non-livré de lignes d'une commande (`lignes`), ou de toute la commande
-    (`lignes=None`), ou lève l'erreur qui dit pourquoi.
+    (`toute_la_commande=True`), ou lève l'erreur qui dit pourquoi. Un oubli n'annule
+    jamais tout : sans l'un ni l'autre, ou avec les deux, le geste est refusé (T106).
 
     Erreurs : `RefusMetier` (droit absent : `details["droit"]` ; lignes refusées :
     `details["lignes"]`), `SiteNonAutorise` (403), `CleDejaUtilisee` (409).
@@ -91,6 +96,11 @@ def annuler_non_livre(
     cause = controler_cause_annulation(cause)
     if not isinstance(motif, str) or not motif.strip():
         raise RefusMetier("Une annulation du non-livré porte un motif (H5).")
+    if (toute_la_commande is True) == (lignes is not None) or toute_la_commande not in (
+        True,
+        False,
+    ):
+        raise RefusMetier(CHOIX)
     lues = None
     if lignes is not None:
         lues = lire_lignes(lignes, lire_quantite, "Une annulation porte au moins un article.")
@@ -101,7 +111,11 @@ def annuler_non_livre(
         if deja is not None:
             return _relue(deja)
         controler_ordre(date_reelle, commande.date_reelle, geste="annulation", parent="commande")
-        annulees = _toute_la_commande(commande) if lues is None else _choisir(commande, lues)
+        annulees = (
+            _toute_la_commande(commande)
+            if lues is None
+            else lignes_dans_le_reste(commande, lues, controler_annulation)
+        )
 
         enregistrement = enregistrer_operation(
             utilisateur,
@@ -113,7 +127,9 @@ def annuler_non_livre(
             motif=motif.strip(),
             maintenant=maintenant,
         )
-        if enregistrement.deja_enregistree:  # sous le verrou, ne devrait pas arriver
+        if enregistrement.deja_enregistree:
+            # La même clé envoyée en même temps pour une autre commande : le service a
+            # attendu la première et la rend (ADR 0007), sans rien écrire de plus.
             return _relue(enregistrement)
 
         annulation = Annulation.objects.create(
@@ -143,28 +159,4 @@ def _toute_la_commande(commande: Commande) -> list[tuple[LigneCommande, Decimal]
     ]
     if not annulees:
         raise RefusMetier(RIEN_A_ANNULER)
-    return annulees
-
-
-def _choisir(commande: Commande, lues: list[Ligne]) -> list[tuple[LigneCommande, Decimal]]:
-    """Chaque ligne demandée : (ligne de commande, quantité) ; tous les refus réunis
-    (article hors de la commande, quantité au-delà du reste lu sous le verrou)."""
-    par_article = {ligne.article_id: ligne for ligne in commande.lignes.all()}
-    articles = Article.objects.in_bulk({demandee.article for demandee in lues})
-    restes = restes_a_livrer(commande)
-    refus: list[dict] = []
-    annulees = []
-    for rang, demandee in enumerate(lues, start=1):
-        article = articles[demandee.article]  # existe : lu par `lire_lignes`
-        ligne = par_article.get(demandee.article)
-        try:
-            if ligne is None:
-                raise RefusMetier("cet article n'est pas dans la commande.")
-            controler_annulation(restes[demandee.article], demandee.quantite)
-        except RefusMetier as erreur:
-            message = RefusMetier(f"{article} : {erreur.message}")
-            refus.append(_refus_de_ligne(rang, article, commande.magasin_id, message))
-        else:
-            annulees.append((ligne, demandee.quantite))
-    _lever(refus)
     return annulees

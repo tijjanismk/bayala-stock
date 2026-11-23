@@ -29,11 +29,12 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 
+from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.dates import FUSEAU
 from metier.erreurs import RefusMetier
-from referentiels.models import Article, Site
+from referentiels.models import Article, Client, Site
 from stock.models import Nature, Solde
 from stock.requetes import (
     LigneFiche,
@@ -110,7 +111,7 @@ def fanta(django_user_model, depot):
 
 def jouer(utilisateur, nature, site, moment, *lignes, motif="", reference=""):
     """Un geste par le service de M-3, daté `moment` (la date du jour est `moment`)."""
-    return enregistrer_operation(
+    operation = enregistrer_operation(
         utilisateur,
         nature=nature,
         site=site,
@@ -131,6 +132,28 @@ def jouer(utilisateur, nature, site, moment, *lignes, motif="", reference=""):
         reference=reference,
         maintenant=moment,
     ).operation
+    if nature in (Nature.LIVRAISON, Nature.ANNULATION):
+        detail_de_commande(operation)
+    return operation
+
+
+def detail_de_commande(operation):
+    """Le détail que `verifier_soldes` attend d'une livraison ou d'une annulation écrite
+    par le service seul (M-8) : une commande soldée du magasin, sans ligne."""
+    client, _ = Client.objects.get_or_create(nom="Client des essais")
+    commande = Commande.objects.create(
+        client=client,
+        magasin_id=operation.site_id,
+        auteur_id=operation.auteur_id,
+        date_reelle=operation.date_reelle,
+        cle=uuid.uuid4(),
+        soldee_le=operation.date_reelle,
+    )
+    if operation.nature == Nature.LIVRAISON:
+        Livraison.objects.create(operation=operation, commande=commande)
+    else:
+        Annulation.objects.create(operation=operation, commande=commande, cause="client")
+    return operation
 
 
 def envoyer(utilisateur, origine, destination, moment, *lignes):

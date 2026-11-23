@@ -7,8 +7,9 @@ geste, M-9) ; l'envoi et la réception passent par leurs
 gestes (`stock/transferts.py`, M-10), qui écrivent leur `Transfert` et leur
 `Reception` ; chaque livraison sert une vraie commande, créée juste avant par le
 service de M-6 et livrée en entier par `livrer` (M-7, T102) ; chaque annulation
-porte sur une commande d'une unité du premier article, créée juste avant et annulée en entier par
-`annuler_non_livre` (M-8, T108), sans tirage de hasard de plus ; `maintenant` vaut
+porte sur une commande d'une unité, créée juste avant et annulée en entier par
+`annuler_non_livre` (M-8, T108), article et cause tournant par un compteur, sans
+tirage de hasard de plus ; `maintenant` vaut
 la date réelle simulée, sinon l'antidatage borné à sept jours (H35) refuserait
 l'historique. La commande tient son propre stock : aucun retrait n'est refusé ;
 chaque envoi est reçu en entier le lendemain, parfois avec un écart (le transit
@@ -32,6 +33,7 @@ from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
+from metier.commandes import CAUSES_ANNULATION
 from metier.dates import FUSEAU, jour_a_bamako
 from referentiels.models import Article, Client, Site
 from stock.models import Mouvement, Nature, Operation
@@ -98,6 +100,7 @@ class Generateur:
         # (transfert, destination, lignes) des envois à recevoir le lendemain
         self.envois: list[tuple[int, int, list[tuple[int, Decimal]]]] = []
         self.mouvements = 0
+        self.annulations = 0  # compteur : article et cause de chaque annulation (T108)
 
     # Référentiels et compte
 
@@ -308,16 +311,21 @@ class Generateur:
         self.mouvements += len(choix)
 
     def annuler(self, magasin, moment):
-        """Une commande d'une unité du premier article, du client du volume, créée puis
-        annulée en entier au même instant (B7 permet l'égalité) par les gestes de M-6 et
-        M-8 : elle est soldée aussitôt, sans mouvement ni tirage de hasard (T108)."""
+        """Une commande d'une unité, du client du volume, créée puis annulée en entier au
+        même instant (B7 permet l'égalité) par les gestes de M-6 et M-8 : elle est soldée
+        aussitôt, sans mouvement. Article et cause tournent par un compteur, sans tirage
+        de hasard (T108) : le rapport des ruptures porte sur plusieurs articles."""
+        n = self.annulations
+        self.annulations += 1
         commande = creer_commande(
             self.compte,
             client=self.client,
             magasin=magasin,
             date_reelle=moment,
             cle=uuid.uuid4(),
-            lignes=[LigneDemandee(article=self.articles[0], quantite=Decimal(1))],
+            lignes=[
+                LigneDemandee(article=self.articles[n % len(self.articles)], quantite=Decimal(1))
+            ],
             maintenant=moment,
         ).commande
         annuler_non_livre(
@@ -325,8 +333,9 @@ class Generateur:
             commande,
             date_reelle=moment,
             cle=uuid.uuid4(),
-            cause="rupture",
+            cause=CAUSES_ANNULATION[n % len(CAUSES_ANNULATION)],
             motif="non livré",
+            toute_la_commande=True,
             maintenant=moment,
         )
 

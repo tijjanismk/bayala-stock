@@ -12,13 +12,14 @@ from decimal import Decimal as D
 
 import pytest
 from django.contrib.auth.models import Permission
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from audit.models import JournalAudit
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
-from commandes.models import Annulation, Commande, LigneAnnulation
+from commandes.models import Annulation, Commande, LigneAnnulation, LigneCommande, Livraison
 from commandes.services import (
     CleDejaUtilisee,
     LigneDemandee,
@@ -133,6 +134,7 @@ def annulation(
         cause=cause,
         motif=motif,
         lignes=None if toute else [(a.pk, q) for a, q in lignes],
+        toute_la_commande=toute,
     )
 
 
@@ -182,9 +184,16 @@ def commande(gestionnaire, client_awa, magasin, riz, mil):
 # Invariants après chaque scénario (ADR 0003, 0004, T28)
 
 
+@pytest.fixture
+def ecart_provoque():
+    """Marque un test qui écrit un écart exprès : pas d'invariants à la fin."""
+
+
 @pytest.fixture(autouse=True)
-def invariants_apres_chaque_test(db):
+def invariants_apres_chaque_test(request, db):
     yield
+    if "ecart_provoque" in request.fixturenames:
+        return
     call_command("verifier_soldes", stdout=io.StringIO())
     assert not Operation.objects.filter(nature=Nature.ANNULATION, annulation__isnull=True).exists()
     assert not Mouvement.objects.filter(operation__nature=Nature.ANNULATION).exists()
@@ -652,3 +661,169 @@ def test_deux_envois_simultanes_de_la_meme_cle_annulent_une_seule_fois(gestionna
     assert autre.fin().resultat.deja_enregistree
     assert annule_sur(commande, riz) == D("3")
     assert comptes() == (1, 1, 1)
+
+
+# Choix explicite : des lignes ou toute la commande (T106)
+
+
+@pytest.mark.parametrize(
+    ("lignes", "toute"),
+    [(False, False), (True, True), (False, "oui"), (False, 1)],
+)
+def test_ni_lignes_ni_toute_la_commande_ou_les_deux_sont_refuses(
+    gestionnaire, commande, riz, lignes, toute
+):
+    with pytest.raises(RefusMetier, match="soit des lignes, soit toute la commande"):
+        annuler_non_livre(
+            gestionnaire,
+            commande.pk,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            cause="client",
+            motif="il renonce",
+            lignes=[(riz.pk, "1")] if lignes else None,
+            toute_la_commande=toute,
+        )
+    assert comptes() == (0, 0, 0)
+
+
+# Livrer après une annulation, journal d'audit
+
+
+def test_annuler_6_puis_livrer_5_refuse_puis_livrer_4_solde(
+    gestionnaire, chef, client_awa, magasin, riz
+):
+    entree(chef, magasin, (riz, "10"))
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10"))
+    annulation(gestionnaire, commande, (riz, "6"))
+
+    with pytest.raises(RefusMetier) as refus:
+        livraison(gestionnaire, commande, (riz, "5"))
+    assert "dépasse le reste à livrer (4)" in refus.value.details["lignes"][0]["message"]
+
+    livraison(gestionnaire, commande, (riz, "4"))
+    assert relue(commande).soldee_le is not None
+    assert Livraison.objects.count() == 1
+
+
+def test_le_journal_n_a_qu_une_ligne_figee_le_pour_l_annulation(gestionnaire, commande, riz, mil):
+    annulation(gestionnaire, commande, (riz, "3"))
+    annulation(gestionnaire, commande, toute=True)  # solde : `soldee_le` hors du journal
+
+    entrees = list(JournalAudit.objects.filter(table_suivie__startswith="commandes_"))
+    assert len(entrees) == 1
+    (entree,) = entrees
+    assert (entree.table_suivie, entree.action, entree.auteur) == (
+        "commandes_commande",
+        "modification",
+        gestionnaire,
+    )
+    assert entree.avant["figee_le"] is None and entree.apres["figee_le"] is not None
+
+
+# Concurrence avec une modification, et deux « toute la commande » (ADR 0008, B10)
+
+
+@concurrence
+def test_une_modification_de_10_a_4_puis_une_annulation_de_10_simultanee(
+    gestionnaire, commande, riz
+):
+    autre = Fil(lambda: annulation(gestionnaire, commande, (riz, "10")))
+
+    with transaction.atomic():
+        changer_quantite(gestionnaire, commande, article=riz.pk, quantite="4")
+        assert autre.bloque()
+
+    erreur = autre.fin().erreur  # le reste relu sous le verrou vaut 4
+    assert isinstance(erreur, RefusMetier)
+    assert "dépasse le reste à livrer (4)" in erreur.details["lignes"][0]["message"]
+    assert annule_sur(commande, riz) == D("0")
+    assert LigneCommande.objects.get(commande=commande, article=riz).quantite == D("4")
+
+
+@concurrence
+def test_deux_annulations_de_toute_la_commande_simultanees_une_seule_passe(
+    gestionnaire, commande, riz, mil
+):
+    autre = Fil(lambda: annulation(gestionnaire, commande, toute=True))
+
+    with transaction.atomic():
+        annulation(gestionnaire, commande, toute=True)
+        assert autre.bloque()
+
+    erreur = autre.fin().erreur
+    assert isinstance(erreur, RefusMetier)
+    assert erreur.message.startswith("Rien à annuler")
+    assert comptes() == (1, 1, 2)
+
+
+# `verifier_soldes` contrôle livraisons et annulations (M-8, comme T96)
+
+
+def operation_brute(site, auteur, nature):
+    return Operation.objects.create(
+        nature=nature,
+        site=site,
+        auteur=auteur,
+        date_reelle=timezone.now(),
+        motif="essai",
+        cle=uuid.uuid4(),
+    )
+
+
+def ecarts_signales(capsys):
+    capsys.readouterr()
+    with pytest.raises(CommandError, match="écart"):
+        call_command("verifier_soldes")
+    return capsys.readouterr().out
+
+
+def test_verifier_soldes_ne_trouve_rien_apres_livraison_et_annulation(
+    gestionnaire, chef, commande, magasin, riz, capsys
+):
+    entree(chef, magasin, (riz, "3"))
+    livraison(gestionnaire, commande, (riz, "3"))
+    annulation(gestionnaire, commande, toute=True)
+
+    call_command("verifier_soldes")
+
+    assert "Aucun écart" in capsys.readouterr().out
+
+
+def test_verifier_soldes_signale_un_detail_d_une_autre_nature_ou_d_un_autre_site(
+    ecart_provoque, chef, commande, autre_magasin, magasin, capsys
+):
+    entree_brute = operation_brute(magasin, chef, Nature.ENTREE)
+    Livraison.objects.create(operation=entree_brute, commande=commande)
+    ailleurs = operation_brute(autre_magasin, chef, Nature.ANNULATION)
+    Annulation.objects.create(operation=ailleurs, commande=commande, cause="client")
+
+    sortie = ecarts_signales(capsys)
+
+    nature = "Livraison ou Annulation liée à une opération d'une autre nature"
+    assert f"{nature} (opération n° {entree_brute.pk}) : site M1" in sortie
+    hors = "Livraison ou Annulation hors du magasin de sa commande"
+    assert f"{hors} (opération n° {ailleurs.pk}) : site M2" in sortie
+
+
+def test_verifier_soldes_signale_un_mouvement_d_annulation_et_un_detail_manquant(
+    ecart_provoque, gestionnaire, chef, commande, magasin, riz, capsys
+):
+    faite = annulation(gestionnaire, commande, (riz, "1"))
+    operation = faite.annulation.operation
+    Mouvement.objects.create(
+        operation=operation,
+        site=magasin,
+        article=riz,
+        quantite=D("1"),
+        date_reelle=operation.date_reelle,
+    )
+    livraison_seule = operation_brute(magasin, chef, Nature.LIVRAISON)
+    annulation_seule = operation_brute(magasin, chef, Nature.ANNULATION)
+
+    sortie = ecarts_signales(capsys)
+
+    assert f"mouvement d'une annulation (opération n° {operation.pk}) : site M1" in sortie
+    manque = "opération livraison ou annulation sans son détail"
+    assert f"{manque} (opération n° {livraison_seule.pk}) : site M1" in sortie
+    assert f"{manque} (opération n° {annulation_seule.pk}) : site M1" in sortie

@@ -18,10 +18,11 @@ from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.erreurs import RefusMetier
-from referentiels.models import Article, Site
+from referentiels.models import Article, Client, Site
 from stock.models import Mouvement, Nature, Operation, Solde, Transfert
 from stock.services import CleDejaUtilisee, Ligne, enregistrer_operation
 
@@ -100,7 +101,28 @@ def geste(utilisateur, site, *lignes, date=None, cle=None, nature=None, maintena
         Transfert.objects.create(
             operation=enregistrement.operation, site_destination_id=destination
         )
+    if nature in (Nature.LIVRAISON, Nature.ANNULATION) and not enregistrement.deja_enregistree:
+        detail_de_commande(enregistrement.operation)
     return enregistrement
+
+
+def detail_de_commande(operation):
+    """Le détail que `verifier_soldes` attend d'une livraison ou d'une annulation écrite
+    par le service seul (M-8) : une commande soldée du magasin, sans ligne."""
+    client, _ = Client.objects.get_or_create(nom="Client des essais")
+    commande = Commande.objects.create(
+        client=client,
+        magasin_id=operation.site_id,
+        auteur_id=operation.auteur_id,
+        date_reelle=operation.date_reelle,
+        cle=uuid.uuid4(),
+        soldee_le=operation.date_reelle,
+    )
+    if operation.nature == Nature.LIVRAISON:
+        Livraison.objects.create(operation=operation, commande=commande)
+    else:
+        Annulation.objects.create(operation=operation, commande=commande, cause="client")
+    return operation
 
 
 def solde(site, article):

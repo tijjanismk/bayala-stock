@@ -11,10 +11,11 @@ from django.core.management import call_command
 from django.db import connection, transaction
 from django.utils import timezone
 
+from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.erreurs import RefusMetier
-from referentiels.models import Article, Site
+from referentiels.models import Article, Client, Site
 from stock.entrees import saisir_entree
 from stock.models import Mouvement, Nature, Operation, Solde
 from stock.services import CleDejaUtilisee, enregistrer_operation
@@ -175,9 +176,30 @@ def test_un_transit_entrant_ne_bloque_pas_le_stock_initial(chef, magasin, depot,
     assert [m.quantite for m in transit] == [D("4")]  # reste à recevoir
 
 
+def detail_de_commande(operation):
+    """Le détail que `verifier_soldes` attend d'une livraison ou d'une annulation écrite
+    par le service seul (M-8) : une commande soldée du magasin, sans ligne."""
+    client, _ = Client.objects.get_or_create(nom="Client des essais")
+    commande = Commande.objects.create(
+        client=client,
+        magasin_id=operation.site_id,
+        auteur_id=operation.auteur_id,
+        date_reelle=operation.date_reelle,
+        cle=uuid.uuid4(),
+        soldee_le=operation.date_reelle,
+    )
+    if operation.nature == Nature.LIVRAISON:
+        Livraison.objects.create(operation=operation, commande=commande)
+    else:
+        Annulation.objects.create(operation=operation, commande=commande, cause="client")
+    return operation
+
+
 def test_refuse_si_le_site_a_une_operation_sans_mouvement(chef, magasin, riz):
-    enregistrer_operation(chef, nature=Nature.ANNULATION, site=magasin,
-                          date_reelle=timezone.now(), cle=uuid.uuid4(), motif="essai")  # fmt: skip
+    sans_mouvement = enregistrer_operation(chef, nature=Nature.ANNULATION, site=magasin,
+                                           date_reelle=timezone.now(), cle=uuid.uuid4(),
+                                           motif="essai")  # fmt: skip
+    detail_de_commande(sans_mouvement.operation)
 
     with pytest.raises(RefusMetier, match="déjà des opérations"):
         initial(chef, magasin, (riz, "1"))
