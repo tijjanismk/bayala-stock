@@ -5,9 +5,10 @@ import io
 import pytest
 from django.core.management import CommandError, call_command
 from django.db import connection
-from django.db.models import Max, Sum
+from django.db.models import F, Max, Sum
 from django.utils import timezone
 
+from commandes.models import Commande
 from stock.models import Mouvement, Nature, Operation
 
 pytestmark = pytest.mark.django_db
@@ -36,6 +37,12 @@ def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
         .annotate(transit=Sum("quantite"))
     )
     assert all(ligne["transit"] >= 0 for ligne in transits)
+    # Chaque livraison sert une vraie commande, livrée en entier (M-7, T102).
+    livraisons = Operation.objects.filter(nature=Nature.LIVRAISON)
+    assert livraisons.exists()
+    assert not livraisons.filter(livraison__isnull=True).exists()
+    assert not livraisons.exclude(site=F("livraison__commande__magasin")).exists()
+    assert not Commande.objects.filter(soldee_le__isnull=True).exists()
 
 
 def test_refuse_une_autre_base_que_celle_connectee():
@@ -144,3 +151,4 @@ def test_la_meme_graine_donne_le_meme_volume_quelles_que_soient_les_cles():
 def test_chaque_nature_des_le_plus_petit_volume():
     generer(**{**PETIT, "mouvements": 1, "jours": 1})
     assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
+    assert not Operation.objects.filter(nature=Nature.LIVRAISON, livraison__isnull=True).exists()

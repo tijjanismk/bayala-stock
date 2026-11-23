@@ -101,4 +101,5 @@ def _refus(rang: int, article: Article | None, site_id: object, message: str) ->
         "message": message,
         "disponible": None,
         "manque": None,
+        "present_suffit": None,
     }

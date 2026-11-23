@@ -33,6 +33,8 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
+from django.db.models import DecimalField, Max, OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from audit.middleware import REGLAGE as REGLAGE_AUTEUR
@@ -50,9 +52,10 @@ from metier.quantites import lire_quantite
 from metier.referentiels import controler_utilisable
 from referentiels.models import Article, Client, Site
 from stock.gestes import exiger_droit
+from stock.models import QUANTITE
 from stock.services import CleDejaUtilisee
 
-from .models import Commande, LigneCommande
+from .models import Commande, LigneCommande, LigneLivraison, Livraison
 
 DROIT = "commandes.saisir_commande"
 GESTE = "de saisir ou de modifier une commande"
@@ -67,9 +70,11 @@ __all__ = [
     "changer_quantite",
     "commande_deja_enregistree",
     "creer_commande",
+    "figer_et_solder",
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
+    "sommes_livrees",
     "verrouiller_commande",
 ]
 
@@ -287,6 +292,7 @@ def _refus_de_ligne(rang: int, article: Article | None, site_id: int, erreur: Re
         "message": erreur.message,
         "disponible": None,
         "manque": None,
+        "present_suffit": None,
     }
 
 
@@ -403,17 +409,80 @@ def retirer_ligne(utilisateur, commande: Commande | int, *, article: object) -> 
         ligne.delete()
 
 
-def restes_a_livrer(commande: Commande) -> dict[int, Decimal]:
-    """Reste à livrer de chaque ligne, par id d'article (B12).
+def _livre_par_ligne() -> Coalesce:
+    """Livré d'une ligne de commande, par sous-requête corrélée (zéro si rien).
 
-    Livré, repris pour erreur et annulé valent zéro en dur : M-7 remplacera ces
-    zéros par les sommes lues sous le verrou de la commande. Sans livraison, le
+    Une sous-requête par cumul, jamais deux `Sum` sur deux relations inverses dans le
+    même `annotate` : la jointure multiplierait les lignes et gonflerait les sommes
+    quand M-8 (annulé) et M-9 (repris) s'ajouteront."""
+    somme = (
+        LigneLivraison.objects.filter(ligne_commande=OuterRef("pk"))
+        .values("ligne_commande")
+        .annotate(total=Sum("quantite"))
+        .values("total")
+    )
+    return Coalesce(
+        Subquery(somme, output_field=DecimalField(**QUANTITE)),
+        Value(Decimal("0")),
+        output_field=DecimalField(**QUANTITE),
+    )
+
+
+def sommes_livrees(commande: Commande | int) -> dict[int, Decimal]:
+    """Livré de chaque ligne de la commande, par id de ligne de commande (zéro si rien).
+
+    Juste sous le verrou de la commande (`verrouiller_commande`, ADR 0008) : aucune
+    livraison de cette commande ne s'enregistre alors en même temps. Servira à M-8 et M-9.
+    """
+    commande_id = commande.pk if isinstance(commande, Commande) else commande
+    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
+        livre=_livre_par_ligne()
+    )
+    return {ligne.pk: ligne.livre for ligne in lignes}
+
+
+def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
+    """Reste à livrer de chaque ligne, par id d'article (B12), en une seule requête.
+
+    Livré : somme des livraisons (M-7), à lire sous le verrou de la commande pour
+    décider d'un geste. Repris pour erreur et annulé valent zéro en dur jusqu'à M-9
+    et M-8 (une sous-requête chacun, comme `_livre_par_ligne`). Sans livraison, le
     reste vaut la quantité commandée.
     """
+    commande_id = commande.pk if isinstance(commande, Commande) else commande
     zero = Decimal("0")
+    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
+        livre=_livre_par_ligne()
+    )
     return {
         ligne.article_id: reste_a_livrer(
-            commande=ligne.quantite, livre=zero, repris_pour_erreur=zero, annule=zero
+            commande=ligne.quantite, livre=ligne.livre, repris_pour_erreur=zero, annule=zero
         )
-        for ligne in commande.lignes.all()
+        for ligne in lignes
     }
+
+
+def figer_et_solder(commande: Commande, *, maintenant: datetime | None = None) -> None:
+    """Après un geste sur une commande verrouillée (`verrouiller_commande`) : un seul UPDATE.
+
+    - `figee_le` posée si elle est nulle (première livraison ou annulation, ADR 0008),
+      à l'heure du serveur (T101) ;
+    - `soldee_le` posée si tout reste est nul (`restes_a_livrer`, geste qu'on vient
+      d'écrire compris), à la date réelle la plus tardive des gestes de la commande
+      (T101 : avec l'antidatage, le dernier saisi n'est pas forcément le plus tardif).
+
+    Public pour M-8 (l'annulation fige et solde aussi), qui ajoutera ses dates au `Max`.
+    """
+    champs = []
+    if commande.figee_le is None:
+        commande.figee_le = maintenant or timezone.now()
+        champs.append("figee_le")
+    if commande.soldee_le is None and not any(restes_a_livrer(commande).values()):
+        derniere = Livraison.objects.filter(commande=commande).aggregate(
+            date=Max("operation__date_reelle")
+        )["date"]
+        if derniere is not None:
+            commande.soldee_le = derniere
+            champs.append("soldee_le")
+    if champs:
+        commande.save(update_fields=champs)

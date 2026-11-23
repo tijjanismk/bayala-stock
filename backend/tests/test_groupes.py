@@ -13,6 +13,7 @@ pytestmark = pytest.mark.django_db
 
 ATTENDU = {
     "Gestionnaire de magasin": {
+        "commandes.livrer",
         "commandes.saisir_commande",
         "referentiels.gerer_clients",
         "stock.antidater",
@@ -28,6 +29,7 @@ ATTENDU = {
     },
     "Chef": {
         "audit.voir_journal_audit",
+        "commandes.livrer",
         "commandes.saisir_commande",
         "comptes.acces_tous_sites",
         "comptes.voir_stock_tous_sites",
