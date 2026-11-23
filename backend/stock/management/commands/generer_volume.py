@@ -145,7 +145,10 @@ class Generateur:
         self.mouvements += len(lignes)
 
     def choisir(self, nombre):
-        return set(self.hasard.choices(self.articles, self.poids, k=nombre))
+        """Articles tirés (poids 1/rang), sans doublon, dans l'ordre de leur code : le
+        tirage ne dépend que de la graine, jamais des clés primaires (pas de `set`)."""
+        rangs = self.hasard.choices(range(len(self.articles)), self.poids, k=nombre)
+        return [self.articles[rang] for rang in sorted(dict.fromkeys(rangs))]
 
     def quantite(self, maximum=None):
         q = Decimal(self.hasard.randint(1, 40))
@@ -172,6 +175,7 @@ class Generateur:
                 for a in self.articles[::2]
             ]
             self.geste(Nature.STOCK_INITIAL, site, debut, lignes, reference="volume.xlsx")
+        self.chaque_nature(premier + timedelta(days=1))
         # Cible cumulée : un jour en retard se rattrape le lendemain.
         initial, reste = self.mouvements, max(0, o["mouvements"] - self.mouvements)
         for n in range(1, o["jours"] + 1):
@@ -181,6 +185,27 @@ class Generateur:
                 break
             if n % 30 == 0:
                 self.sortie.write(f"{jour} : {self.mouvements} mouvements")
+
+    def chaque_nature(self, jour: date):
+        """Avant l'ouverture du premier jour, chaque nature une fois, sans hasard : un
+        petit volume les contient toutes. L'article de rang 1 a son stock initial."""
+        moment = datetime.combine(jour, time(6), FUSEAU)
+        article, (depot, magasin) = self.articles[0], self.depots[0]
+        un = Decimal(1)
+
+        def ensuite():
+            nonlocal moment
+            moment += timedelta(seconds=1)
+            return moment
+
+        self.geste(Nature.ENTREE, depot, ensuite(), [Ligne(article, un)], reference="BL 1")
+        self.geste(Nature.LIVRAISON, magasin, ensuite(), [Ligne(article, -un)])
+        self.geste(Nature.CORRECTION, magasin, ensuite(), [Ligne(article, un)], motif="recompte")
+        self.geste(Nature.RETOUR, magasin, ensuite(), [Ligne(article, un)], motif="rendu")
+        self.geste(Nature.ANNULATION, magasin, ensuite(), [], motif="non livré")
+        envoi = [Ligne(article, -un), Ligne(article, un, site=magasin, en_transit=True)]
+        self.geste(Nature.ENVOI, depot, ensuite(), envoi)
+        self.recevoir(magasin, [(article, un)], ensuite())
 
     def jouer_jour(self, jour: date, cible: int, tous: list[int]):
         """Joue des gestes jusqu'à `cible` mouvements, ou jusqu'à la fermeture."""

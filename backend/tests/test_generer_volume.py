@@ -100,3 +100,47 @@ def test_la_cadence_suit_le_volume_demande(monkeypatch):
     assert moments == sorted(moments)
     assert len({moment.date() for moment in moments}) == 1
     assert max(moments) < timezone.now()
+
+
+def empreinte():
+    """Le volume écrit, sans aucune clé primaire : natures, codes, quantités, dates."""
+    return list(
+        Mouvement.objects.order_by("id").values_list(
+            "operation__nature", "site__code", "article__code", "quantite", "en_transit",
+            "date_reelle",
+        )
+    )  # fmt: skip
+
+
+def vider_et_decaler_les_sequences(decalage):
+    """Base vidée (TRUNCATE n'est pas bloqué, ADR 0003), séquences décalées."""
+    with connection.cursor() as curseur:
+        curseur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # déclencheurs différés joués avant
+        curseur.execute(
+            "TRUNCATE stock_mouvement, stock_solde, stock_operation, "
+            "referentiels_site, referentiels_article CASCADE"
+        )
+        for table in ("referentiels_site", "referentiels_article", "stock_operation"):
+            curseur.execute(
+                "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                "(SELECT last_value FROM pg_sequences WHERE sequencename = %s) + %s)",
+                [table, f"{table}_id_seq", decalage],
+            )
+
+
+def test_la_meme_graine_donne_le_meme_volume_quelles_que_soient_les_cles():
+    """Deux passages sur une base vidée, clés primaires décalées entre les deux."""
+    petit = {**PETIT, "mouvements": 120, "jours": 2}
+    vider_et_decaler_les_sequences(7)
+    generer(**petit)
+    premier = empreinte()
+    vider_et_decaler_les_sequences(1013)
+    generer(**petit)
+
+    assert empreinte() == premier
+    assert len(premier) >= 120
+
+
+def test_chaque_nature_des_le_plus_petit_volume():
+    generer(**{**PETIT, "mouvements": 1, "jours": 1})
+    assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
