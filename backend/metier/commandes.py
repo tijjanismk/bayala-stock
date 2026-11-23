@@ -1,5 +1,5 @@
 """Règles d'une commande : reste à livrer d'une ligne, reprise pour erreur comprise
-(ADR 0008, H42, T44), et saisie (magasin, articles, quantités ; H2, H36, H51).
+(ADR 0008, H42, T44), et saisie (magasin, articles, lignes ; H2, H36, H51).
 
 Reste à livrer = commandé − livré + repris pour erreur − annulé.
 Un retour de cause « client » ne change pas le reste ; les retours des deux
@@ -11,7 +11,7 @@ un zéro ou un négatif là où un geste porte une quantité est refusé.
 from decimal import Decimal
 
 from .erreurs import RefusMetier
-from .quantites import afficher_quantite, exiger_cumul, exiger_positive, exiger_signee
+from .quantites import afficher_quantite, exiger_cumul, exiger_positive
 
 
 def reste_a_livrer(
@@ -80,27 +80,21 @@ def controler_magasin(est_magasin: bool, libelle: str) -> None:
         )
 
 
-def exiger_quantite_commandee(quantite: object) -> Decimal:
-    """Quantité d'une ligne : décimal exact, strictement positif, trois décimales au plus,
-    sous le plafond de `numeric(12,3)`."""
-    exiger_positive(quantite, "quantité commandée")
-    return exiger_signee(quantite, "quantité commandée")
-
-
-def controler_articles_de_commande(articles: list[object]) -> None:
-    """Une commande a au moins une ligne (H51) et ne porte pas deux fois le même article :
-    on augmente la quantité de la ligne (H36)."""
-    if not articles:
+def controler_au_moins_une_ligne(nombre_de_lignes: int) -> None:
+    """Une commande porte au moins une ligne (H51)."""
+    if nombre_de_lignes < 1:
         raise RefusMetier("Une commande porte au moins une ligne.")
-    vus: set[object] = set()
-    for article in articles:
-        if article in vus:
-            raise RefusMetier(
-                "Un article ne figure qu'une fois dans une commande : "
-                "augmentez la quantité de sa ligne (H36).",
-                article=article,
-            )
-        vus.add(article)
+
+
+def controler_article_une_fois(article: object, deja_vus: set) -> None:
+    """Une commande ne porte pas deux fois le même article : on augmente la quantité de
+    la ligne (H36)."""
+    if article in deja_vus:
+        raise RefusMetier(
+            "Un article ne figure qu'une fois dans une commande : "
+            "augmentez la quantité de sa ligne (H36).",
+            article=article,
+        )
 
 
 def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:

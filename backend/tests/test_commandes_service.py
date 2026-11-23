@@ -12,7 +12,7 @@ from decimal import Decimal as D
 
 import pytest
 from django.contrib.auth.models import Permission
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
@@ -25,8 +25,10 @@ from commandes.services import (
     ajouter_ligne,
     changer_quantite,
     creer_commande,
+    refuser_si_figee,
     restes_a_livrer,
     retirer_ligne,
+    verrouiller_commande,
 )
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -195,34 +197,102 @@ def test_une_quantite_nulle_negative_ou_trop_fine_est_refusee(
 def test_un_client_inconnu_est_refuse(gestionnaire, magasin, riz):
     with pytest.raises(RefusMetier, match="Client inconnu"):
         commander(gestionnaire, 999999, magasin, (riz, "1"))
-    with pytest.raises(RefusMetier, match="Client inconnu"):
-        commander(gestionnaire, "abc", magasin, (riz, "1"))
 
 
-def test_les_ids_en_texte_sont_lus_comme_des_entiers(gestionnaire, client_awa, magasin, riz):
-    def demande(*articles):
-        return creer_commande(
+def demande(utilisateur, client, magasin, *lignes, cle=None):
+    """Création avec des lignes brutes : `lignes` en (article, quantité) telles quelles."""
+    return creer_commande(
+        utilisateur,
+        client=client,
+        magasin=magasin,
+        date_reelle=timezone.now(),
+        cle=cle or uuid.uuid4(),
+        lignes=[LigneDemandee(article=a, quantite=q) for a, q in lignes],
+    )
+
+
+def test_les_ids_sont_des_entiers_et_les_lignes_fautives_sont_reunies(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    with pytest.raises(RefusMetier) as refus:
+        demande(
             gestionnaire,
-            client=str(client_awa.pk),
-            magasin=magasin,
-            date_reelle=timezone.now(),
-            cle=uuid.uuid4(),
-            lignes=[LigneDemandee(article=a, quantite=D("1")) for a in articles],
+            client_awa.pk,
+            magasin,
+            (riz.pk, "2"),
+            (str(mil.pk), "1"),
+            (True, "1"),
+            (riz.pk, "3"),
+            (mil.pk, 2.5),
+            (999999, "1"),
         )
 
-    with pytest.raises(RefusMetier, match="une fois"):
-        demande(riz.pk, str(riz.pk))
-    with pytest.raises(RefusMetier, match="Article inconnu"):
-        demande(None)
-    assert demande(str(riz.pk)).commande.client == client_awa
+    lignes = refus.value.details["lignes"]
+    assert [(x["rang"], x["article_id"]) for x in lignes] == [
+        (2, None),
+        (3, None),
+        (4, riz.pk),
+        (5, mil.pk),
+        (6, None),
+    ]
+    assert set(lignes[0]) == {
+        "rang",
+        "article_id",
+        "code",
+        "nom",
+        "site_id",
+        "en_transit",
+        "message",
+        "disponible",
+        "manque",
+    }
+    assert lignes[2]["message"].startswith("Un article ne figure qu'une fois")
+    assert "flottant" in lignes[3]["message"]
+    assert lignes[4]["message"] == "Article inconnu." and lignes[4]["site_id"] == magasin.pk
+    with pytest.raises(RefusMetier, match="Client inconnu"):
+        demande(gestionnaire, str(client_awa.pk), magasin, (riz.pk, "1"))
+    with pytest.raises(RefusMetier, match="Client inconnu"):
+        demande(gestionnaire, True, magasin, (riz.pk, "1"))
+
+
+def test_les_quantites_sont_lues_par_lire_quantite(gestionnaire, client_awa, magasin, riz, mil):
+    creation = demande(gestionnaire, client_awa.pk, magasin, (riz.pk, "2.5"), (mil.pk, 3))
+
+    assert restes_a_livrer(creation.commande) == {riz.pk: D("2.5"), mil.pk: D("3")}
 
 
 def test_sans_le_droit_la_saisie_est_refusee(django_user_model, client_awa, magasin, riz):
     sans_droit = django_user_model.objects.create_user("issa", password="essai-local")
     SiteAutorise.objects.create(utilisateur=sans_droit, site=magasin)
 
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(RefusMetier, match="pas le droit") as refus:
         commander(sans_droit, client_awa, magasin, (riz, "1"))
+    assert refus.value.details["droit"] == "commandes.saisir_commande"
+    assert Commande.objects.count() == 0
+
+
+def test_un_utilisateur_inactif_recoit_le_refus_de_droit(gestionnaire, client_awa, magasin, riz):
+    cle = uuid.uuid4()
+    commander(gestionnaire, client_awa, magasin, (riz, "1"), cle=cle)
+    gestionnaire.is_active = False
+    gestionnaire.save()
+
+    for essai in (cle, uuid.uuid4()):  # même son rejeu n'est pas relu
+        with pytest.raises(RefusMetier, match="pas le droit"):
+            commander(gestionnaire, client_awa, magasin, (riz, "1"), cle=essai)
+
+
+def test_le_rejeu_de_la_cle_passe_avant_le_controle_du_droit(
+    gestionnaire, client_awa, magasin, riz
+):
+    cle = uuid.uuid4()
+    premier = commander(gestionnaire, client_awa, magasin, (riz, "1"), cle=cle)
+    gestionnaire.user_permissions.clear()
+    retire = type(gestionnaire).objects.get(pk=gestionnaire.pk)
+
+    second = commander(retire, client_awa, magasin, (riz, "1"), cle=cle)
+
+    assert second.deja_enregistree and second.commande.pk == premier.commande.pk
 
 
 def test_hors_de_ses_sites_la_saisie_est_refusee(gestionnaire, client_awa, riz):
@@ -349,8 +419,9 @@ def test_changer_un_article_absent_est_refuse(gestionnaire, commande, mil):
 
 def test_une_modification_sans_droit_ou_hors_site_est_refusee(django_user_model, commande, riz):
     sans_droit = django_user_model.objects.create_user("issa", password="essai-local")
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(RefusMetier, match="pas le droit") as refus:
         changer_quantite(sans_droit, commande, article=riz.pk, quantite=D("2"))
+    assert refus.value.details["droit"] == "commandes.saisir_commande"
 
     ailleurs = django_user_model.objects.create_user("fanta", password="essai-local")
     ailleurs.user_permissions.add(
@@ -359,6 +430,61 @@ def test_une_modification_sans_droit_ou_hors_site_est_refusee(django_user_model,
     ailleurs = django_user_model.objects.get(pk=ailleurs.pk)
     with pytest.raises(SiteNonAutorise):
         changer_quantite(ailleurs, commande, article=riz.pk, quantite=D("2"))
+
+
+@pytest.mark.parametrize("valeur", [True, "abc", None, 1.0])
+def test_un_id_d_article_ou_de_commande_mal_forme_est_refuse(gestionnaire, commande, riz, valeur):
+    """`True` vaut 1 en Python : sans contrôle, il désignerait l'article ou la commande n° 1."""
+    gestes = [
+        (lambda: changer_quantite(gestionnaire, commande, article=valeur, quantite="2"), "Article"),
+        (lambda: retirer_ligne(gestionnaire, commande, article=valeur), "Article"),
+        (lambda: ajouter_ligne(gestionnaire, commande, article=valeur, quantite="2"), "Article"),
+        (
+            lambda: changer_quantite(gestionnaire, valeur, article=riz.pk, quantite="2"),
+            "Commande",
+        ),
+        (lambda: retirer_ligne(gestionnaire, valeur, article=riz.pk), "Commande"),
+    ]
+    for geste, nom in gestes:
+        with pytest.raises(RefusMetier, match=f"{nom} inconnue?\\."):
+            geste()
+    assert LigneCommande.objects.get().quantite == D("10")
+    assert journal_des_commandes() == []
+
+
+@pytest.mark.django_db(transaction=True)  # hors de la transaction du test
+def test_le_verrou_de_la_commande_se_prend_dans_une_transaction(gestionnaire, commande):
+    with pytest.raises(RuntimeError):
+        verrouiller_commande(gestionnaire, commande)
+    with transaction.atomic():
+        assert verrouiller_commande(gestionnaire, commande.pk) == commande
+    Commande.objects.filter(pk=commande.pk).update(figee_le=timezone.now())
+    with transaction.atomic():
+        verrouillee = verrouiller_commande(gestionnaire, commande)  # le verrou ne juge pas
+        with pytest.raises(RefusMetier, match="figée"):
+            refuser_si_figee(verrouillee)
+
+
+def test_une_modification_d_une_commande_nee_dans_la_meme_transaction_est_journalisee(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    """Commande et ligne créées par l'ORM (réglage de naissance posé), puis le service :
+    le verrou vide le réglage, l'ajout est journalisé."""
+    with transaction.atomic():
+        commande = Commande.objects.create(
+            client=client_awa,
+            magasin=magasin,
+            auteur=gestionnaire,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+        )
+        LigneCommande.objects.create(commande=commande, article=riz, quantite=D("1"))
+        assert reglage("bayala.commande_naissante") == str(commande.pk)
+        ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite="2")
+
+    assert [(e.table_suivie, e.action, e.apres["article_id"]) for e in journal_des_commandes()] == [
+        ("commandes_lignecommande", "creation", mil.pk)
+    ]
 
 
 def test_une_commande_figee_ne_se_modifie_plus_par_le_service(gestionnaire, commande, riz, mil):
@@ -459,21 +585,37 @@ class Fil(threading.Thread):
 concurrence = pytest.mark.django_db(transaction=True)
 
 
+GESTES_DE_MODIFICATION = {
+    "changer": lambda u, c, riz, mil: changer_quantite(u, c, article=riz, quantite="7"),
+    "ajouter": lambda u, c, riz, mil: ajouter_ligne(u, c, article=mil, quantite="7"),
+    "retirer": lambda u, c, riz, mil: retirer_ligne(u, c, article=riz),
+}
+
+
+def lignes_de(commande):
+    return dict(commande.lignes.values_list("article_id", "quantite"))
+
+
 @concurrence
+@pytest.mark.parametrize("nom", list(GESTES_DE_MODIFICATION))
 def test_une_modification_attend_la_transaction_qui_tient_le_verrou_de_la_commande(
-    gestionnaire, commande, riz
+    gestionnaire, client_awa, magasin, riz, mil, nom
 ):
-    autre = Fil(
-        lambda: changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite=D("7"))
-    )
+    if nom == "retirer":  # la dernière ligne ne se retire pas (H51)
+        commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "1")).commande
+    else:
+        commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+    avant = lignes_de(commande)
+    geste = GESTES_DE_MODIFICATION[nom]
+    autre = Fil(lambda: geste(gestionnaire, commande.pk, riz.pk, mil.pk))
 
     with transaction.atomic():
         Commande.objects.select_for_update().get(pk=commande.pk)  # comme une livraison (ADR 0008)
         assert autre.bloque()
-        assert LigneCommande.objects.get().quantite == D("10")
+        assert lignes_de(commande) == avant
 
     assert autre.fin().erreur is None
-    assert LigneCommande.objects.get().quantite == D("7")
+    assert lignes_de(commande) != avant
 
 
 @concurrence
@@ -508,6 +650,22 @@ def test_deux_envois_simultanes_de_la_meme_cle_creent_une_seule_commande(
     assert second.resultat.deja_enregistree
     assert second.resultat.commande.pk == premier.commande.pk
     assert Commande.objects.count() == 1 and LigneCommande.objects.count() == 1
+
+
+@concurrence
+def test_la_meme_cle_envoyee_en_meme_temps_par_un_autre_auteur_est_refusee(
+    gestionnaire, chef, client_awa, magasin, riz
+):
+    cle = uuid.uuid4()
+    autre = Fil(lambda: commander(chef, client_awa, magasin, (riz, "5"), cle=cle))
+
+    with transaction.atomic():
+        commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
+        assert autre.bloque()  # l'index unique fait attendre le second envoi
+
+    assert isinstance(autre.fin().erreur, CleDejaUtilisee)
+    assert Commande.objects.get().auteur == gestionnaire
+    assert LigneCommande.objects.get().quantite == D("10")
 
 
 @concurrence

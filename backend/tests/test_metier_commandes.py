@@ -6,12 +6,12 @@ import pytest
 
 from metier.commandes import (
     controler_annulation,
-    controler_articles_de_commande,
+    controler_article_une_fois,
+    controler_au_moins_une_ligne,
     controler_livraison,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
-    exiger_quantite_commandee,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
@@ -158,23 +158,12 @@ def test_seul_un_magasin_recoit_une_commande():
 
 
 def test_un_article_figure_une_fois_et_une_commande_a_au_moins_une_ligne():
-    controler_articles_de_commande([1, 2])
+    controler_article_une_fois(1, {2})
     with pytest.raises(RefusMetier, match="une fois"):
-        controler_articles_de_commande([1, 2, 1])
+        controler_article_une_fois(1, {1, 2})
+    controler_au_moins_une_ligne(1)
     with pytest.raises(RefusMetier, match="au moins une ligne"):
-        controler_articles_de_commande([])
-
-
-@pytest.mark.parametrize(
-    "quantite", [D("0"), D("-1"), D("1.2345"), D("1000000000"), 3, 2.5, "4", D("NaN")]
-)
-def test_une_quantite_commandee_est_un_decimal_positif_a_trois_decimales(quantite):
-    with pytest.raises(RefusMetier):
-        exiger_quantite_commandee(quantite)
-
-
-def test_une_quantite_commandee_valide_est_rendue():
-    assert exiger_quantite_commandee(D("12.5")) == D("12.5")
+        controler_au_moins_une_ligne(0)
 
 
 def test_la_derniere_ligne_ne_se_retire_pas():
