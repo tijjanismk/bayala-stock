@@ -7,7 +7,8 @@ Coller :
 ```
 Tâche : <ID> — <titre>.
 Lis dans l'ordre : CONTEXT.md, docs/plan/en-cours.md, la ligne de cette
-tâche dans docs/plan/taches.md, et le dernier ADR s'il la concerne.
+tâche dans docs/plan/taches.md et sa section dans docs/plan/consignes.md,
+si elle existe, et le dernier ADR s'il la concerne.
 Dis-moi en cinq lignes : ce que tu as compris, comment tu vas faire,
 quels fichiers (code et tests), ce qui est flou ou risqué.
 Pas de code avant mon accord. Quand je dirai « on arrête », applique la
