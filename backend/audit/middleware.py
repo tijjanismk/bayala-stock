@@ -6,8 +6,10 @@ requête, même en erreur : avec des connexions persistantes (`CONN_MAX_AGE`),
 un auteur oublié signerait la requête suivante. Si le vidage échoue
 (connexion cassée), la connexion est fermée et le réglage meurt avec elle.
 
-Une requête anonyme ne fait aucun SQL : la sonde doit répondre 503 base
-arrêtée, et toute requête qui pose l'auteur l'a vidé en partant.
+Pour une requête anonyme, le middleware ne fait aucun SQL : sans cookie de
+session, la requête n'en fait aucun avant la vue (la sonde répond 503 base
+arrêtée) ; avec un cookie, `request.user` lit déjà la session en base. Toute
+requête qui pose l'auteur l'a vidé en partant.
 
 `set_config(..., false)` vaut pour la session ; une transaction annulée
 l'annulerait aussi, mais le middleware tourne hors de la transaction de la

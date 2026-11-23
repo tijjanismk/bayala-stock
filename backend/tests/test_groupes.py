@@ -15,6 +15,7 @@ ATTENDU = {
     "Gestionnaire de magasin": {"referentiels.gerer_clients"},
     "Gestionnaire de dépôt": set(),
     "Chef": {
+        "audit.voir_journal_audit",
         "comptes.acces_tous_sites",
         "comptes.voir_stock_tous_sites",
         "referentiels.gerer_articles",
@@ -22,6 +23,7 @@ ATTENDU = {
         "referentiels.importer_referentiels",
     },
     "Administrateur": {
+        "audit.voir_journal_audit",
         "referentiels.gerer_articles",
         "referentiels.gerer_sites",
         "referentiels.importer_referentiels",

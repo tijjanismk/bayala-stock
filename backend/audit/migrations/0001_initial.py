@@ -3,6 +3,7 @@
 import django.db.models.deletion
 import django.db.models.functions.datetime
 import django.db.models.functions.text
+import audit.models
 import django.db.models.lookups
 from django.conf import settings
 from django.db import migrations, models
@@ -31,9 +32,13 @@ TABLES_SUIVIES = [
 # vide ou absent, il est nul (« hors application »). Les noms des colonnes
 # masquées sont en dur : M-6 (création de commande non journalisée) et A-8
 # (empreinte du jeton) remplaceront la fonction par CREATE OR REPLACE.
+# Chemin de recherche fixé et table qualifiée : une table temporaire du même
+# nom ne détourne pas le journal.
 JOURNALISER = """
 CREATE FUNCTION audit_journaliser() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
 DECLARE
     instantane_avant jsonb;
     instantane_apres jsonb;
@@ -54,7 +59,7 @@ BEGIN
         WHEN 'UPDATE' THEN 'modification'
         ELSE 'suppression'
     END;
-    INSERT INTO audit_journalaudit (auteur_id, table_suivie, objet_id, action, avant, apres)
+    INSERT INTO public.audit_journalaudit (auteur_id, table_suivie, objet_id, action, avant, apres)
     VALUES (
         NULLIF(current_setting('bayala.auteur_id', true), '')::bigint,
         TG_TABLE_NAME,
@@ -120,8 +125,8 @@ class Migration(migrations.Migration):
                 ('table_suivie', models.CharField(max_length=100, verbose_name='table suivie')),
                 ('objet_id', models.BigIntegerField(verbose_name="identifiant de l'objet")),
                 ('action', models.CharField(choices=[('creation', 'création'), ('modification', 'modification'), ('suppression', 'suppression')], max_length=12, verbose_name='action')),
-                ('avant', models.JSONField(null=True, verbose_name='avant')),
-                ('apres', models.JSONField(null=True, verbose_name='après')),
+                ('avant', models.JSONField(decoder=audit.models.DecodeurDecimal, null=True, verbose_name='avant')),
+                ('apres', models.JSONField(decoder=audit.models.DecodeurDecimal, null=True, verbose_name='après')),
                 ('auteur', models.ForeignKey(null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='auteur')),
             ],
             options={

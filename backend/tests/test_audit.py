@@ -1,13 +1,16 @@
 """S-4 : journal d'audit tenu par la base, auteur posé par le middleware (ADR 0005, T60 à T64)."""
 
 import json
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import Group, Permission
 from django.db import IntegrityError, InterfaceError, connection, transaction
 from django.http import HttpResponse
+from django.test import Client as DjangoClient
 from django.test import RequestFactory
 from django.urls import path
+from test_connexion import compte, connecter
 from test_perimetre import _donnees_du_formulaire as donnees_du_formulaire
 
 from audit import middleware
@@ -18,18 +21,27 @@ from referentiels.models import Article, Client, Site
 
 pytestmark = pytest.mark.django_db
 
-# Tables suivies (ADR 0005 ; schéma, « Déclencheurs, en un coup d'œil »), sans
-# celles qui posent leur déclencheur plus tard (commandes en M-6).
+# `tgtype` de PostgreSQL : FOR EACH ROW (1), INSERT (4), DELETE (8), UPDATE (16) ;
+# AFTER faute du bit BEFORE (2).
+APRES_TOUT_GESTE = 1 + 4 + 8 + 16
+
+# Tables suivies de l'ADR 0005 et type de leur déclencheur. Celles qui
+# n'existent pas encore (commandes en M-6, jeton MCP en A-8) sont vérifiées dès
+# que leur table apparaît ; une table peut avoir son type propre (M-6 pourrait
+# ne pas journaliser les INSERT).
 TABLES_SUIVIES = {
-    "referentiels_site",
-    "referentiels_article",
-    "referentiels_client",
-    "comptes_utilisateur",
-    "comptes_utilisateur_groups",
-    "comptes_utilisateur_user_permissions",
-    "auth_group",
-    "auth_group_permissions",
-    "comptes_siteautorise",
+    "referentiels_site": APRES_TOUT_GESTE,
+    "referentiels_article": APRES_TOUT_GESTE,
+    "referentiels_client": APRES_TOUT_GESTE,
+    "comptes_utilisateur": APRES_TOUT_GESTE,
+    "comptes_utilisateur_groups": APRES_TOUT_GESTE,
+    "comptes_utilisateur_user_permissions": APRES_TOUT_GESTE,
+    "auth_group": APRES_TOUT_GESTE,
+    "auth_group_permissions": APRES_TOUT_GESTE,
+    "comptes_siteautorise": APRES_TOUT_GESTE,
+    "commandes_commande": APRES_TOUT_GESTE,
+    "commandes_lignecommande": APRES_TOUT_GESTE,
+    "assistant_jetonmcp": APRES_TOUT_GESTE,
 }
 
 
@@ -201,6 +213,19 @@ def test_une_connexion_qui_ne_change_que_last_login_n_ecrit_rien(client, awa):
     assert JournalAudit.objects.count() == avant
 
 
+def test_une_connexion_par_l_api_avec_jeton_csrf_n_ecrit_rien():
+    awa = compte("awa")
+    navigateur = DjangoClient(enforce_csrf_checks=True)
+    avant = JournalAudit.objects.count()
+
+    reponse = connecter(navigateur)
+
+    assert reponse.status_code == 200
+    awa.refresh_from_db()
+    assert awa.last_login is not None
+    assert JournalAudit.objects.count() == avant
+
+
 def test_une_mise_a_jour_qui_ne_change_rien_n_ecrit_rien(riz):
     avant = JournalAudit.objects.count()
 
@@ -279,7 +304,37 @@ def test_une_requete_anonyme_ne_pose_pas_d_auteur(monkeypatch):
     assert appels == []
 
 
-# Le journal ne change jamais
+# Le journal ne change jamais, ne se détourne pas, et se relit sans flottant
+
+
+def test_une_table_temporaire_du_meme_nom_ne_detourne_pas_le_journal():
+    with connection.cursor() as curseur:
+        curseur.execute("CREATE TEMP TABLE audit_journalaudit (LIKE public.audit_journalaudit)")
+        Client.objects.create(nom="Moussa Keïta", telephone="76000000", quartier="Hippodrome")
+        curseur.execute("SELECT count(*) FROM pg_temp.audit_journalaudit")
+        assert curseur.fetchone()[0] == 0
+        curseur.execute(
+            "SELECT count(*) FROM public.audit_journalaudit"
+            " WHERE table_suivie = 'referentiels_client'"
+        )
+        assert curseur.fetchone()[0] == 1
+        curseur.execute("DROP TABLE pg_temp.audit_journalaudit")
+
+
+def test_les_nombres_des_instantanes_se_relisent_en_decimal():
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            INSERT INTO audit_journalaudit (table_suivie, objet_id, action, apres)
+            VALUES ('essai', 1, 'creation', to_jsonb(ROW(12.345::numeric(12, 3))))
+            RETURNING id
+            """
+        )
+        ligne_id = curseur.fetchone()[0]
+
+    apres = JournalAudit.objects.get(id=ligne_id).apres
+    assert apres == {"f1": Decimal("12.345")}
+    assert isinstance(apres["f1"], Decimal)
 
 
 def test_la_base_refuse_de_modifier_ou_d_effacer_le_journal(riz):
@@ -301,19 +356,32 @@ def test_la_base_refuse_de_modifier_ou_d_effacer_le_journal(riz):
 # verrait pas »).
 
 
-def test_les_tables_suivies_sont_celles_qui_portent_le_declencheur_d_audit():
+def test_chaque_table_suivie_presente_porte_son_declencheur_d_audit_actif():
     with connection.cursor() as curseur:
         curseur.execute(
+            "SELECT nom FROM unnest(%s::text[]) AS nom"
+            " WHERE to_regclass('public.' || nom) IS NOT NULL",
+            [list(TABLES_SUIVIES)],
+        )
+        tables_presentes = {nom for (nom,) in curseur.fetchall()}
+        curseur.execute(
             """
-            SELECT c.relname, t.tgname
+            SELECT c.relname, t.tgname, t.tgtype, t.tgenabled
             FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
             WHERE NOT t.tgisinternal AND t.tgfoid = 'audit_journaliser'::regproc
             """
         )
-        presents = dict(curseur.fetchall())
+        presents = {table: (nom, type_, etat) for table, nom, type_, etat in curseur.fetchall()}
 
-    assert set(presents) == TABLES_SUIVIES
-    assert all(nom == f"t_{table}_audit" for table, nom in presents.items())
+    # Les 9 tables de S-4 existent toutes : la restriction ne les dispense pas.
+    assert set(TABLES_SUIVIES) - tables_presentes <= {
+        "commandes_commande",
+        "commandes_lignecommande",
+        "assistant_jetonmcp",
+    }
+    assert presents == {
+        table: (f"t_{table}_audit", TABLES_SUIVIES[table], "O") for table in tables_presentes
+    }
 
 
 def test_le_journal_porte_seulement_son_refus_de_modification():

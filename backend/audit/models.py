@@ -7,10 +7,21 @@ L'auteur vient du réglage de session `bayala.auteur_id`, posé par
 `audit.middleware.AuteurMiddleware`.
 """
 
+import json
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Length, Now
 from django.db.models.lookups import GreaterThan
+
+
+class DecodeurDecimal(json.JSONDecoder):
+    """Relit les nombres des instantanés en `Decimal`, jamais en flottant (H15)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("parse_float", Decimal)
+        super().__init__(*args, **kwargs)
 
 
 class Action(models.TextChoices):
@@ -37,8 +48,8 @@ class JournalAudit(models.Model):
     table_suivie = models.CharField("table suivie", max_length=100)
     objet_id = models.BigIntegerField("identifiant de l'objet")
     action = models.CharField("action", max_length=12, choices=Action.choices)
-    avant = models.JSONField("avant", null=True)
-    apres = models.JSONField("après", null=True)
+    avant = models.JSONField("avant", null=True, decoder=DecodeurDecimal)
+    apres = models.JSONField("après", null=True, decoder=DecodeurDecimal)
 
     class Meta:
         verbose_name = "ligne du journal d'audit"
