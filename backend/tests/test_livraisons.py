@@ -757,6 +757,48 @@ def test_le_repris_est_filtre_par_la_cause_aux_trois_endroits(
     assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)
 
 
+def test_reprises_sur_deux_livraisons_d_une_meme_ligne_rouvrent_leur_somme(
+    gestionnaire, chef, client_awa, magasin, riz
+):
+    """Reprises de 1 et 2 sur deux livraisons de la même ligne, retour du client de 1 : le
+    reste vaut 3 et l'article ne s'archive pas, aux trois endroits (T117)."""
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10"))
+    ligne_riz = commande.lignes.get(article=riz)
+    entree(chef, magasin, (riz, "10"))
+    premiere = livraison(gestionnaire, commande, (riz, "6")).livraison
+    seconde = livraison(gestionnaire, commande, (riz, "4")).livraison
+    assert relue(commande).soldee_le is not None
+
+    for livree, cause, q in (
+        (premiere, "erreur_saisie", "1"),
+        (seconde, "erreur_saisie", "2"),
+        (premiere, "client", "1"),
+    ):
+        recevoir_retour(
+            chef,
+            livree.pk,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            cause=cause,
+            motif="rendu",
+            lignes=[(riz.pk, q)],
+        )
+
+    assert restes_a_livrer(commande)[riz.pk] == D("3")
+    assert sommes_reprises(commande)[ligne_riz.pk] == D("3")
+    assert relue(commande).soldee_le is None
+    corriger_stock(  # 4 remis en stock : la règle « encore du stock » refuserait avant
+        chef,
+        site=magasin,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[(riz.pk, "-4")],
+        motif="remis au fournisseur",
+    )
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)
+
+
 # Concurrence (ADR 0008, B10)
 
 

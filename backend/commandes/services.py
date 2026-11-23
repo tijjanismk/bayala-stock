@@ -81,12 +81,15 @@ __all__ = [
     "commande_deja_enregistree",
     "creer_commande",
     "figer_et_solder",
+    "lignes_dans_la_livraison",
     "lignes_dans_le_reste",
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
     "sommes_annulees",
     "sommes_livrees",
+    "sommes_reprises",
+    "sommes_retournees",
     "verrouiller_commande",
 ]
 
