@@ -79,6 +79,19 @@ def exiger_signee(valeur: object, nom: str) -> Decimal:
     return quantite
 
 
+def lire_quantite_signee(valeur: object, nom: str = "quantité") -> Decimal:
+    """Lit une quantité signée (correction) : le signe « - » à part, la valeur absolue par
+    `lire_quantite`, le résultat par `exiger_signee` (T76)."""
+    if isinstance(valeur, str) and valeur.startswith("-"):
+        return exiger_signee(-lire_quantite(valeur[1:]), nom)
+    negative = (isinstance(valeur, Decimal) and valeur.is_signed()) or (
+        isinstance(valeur, int) and not isinstance(valeur, bool) and valeur < 0
+    )
+    if negative:
+        return exiger_signee(-lire_quantite(-valeur), nom)
+    return exiger_signee(lire_quantite(valeur), nom)
+
+
 def afficher_quantite(quantite: Decimal) -> str:
     """Écrit une quantité à la française, sans zéros inutiles : 12,5 ; 3."""
     texte = f"{quantite:f}"

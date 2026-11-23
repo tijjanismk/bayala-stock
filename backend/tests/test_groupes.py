@@ -15,9 +15,15 @@ ATTENDU = {
     "Gestionnaire de magasin": {
         "referentiels.gerer_clients",
         "stock.antidater",
+        "stock.envoyer_transfert",
+        "stock.recevoir_transfert",
+        "stock.saisir_entree",
     },
     "Gestionnaire de dépôt": {
         "stock.antidater",
+        "stock.envoyer_transfert",
+        "stock.recevoir_transfert",
+        "stock.saisir_entree",
     },
     "Chef": {
         "audit.voir_journal_audit",
@@ -28,12 +34,18 @@ ATTENDU = {
         "referentiels.importer_referentiels",
         "stock.antidater",
         "stock.antidater_long",
+        "stock.corriger_stock",
+        "stock.envoyer_transfert",
+        "stock.importer_stock_initial",
+        "stock.recevoir_transfert",
+        "stock.saisir_entree",
     },
     "Administrateur": {
         "audit.voir_journal_audit",
         "referentiels.gerer_articles",
         "referentiels.gerer_sites",
         "referentiels.importer_referentiels",
+        "stock.importer_stock_initial",
     },
 }
 

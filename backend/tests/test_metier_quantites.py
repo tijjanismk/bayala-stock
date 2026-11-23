@@ -5,7 +5,12 @@ from decimal import Decimal
 import pytest
 
 from metier.erreurs import RefusMetier
-from metier.quantites import afficher_quantite, exiger_signee, lire_quantite
+from metier.quantites import (
+    afficher_quantite,
+    exiger_signee,
+    lire_quantite,
+    lire_quantite_signee,
+)
 
 
 @pytest.mark.parametrize(
@@ -109,3 +114,29 @@ def test_quantite_signee_acceptee(valeur):
 def test_quantite_signee_refusee(valeur, motif):
     with pytest.raises(RefusMetier, match=motif):
         exiger_signee(valeur, "quantité")
+
+
+@pytest.mark.parametrize(
+    ("valeur", "attendu"),
+    [
+        ("-3", Decimal("-3.000")),
+        ("2.5", Decimal("2.500")),
+        ("-0.001", Decimal("-0.001")),
+        (Decimal("-1.25"), Decimal("-1.250")),
+        (-4, Decimal("-4.000")),
+        (4, Decimal("4.000")),
+    ],
+)
+def test_quantite_signee_lue(valeur, attendu):
+    resultat = lire_quantite_signee(valeur)
+    assert resultat == attendu
+    assert resultat.as_tuple().exponent == -3
+
+
+@pytest.mark.parametrize(
+    "valeur",
+    ["-0", "0", "--1", "-", "- 1", "-1.0005", "-1e3", -1.5, True, Decimal("-0"), Decimal("-NaN")],
+)
+def test_quantite_signee_illisible_refusee(valeur):
+    with pytest.raises(RefusMetier):
+        lire_quantite_signee(valeur)
