@@ -9,10 +9,11 @@ Gabarit : [0000-modele.md](0000-modele.md) ; un nouvel ADR vise 120 lignes au pl
 |---|---|---|
 | [0001](0001-choix-du-stack.md) | Stack : Django 6.1 + django-ninja (API), PostgreSQL 18, React 19 + Vite + TypeScript ; un seul domaine | toutes ; S-6 (Django 6.2) |
 | [0002](0002-sites-autorises-et-filtre-central.md) | Rattachement utilisateur–site (`SiteAutorise`) et filtre central `comptes/perimetre.py` | S-3, A-1, M-3, toute route |
-| [0003](0003-operations-et-mouvements.md) | Opération et mouvements en insertion seule ; une erreur se répare par une opération inverse | M-2, M-3, M-4 à M-10 |
+| [0003](0003-operations-et-mouvements.md) | Opération et mouvements en insertion seule ; une erreur se répare par une opération inverse | M-2, M-3, M-4 à M-10, M-12, M-13 |
 | [0004](0004-calcul-du-stock-et-verrou.md) | `Solde` tenu par déclencheur, jamais négatif, verrouillé par le service ; stock à une date | M-2, M-3, M-11 |
-| [0005](0005-journal-d-audit.md) | Journal d'audit par déclencheurs (`audit_journaliser()`), auteur par réglage de session | S-4, M-6, A-7, A-8 |
+| [0005](0005-journal-d-audit.md) | Journal d'audit par déclencheurs (`audit_journaliser()`), auteur par réglage de session | S-4, S-8, M-6, A-7, A-8 |
 | [0006](0006-serveur-mcp.md) | Serveur MCP après la V1, éteint par défaut ; écritures en brouillon validées à l'écran | A-8, A-9, A-10, E-11, D-10 |
 | [0007](0007-cle-d-idempotence.md) | Clé d'idempotence `uuid` sur Operation et Commande ; le même geste renvoyé ne s'écrit qu'une fois | M-2, M-3, M-6, écrans d'écriture |
-| [0008](0008-verrou-de-la-commande.md) | Verrou de la commande avant les soldes ; commande figée dès la première livraison ou annulation | M-6 à M-9 |
+| [0008](0008-verrou-de-la-commande.md) | Verrou de la commande avant les soldes ; commande figée dès la première livraison ou annulation | M-6 à M-9, M-13 |
 | [0009](0009-perimetre-en-lecture.md) | Périmètre en lecture et en écriture, sites archivés, transferts vus des deux côtés | S-3, M-10, M-11, A-2 |
+| [0010](0010-comptes-et-administration.md) | Comptes, groupes, droits et admin du stock réservés aux superutilisateurs ; comptes désactivés, jamais supprimés ; session, essais, casse | S-7, S-8, S-9, M-12, D-6, D-7 |

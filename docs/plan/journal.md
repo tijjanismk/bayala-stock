@@ -124,3 +124,125 @@ Nettoyage laissé au porteur (rien n'a été archivé ni supprimé sans lui) :
   `_s4`, `_s5`, `_m3`, `_m4`, `_m5`, `_m6`, `_m7`, `_m8`, `_m9`, `_m10`,
   `_m11` (200 000 mouvements générés), `_global` ; la base d'essai de
   l'orchestrateur, `bayala_stock_essai`, est supprimée par lui.
+
+## 2026-11-23 — séance de décisions du porteur
+
+Séance sur `decisions-a-prendre.md` (38 points, dont 26 en place dans le
+code). Pour chaque point : la réponse du porteur entre guillemets, ce qui
+change, où c'est écrit, la tâche qui le fera. Aucun code changé en séance.
+
+Décisions de la session précédente, sorties de `en-cours.md` : S-3 (T48 à
+T52) ; M-2 (T53 à T56, pas d'ADR 0011) ; nuit déléguée à l'orchestrateur ;
+découpe du contexte en journal, consignes et décisions à prendre (« Oui,
+applique-le »).
+
+Comptes et droits :
+- T50, T62, supprimer un compte : « Désactiver, jamais supprimer ». Aucun
+  compte ne se supprime, on le désactive ; l'admin perd le bouton Supprimer
+  des comptes ; `SiteAutorise.utilisateur` passe en PROTECT ; l'erreur 500
+  d'un compte qui se supprime lui-même disparaît. ADR 0010, tâche S-7.
+- Rôle de l'administrateur : « Superutilisateurs seuls ». Comptes, groupes
+  et droits se gèrent par un ou deux superutilisateurs ; l'admin refuse
+  cette gestion à tout autre compte, même avec `change_utilisateur`.
+  ADR 0010, tâche S-7.
+- Groupe Administrateur : « Retirer le groupe ». L'administrateur est un
+  superutilisateur ; `initialiser_groupes` ne crée plus que Gestionnaire de
+  magasin, Gestionnaire de dépôt et Chef. ADR 0010, tâche S-7.
+- Admin du stock hors périmètre : « Superutilisateurs seuls ». L'admin du
+  stock refuse tout autre compte, même avec le droit « voir ». ADR 0010,
+  tâche M-12.
+- Durée de session et essais de connexion : « Une journée + limiteur ».
+  Session d'une journée ; après quelques échecs sur un identifiant, la
+  connexion est bloquée un moment, sans dépendance ; une table de cache, si
+  le compteur en demande une, est soumise au porteur. ADR 0010, tâche S-7,
+  avant D-7.
+- Identifiant sensible à la casse : « Insensible partout ». La connexion
+  ignore la casse ; la base refuse deux identifiants qui ne diffèrent que
+  par elle (index unique). ADR 0010, tâche S-7.
+- T67, compte désactivé : « Garder le même message ». T67 validé.
+- T69, forme de `/api/moi` : « Garder sans statut ». T69 validé ; pas de
+  lien vers l'admin dans le menu.
+- T64, changement de mot de passe : « L'écrire, sans l'empreinte ». Le
+  journal note qui a changé le mot de passe de qui, jamais le hachage ; le
+  rehachage de la connexion n'écrit rien. T64 refusé, tâche S-8.
+- Nom et e-mail des employés gardés pour toujours dans le journal :
+  « Accepter et l'écrire ». ADR 0010 ; guide de l'administrateur (D-6).
+- Journal, suivre `auth_permission` : « Oui, la suivre ». Un déclencheur
+  d'audit de plus. Tâche S-8.
+- T79, droits déclarés d'avance par M-4 : « Clore, sans objet ».
+
+Stock :
+- Date de saisie forcée (M-2) : « oui sauf pour le superutilisateur »,
+  précisé en « Superutilisateur de l'application ». Un déclencheur impose
+  `now()` à la date de saisie des opérations et des commandes, sauf si
+  l'auteur est superutilisateur ; le service accepte alors une date de
+  saisie venue de lui. Usage : « Service seul, sans écran » (reprise,
+  réparation par commande) ; aucune route ni écran. H58, tâches M-12, M-13.
+- Date réelle d'un mouvement (M-2) : « Oui, refuser en base ». Un
+  déclencheur refuse un mouvement dont la date réelle diffère de celle de
+  son opération (lettre de l'ADR 0003). Tâche M-12.
+- H34, T92, stock initial et première opération d'un site : « Ordre strict,
+  liste du jour J ». Toute opération du site bloque son stock initial ; la
+  liste de contrôle de I-4 et D-7 impose d'importer chaque site avant son
+  ouverture. T92 validé, sans code ; critère ajouté à I-4.
+- T72, rejeu avant le contrôle du site : « Garder ». T72 validé.
+- Date réelle par défaut autour de minuit : « Heure du serveur par défaut ».
+  La date réelle est facultative dans les routes d'écriture ; sans elle, le
+  serveur prend son heure ; l'écran ne montre le champ date qu'avec le droit
+  antidater. Consigne API ; critères de A-2, A-3, A-4.
+- H50, référence d'une entrée : « Facultative ». H50 confirmée.
+- T77, refus « sans le droit » : « 403 ». Consigne API ; A-1 à A-4.
+- H53, stock initial vide ou tout à zéro : « Refuser ». H53 confirmée.
+- M-5, même fichier de stock initial sur deux sites : « Refuser ». H61,
+  tâche M-12.
+- I-3, case de quantité vide : « Vide = zéro, comptée à part ». H61 ;
+  critère de I-3.
+- M-11, fiche tous sites au-delà de 200 ms : « Trois mois par défaut ».
+  Critères de A-2 et E-8, mesurés en D-5.
+
+Commandes :
+- Annulation faite par erreur : « Annuler réservé au chef (avis) ».
+  `commandes.annuler_non_livre` sort de la proposition du groupe
+  Gestionnaire de magasin ; une annulation reste définitive ; une quantité
+  annulée en trop se ressaisit dans une nouvelle commande. H59, tâche S-7.
+- H51, commande saisie par erreur : « Garder, le chef annule ». H51
+  confirmée ; avec H59, le chef la solde, cause « erreur ».
+- DELETE d'une commande non figée : « Refuser en base ». Le déclencheur
+  refuse le DELETE de toute commande ; retirer une ligne avant la première
+  livraison reste permis. Tâche M-13.
+- H55, magasin avec une commande non soldée : « Confirmer ». H55 confirmée.
+- T104, livraison quand une ligne manque : « Refus entier, proposé au
+  chef ». Le message et `annulation_possible` ne vont qu'à qui a le droit
+  d'annuler. T104 validé et complété ; tâche M-13, consigne A-3.
+- H56, annulation « rupture » sans manque constaté : « Confirmer ». H56
+  confirmée.
+- H57, retours et référentiels archivés : « Confirmer ». H57 confirmée.
+- Geste sur un site archivé (un retour y recevait un 403 trompeur) :
+  « Message lisible partout ». Sur un site archivé que la personne peut
+  lire, tout geste dit « Ce site est archivé : il ne reçoit plus
+  d'écriture. » ; hors périmètre, le 403 habituel reste. Tâche S-7.
+- T117, date du re-solde avant la reprise : « Garder ». T117 confirmé.
+
+Transferts :
+- Retour à l'expéditeur avec un écart : « Écart avec corriger_stock ». Sans
+  écart, `recevoir_transfert` suffit ; avec un écart, il faut aussi
+  `corriger_stock` ; le motif est toujours obligatoire pour un retour à
+  l'expéditeur (T95 complété). H60, tâche M-12.
+- T95, chaque article de l'envoi saisi à la réception : « Confirmer ». T95
+  validé, complété par H60.
+
+API, écrans, déploiement :
+- Niveau d'accessibilité : « Au début d'E-1 ». Reporté à E-1, qui commence
+  par ce choix (skill `lisibilite`).
+- Découpage de E-1 et I-1 : « Couper E-1, I-1 au plan ». E-1 devient E-1
+  (coque, thème, accessibilité) et E-1b (connexion, menu) ; I-1 se
+  redécoupe à son plan s'il déborde (règle 3).
+- Docker en production : « Reporter à D-1 ». D-1 décide avec le serveur.
+- Client IA du MCP (H41) : « Reporter après la V1 ». A-9 et D-10.
+
+Tâches nées de la séance (`taches.md`) : S-7 (comptes et administration),
+S-8 (journal : mot de passe, liste des droits), S-9 (connexion : casse,
+session, essais), M-12 (stock), M-13 (commandes) ; critères ajoutés à A-2,
+A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
+(comptes et administration) proposé, puis accepté par le porteur le
+2026-11-23 : « J'accepte l'ADR ».
