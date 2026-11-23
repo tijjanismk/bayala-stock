@@ -40,6 +40,29 @@ def lire_quantite(valeur: object) -> Decimal:
     return quantite.quantize(_PAS)
 
 
+def exiger_decimal(valeur: object, nom: str) -> Decimal:
+    """Exige un `Decimal` fini, déjà lu par le serveur ; refuse flottant, entier, booléen."""
+    if not isinstance(valeur, Decimal) or not valeur.is_finite():
+        raise RefusMetier(f"« {nom} » doit être un décimal exact.", nom=nom)
+    return valeur
+
+
+def exiger_cumul(valeur: object, nom: str) -> Decimal:
+    """Exige un cumul : `Decimal` fini, nul ou positif."""
+    cumul = exiger_decimal(valeur, nom)
+    if cumul < 0:
+        raise RefusMetier(f"« {nom} » n'est jamais négatif.", nom=nom)
+    return cumul
+
+
+def exiger_positive(valeur: object, nom: str) -> Decimal:
+    """Exige la quantité d'un geste : `Decimal` fini, strictement positif."""
+    quantite = exiger_decimal(valeur, nom)
+    if quantite <= 0:
+        raise RefusMetier(f"« {nom} » doit être strictement positive.", nom=nom)
+    return quantite
+
+
 def afficher_quantite(quantite: Decimal) -> str:
     """Écrit une quantité à la française, sans zéros inutiles : 12,5 ; 3."""
     texte = f"{quantite:f}"

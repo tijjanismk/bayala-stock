@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 
 from .erreurs import RefusMetier
-from .quantites import afficher_quantite
+from .quantites import afficher_quantite, exiger_decimal, exiger_positive
 
 
 def controler_retrait(
@@ -26,10 +26,11 @@ def controler_retrait(
     postérieurs à cet instant, triés par (date réelle, id) par l'appelant ;
     `retrait` : quantité positive.
     """
-    courant = stock_a_la_date
+    retrait = exiger_positive(retrait, "quantité retirée")
+    courant = exiger_decimal(stock_a_la_date, "stock à la date")
     disponible = courant
     for mouvement in mouvements_posterieurs:
-        courant += mouvement
+        courant += exiger_decimal(mouvement, "mouvement postérieur")
         disponible = min(disponible, courant)
     if retrait <= disponible:
         return

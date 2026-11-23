@@ -64,3 +64,24 @@ def test_quantites_a_trois_decimales_sans_erreur_d_arrondi():
 
 def test_la_serie_peut_etre_un_generateur():
     controler_retrait(D("3"), (q for q in [D("1"), D("-1")]), D("3"))
+
+
+@pytest.mark.parametrize("retrait", [D("0"), D("-5"), D("-0.001")])
+def test_retrait_nul_ou_negatif_refuse(retrait):
+    with pytest.raises(RefusMetier, match="strictement positive"):
+        controler_retrait(D("0"), [], retrait)
+
+
+@pytest.mark.parametrize(
+    ("stock", "mouvements", "retrait"),
+    [
+        (D("0.3"), [D("-0.1")], 0.1),
+        (0.3, [D("-0.1")], D("0.1")),
+        (D("0.3"), [-0.1, D("-0.1")], D("0.1")),
+        (D("0.3"), [D("-0.1")], 1),
+        (D("0.3"), [D("NaN")], D("0.1")),
+    ],
+)
+def test_flottants_et_non_decimaux_refuses(stock, mouvements, retrait):
+    with pytest.raises(RefusMetier, match="décimal exact"):
+        controler_retrait(stock, mouvements, retrait)

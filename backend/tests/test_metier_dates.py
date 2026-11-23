@@ -130,3 +130,12 @@ def test_aucun_geste_avant_le_stock_initial_du_site():
 def test_l_ordre_compare_les_instants_quel_que_soit_le_fuseau():
     parent = datetime(2026, 11, 20, 10, 0, tzinfo=FUSEAU)
     controler_ordre(parent.astimezone(UTC), parent, geste="retour", parent="livraison")
+
+
+def test_borne_d_antidater_j_moins_2_a_23_h_59_acceptee():
+    controler_date_reelle(datetime(2026, 11, 21, 23, 59, tzinfo=FUSEAU), MAINTENANT, **ANTIDATER)
+
+
+def test_borne_d_antidater_j_moins_3_a_00_h_00_refusee():
+    with pytest.raises(RefusMetier, match="« antidater long »"):
+        controler_date_reelle(datetime(2026, 11, 20, 0, 0, tzinfo=FUSEAU), MAINTENANT, **ANTIDATER)
