@@ -12,12 +12,15 @@ from metier.commandes import (
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
+    controler_site_de_livraison,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
 from metier.referentiels import (
     controler_archivable,
+    controler_article_sans_reste,
     controler_client_archivable,
+    controler_magasin_sans_commande_ouverte,
     controler_utilisable,
 )
 
@@ -176,3 +179,23 @@ def test_un_client_qui_a_une_commande_non_soldee_ne_s_archive_pas():
     controler_client_archivable("Awa Traoré", False)
     with pytest.raises(RefusMetier, match="non soldée"):
         controler_client_archivable("Awa Traoré", True)
+
+
+# Livraison et archivage (M-7 ; H2, H55, B3)
+
+
+def test_seul_le_magasin_de_la_commande_la_livre():
+    controler_site_de_livraison(3, 3, "Magasin du marché")
+    with pytest.raises(RefusMetier, match="Seul le magasin de la commande, « Magasin du marché »"):
+        controler_site_de_livraison(4, 3, "Magasin du marché")
+    with pytest.raises(RefusMetier):
+        controler_site_de_livraison(None, 3, "Magasin du marché")
+
+
+def test_un_article_qui_a_un_reste_ou_un_magasin_qui_a_une_commande_ouverte_ne_s_archive_pas():
+    controler_article_sans_reste("Riz brisé 50 kg", False)
+    with pytest.raises(RefusMetier, match="reste à livrer"):
+        controler_article_sans_reste("Riz brisé 50 kg", True)
+    controler_magasin_sans_commande_ouverte("Magasin du marché", False)
+    with pytest.raises(RefusMetier, match="commande non soldée"):
+        controler_magasin_sans_commande_ouverte("Magasin du marché", True)

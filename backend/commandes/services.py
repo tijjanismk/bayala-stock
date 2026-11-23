@@ -33,6 +33,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from audit.middleware import REGLAGE as REGLAGE_AUTEUR
@@ -70,6 +71,7 @@ __all__ = [
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
+    "sommes_livrees",
     "verrouiller_commande",
 ]
 
@@ -403,17 +405,31 @@ def retirer_ligne(utilisateur, commande: Commande | int, *, article: object) -> 
         ligne.delete()
 
 
+def sommes_livrees(commande: Commande | int) -> dict[int, Decimal]:
+    """Livré de chaque ligne de la commande, par id de ligne de commande (zéro si rien).
+
+    Juste sous le verrou de la commande (`verrouiller_commande`, ADR 0008) : aucune
+    livraison de cette commande ne s'enregistre alors en même temps. Servira à M-8 et M-9.
+    """
+    commande_id = commande.pk if isinstance(commande, Commande) else commande
+    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
+        livre=Sum("lignes_livraison__quantite", default=Decimal("0"))
+    )
+    return {ligne.pk: ligne.livre for ligne in lignes}
+
+
 def restes_a_livrer(commande: Commande) -> dict[int, Decimal]:
     """Reste à livrer de chaque ligne, par id d'article (B12).
 
-    Livré, repris pour erreur et annulé valent zéro en dur : M-7 remplacera ces
-    zéros par les sommes lues sous le verrou de la commande. Sans livraison, le
-    reste vaut la quantité commandée.
+    Livré : somme des livraisons (M-7), à lire sous le verrou de la commande pour
+    décider d'un geste. Repris pour erreur et annulé valent zéro en dur jusqu'à M-9
+    et M-8. Sans livraison, le reste vaut la quantité commandée.
     """
     zero = Decimal("0")
+    livre = sommes_livrees(commande)
     return {
         ligne.article_id: reste_a_livrer(
-            commande=ligne.quantite, livre=zero, repris_pour_erreur=zero, annule=zero
+            commande=ligne.quantite, livre=livre[ligne.pk], repris_pour_erreur=zero, annule=zero
         )
         for ligne in commande.lignes.all()
     }

@@ -37,3 +37,22 @@ def controler_client_archivable(libelle: str, commande_non_soldee: bool) -> None
             f"« {libelle} » a une commande non soldée : on ne l'archive pas.",
             libelle=libelle,
         )
+
+
+def controler_article_sans_reste(libelle: str, reste_a_livrer: bool) -> None:
+    """Refuse d'archiver un article qui a un reste à livrer sur une commande (B3, H44, M-7)."""
+    if reste_a_livrer:
+        raise RefusMetier(
+            f"« {libelle} » a un reste à livrer sur une commande : on ne l'archive pas.",
+            libelle=libelle,
+        )
+
+
+def controler_magasin_sans_commande_ouverte(libelle: str, commande_non_soldee: bool) -> None:
+    """Refuse d'archiver un magasin qui a une commande non soldée (H55) : un magasin archivé
+    ne livre plus et n'annule plus, la commande ne se solderait jamais."""
+    if commande_non_soldee:
+        raise RefusMetier(
+            f"« {libelle} » a une commande non soldée : on ne l'archive pas.",
+            libelle=libelle,
+        )

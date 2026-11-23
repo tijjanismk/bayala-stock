@@ -21,7 +21,12 @@ from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThan
 
 from metier.erreurs import RefusMetier
-from metier.referentiels import controler_archivable, controler_client_archivable
+from metier.referentiels import (
+    controler_archivable,
+    controler_article_sans_reste,
+    controler_client_archivable,
+    controler_magasin_sans_commande_ouverte,
+)
 
 
 def controler_archivage(instance: models.Model, filtre: str) -> None:
@@ -48,6 +53,41 @@ def controler_archivage(instance: models.Model, filtre: str) -> None:
     )
     try:
         controler_archivable(str(instance), solde_non_nul, en_transit)
+    except RefusMetier as refus:
+        raise ValidationError(refus.message) from refus
+
+
+def controler_reste_a_livrer(instance: models.Model) -> None:
+    """Refuse d'archiver un article qui a un reste à livrer, ou un site qui a une commande
+    non soldée (B3, H44, H55, M-7) : les mêmes règles que les déclencheurs
+    `referentiels_*_reste_a_livrer()` de `commandes/0002`.
+
+    Reste d'une ligne = commandé − livré (M-8 et M-9 ajouteront l'annulé et le repris).
+    Les modèles des commandes sont lus sans import : `commandes` dépend de `referentiels`.
+    """
+    if not instance.archive or instance.pk is None:
+        return
+    modele = type(instance)
+    if not modele.objects.filter(pk=instance.pk, archive=False).exists():
+        return  # déjà archivé
+    try:
+        if isinstance(instance, Site):
+            Commande = apps.get_model("commandes", "Commande")
+            ouverte = Commande.objects.filter(
+                magasin_id=instance.pk, soldee_le__isnull=True
+            ).exists()
+            controler_magasin_sans_commande_ouverte(str(instance), ouverte)
+        else:
+            LigneCommande = apps.get_model("commandes", "LigneCommande")
+            reste = (
+                LigneCommande.objects.filter(
+                    article_id=instance.pk, commande__soldee_le__isnull=True
+                )
+                .annotate(livre=models.Sum("lignes_livraison__quantite", default=0))
+                .filter(quantite__gt=models.F("livre"))
+                .exists()
+            )
+            controler_article_sans_reste(str(instance), reste)
     except RefusMetier as refus:
         raise ValidationError(refus.message) from refus
 
@@ -115,6 +155,7 @@ class Site(models.Model):
         if self.nature == self.Nature.MAGASIN and self.magasin_id is not None:
             raise ValidationError({"magasin": "Un magasin n'est rattaché à aucun site."})
         controler_archivage(self, "site_id")
+        controler_reste_a_livrer(self)
 
 
 class Article(models.Model):
@@ -153,6 +194,7 @@ class Article(models.Model):
                 f"L'unité de « {self} » est figée : l'article a déjà des mouvements."
             )
         controler_archivage(self, "article_id")
+        controler_reste_a_livrer(self)
 
 
 class Client(models.Model):

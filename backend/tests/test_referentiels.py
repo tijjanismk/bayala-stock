@@ -274,6 +274,7 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_article_identite_immuable",
         "t_referentiels_article_unite_figee",  # posé par la migration de stock (B1, T54)
         "t_referentiels_article_archivage",  # idem (B3, T54)
+        "t_referentiels_article_reste_a_livrer",  # posé par la migration de commandes (B3, M-7)
         "t_referentiels_article_audit",  # posé par la migration d'audit (ADR 0005)
     },
     "referentiels_client": {
@@ -285,6 +286,7 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_site_controler",
         "t_referentiels_site_identite_immuable",
         "t_referentiels_site_archivage",  # posé par la migration de stock (B3, T54)
+        "t_referentiels_site_reste_a_livrer",  # posé par la migration de commandes (H55, M-7)
         "t_referentiels_site_audit",  # posé par la migration d'audit (ADR 0005)
     },
 }
