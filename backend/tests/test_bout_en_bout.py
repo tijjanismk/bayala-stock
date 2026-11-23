@@ -10,10 +10,11 @@ mis dans les groupes par `initialiser_groupes`, avec leurs sites autorisés :
 Enchaînement (jours de novembre 2026, heures de Bamako ; chaque geste est daté
 `moment` et joué avec `maintenant=moment`, donc sans antidatage) :
 - J1 : stocks initiaux des trois sites (chef), entrée sur M1 (awa), commande sur
-  M1 puis changement de quantité (awa) ;
-- [M-7] livraisons partielles de la commande, [M-8] annulation du non-livré,
-  [M-9] retour et reprise pour erreur : places marquées dans `scenario`, à remplir
-  quand ces gestes seront dans `main` (ni skip ni faux geste en attendant) ;
+  M1 puis changement de quantité (awa), première livraison partielle (awa) ;
+- J2 : seconde livraison partielle (awa), la commande n'est pas soldée ;
+- [M-8] annulation du non-livré, [M-9] retour et reprise pour erreur : places
+  marquées dans `scenario`, à remplir quand ces gestes seront dans `main` (ni skip
+  ni faux geste en attendant) ;
 - J2 : envoi D1 -> M1 (dia) et envoi M1 -> M2 (awa) : deux transits ouverts le soir ;
 - J3 : réception complète par M1 (awa), réception partielle par M2 avec écart et
   motif (binta) ;
@@ -31,6 +32,8 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 
+from commandes.livraisons import livrer
+from commandes.models import Livraison
 from commandes.services import LigneDemandee, changer_quantite, creer_commande, restes_a_livrer
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -138,6 +141,18 @@ def commander(utilisateur, client, magasin, moment, *paires):
     ).commande
 
 
+def livraison(utilisateur, commande, site, moment, *paires):
+    return livrer(
+        utilisateur,
+        commande,
+        site=site,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=lignes(*paires),
+        maintenant=moment,
+    ).livraison
+
+
 def envoyer(utilisateur, origine, destination, moment, *paires):
     return envoyer_transfert(
         utilisateur,
@@ -189,8 +204,9 @@ def scenario(monde):
     w.commande = commander(w.awa, w.client, w.m1, a(J1, 15), (w.riz, "30"), (w.mil, "5"))
     changer_quantite(w.awa, w.commande, article=w.riz.pk, quantite="25")
 
-    # [M-7] Livraisons partielles de la commande (awa, sur M1) : à placer ici quand
-    #       M-7 sera dans main ; les valeurs à la main de M1 baisseront d'autant.
+    # Livraisons partielles (M-7) : 10 riz et 2 mil le J1, 5 riz le J2 ; reste 10 riz, 3 mil.
+    livraison(w.awa, w.commande, w.m1, a(J1, 17), (w.riz, "10"), (w.mil, "2"))
+    livraison(w.awa, w.commande, w.m1, a(J2, 8), (w.riz, "5"))
     # [M-8] Annulation du non-livré (awa, avec motif) : à placer ici après M-8 ;
     #       aucun mouvement, seul le reste à livrer change.
     # [M-9] Retour (cause client) et reprise pour erreur (rouvre le reste) : à placer
@@ -226,37 +242,38 @@ def par_article(lignes_stock):
 def test_stock_a_quatre_dates(scenario):
     w = scenario
     m1, m2, d1, r, mi = w.m1.pk, w.m2.pk, w.d1.pk, w.riz.pk, w.mil.pk
-    # Fin de J1 : M1 riz 100 + 20 = 120, mil 40 + 10 = 50 ; M2 riz 30 ; D1 riz 200, mil 60.
+    # Fin de J1 : M1 riz 100 + 20 - 10 (livré) = 110, mil 40 + 10 - 2 (livré) = 48 ;
+    # M2 riz 30 ; D1 riz 200, mil 60.
     assert par_site(stock_a_date(w.chef, J1)) == {
-        (m1, r): (D(120), D(0), D(120)),
-        (m1, mi): (D(50), D(0), D(50)),
+        (m1, r): (D(110), D(0), D(110)),
+        (m1, mi): (D(48), D(0), D(48)),
         (m2, r): (D(30), D(0), D(30)),
         (d1, r): (D(200), D(0), D(200)),
         (d1, mi): (D(60), D(0), D(60)),
     }
-    # Fin de J2 : D1 riz 200 - 50 = 150 (50 en transit vers M1) ; M1 riz 120 - 40 = 80,
-    # mil 50 - 10 = 40 ; M2 reçoit en transit riz 40 et mil 10.
+    # Fin de J2 : D1 riz 200 - 50 = 150 (50 en transit vers M1) ; M1 riz 110 - 5 (livré)
+    # - 40 (envoyé) = 65, mil 48 - 10 = 38 ; M2 reçoit en transit riz 40 et mil 10.
     assert par_site(stock_a_date(w.chef, J2)) == {
-        (m1, r): (D(80), D(50), D(130)),
-        (m1, mi): (D(40), D(0), D(40)),
+        (m1, r): (D(65), D(50), D(115)),
+        (m1, mi): (D(38), D(0), D(38)),
         (m2, r): (D(30), D(40), D(70)),
         (m2, mi): (D(0), D(10), D(10)),
         (d1, r): (D(150), D(0), D(150)),
         (d1, mi): (D(60), D(0), D(60)),
     }
-    # Fin de J3 : M1 riz 80 + 50 = 130 ; M2 riz 30 + 37 = 67, mil 0 + 10 = 10 ; transit soldé.
+    # Fin de J3 : M1 riz 65 + 50 = 115 ; M2 riz 30 + 37 = 67, mil 0 + 10 = 10 ; transit soldé.
     assert par_site(stock_a_date(w.chef, J3)) == {
-        (m1, r): (D(130), D(0), D(130)),
-        (m1, mi): (D(40), D(0), D(40)),
+        (m1, r): (D(115), D(0), D(115)),
+        (m1, mi): (D(38), D(0), D(38)),
         (m2, r): (D(67), D(0), D(67)),
         (m2, mi): (D(10), D(0), D(10)),
         (d1, r): (D(150), D(0), D(150)),
         (d1, mi): (D(60), D(0), D(60)),
     }
-    # Fin de J4 : M1 mil 40 - 2 = 38 ; le reste ne bouge pas.
+    # Fin de J4 : M1 mil 38 - 2 = 36 ; le reste ne bouge pas.
     fin = par_site(stock_a_date(w.chef, J4))
-    assert fin[(m1, mi)] == (D(38), D(0), D(38))
-    assert fin[(m1, r)] == (D(130), D(0), D(130))
+    assert fin[(m1, mi)] == (D(36), D(0), D(36))
+    assert fin[(m1, r)] == (D(115), D(0), D(115))
 
 
 def test_stock_present_egal_au_stock_du_dernier_jour(scenario):
@@ -272,24 +289,24 @@ def test_stock_present_egal_au_stock_du_dernier_jour(scenario):
 def test_stock_total_compte_les_deux_transits_puis_perd_l_ecart(scenario):
     w = scenario
     r, mi = w.riz.pk, w.mil.pk
-    # J1 : riz 120 + 30 + 200 = 350 ; mil 50 + 60 = 110.
+    # J1 : riz 110 + 30 + 200 = 340 ; mil 48 + 60 = 108 (livrés : 10 riz, 2 mil).
     assert par_article(stock_total(w.chef, J1)) == {
-        r: (D(350), D(0), D(350)),
-        mi: (D(110), D(0), D(110)),
+        r: (D(340), D(0), D(340)),
+        mi: (D(108), D(0), D(108)),
     }
-    # J2 : riz disponible 80 + 30 + 150 = 260, transit 50 + 40 = 90, total inchangé 350 ;
-    # mil disponible 40 + 60 = 100, transit 10, total 110.
+    # J2 : la livraison de 5 riz sort du total : 340 - 5 = 335 ; riz disponible
+    # 65 + 30 + 150 = 245, transit 50 + 40 = 90 ; mil disponible 38 + 60 = 98, transit 10.
     assert par_article(stock_total(w.chef, J2)) == {
-        r: (D(260), D(90), D(350)),
-        mi: (D(100), D(10), D(110)),
+        r: (D(245), D(90), D(335)),
+        mi: (D(98), D(10), D(108)),
     }
-    # J3 : l'écart de 3 riz quitte le total, et lui seul : 350 - 3 = 347 ; mil 110.
+    # J3 : l'écart de 3 riz quitte le total, et lui seul : 335 - 3 = 332 ; mil 108.
     assert par_article(stock_total(w.chef, J3)) == {
-        r: (D(347), D(0), D(347)),
-        mi: (D(110), D(0), D(110)),
+        r: (D(332), D(0), D(332)),
+        mi: (D(108), D(0), D(108)),
     }
-    # J4 : la correction sort 2 mil : 110 - 2 = 108.
-    assert par_article(stock_total(w.chef, J4))[mi] == (D(108), D(0), D(108))
+    # J4 : la correction sort 2 mil : 108 - 2 = 106.
+    assert par_article(stock_total(w.chef, J4))[mi] == (D(106), D(0), D(106))
 
 
 def test_transit_par_site(scenario):
@@ -315,10 +332,12 @@ def test_fiche_du_riz_sur_m1(scenario):
     assert sur_m1 == [
         (Nature.STOCK_INITIAL, D(100), False, D(100)),
         (Nature.ENTREE, D(20), False, D(120)),
-        (Nature.ENVOI, D(50), True, D(120)),  # transit venu de D1 : hors disponible
-        (Nature.ENVOI, D(-40), False, D(80)),  # envoi de M1 vers M2
-        (Nature.RECEPTION, D(-50), True, D(80)),
-        (Nature.RECEPTION, D(50), False, D(130)),
+        (Nature.LIVRAISON, D(-10), False, D(110)),
+        (Nature.LIVRAISON, D(-5), False, D(105)),
+        (Nature.ENVOI, D(50), True, D(105)),  # transit venu de D1 : hors disponible
+        (Nature.ENVOI, D(-40), False, D(65)),  # envoi de M1 vers M2
+        (Nature.RECEPTION, D(-50), True, D(65)),
+        (Nature.RECEPTION, D(50), False, D(115)),
     ]
     # L'origine lit aussi son envoi vers M2 et la réception qui le solde, sans stock après
     # (ADR 0009) : transit +40, puis -40 et +37 reçus, motif compris.
@@ -347,12 +366,17 @@ def test_stock_apres_jamais_negatif_et_derniere_ligne_egale_au_solde(scenario):
 # Commande
 
 
-def test_reste_a_livrer_de_la_commande(scenario):
+def test_reste_a_livrer_apres_deux_livraisons_partielles(scenario):
     w = scenario
     w.commande.refresh_from_db()
-    # Commandé 25 riz (30 changé en 25) et 5 mil ; rien de livré tant que M-7 manque.
-    assert restes_a_livrer(w.commande) == {w.riz.pk: D(25), w.mil.pk: D(5)}
-    assert w.commande.figee_le is None and w.commande.soldee_le is None
+    # Commandé 25 riz (30 changé en 25) et 5 mil ; livré 10 + 5 riz et 2 mil.
+    assert restes_a_livrer(w.commande) == {w.riz.pk: D(10), w.mil.pk: D(3)}
+    # Figée à la première livraison (heure passée en `maintenant`, T101), pas soldée.
+    assert w.commande.figee_le == a(J1, 17)
+    assert w.commande.soldee_le is None
+    livraisons = Livraison.objects.filter(commande=w.commande).order_by("operation__date_reelle")
+    assert [x.operation.date_reelle for x in livraisons] == [a(J1, 17), a(J2, 8)]
+    assert all(x.operation.auteur_id == w.awa.pk for x in livraisons)
 
 
 # Droits et périmètre, par les groupes de `initialiser_groupes`
@@ -376,6 +400,10 @@ def test_un_gestionnaire_n_ecrit_pas_sur_l_autre_magasin(scenario):
         envoyer(w.awa, w.m2, w.m1, moment, (w.riz, "1"))
     with pytest.raises(SiteNonAutorise):
         envoyer(w.binta, w.m1, w.m2, moment, (w.riz, "1"))
+    with pytest.raises(SiteNonAutorise):  # commande de M1, livrée par M2
+        livraison(w.binta, w.commande, w.m1, moment, (w.riz, "1"))
+    with pytest.raises(SiteNonAutorise):
+        livraison(w.binta, w.commande, w.m2, moment, (w.riz, "1"))
 
 
 def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
@@ -390,6 +418,9 @@ def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
     with pytest.raises(RefusMetier) as refus:
         commander(w.dia, w.client, w.m1, moment, (w.riz, "1"))
     assert refus.value.details["droit"] == "commandes.saisir_commande"
+    with pytest.raises(RefusMetier) as refus:
+        livraison(w.dia, w.commande, w.d1, moment, (w.riz, "1"))
+    assert refus.value.details["droit"] == "commandes.livrer"
 
 
 def test_le_depot_ne_lit_ni_la_fiche_ni_les_quantites_d_un_magasin(scenario):
