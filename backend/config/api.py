@@ -10,7 +10,10 @@ from typing import Literal
 from django.conf import settings
 from django.db import DatabaseError, connection
 from ninja import NinjaAPI, Schema, Status
+from ninja.errors import AuthenticationError
 
+from comptes.api import MESSAGE_NON_CONNECTE
+from comptes.api import router as router_comptes
 from comptes.perimetre import SiteNonAutorise
 
 api = NinjaAPI(
@@ -25,6 +28,15 @@ api = NinjaAPI(
 def site_non_autorise(request, exc: SiteNonAutorise):
     """Site hors du périmètre (ADR 0002) : 403, message en français."""
     return api.create_response(request, {"detail": exc.message}, status=403)
+
+
+@api.exception_handler(AuthenticationError)
+def non_connecte(request, exc: AuthenticationError):
+    """Route qui exige une session, appelée sans : 401, message en français."""
+    return api.create_response(request, {"detail": MESSAGE_NON_CONNECTE}, status=401)
+
+
+api.add_router("", router_comptes)
 
 
 class Sante(Schema):

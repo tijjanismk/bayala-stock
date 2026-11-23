@@ -34,6 +34,121 @@
           }
         }
       }
+    },
+    "/api/connexion": {
+      "post": {
+        "operationId": "connexion",
+        "summary": "Ouvre une session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Identifiants"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/deconnexion": {
+      "post": {
+        "operationId": "deconnexion",
+        "summary": "Ferme la session",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionRequise": []
+          }
+        ]
+      }
+    },
+    "/api/moi": {
+      "get": {
+        "operationId": "moi",
+        "summary": "Utilisateur connecté : nom, droits, sites autorisés",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -54,6 +169,116 @@
         ],
         "title": "Sante",
         "type": "object"
+      },
+      "Moi": {
+        "properties": {
+          "identifiant": {
+            "title": "Identifiant",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "droits": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Droits",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteDuPerimetre"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "identifiant",
+          "nom",
+          "droits",
+          "sites"
+        ],
+        "title": "Moi",
+        "type": "object"
+      },
+      "SiteDuPerimetre": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "title": "Nature",
+            "type": "string"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          },
+          "ecriture": {
+            "title": "Ecriture",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature",
+          "archive",
+          "ecriture"
+        ],
+        "title": "SiteDuPerimetre",
+        "type": "object"
+      },
+      "Erreur": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "Erreur",
+        "type": "object"
+      },
+      "Identifiants": {
+        "properties": {
+          "identifiant": {
+            "title": "Identifiant",
+            "type": "string"
+          },
+          "mot_de_passe": {
+            "title": "Mot De Passe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifiant",
+          "mot_de_passe"
+        ],
+        "title": "Identifiants",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "SessionRequise": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
       }
     }
   },
