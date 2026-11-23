@@ -8,7 +8,7 @@ from django.db import connection
 from django.db.models import F, Max, Sum
 from django.utils import timezone
 
-from commandes.models import Commande
+from commandes.models import Commande, LigneAnnulation
 from stock.models import Mouvement, Nature, Operation
 
 pytestmark = pytest.mark.django_db
@@ -43,6 +43,16 @@ def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
     assert not livraisons.filter(livraison__isnull=True).exists()
     assert not livraisons.exclude(site=F("livraison__commande__magasin")).exists()
     assert not Commande.objects.filter(soldee_le__isnull=True).exists()
+    # Chaque annulation passe par son geste (M-8, T108) : une commande, aucun mouvement.
+    annulations = Operation.objects.filter(nature=Nature.ANNULATION)
+    assert annulations.exists()
+    assert not annulations.filter(annulation__isnull=True).exists()
+    assert not annulations.exclude(site=F("annulation__commande__magasin")).exists()
+    assert not Mouvement.objects.filter(operation__nature=Nature.ANNULATION).exists()
+    # Article et cause tournent par un compteur (T108) : plusieurs articles, trois causes.
+    annulees = LigneAnnulation.objects.select_related("annulation", "ligne_commande")
+    assert len({ligne.ligne_commande.article_id for ligne in annulees}) > 1
+    assert {ligne.annulation.cause for ligne in annulees} == {"rupture", "client", "erreur"}
 
 
 def test_refuse_une_autre_base_que_celle_connectee():
@@ -152,3 +162,4 @@ def test_chaque_nature_des_le_plus_petit_volume():
     generer(**{**PETIT, "mouvements": 1, "jours": 1})
     assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
     assert not Operation.objects.filter(nature=Nature.LIVRAISON, livraison__isnull=True).exists()
+    assert not Operation.objects.filter(nature=Nature.ANNULATION, annulation__isnull=True).exists()

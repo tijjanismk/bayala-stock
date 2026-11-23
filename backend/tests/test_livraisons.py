@@ -19,6 +19,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from audit.models import JournalAudit
+from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.models import Commande, LigneCommande, LigneLivraison, Livraison
 from commandes.services import (
@@ -27,6 +28,7 @@ from commandes.services import (
     changer_quantite,
     creer_commande,
     restes_a_livrer,
+    sommes_annulees,
     sommes_livrees,
 )
 from comptes.models import SiteAutorise
@@ -174,10 +176,10 @@ def verifier_invariants_des_livraisons():
         assert len(mouvements) == len(detail)
         assert all(m.site_id == faite.operation.site_id and not m.en_transit for m in mouvements)
     for commande in Commande.objects.all():
-        livre = sommes_livrees(commande)
+        livre, annule = sommes_livrees(commande), sommes_annulees(commande)
         lignes = list(commande.lignes.all())
-        assert all(livre[ligne.pk] <= ligne.quantite for ligne in lignes)
-        un_reste = any(livre[ligne.pk] < ligne.quantite for ligne in lignes)
+        assert all(livre[ligne.pk] + annule[ligne.pk] <= ligne.quantite for ligne in lignes)
+        un_reste = any(livre[ligne.pk] + annule[ligne.pk] < ligne.quantite for ligne in lignes)
         assert (commande.soldee_le is None) == un_reste  # T28
 
 
@@ -597,7 +599,7 @@ def test_un_magasin_qui_a_une_commande_non_soldee_ne_s_archive_pas(
     assert Site.objects.get(pk=magasin.pk).archive
 
 
-# Les trois formules du reste à livrer d'un article (M-8 et M-9 les étendront ensemble)
+# Les trois formules du reste à livrer d'un article (M-8 y a ajouté l'annulé ; M-9 le repris)
 
 
 class _Defait(Exception):
@@ -610,8 +612,9 @@ def reste_selon_les_trois_formules(article, ligne):
     Le stock de l'article doit être nul : sinon la règle « encore du stock » refuse avant."""
     zero = D("0")
     livre = sommes_livrees(ligne.commande_id)[ligne.pk]
+    annule = sommes_annulees(ligne.commande_id)[ligne.pk]
     pure = (
-        reste_a_livrer(commande=ligne.quantite, livre=livre, repris_pour_erreur=zero, annule=zero)
+        reste_a_livrer(commande=ligne.quantite, livre=livre, repris_pour_erreur=zero, annule=annule)
         > 0
     )
     try:
@@ -640,16 +643,36 @@ def test_les_trois_formules_du_reste_a_livrer_disent_la_meme_chose(
     commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "5"))
     ligne_riz = commande.lignes.get(article=riz)
     ligne_mil = commande.lignes.get(article=mil)
+    annuleur = avec_droits(gestionnaire, "annuler_non_livre")
+
+    def annuler(article, q):
+        annuler_non_livre(
+            annuleur,
+            commande.pk,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            cause="client",
+            motif="le client renonce",
+            lignes=[(article.pk, q)],
+        )
 
     assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)  # rien livré
     entree(chef, magasin, (riz, "4"))
     livraison(gestionnaire, commande, (riz, "4"))
     assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)  # 6 restent
-    entree(chef, magasin, (riz, "6"))
-    livraison(gestionnaire, commande, (riz, "6"))
-    assert relue(commande).soldee_le is None  # le mil reste dû
-    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    # Annulé (M-8) : 3 mil sur 5, il en reste 2 ; puis les 2, la commande reste ouverte.
+    annuler(mil, "3")
     assert reste_selon_les_trois_formules(mil, ligne_mil) == (True, True, True)
+    annuler(mil, "2")
+    assert relue(commande).soldee_le is None  # le riz reste dû
+    assert reste_selon_les_trois_formules(mil, ligne_mil) == (False, False, False)
+    # Livré et annulé sur la même ligne : 6 riz restent, 2 annulés, 4 livrés.
+    annuler(riz, "2")
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)
+    entree(chef, magasin, (riz, "4"))
+    livraison(gestionnaire, commande, (riz, "4"))
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    assert relue(commande).soldee_le is not None
 
 
 # Concurrence (ADR 0008, B10)

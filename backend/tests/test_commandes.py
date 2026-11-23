@@ -236,6 +236,8 @@ DECLENCHEURS_ATTENDUS = {
     },
     "commandes_livraison": {"t_commandes_livraison_insertion_seule"},  # M-7 (ADR 0003)
     "commandes_lignelivraison": {"t_commandes_lignelivraison_insertion_seule"},
+    "commandes_annulation": {"t_commandes_annulation_insertion_seule"},  # M-8 (ADR 0003)
+    "commandes_ligneannulation": {"t_commandes_ligneannulation_insertion_seule"},
 }
 
 

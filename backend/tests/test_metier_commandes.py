@@ -5,9 +5,11 @@ from decimal import Decimal as D
 import pytest
 
 from metier.commandes import (
+    CAUSES_ANNULATION,
     controler_annulation,
     controler_article_une_fois,
     controler_au_moins_une_ligne,
+    controler_cause_annulation,
     controler_livraison,
     controler_magasin,
     controler_retour,
@@ -199,3 +201,21 @@ def test_un_article_qui_a_un_reste_ou_un_magasin_qui_a_une_commande_ouverte_ne_s
     controler_magasin_sans_commande_ouverte("Magasin du marché", False)
     with pytest.raises(RefusMetier, match="commande non soldée"):
         controler_magasin_sans_commande_ouverte("Magasin du marché", True)
+
+
+# Cause d'une annulation (M-8, B11, H43)
+
+
+@pytest.mark.parametrize("cause", ["rupture", "client", "erreur"])
+def test_une_cause_connue_est_acceptee(cause):
+    assert controler_cause_annulation(cause) == cause
+
+
+@pytest.mark.parametrize("cause", [None, "", "Rupture", "rupture ", "autre", 1, ["rupture"]])
+def test_une_cause_absente_ou_inconnue_est_refusee(cause):
+    with pytest.raises(RefusMetier, match="rupture, client ou erreur"):
+        controler_cause_annulation(cause)
+
+
+def test_les_trois_causes_de_h43():
+    assert CAUSES_ANNULATION == ("rupture", "client", "erreur")
