@@ -9,6 +9,7 @@ from metier.quantites import (
     afficher_quantite,
     exiger_signee,
     lire_quantite,
+    lire_quantite_ou_zero,
     lire_quantite_signee,
 )
 
@@ -158,3 +159,31 @@ def test_quantite_signee_lue(valeur, attendu):
 def test_quantite_signee_illisible_refusee(valeur, motif):
     with pytest.raises(RefusMetier, match=motif):
         lire_quantite_signee(valeur)
+
+
+@pytest.mark.parametrize(
+    ("valeur", "attendu"),
+    [
+        ("0", Decimal("0.000")),
+        ("000", Decimal("0.000")),
+        ("0.000", Decimal("0.000")),
+        (0, Decimal("0.000")),
+        (Decimal("0.00"), Decimal("0.000")),
+        (Decimal("0E+2"), Decimal("0.000")),
+        ("2.5", Decimal("2.500")),
+        (7, Decimal("7.000")),
+    ],
+)
+def test_quantite_ou_zero_acceptee(valeur, attendu):
+    resultat = lire_quantite_ou_zero(valeur)
+    assert resultat == attendu and resultat.as_tuple().exponent == -3
+
+
+@pytest.mark.parametrize(
+    "valeur",
+    [False, 0.0, "0.0000", "-0", Decimal("-0"), Decimal("0E-5"), "", " 0", "-1", -1,
+     Decimal("NaN"), "1000000000", None],
+)  # fmt: skip
+def test_quantite_ou_zero_refusee(valeur):
+    with pytest.raises(RefusMetier):
+        lire_quantite_ou_zero(valeur)

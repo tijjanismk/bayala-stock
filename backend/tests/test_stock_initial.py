@@ -117,6 +117,7 @@ def test_un_mouvement_par_article_et_solde_egal_a_la_quantite(chef, magasin, riz
 
     operation = resultat.operation
     assert not resultat.deja_enregistree
+    assert operation.mouvements.count() == 2
     assert operation.nature == Nature.STOCK_INITIAL and operation.site == magasin
     assert operation.reference == f"inventaire.xlsx (SHA-256 {EMPREINTE})"
     mouvements = {m.article_id: m for m in operation.mouvements.all()}
@@ -153,7 +154,8 @@ def test_un_second_stock_initial_est_refuse(chef, magasin, riz):
 # Site vierge
 
 
-def test_refuse_si_le_site_n_a_qu_un_transit_venu_d_un_autre_site(chef, magasin, depot, riz):
+def test_un_transit_entrant_ne_bloque_pas_le_stock_initial(chef, magasin, depot, riz):
+    """T92, décision de l'orchestrateur : seules comptent les opérations du site (H34)."""
     initial(chef, depot, (riz, "10"))
     enregistrer_operation(  # l'envoi de M-10, écrit ici par le service
         chef,
@@ -168,9 +170,11 @@ def test_refuse_si_le_site_n_a_qu_un_transit_venu_d_un_autre_site(chef, magasin,
     )
     assert not Operation.objects.filter(site=magasin).exists()
 
-    with pytest.raises(RefusMetier, match="déjà des opérations ou du stock"):
-        initial(chef, magasin, (riz, "1"))
-    assert Operation.objects.count() == 2
+    initial(chef, magasin, (riz, "1"))
+
+    assert Operation.objects.count() == 3 and solde(magasin, riz) == D("1")
+    transit = Mouvement.objects.filter(site=magasin, article=riz, en_transit=True)
+    assert [m.quantite for m in transit] == [D("4")]  # reste à recevoir
 
 
 def test_refuse_si_le_site_a_une_operation_sans_mouvement(chef, magasin, riz):
@@ -216,6 +220,28 @@ def test_tout_a_zero_ou_vide_est_refuse(chef, magasin, riz, mil):
     assert comptes() == (0, 0, 0)
 
 
+def test_refus_du_service_garde_le_rang_du_fichier(chef, magasin, riz, mil):
+    """Un zéro avant un article archivé : le refus du service cite le rang 2, pas 1."""
+    Article.objects.filter(pk=mil.pk).update(archive=True)
+
+    with pytest.raises(RefusMetier, match="archivé") as refus:
+        initial(chef, magasin, (riz, "0"), (mil, "1"))
+
+    (ligne,) = refus.value.details["lignes"]
+    assert ligne["rang"] == 2 and ligne["article_id"] == mil.pk
+    assert comptes() == (0, 0, 0)
+
+
+def test_refus_de_plusieurs_lignes_apres_des_zeros(chef, magasin, riz, mil):
+    sucre = Article.objects.create(code="SUC", nom="Sucre", unite="sac")
+    Article.objects.filter(pk__in=[mil.pk, sucre.pk]).update(archive=True)
+
+    with pytest.raises(RefusMetier, match="2 lignes refusées") as refus:
+        initial(chef, magasin, (mil, "1"), (riz, "0"), (sucre, "2"))
+
+    assert [ligne["rang"] for ligne in refus.value.details["lignes"]] == [1, 3]
+
+
 def test_lignes_fautives_reunies_rangs_du_fichier(chef, magasin, riz, mil):
     """Une ligne à zéro garde son rang ; inconnue ou en double, elle reste signalée."""
     with pytest.raises(RefusMetier, match="3 lignes refusées") as refus:
@@ -253,6 +279,20 @@ def test_empreinte_mal_formee_refusee(chef, magasin, riz, empreinte):
 def test_nom_de_fichier_refuse(nom):
     with pytest.raises(RefusMetier):
         reference_du_fichier(nom, EMPREINTE)
+
+
+def test_nom_non_encodable_refuse_par_le_service_sans_erreur_500(chef, magasin, riz):
+    with pytest.raises(RefusMetier, match="caractères valides"):
+        initial(chef, magasin, (riz, "1"), nom="inv\ud800.xlsx")
+    assert comptes() == (0, 0, 0)
+
+
+def test_motif_non_encodable_refuse_par_le_service(chef, magasin):
+    with pytest.raises(RefusMetier, match="caractères valides"):
+        enregistrer_operation(chef, nature=Nature.ANNULATION, site=magasin,
+                              date_reelle=timezone.now(), cle=uuid.uuid4(),
+                              motif="erreur \udfff")  # fmt: skip
+    assert comptes() == (0, 0, 0)
 
 
 def test_nom_trop_long_tronque_avec_points_de_suspension(chef, magasin, riz):
