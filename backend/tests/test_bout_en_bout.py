@@ -12,10 +12,10 @@ Enchaînement (jours de novembre 2026, heures de Bamako ; chaque geste est daté
 d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure réelle) :
 - J1 : stocks initiaux des trois sites (chef), entrée sur M1 (awa), commande sur
   M1 puis changement de quantité (awa), première livraison partielle (awa) ;
-- J2 : seconde livraison partielle (awa), la commande n'est pas soldée ;
-- [M-8] annulation du non-livré, [M-9] retour et reprise pour erreur : places
-  marquées dans `scenario`, à remplir quand ces gestes seront dans `main` (ni skip
-  ni faux geste en attendant) ;
+- J2 : seconde livraison partielle (awa) ; annulation du mil restant (rupture), la
+  commande reste ouverte sur 10 riz ; seconde commande annulée en entier, soldée ;
+- [M-9] retour et reprise pour erreur : place marquée dans `scenario`, à remplir
+  quand ce geste sera dans `main` (ni skip ni faux geste en attendant) ;
 - J2 : envoi D1 -> M1 (dia) et envoi M1 -> M2 (awa) : deux transits ouverts le soir ;
 - J3 : réception complète par M1 (awa), réception partielle par M2 avec écart et
   motif (binta) ;
@@ -35,8 +35,9 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 
+from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
-from commandes.models import Commande, LigneCommande, Livraison
+from commandes.models import Annulation, Commande, LigneCommande, Livraison
 from commandes.services import LigneDemandee, changer_quantite, creer_commande, restes_a_livrer
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -156,6 +157,20 @@ def livraison(utilisateur, commande, site, moment, *paires):
     ).livraison
 
 
+def annuler(utilisateur, commande, moment, cause, motif, **choix):
+    """`choix` : `lignes=[...]` ou `toute_la_commande=True` (T106)."""
+    return annuler_non_livre(
+        utilisateur,
+        commande,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        cause=cause,
+        motif=motif,
+        maintenant=moment,
+        **choix,
+    ).annulation
+
+
 def envoyer(utilisateur, origine, destination, moment, *paires):
     return envoyer_transfert(
         utilisateur,
@@ -213,8 +228,18 @@ def scenario(monde):
         livraison(w.awa, w.commande, w.m1, a(J1, 17), (w.riz, "10"), (w.mil, "2")),
         livraison(w.awa, w.commande, w.m1, a(J2, 8), (w.riz, "5")),
     ]
-    # [M-8] Annulation du non-livré (awa, avec motif) : à placer ici après M-8 ;
-    #       aucun mouvement, seul le reste à livrer change.
+    # Annulation du non-livré (M-8), aucun mouvement : awa annule les 3 mil restants
+    # (rupture) ; le reste de 10 riz demeure, la commande reste ouverte.
+    w.annulations = [
+        annuler(w.awa, w.commande, a(J2, 8, 30), "rupture", "plus de mil chez le grossiste",
+                lignes=lignes((w.mil, "3"))),
+    ]  # fmt: skip
+    # Une seconde commande, sans livraison, annulée en entier par le client : soldée.
+    w.commande_annulee = commander(w.awa, w.client, w.m1, a(J2, 8, 40), (w.riz, "8"), (w.mil, "4"))
+    w.annulations.append(
+        annuler(w.awa, w.commande_annulee, a(J2, 8, 45), "client", "le client renonce",
+                toute_la_commande=True)
+    )  # fmt: skip
     # [M-9] Retour rattaché à une livraison, à placer ici après M-9 : cause client,
     #       remis en stock de M1, reste à livrer inchangé ; reprise pour erreur, remise
     #       en stock de M1 aussi, et le reste à livrer se rouvre d'autant.
@@ -418,12 +443,13 @@ def test_stock_apres_jamais_negatif_et_derniere_ligne_egale_au_solde(scenario):
 # Commande
 
 
-def test_reste_a_livrer_apres_deux_livraisons_partielles(scenario):
-    # [M-8] à ajuster : l'annulation solde le non-livré ; [M-9] la reprise le rouvre.
+def test_reste_a_livrer_apres_livraisons_et_annulation(scenario):
+    # [M-9] à ajuster : la reprise pour erreur rouvre le reste.
     w = scenario
     w.commande.refresh_from_db()
-    # Commandé 25 riz (30 changé en 25) et 5 mil ; livré 10 + 5 riz et 2 mil.
-    assert restes_a_livrer(w.commande) == {w.riz.pk: D(10), w.mil.pk: D(3)}
+    # Commandé 25 riz (30 changé en 25) et 5 mil ; livré 10 + 5 riz et 2 mil ;
+    # annulé 3 mil : riz 25 - 15 = 10, mil 5 - 2 - 3 = 0.
+    assert restes_a_livrer(w.commande) == {w.riz.pk: D(10), w.mil.pk: D(0)}
     # Figée à la première livraison (heure passée en `maintenant`, T101), pas soldée.
     assert w.commande.figee_le == a(J1, 17)
     assert w.commande.soldee_le is None
@@ -431,6 +457,42 @@ def test_reste_a_livrer_apres_deux_livraisons_partielles(scenario):
     assert list(livraisons) == w.livraisons
     assert [x.operation.date_reelle for x in livraisons] == [a(J1, 17), a(J2, 8)]
     assert all(x.operation.auteur_id == w.awa.pk for x in livraisons)
+
+
+def test_la_commande_annulee_en_entier_est_soldee(scenario):
+    w = scenario
+    commande = Commande.objects.get(pk=w.commande_annulee.pk)
+    assert restes_a_livrer(commande) == {w.riz.pk: D(0), w.mil.pk: D(0)}
+    # Figée et soldée par l'annulation (ADR 0008, T107) : date de l'annulation.
+    assert commande.figee_le == a(J2, 8, 45)
+    assert commande.soldee_le == a(J2, 8, 45)
+    # Plus rien à annuler : refusé, rien d'écrit.
+    refuse(RefusMetier, annuler, w.awa, commande, a(J4, 11), "client", "encore",
+           toute_la_commande=True)  # fmt: skip
+
+
+def test_l_annulation_n_ecrit_aucun_mouvement(scenario):
+    w = scenario
+    annulations = Annulation.objects.order_by("operation__date_reelle")
+    assert list(annulations) == w.annulations
+    assert [(x.cause, x.operation.nature, x.operation.motif) for x in annulations] == [
+        ("rupture", Nature.ANNULATION, "plus de mil chez le grossiste"),
+        ("client", Nature.ANNULATION, "le client renonce"),
+    ]
+    assert not Mouvement.objects.filter(operation__nature=Nature.ANNULATION).exists()
+    for article in (w.riz, w.mil):
+        assert Nature.ANNULATION not in {x.nature for x in fiche_article(w.chef, article)}
+    # Fiche du mil sur M1 : 40, +10 = 50, livré -2 = 48, envoyé -10 = 38, corrigé -2 = 36 ;
+    # les 3 mil annulés n'y sont pas (les stocks à quatre dates ne bougent pas non plus).
+    assert [
+        (x.nature, x.stock_apres) for x in fiche_article(w.awa, w.mil, w.m1) if x.site_id == w.m1.pk
+    ] == [
+        (Nature.STOCK_INITIAL, D(40)),
+        (Nature.ENTREE, D(50)),
+        (Nature.LIVRAISON, D(48)),
+        (Nature.ENVOI, D(38)),
+        (Nature.CORRECTION, D(36)),
+    ]
 
 
 # Droits et périmètre, par les groupes de `initialiser_groupes`
@@ -443,6 +505,7 @@ def ecrits():
         Commande.objects.count(),
         LigneCommande.objects.count(),
         Livraison.objects.count(),
+        Annulation.objects.count(),
     )
 
 
@@ -479,6 +542,8 @@ def test_un_gestionnaire_n_ecrit_pas_sur_l_autre_magasin(scenario):
     # Commande de M1 : binta (M2) ne la livre pas ; le chef non plus depuis M2 (T102).
     refuse(SiteNonAutorise, livraison, w.binta, w.commande, w.m1, moment, (w.riz, "1"))
     refuse(RefusMetier, livraison, w.chef, w.commande, w.m2, moment, (w.riz, "1"))
+    refuse(SiteNonAutorise, annuler, w.binta, w.commande, moment, "client", "essai",
+           lignes=lignes((w.riz, "1")))  # fmt: skip
 
 
 def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
@@ -492,6 +557,9 @@ def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
     assert refus.details["droit"] == "commandes.saisir_commande"
     refus = refuse(RefusMetier, livraison, w.dia, w.commande, w.d1, moment, (w.riz, "1"))
     assert refus.details["droit"] == "commandes.livrer"
+    refus = refuse(RefusMetier, annuler, w.dia, w.commande, moment, "rupture", "essai",
+                   lignes=lignes((w.riz, "1")))  # fmt: skip
+    assert refus.details["droit"] == "commandes.annuler_non_livre"
 
 
 def test_un_magasin_ne_lit_que_son_site(scenario):
