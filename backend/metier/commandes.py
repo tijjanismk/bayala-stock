@@ -1,4 +1,5 @@
-"""Reste à livrer d'une ligne de commande, reprise pour erreur comprise (ADR 0008, H42, T44).
+"""Règles d'une commande : reste à livrer d'une ligne, reprise pour erreur comprise
+(ADR 0008, H42, T44), et saisie (magasin, articles, quantités ; H2, H36, H51).
 
 Reste à livrer = commandé − livré + repris pour erreur − annulé.
 Un retour de cause « client » ne change pas le reste ; les retours des deux
@@ -10,7 +11,7 @@ un zéro ou un négatif là où un geste porte une quantité est refusé.
 from decimal import Decimal
 
 from .erreurs import RefusMetier
-from .quantites import afficher_quantite, exiger_cumul, exiger_positive
+from .quantites import afficher_quantite, exiger_cumul, exiger_positive, exiger_signee
 
 
 def reste_a_livrer(
@@ -64,4 +65,49 @@ def controler_retour(livre: Decimal, deja_retourne: Decimal, quantite: Decimal) 
         raise RefusMetier(
             f"Le retour dépasse ce qui reste à rendre ({afficher_quantite(retournable)}).",
             retournable=retournable,
+        )
+
+
+# Saisie d'une commande (M-6) : magasin, articles, quantités (H2, H36, H51).
+
+
+def controler_magasin(est_magasin: bool, libelle: str) -> None:
+    """Seul un magasin reçoit une commande ; un dépôt ne livre pas (H2)."""
+    if not est_magasin:
+        raise RefusMetier(
+            f"« {libelle} » est un dépôt : seul un magasin reçoit une commande (H2).",
+            libelle=libelle,
+        )
+
+
+def exiger_quantite_commandee(quantite: object) -> Decimal:
+    """Quantité d'une ligne : décimal exact, strictement positif, trois décimales au plus,
+    sous le plafond de `numeric(12,3)`."""
+    exiger_positive(quantite, "quantité commandée")
+    return exiger_signee(quantite, "quantité commandée")
+
+
+def controler_articles_de_commande(articles: list[object]) -> None:
+    """Une commande a au moins une ligne (H51) et ne porte pas deux fois le même article :
+    on augmente la quantité de la ligne (H36)."""
+    if not articles:
+        raise RefusMetier("Une commande porte au moins une ligne.")
+    vus: set[object] = set()
+    for article in articles:
+        if article in vus:
+            raise RefusMetier(
+                "Un article ne figure qu'une fois dans une commande : "
+                "augmentez la quantité de sa ligne (H36).",
+                article=article,
+            )
+        vus.add(article)
+
+
+def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
+    """La dernière ligne ne se retire pas (H51) : une commande saisie par erreur se solde
+    par l'annulation du non-livré."""
+    if nombre_de_lignes <= 1:
+        raise RefusMetier(
+            "La dernière ligne d'une commande ne se retire pas : "
+            "annulez le non-livré pour solder la commande (H51)."
         )

@@ -28,3 +28,12 @@ def controler_archivable(libelle: str, solde_non_nul: bool, en_transit: bool) ->
             f"« {libelle} » a de la marchandise en transit : on ne l'archive pas.",
             libelle=libelle,
         )
+
+
+def controler_client_archivable(libelle: str, commande_non_soldee: bool) -> None:
+    """Refuse d'archiver un client qui a une commande non soldée (B3, H44, T83)."""
+    if commande_non_soldee:
+        raise RefusMetier(
+            f"« {libelle} » a une commande non soldée : on ne l'archive pas.",
+            libelle=libelle,
+        )

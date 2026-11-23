@@ -6,12 +6,20 @@ import pytest
 
 from metier.commandes import (
     controler_annulation,
+    controler_articles_de_commande,
     controler_livraison,
+    controler_magasin,
     controler_retour,
+    controler_retrait_de_ligne,
+    exiger_quantite_commandee,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
-from metier.referentiels import controler_archivable, controler_utilisable
+from metier.referentiels import (
+    controler_archivable,
+    controler_client_archivable,
+    controler_utilisable,
+)
 
 
 def test_reste_d_une_ligne_sans_geste():
@@ -138,3 +146,44 @@ def test_referentiel_avec_stock_ou_transit_non_archivable():
         controler_archivable("Riz brisé 50 kg", solde_non_nul=True, en_transit=False)
     with pytest.raises(RefusMetier, match="en transit"):
         controler_archivable("Riz brisé 50 kg", solde_non_nul=False, en_transit=True)
+
+
+# Saisie d'une commande (M-6 ; H2, H36, H51) et archivage d'un client (B3, T83).
+
+
+def test_seul_un_magasin_recoit_une_commande():
+    controler_magasin(True, "M1 — Magasin")
+    with pytest.raises(RefusMetier, match="dépôt"):
+        controler_magasin(False, "D1 — Dépôt")
+
+
+def test_un_article_figure_une_fois_et_une_commande_a_au_moins_une_ligne():
+    controler_articles_de_commande([1, 2])
+    with pytest.raises(RefusMetier, match="une fois"):
+        controler_articles_de_commande([1, 2, 1])
+    with pytest.raises(RefusMetier, match="au moins une ligne"):
+        controler_articles_de_commande([])
+
+
+@pytest.mark.parametrize(
+    "quantite", [D("0"), D("-1"), D("1.2345"), D("1000000000"), 3, 2.5, "4", D("NaN")]
+)
+def test_une_quantite_commandee_est_un_decimal_positif_a_trois_decimales(quantite):
+    with pytest.raises(RefusMetier):
+        exiger_quantite_commandee(quantite)
+
+
+def test_une_quantite_commandee_valide_est_rendue():
+    assert exiger_quantite_commandee(D("12.5")) == D("12.5")
+
+
+def test_la_derniere_ligne_ne_se_retire_pas():
+    controler_retrait_de_ligne(2)
+    with pytest.raises(RefusMetier, match="dernière ligne"):
+        controler_retrait_de_ligne(1)
+
+
+def test_un_client_qui_a_une_commande_non_soldee_ne_s_archive_pas():
+    controler_client_archivable("Awa Traoré", False)
+    with pytest.raises(RefusMetier, match="non soldée"):
+        controler_client_archivable("Awa Traoré", True)

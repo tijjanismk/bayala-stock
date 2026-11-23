@@ -491,11 +491,12 @@ ceux de la base.
 |---|---|---|
 | refus de UPDATE et de DELETE | Operation, Mouvement, Transfert, Reception, Livraison, LigneLivraison, Annulation, LigneAnnulation, Retour, LigneRetour, JournalAudit | ADR 0003, 0005 |
 | solde tenu à chaque insertion | Mouvement → Solde | ADR 0004 |
-| journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits), Group (et ses droits), SiteAutorise, Commande, LigneCommande | ADR 0005 |
+| journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits), Group (et ses droits), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
 | unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
-| archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant en M-10, reste à livrer en M-6, M-7 |
+| archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant en M-10, reste à livrer en M-7 |
+| archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |

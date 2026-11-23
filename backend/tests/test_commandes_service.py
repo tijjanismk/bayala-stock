@@ -1,0 +1,556 @@
+"""M-6 : créer et modifier une commande (H2, H6, H36, H51 ; ADR 0005, 0007, 0008 ; B6, B10).
+
+Les règles tenues par la base (commande figée, archivage du client, journal)
+sont dans `test_commandes.py`. Les tests de concurrence tiennent une transaction
+dans le fil principal et vérifient que la seconde, dans un autre fil, attend.
+"""
+
+import threading
+import uuid
+from datetime import timedelta
+from decimal import Decimal as D
+
+import pytest
+from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
+
+from audit.middleware import poser_auteur
+from audit.models import JournalAudit
+from commandes.models import Commande, LigneCommande
+from commandes.services import (
+    CleDejaUtilisee,
+    LigneDemandee,
+    ajouter_ligne,
+    changer_quantite,
+    creer_commande,
+    restes_a_livrer,
+    retirer_ligne,
+)
+from comptes.models import SiteAutorise
+from comptes.perimetre import SiteNonAutorise
+from metier.erreurs import RefusMetier
+from referentiels.models import Article, Client, Site
+
+pytestmark = pytest.mark.django_db
+
+
+# Données
+
+
+@pytest.fixture
+def magasin():
+    return Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+
+
+@pytest.fixture
+def depot(magasin):
+    return Site.objects.create(
+        code="D1", nom="Dépôt de Kalaban", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+
+
+@pytest.fixture
+def riz():
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+
+
+@pytest.fixture
+def mil():
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+
+
+@pytest.fixture
+def client_awa():
+    return Client.objects.create(nom="Awa Traoré", telephone="76 00 00 00", quartier="Lafiabougou")
+
+
+@pytest.fixture
+def chef(django_user_model):
+    """Superutilisateur : tous les sites et tous les droits."""
+    return django_user_model.objects.create_superuser("chef", password="essai-local")
+
+
+@pytest.fixture
+def gestionnaire(django_user_model, magasin):
+    """Gestionnaire du magasin, avec le seul droit de saisir une commande."""
+    utilisateur = django_user_model.objects.create_user("moussa", password="essai-local")
+    SiteAutorise.objects.create(utilisateur=utilisateur, site=magasin)
+    utilisateur.user_permissions.add(
+        Permission.objects.get(content_type__app_label="commandes", codename="saisir_commande")
+    )
+    return type(utilisateur).objects.get(pk=utilisateur.pk)  # sans cache de droits
+
+
+def commander(utilisateur, client, site, *lignes, cle=None, date=None):
+    """`lignes` en (article, quantité)."""
+    return creer_commande(
+        utilisateur,
+        client=client,
+        magasin=site,
+        date_reelle=date or timezone.now(),
+        cle=cle or uuid.uuid4(),
+        lignes=[LigneDemandee(article=a.pk, quantite=D(q)) for a, q in lignes],
+    )
+
+
+def journal_des_commandes():
+    return list(JournalAudit.objects.filter(table_suivie__startswith="commandes_").order_by("id"))
+
+
+def reglage(nom):
+    with connection.cursor() as curseur:
+        curseur.execute("SELECT current_setting(%s, true)", [nom])
+        return curseur.fetchone()[0]
+
+
+# Création
+
+
+def test_une_commande_et_ses_lignes_sont_creees(gestionnaire, client_awa, magasin, riz, mil):
+    creation = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "2.5"))
+
+    commande = creation.commande
+    assert not creation.deja_enregistree
+    assert (commande.client, commande.magasin, commande.auteur) == (
+        client_awa,
+        magasin,
+        gestionnaire,
+    )
+    assert commande.date_saisie is not None
+    assert commande.figee_le is None and commande.soldee_le is None
+    assert {(x.article_id, x.quantite) for x in commande.lignes.all()} == {
+        (riz.pk, D("10")),
+        (mil.pk, D("2.5")),
+    }
+
+
+def test_sans_livraison_le_reste_a_livrer_vaut_la_quantite_commandee(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "2.5")).commande
+
+    assert restes_a_livrer(commande) == {riz.pk: D("10"), mil.pk: D("2.5")}
+
+
+def test_la_creation_et_ses_premieres_lignes_ne_vont_pas_au_journal(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "2"))
+
+    assert journal_des_commandes() == []
+    assert reglage("bayala.commande_naissante") == ""  # vidé par le service
+
+
+def test_une_commande_sur_un_depot_est_refusee(chef, client_awa, depot, riz):
+    with pytest.raises(RefusMetier, match="dépôt"):
+        commander(chef, client_awa, depot, (riz, "1"))
+    assert Commande.objects.count() == 0
+
+
+def test_une_commande_pour_un_client_archive_est_refusee(gestionnaire, client_awa, magasin, riz):
+    Client.objects.filter(pk=client_awa.pk).update(archive=True)
+
+    with pytest.raises(RefusMetier, match="archivé"):
+        commander(gestionnaire, client_awa, magasin, (riz, "1"))
+    assert Commande.objects.count() == 0
+
+
+def test_une_commande_avec_un_article_en_double_est_refusee(gestionnaire, client_awa, magasin, riz):
+    with pytest.raises(RefusMetier, match="une fois"):
+        commander(gestionnaire, client_awa, magasin, (riz, "1"), (riz, "2"))
+    assert Commande.objects.count() == 0
+
+
+def test_une_commande_sans_ligne_est_refusee(gestionnaire, client_awa, magasin):
+    with pytest.raises(RefusMetier, match="au moins une ligne"):
+        commander(gestionnaire, client_awa, magasin)
+
+
+def test_les_articles_archives_sont_refuses_ligne_par_ligne(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    Article.objects.filter(pk__in=[riz.pk, mil.pk]).update(archive=True)
+
+    with pytest.raises(RefusMetier) as refus:
+        commander(gestionnaire, client_awa, magasin, (riz, "1"), (mil, "1"))
+
+    assert refus.value.message == "2 lignes refusées."
+    assert [(x["rang"], x["code"]) for x in refus.value.details["lignes"]] == [
+        (1, "RIZ50"),
+        (2, "MIL"),
+    ]
+    assert Commande.objects.count() == 0
+
+
+@pytest.mark.parametrize("quantite", ["0", "-3", "1.0005"])
+def test_une_quantite_nulle_negative_ou_trop_fine_est_refusee(
+    gestionnaire, client_awa, magasin, riz, quantite
+):
+    with pytest.raises(RefusMetier):
+        commander(gestionnaire, client_awa, magasin, (riz, quantite))
+
+
+def test_un_client_inconnu_est_refuse(gestionnaire, magasin, riz):
+    with pytest.raises(RefusMetier, match="Client inconnu"):
+        commander(gestionnaire, 999999, magasin, (riz, "1"))
+    with pytest.raises(RefusMetier, match="Client inconnu"):
+        commander(gestionnaire, "abc", magasin, (riz, "1"))
+
+
+def test_les_ids_en_texte_sont_lus_comme_des_entiers(gestionnaire, client_awa, magasin, riz):
+    def demande(*articles):
+        return creer_commande(
+            gestionnaire,
+            client=str(client_awa.pk),
+            magasin=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[LigneDemandee(article=a, quantite=D("1")) for a in articles],
+        )
+
+    with pytest.raises(RefusMetier, match="une fois"):
+        demande(riz.pk, str(riz.pk))
+    with pytest.raises(RefusMetier, match="Article inconnu"):
+        demande(None)
+    assert demande(str(riz.pk)).commande.client == client_awa
+
+
+def test_sans_le_droit_la_saisie_est_refusee(django_user_model, client_awa, magasin, riz):
+    sans_droit = django_user_model.objects.create_user("issa", password="essai-local")
+    SiteAutorise.objects.create(utilisateur=sans_droit, site=magasin)
+
+    with pytest.raises(PermissionDenied):
+        commander(sans_droit, client_awa, magasin, (riz, "1"))
+
+
+def test_hors_de_ses_sites_la_saisie_est_refusee(gestionnaire, client_awa, riz):
+    autre = Site.objects.create(code="M2", nom="Magasin de Kati", nature=Site.Nature.MAGASIN)
+
+    with pytest.raises(SiteNonAutorise):
+        commander(gestionnaire, client_awa, autre, (riz, "1"))
+
+
+def test_la_date_suit_h35_futur_et_antidatage_sans_droit_refuses(
+    gestionnaire, client_awa, magasin, riz
+):
+    with pytest.raises(RefusMetier, match="futur"):
+        commander(
+            gestionnaire, client_awa, magasin, (riz, "1"), date=timezone.now() + timedelta(hours=1)
+        )
+    with pytest.raises(RefusMetier, match="antidater"):
+        commander(
+            gestionnaire, client_awa, magasin, (riz, "1"), date=timezone.now() - timedelta(days=1)
+        )
+
+
+# Clé d'idempotence (ADR 0007, B6)
+
+
+def test_la_meme_cle_envoyee_deux_fois_cree_une_seule_commande(
+    gestionnaire, client_awa, magasin, riz
+):
+    cle = uuid.uuid4()
+    premier = commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
+    second = commander(gestionnaire, client_awa, magasin, (riz, "99"), cle=cle)
+
+    assert second.deja_enregistree
+    assert second.commande.pk == premier.commande.pk
+    assert Commande.objects.count() == 1
+    assert LigneCommande.objects.get().quantite == D("10")
+
+
+def test_la_cle_d_un_autre_auteur_est_refusee(gestionnaire, chef, client_awa, magasin, riz):
+    cle = uuid.uuid4()
+    commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
+
+    with pytest.raises(CleDejaUtilisee):
+        commander(chef, client_awa, magasin, (riz, "10"), cle=cle)
+    assert Commande.objects.count() == 1
+
+
+def test_une_cle_qui_n_est_pas_un_uuid_est_refusee(gestionnaire, client_awa, magasin, riz):
+    with pytest.raises(RefusMetier, match="UUID"):
+        commander(gestionnaire, client_awa, magasin, (riz, "1"), cle="abc")
+
+
+# Modifications avant livraison (H6), journalisées avec avant et après (ADR 0005)
+
+
+@pytest.fixture
+def commande(gestionnaire, client_awa, magasin, riz):
+    return commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+
+
+def test_changer_une_quantite_est_journalise_avec_avant_et_apres(gestionnaire, commande, riz):
+    changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("12"))
+
+    (ligne,) = journal_des_commandes()
+    assert (ligne.table_suivie, ligne.action, ligne.auteur) == (
+        "commandes_lignecommande",
+        "modification",
+        gestionnaire,
+    )
+    assert ligne.avant["quantite"] == D("10") and ligne.apres["quantite"] == D("12")
+    assert LigneCommande.objects.get().quantite == D("12")
+
+
+def test_la_meme_quantite_n_ecrit_rien(gestionnaire, commande, riz):
+    changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("10"))
+
+    assert journal_des_commandes() == []
+
+
+def test_ajouter_une_ligne_est_journalise(gestionnaire, commande, mil):
+    ligne = ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("3"))
+
+    (entree,) = journal_des_commandes()
+    assert (entree.table_suivie, entree.action, entree.objet_id) == (
+        "commandes_lignecommande",
+        "creation",
+        ligne.pk,
+    )
+    assert entree.avant is None and entree.apres["quantite"] == D("3")
+
+
+def test_retirer_une_ligne_est_journalise(gestionnaire, commande, mil, riz):
+    ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("3"))
+    retirer_ligne(gestionnaire, commande, article=riz.pk)
+
+    derniere = journal_des_commandes()[-1]
+    assert (derniere.action, derniere.apres) == ("suppression", None)
+    assert derniere.avant["article_id"] == riz.pk
+    assert list(commande.lignes.values_list("article_id", flat=True)) == [mil.pk]
+
+
+def test_ajouter_un_article_deja_present_est_refuse(gestionnaire, commande, riz):
+    with pytest.raises(RefusMetier, match="déjà dans la commande"):
+        ajouter_ligne(gestionnaire, commande, article=riz.pk, quantite=D("1"))
+
+
+def test_ajouter_un_article_archive_est_refuse(gestionnaire, commande, mil):
+    Article.objects.filter(pk=mil.pk).update(archive=True)
+
+    with pytest.raises(RefusMetier, match="archivé"):
+        ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("1"))
+
+
+def test_la_derniere_ligne_ne_se_retire_pas(gestionnaire, commande, riz):
+    with pytest.raises(RefusMetier, match="dernière ligne"):
+        retirer_ligne(gestionnaire, commande, article=riz.pk)
+    assert commande.lignes.count() == 1
+
+
+def test_changer_un_article_absent_est_refuse(gestionnaire, commande, mil):
+    with pytest.raises(RefusMetier, match="pas dans la commande"):
+        changer_quantite(gestionnaire, commande, article=mil.pk, quantite=D("1"))
+
+
+def test_une_modification_sans_droit_ou_hors_site_est_refusee(django_user_model, commande, riz):
+    sans_droit = django_user_model.objects.create_user("issa", password="essai-local")
+    with pytest.raises(PermissionDenied):
+        changer_quantite(sans_droit, commande, article=riz.pk, quantite=D("2"))
+
+    ailleurs = django_user_model.objects.create_user("fanta", password="essai-local")
+    ailleurs.user_permissions.add(
+        Permission.objects.get(content_type__app_label="commandes", codename="saisir_commande")
+    )
+    ailleurs = django_user_model.objects.get(pk=ailleurs.pk)
+    with pytest.raises(SiteNonAutorise):
+        changer_quantite(ailleurs, commande, article=riz.pk, quantite=D("2"))
+
+
+def test_une_commande_figee_ne_se_modifie_plus_par_le_service(gestionnaire, commande, riz, mil):
+    Commande.objects.filter(pk=commande.pk).update(figee_le=timezone.now())
+
+    with pytest.raises(RefusMetier, match="figée"):
+        changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("2"))
+    with pytest.raises(RefusMetier, match="figée"):
+        ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("2"))
+    with pytest.raises(RefusMetier, match="figée"):
+        retirer_ligne(gestionnaire, commande, article=riz.pk)
+
+
+def test_une_ligne_ajoutee_dans_la_transaction_de_la_creation_est_journalisee(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    """Le réglage de la création est vidé avant de sortir : la suite est une modification."""
+    with transaction.atomic():
+        commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+        ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("1"))
+
+    assert [(e.table_suivie, e.action) for e in journal_des_commandes()] == [
+        ("commandes_lignecommande", "creation")
+    ]
+
+
+def test_une_erreur_au_milieu_de_la_creation_ne_laisse_pas_le_reglage_pose(
+    gestionnaire, client_awa, magasin, riz, monkeypatch
+):
+    pose_pendant = []
+
+    def panne(*args, **kwargs):
+        pose_pendant.append(reglage("bayala.commande_naissante"))
+        raise RuntimeError("panne des lignes")
+
+    monkeypatch.setattr(LigneCommande.objects, "bulk_create", panne)
+    with transaction.atomic():  # comme ATOMIC_REQUESTS : la création y est un point de sauvegarde
+        with pytest.raises(RuntimeError):
+            commander(gestionnaire, client_awa, magasin, (riz, "10"))
+        (pose,) = pose_pendant
+        assert pose not in ("", None)  # posé par l'INSERT de la commande
+        assert reglage("bayala.commande_naissante") in ("", None)
+        assert Commande.objects.count() == 0
+
+
+# Client archivé (B3) : le modèle refuse, comme la base (T83)
+
+
+def test_clean_refuse_d_archiver_un_client_qui_a_une_commande_non_soldee(commande, client_awa):
+    client_awa.archive = True
+
+    with pytest.raises(ValidationError, match="non soldée"):
+        client_awa.full_clean()
+
+
+def test_clean_laisse_archiver_un_client_dont_les_commandes_sont_soldees(commande, client_awa):
+    Commande.objects.filter(pk=commande.pk).update(soldee_le=timezone.now())
+    client_awa.archive = True
+
+    client_awa.full_clean()
+    client_awa.save()
+
+
+# Concurrence (ADR 0008, B6, B10, B3)
+
+
+class Fil(threading.Thread):
+    """Appelle une fonction dans une seconde connexion Django ; garde le résultat ou l'erreur."""
+
+    def __init__(self, fonction):
+        super().__init__(daemon=True)
+        self.fonction = fonction
+        self.resultat = None
+        self.erreur = None
+
+    def run(self):
+        try:
+            with connection.cursor() as curseur:
+                curseur.execute("SET lock_timeout = '10s'")  # bloqué : échoue au lieu de pendre
+            self.resultat = self.fonction()
+        except Exception as erreur:  # rendue au test principal
+            self.erreur = erreur
+        finally:
+            connection.close()
+
+    def bloque(self):
+        """Démarre et vérifie que le fil attend un verrou."""
+        self.start()
+        self.join(timeout=0.5)
+        return self.is_alive()
+
+    def fin(self):
+        self.join(timeout=15)
+        assert not self.is_alive()
+        return self
+
+
+concurrence = pytest.mark.django_db(transaction=True)
+
+
+@concurrence
+def test_une_modification_attend_la_transaction_qui_tient_le_verrou_de_la_commande(
+    gestionnaire, commande, riz
+):
+    autre = Fil(
+        lambda: changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite=D("7"))
+    )
+
+    with transaction.atomic():
+        Commande.objects.select_for_update().get(pk=commande.pk)  # comme une livraison (ADR 0008)
+        assert autre.bloque()
+        assert LigneCommande.objects.get().quantite == D("10")
+
+    assert autre.fin().erreur is None
+    assert LigneCommande.objects.get().quantite == D("7")
+
+
+@concurrence
+def test_une_modification_attend_puis_voit_la_commande_figee(gestionnaire, commande, riz):
+    autre = Fil(
+        lambda: changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite=D("7"))
+    )
+
+    with transaction.atomic():
+        verrouillee = Commande.objects.select_for_update().get(pk=commande.pk)
+        assert autre.bloque()
+        verrouillee.figee_le = timezone.now()  # première livraison (M-7)
+        verrouillee.save(update_fields=["figee_le"])
+
+    assert isinstance(autre.fin().erreur, RefusMetier)
+    assert LigneCommande.objects.get().quantite == D("10")
+
+
+@concurrence
+def test_deux_envois_simultanes_de_la_meme_cle_creent_une_seule_commande(
+    gestionnaire, client_awa, magasin, riz
+):
+    cle = uuid.uuid4()
+    autre = Fil(lambda: commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle))
+
+    with transaction.atomic():
+        premier = commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
+        assert autre.bloque()  # l'index unique fait attendre le second envoi
+
+    second = autre.fin()
+    assert second.erreur is None
+    assert second.resultat.deja_enregistree
+    assert second.resultat.commande.pk == premier.commande.pk
+    assert Commande.objects.count() == 1 and LigneCommande.objects.count() == 1
+
+
+@concurrence
+def test_un_archivage_du_client_attend_la_creation_puis_est_refuse(
+    gestionnaire, client_awa, magasin, riz
+):
+    autre = Fil(lambda: Client.objects.filter(pk=client_awa.pk).update(archive=True))
+
+    with transaction.atomic():
+        commander(gestionnaire, client_awa, magasin, (riz, "10"))
+        assert autre.bloque()  # le client est tenu FOR SHARE par la création
+
+    assert isinstance(autre.fin().erreur, IntegrityError)
+    assert not Client.objects.get(pk=client_awa.pk).archive
+
+
+@concurrence
+def test_une_ligne_ajoutee_dans_une_autre_transaction_est_journalisee(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+    assert journal_des_commandes() == []
+
+    ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite=D("4"))
+
+    (entree,) = journal_des_commandes()
+    assert (entree.table_suivie, entree.action, entree.auteur) == (
+        "commandes_lignecommande",
+        "creation",
+        gestionnaire,
+    )
+
+
+@concurrence
+def test_l_auteur_pose_par_le_service_ne_change_pas_celui_du_middleware(
+    gestionnaire, commande, riz
+):
+    poser_auteur(gestionnaire.pk)  # comme le middleware, pour la session
+    try:
+        changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("11"))
+        assert reglage("bayala.auteur_id") == str(gestionnaire.pk)
+    finally:
+        poser_auteur(None)  # hors requête : le service signe quand même, pour sa transaction
+    changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("12"))
+    assert reglage("bayala.auteur_id") == ""
+    assert [e.auteur for e in journal_des_commandes()] == [gestionnaire, gestionnaire]
