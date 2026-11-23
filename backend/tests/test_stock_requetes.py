@@ -1,7 +1,8 @@
 """M-11 : requêtes de stock et fiche article (ADR 0004, 0009 ; B4, B5, H46, T23).
 
-Les gestes métier (M-4, M-5, M-10) ne sont pas encore là : le scénario passe par
-le service de M-3 avec les natures directement, lignes en transit comprises.
+Le scénario passe par le service de M-3 avec les natures directement, sauf
+l'envoi et la réception, qui passent par leurs gestes (M-10) : seuls eux écrivent
+du transit, avec leur `Transfert` et leur `Reception` (T73, T96).
 Bamako est en UTC+0 toute l'année : la borne d'un jour est minuit.
 
 Scénario, stocks calculés à la main (M1 magasin, D1 dépôt) :
@@ -45,6 +46,7 @@ from stock.requetes import (
     transit,
 )
 from stock.services import Ligne, enregistrer_operation
+from stock.transferts import envoyer_transfert, recevoir_transfert
 
 pytestmark = pytest.mark.django_db
 
@@ -131,6 +133,33 @@ def jouer(utilisateur, nature, site, moment, *lignes, motif="", reference=""):
     ).operation
 
 
+def envoyer(utilisateur, origine, destination, moment, *lignes):
+    """Un envoi par son geste (M-10), daté `moment`."""
+    return envoyer_transfert(
+        utilisateur,
+        site=origine,
+        site_destination=destination,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=[(article.pk, quantite) for article, quantite in lignes],
+        maintenant=moment,
+    ).operation
+
+
+def recevoir(utilisateur, envoi, site, moment, *lignes, motif=""):
+    """La réception de `envoi` par son geste (M-10), datée `moment`."""
+    return recevoir_transfert(
+        utilisateur,
+        transfert=envoi.pk,
+        site=site,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=[(article.pk, quantite) for article, quantite in lignes],
+        motif=motif,
+        maintenant=moment,
+    ).operation
+
+
 @pytest.fixture
 def scenario(chef, magasin, depot, riz, mil):
     """Les huit natures (ADR 0003), dans l'ordre du docstring du module."""
@@ -142,9 +171,8 @@ def scenario(chef, magasin, depot, riz, mil):
     jouer(chef, Nature.CORRECTION, magasin, a(J2, 0), (mil, "-5"), motif="sacs percés")
     jouer(chef, Nature.ANNULATION, magasin, a(J2, 9), motif="client parti")
     jouer(chef, Nature.RETOUR, magasin, a(J2, 10), (riz, "4"), motif="erreur de client")
-    jouer(chef, Nature.ENVOI, depot, a(J2, 11), (riz, "-20"), (riz, "20", magasin))
-    jouer(chef, Nature.RECEPTION, magasin, a(J3, 9), (riz, "-20", magasin), (riz, "18"),
-          motif="deux sacs manquent")  # fmt: skip
+    envoi = envoyer(chef, depot, magasin, a(J2, 11), (riz, "20"))
+    recevoir(chef, envoi, magasin, a(J3, 9), (riz, "18"), motif="deux sacs manquent")
     jouer(chef, Nature.CORRECTION, magasin, a(J3, 10), (mil, "2"), motif="recompte")
 
 
@@ -277,7 +305,11 @@ def test_sans_le_droit_un_utilisateur_de_depot_ne_lit_pas_un_autre_site(
     assert transit(moussa, J2) == []
     with pytest.raises(SiteNonAutorise):
         fiche_article(moussa, riz, magasin)
-    assert {ligne.site_id for ligne in fiche_article(moussa, riz)} == {depot.pk}
+    # Hors du dépôt, seuls son envoi et la réception qui le solde (ADR 0009, M-10).
+    ailleurs = [x for x in fiche_article(moussa, riz) if x.site_id != depot.pk]
+    assert [(x.nature, x.site_id) for x in ailleurs] == [
+        (Nature.ENVOI, magasin.pk), (Nature.RECEPTION, magasin.pk), (Nature.RECEPTION, magasin.pk)
+    ]  # fmt: skip
 
 
 def test_avec_le_droit_il_lit_les_quantites_sans_auteur_ni_motif(
@@ -296,7 +328,9 @@ def test_avec_le_droit_il_lit_les_quantites_sans_auteur_ni_motif(
     # Le droit ne donne pas la fiche détaillée des autres sites (ADR 0009).
     with pytest.raises(SiteNonAutorise):
         fiche_article(fanta, riz, magasin)
-    assert {ligne.site_id for ligne in fiche_article(fanta, riz)} == {depot.pk}
+    ailleurs = [x for x in fiche_article(fanta, riz) if x.site_id != depot.pk]
+    assert {x.nature for x in ailleurs} == {Nature.ENVOI, Nature.RECEPTION}  # ADR 0009
+    assert not fiche_article(fanta, Article.objects.get(code="MIL"))  # le mil n'a pas voyagé
     assert {"auteur", "motif"} <= {champ.name for champ in fields(LigneFiche)}
 
 
@@ -408,9 +442,41 @@ def test_a_date_reelle_egale_l_id_departage(chef, magasin, riz):
     assert [x.stock_apres for x in lignes] == [D(10), D(8), D(13), D(12)]
 
 
+def test_l_origine_lit_son_envoi_et_la_reception_qui_le_solde(
+    scenario, moussa, magasin, depot, riz
+):
+    """ADR 0009 (T88, M-10) : quantités, opération, auteur et motif ; pas le stock du
+    magasin (`stock_apres` vide)."""
+    lignes = fiche_article(moussa, riz)
+    depot_seul = [x for x in lignes if x.site_id == depot.pk]
+    ailleurs = [x for x in lignes if x.site_id == magasin.pk]
+
+    assert [x.stock_apres for x in depot_seul] == [D(50), D(30)]
+    assert [(x.quantite, x.en_transit, x.stock_apres) for x in ailleurs] == [
+        (D(20), True, None), (D(-20), True, None), (D(18), False, None)
+    ]  # fmt: skip
+    assert ailleurs[-1].motif == "deux sacs manquent" and ailleurs[-1].auteur == "chef"
+    # Bornée à la période, et rien des autres gestes du magasin (livraison, retour…).
+    assert {x.nature for x in ailleurs} == {Nature.ENVOI, Nature.RECEPTION}
+    assert [x.nature for x in fiche_article(moussa, riz, depuis=J3) if x.site_id == magasin.pk] == [
+        Nature.RECEPTION, Nature.RECEPTION
+    ]  # fmt: skip
+    assert [x.site_id for x in fiche_article(moussa, riz, depot)] == [depot.pk] * 2 + [
+        magasin.pk
+    ] * 3
+
+
+def test_un_tiers_ne_lit_ni_l_envoi_ni_sa_reception(scenario, django_user_model, riz):
+    tiers = Site.objects.create(code="M9", nom="Magasin tiers", nature=Site.Nature.MAGASIN)
+    awa = django_user_model.objects.create_user("awa", password="essai-local")
+    SiteAutorise.objects.create(utilisateur=awa, site=tiers)
+
+    assert fiche_article(awa, riz) == []
+
+
 def test_un_site_qui_n_a_que_du_transit(chef, magasin, depot, riz):
     jouer(chef, Nature.STOCK_INITIAL, magasin, a(J1, 8), (riz, "10"))
-    jouer(chef, Nature.ENVOI, magasin, a(J1, 9), (riz, "-4"), (riz, "4", depot))
+    envoyer(chef, magasin, depot, a(J1, 9), (riz, "4"))
 
     lignes = fiche_article(chef, riz, depot)
 

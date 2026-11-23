@@ -18,7 +18,7 @@ from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 
 from referentiels.models import Article, Site
-from stock.models import Mouvement, Operation, Solde
+from stock.models import Mouvement, Operation, Reception, Solde, Transfert
 
 pytestmark = pytest.mark.django_db
 
@@ -61,7 +61,7 @@ def operation(site, auteur, nature="entree", motif="", cle=None, **champs):
 
 
 def mouvement(op, article, quantite, site=None, en_transit=False):
-    return Mouvement.objects.create(
+    cree = Mouvement.objects.create(
         operation=op,
         site=site or op.site,
         article=article,
@@ -69,6 +69,22 @@ def mouvement(op, article, quantite, site=None, en_transit=False):
         en_transit=en_transit,
         date_reelle=op.date_reelle,
     )
+    if en_transit:  # le détail que `verifier_soldes` attend du transit (M-10)
+        relier_au_transfert(op, cree.site)
+    return cree
+
+
+def relier_au_transfert(op, site):
+    """Envoi : son `Transfert` ; réception : le plus ancien envoi non reçu vers ce site."""
+    if op.nature == "envoi":
+        Transfert.objects.get_or_create(operation=op, defaults={"site_destination": site})
+    elif op.nature == "reception" and not Reception.objects.filter(operation=op).exists():
+        envoi = (
+            Transfert.objects.filter(site_destination=site, reception__isnull=True)
+            .order_by("operation")
+            .first()
+        )
+        Reception.objects.create(operation=op, transfert=envoi)
 
 
 def entree(site, auteur, article, quantite):
@@ -523,6 +539,8 @@ DECLENCHEURS_ATTENDUS = {
         "t_stock_mouvement_solde",
     },
     "stock_solde": set(),
+    "stock_transfert": {"t_stock_transfert_insertion_seule"},  # M-10
+    "stock_reception": {"t_stock_reception_insertion_seule"},  # M-10
 }
 
 

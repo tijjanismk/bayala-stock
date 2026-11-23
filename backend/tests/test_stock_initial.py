@@ -17,8 +17,9 @@ from metier.erreurs import RefusMetier
 from referentiels.models import Article, Site
 from stock.entrees import saisir_entree
 from stock.models import Mouvement, Nature, Operation, Solde
-from stock.services import CleDejaUtilisee, Ligne, enregistrer_operation
+from stock.services import CleDejaUtilisee, enregistrer_operation
 from stock.stock_initial import importer_stock_initial, reference_du_fichier
+from stock.transferts import envoyer_transfert
 
 pytestmark = pytest.mark.django_db
 
@@ -157,16 +158,13 @@ def test_un_second_stock_initial_est_refuse(chef, magasin, riz):
 def test_un_transit_entrant_ne_bloque_pas_le_stock_initial(chef, magasin, depot, riz):
     """T92, décision de l'orchestrateur : seules comptent les opérations du site (H34)."""
     initial(chef, depot, (riz, "10"))
-    enregistrer_operation(  # l'envoi de M-10, écrit ici par le service
+    envoyer_transfert(  # l'envoi de M-10, par son geste
         chef,
-        nature=Nature.ENVOI,
         site=depot,
+        site_destination=magasin,
         date_reelle=timezone.now(),
         cle=uuid.uuid4(),
-        lignes=[
-            Ligne(article=riz.pk, quantite=D("-4")),
-            Ligne(article=riz.pk, quantite=D("4"), site=magasin.pk, en_transit=True),
-        ],
+        lignes=[(riz.pk, "4")],
     )
     assert not Operation.objects.filter(site=magasin).exists()
 

@@ -22,7 +22,7 @@ from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.erreurs import RefusMetier
 from referentiels.models import Article, Site
-from stock.models import Mouvement, Nature, Operation, Solde
+from stock.models import Mouvement, Nature, Operation, Solde, Transfert
 from stock.services import CleDejaUtilisee, Ligne, enregistrer_operation
 
 pytestmark = pytest.mark.django_db
@@ -80,9 +80,11 @@ def geste(utilisateur, site, *lignes, date=None, cle=None, nature=None, maintena
         ligne if isinstance(ligne, Ligne) else Ligne(article=ligne[0].pk, quantite=D(ligne[1]))
         for ligne in lignes
     ]
+    if nature is None and any(ligne.en_transit for ligne in lignes):
+        nature = Nature.ENVOI  # seuls l'envoi et la réception écrivent du transit (T73, M-10)
     if nature is None:
         nature = Nature.ENTREE if all(ligne.quantite > 0 for ligne in lignes) else Nature.CORRECTION
-    return enregistrer_operation(
+    enregistrement = enregistrer_operation(
         utilisateur,
         nature=nature,
         site=site,
@@ -92,6 +94,13 @@ def geste(utilisateur, site, *lignes, date=None, cle=None, nature=None, maintena
         motif="" if nature == Nature.ENTREE else "essai",
         maintenant=maintenant,
     )
+    if nature == Nature.ENVOI and not enregistrement.deja_enregistree:
+        # Le détail que `verifier_soldes` attend du transit (M-10).
+        destination = next(ligne.site for ligne in lignes if ligne.en_transit)
+        Transfert.objects.create(
+            operation=enregistrement.operation, site_destination_id=destination
+        )
+    return enregistrement
 
 
 def solde(site, article):
@@ -125,7 +134,7 @@ def test_une_entree_ecrit_l_operation_ses_mouvements_et_tient_le_solde(chef, mag
     assert solde(magasin, riz) == D("10") and solde(magasin, mil) == D("2.5")
 
 
-def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, riz, mil):
+def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, riz):
     date = timezone.now() - timedelta(minutes=5)
     geste(chef, magasin, (riz, "10"), date=date)
     resultat = geste(
@@ -133,15 +142,14 @@ def test_la_date_reelle_est_recopiee_sur_chaque_mouvement(chef, magasin, depot, 
         magasin,
         Ligne(article=riz.pk, quantite=D("-4")),
         Ligne(article=riz.pk, quantite=D("4"), site=depot.pk, en_transit=True),
-        Ligne(article=mil.pk, quantite=D("3")),
-        nature=Nature.CORRECTION,
+        nature=Nature.ENVOI,
     )
 
     operation = Operation.objects.get(pk=resultat.operation.pk)
     dates = set(operation.mouvements.values_list("date_reelle", flat=True))
     assert dates == {operation.date_reelle}
-    assert operation.mouvements.count() == 3
-    assert solde(magasin, riz) == D("6") and solde(magasin, mil) == D("3")
+    assert operation.mouvements.count() == 2
+    assert solde(magasin, riz) == D("6")
 
 
 def test_une_operation_sans_ligne_est_permise(chef, magasin):
@@ -227,7 +235,7 @@ def test_une_ligne_en_transit_sur_un_site_hors_perimetre_n_est_pas_refusee(
         magasin,
         Ligne(article=riz.pk, quantite=D("-2")),
         Ligne(article=riz.pk, quantite=D("2"), site=depot.pk, en_transit=True),
-        nature=Nature.CORRECTION,
+        nature=Nature.ENVOI,
     )
 
     assert solde(magasin, riz) == D("3")
@@ -353,6 +361,26 @@ def test_le_site_archive_d_une_ligne_est_refuse(chef, magasin, riz):
 
     (ligne,) = refus.value.details["lignes"]
     assert ligne["en_transit"] and "archivé" in ligne["message"]
+
+
+@pytest.mark.parametrize("nature", [Nature.ENTREE, Nature.CORRECTION, Nature.RETOUR])
+def test_une_ligne_en_transit_hors_envoi_et_reception_est_refusee_avant_toute_ecriture(
+    chef, magasin, depot, riz, nature
+):
+    """Sinon le site de la ligne en transit lirait l'opération, son auteur et son motif (T73)."""
+    geste(chef, magasin, (riz, "10"))
+    avant = comptes()
+
+    with pytest.raises(RefusMetier, match="Seuls l'envoi et la réception"):
+        geste(
+            chef,
+            magasin,
+            Ligne(article=riz.pk, quantite=D("-2")),
+            Ligne(article=riz.pk, quantite=D("2"), site=depot.pk, en_transit=True),
+            nature=nature,
+        )
+
+    assert comptes() == avant
 
 
 @pytest.mark.parametrize("valeur", ["1.0005", "0.0004", "1E+12", "-1E+12"])
@@ -532,7 +560,8 @@ def test_deux_operations_croisees_sur_les_deux_memes_articles_ne_s_interbloquent
             Ligne(article=premier.pk, quantite=D("-1")),
             Ligne(article=second.pk, quantite=D("-1")),
             Ligne(article=premier.pk, quantite=D("1"), site=depot.pk, en_transit=True),
-            nature=Nature.CORRECTION,
+            Ligne(article=second.pk, quantite=D("1"), site=depot.pk, en_transit=True),
+            nature=Nature.ENVOI,
         )
 
     # Mêmes articles, ordre inverse : la seconde attend le premier solde, sans interblocage.
@@ -592,7 +621,8 @@ def test_deux_operations_croisees_lancees_ensemble_ne_s_interbloquent_jamais(
                 Ligne(article=premier.pk, quantite=D("-1")),
                 Ligne(article=second.pk, quantite=D("-1")),
                 Ligne(article=premier.pk, quantite=D("1"), site=autre_site.pk, en_transit=True),
-                nature=Nature.CORRECTION,
+                Ligne(article=second.pk, quantite=D("1"), site=autre_site.pk, en_transit=True),
+                nature=Nature.ENVOI,
             )
 
         return lancer

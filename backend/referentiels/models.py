@@ -46,8 +46,15 @@ def controler_archivage(instance: models.Model, filtre: str) -> None:
         .exclude(total=0)
         .exists()
     )
+    # M-10 (T97) : envoi de ce site sans réception (transit sortant d'un site d'origine).
+    transit_sortant = (
+        filtre == "site_id"
+        and apps.get_model("stock", "Transfert")
+        .objects.filter(operation__site_id=instance.pk, reception__isnull=True)
+        .exists()
+    )
     try:
-        controler_archivable(str(instance), solde_non_nul, en_transit)
+        controler_archivable(str(instance), solde_non_nul, en_transit, transit_sortant)
     except RefusMetier as refus:
         raise ValidationError(refus.message) from refus
 

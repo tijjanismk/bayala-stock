@@ -15,8 +15,10 @@ Un site demandé explicitement et non lisible (inconnu, hors périmètre, id mal
 formé) lève `SiteNonAutorise` dans toutes les requêtes ; un article mal formé ou
 un jour hors du calendrier lève `RefusMetier`.
 Un mouvement se lit par son propre site : la ligne en transit d'un envoi se lit
-sur le site qui va recevoir (T88). La lecture de la réception par l'origine
-attend la table Transfert (M-10).
+sur le site qui va recevoir (T88). Exception de l'ADR 0009 (M-10) : dans la fiche
+article, l'origine d'un envoi lit aussi les mouvements de son envoi et de la
+réception qui le solde, posés sur un autre site (quantité, opération, auteur,
+motif) ; leur `stock_apres` est vide, car il dirait le stock de ce site.
 """
 
 from collections.abc import Iterable
@@ -74,7 +76,9 @@ class LigneFiche:
     date_saisie: datetime
     motif: str
     reference: str
-    stock_apres: Decimal  # disponible du site après ce mouvement ; le transit n'y entre pas (T85)
+    # Disponible du site après ce mouvement ; le transit n'y entre pas (T85). Vide (`None`)
+    # pour une ligne lue par l'origine d'un envoi sur un autre site (ADR 0009, M-10).
+    stock_apres: Decimal | None
 
 
 def _borne(jour: date) -> datetime:
@@ -248,10 +252,22 @@ SELECT f.id, f.site_id, f.quantite, f.en_transit, f.date_reelle, o.id, o.nature,
        u.username, o.date_saisie, o.motif, o.reference, f.stock_apres
 FROM (
     SELECT m.id, m.site_id, m.quantite, m.en_transit, m.date_reelle, m.operation_id,
-           SUM(CASE WHEN m.en_transit THEN 0 ELSE m.quantite END)
-               OVER (PARTITION BY m.site_id ORDER BY m.date_reelle, m.id) AS stock_apres
+           CASE WHEN m.site_id = ANY(%(sites)s) THEN
+               SUM(CASE WHEN m.en_transit THEN 0 ELSE m.quantite END)
+                   OVER (PARTITION BY m.site_id ORDER BY m.date_reelle, m.id)
+           END AS stock_apres
     FROM stock_mouvement m
-    WHERE m.article_id = %s AND m.site_id = ANY(%s)
+    WHERE m.article_id = %(article)s
+      AND (m.site_id = ANY(%(sites)s)
+           -- ADR 0009 : l'origine lit son envoi et la réception qui le solde (M-10).
+           OR m.operation_id IN (
+               SELECT t.operation_id FROM stock_transfert t
+               JOIN stock_operation o ON o.id = t.operation_id
+               WHERE o.site_id = ANY(%(sites)s)
+               UNION ALL
+               SELECT r.operation_id FROM stock_reception r
+               JOIN stock_operation o ON o.id = r.transfert_id
+               WHERE o.site_id = ANY(%(sites)s)))
 ) f
 JOIN stock_operation o ON o.id = f.operation_id
 JOIN comptes_utilisateur u ON u.id = o.auteur_id
@@ -272,7 +288,9 @@ def fiche_article(
     son motif, et le stock disponible du site après lui.
 
     `site=None` : tous les sites de `sites_en_lecture` ; la dernière ligne de chaque
-    site égale son solde. `depuis` et `jusqua` bornent la période, jours compris.
+    site lisible égale son solde. Les envois de ces sites et leurs réceptions se
+    lisent aussi sur l'autre site, sans `stock_apres` (ADR 0009, M-10). `depuis` et
+    `jusqua` bornent la période, jours compris.
     """
     article_id = _id(article, RefusMetier("Article inconnu."))
     lisibles = sites_en_lecture(utilisateur)
@@ -283,16 +301,16 @@ def fiche_article(
         if not lisibles.filter(pk=site_id).exists():
             raise SiteNonAutorise()
         sites = [site_id]
-    periode, bornes = ["TRUE"], []
+    periode, parametres = ["TRUE"], {"article": article_id, "sites": sites}
     if depuis is not None:
-        periode.append("f.date_reelle >= %s")
-        bornes.append(debut_du_jour_a_bamako(depuis))
+        periode.append("f.date_reelle >= %(depuis)s")
+        parametres["depuis"] = debut_du_jour_a_bamako(depuis)
     if jusqua is not None:
-        periode.append("f.date_reelle < %s")
-        bornes.append(_borne(jusqua))
+        periode.append("f.date_reelle < %(jusqua)s")
+        parametres["jusqua"] = _borne(jusqua)
     if not sites:
         return []
     requete = FICHE.format(periode=" AND ".join(periode))
     with connection.cursor() as curseur:
-        curseur.execute(requete, [article_id, sites, *bornes])
+        curseur.execute(requete, parametres)
         return [LigneFiche(*ligne) for ligne in curseur.fetchall()]
