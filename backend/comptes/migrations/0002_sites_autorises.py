@@ -18,7 +18,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('site', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='utilisateurs_autorises', to='referentiels.site', verbose_name='site')),
-                ('utilisateur', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='sites_autorises', to=settings.AUTH_USER_MODEL, verbose_name='utilisateur')),
+                ('utilisateur', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='rattachements', to=settings.AUTH_USER_MODEL, verbose_name='utilisateur')),
             ],
             options={
                 'verbose_name': 'site autorisé',

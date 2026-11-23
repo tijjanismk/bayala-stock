@@ -19,14 +19,18 @@ MESSAGE_SITE_NON_AUTORISE = "Ce site ne vous est pas autorisé."
 
 
 class SiteNonAutorise(Exception):
-    """Écriture demandée sur un site hors du périmètre ; l'API la rend en 403."""
+    """Écriture demandée sur un site hors du périmètre ; l'API la rend en 403.
 
-    def __init__(self, message: str = MESSAGE_SITE_NON_AUTORISE):
-        super().__init__(message)
-        self.message = message
+    Un seul texte, quel que soit le motif (T49).
+    """
+
+    message = MESSAGE_SITE_NON_AUTORISE
+
+    def __init__(self):
+        super().__init__(self.message)
 
 
-def _voit_tous_les_sites(utilisateur) -> bool:
+def _agit_sur_tous_les_sites(utilisateur) -> bool:
     # Un superutilisateur actif a tous les droits Django, donc celui-ci.
     return utilisateur.has_perm("comptes.acces_tous_sites")
 
@@ -35,7 +39,7 @@ def sites_en_lecture(utilisateur) -> QuerySet[Site]:
     """Sites que l'utilisateur lit : rattachés ou tous, archivés compris."""
     if not utilisateur.is_authenticated or not utilisateur.is_active:
         return Site.objects.none()
-    if _voit_tous_les_sites(utilisateur):
+    if _agit_sur_tous_les_sites(utilisateur):
         return Site.objects.all()
     return Site.objects.filter(utilisateurs_autorises__utilisateur=utilisateur)
 
@@ -48,11 +52,14 @@ def sites_en_ecriture(utilisateur) -> QuerySet[Site]:
 def exiger_site(utilisateur, site: Site | int) -> Site:
     """Rend le site si l'utilisateur peut y écrire ; lève `SiteNonAutorise` sinon.
 
-    Un site archivé, inconnu ou non rattaché donne la même erreur (T49) :
-    la réponse ne dit pas lequel des trois.
+    Un site archivé, inconnu ou non rattaché, ou un id mal formé, donne la
+    même erreur (T49) : la réponse ne dit pas lequel.
     """
     site_id = site.pk if isinstance(site, Site) else site
-    trouve = sites_en_ecriture(utilisateur).filter(pk=site_id).first()
+    try:
+        trouve = sites_en_ecriture(utilisateur).filter(pk=site_id).first()
+    except TypeError, ValueError:  # id qui n'est pas un entier : « abc », None…
+        raise SiteNonAutorise() from None
     if trouve is None:
         raise SiteNonAutorise()
     return trouve

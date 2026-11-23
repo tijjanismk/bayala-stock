@@ -28,7 +28,7 @@ class SiteAutorise(models.Model):
     utilisateur = models.ForeignKey(
         Utilisateur,
         on_delete=models.CASCADE,
-        related_name="sites_autorises",
+        related_name="rattachements",
         verbose_name="utilisateur",
     )
     site = models.ForeignKey(

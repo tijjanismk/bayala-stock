@@ -4,8 +4,9 @@ import json
 
 import pytest
 from django.contrib import admin
-from django.contrib.auth.models import AnonymousUser, Permission
+from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.db import IntegrityError, transaction
+from django.forms import CheckboxInput, MultiWidget
 from django.test import RequestFactory
 
 from comptes.admin import SiteAutoriseEnLigne
@@ -145,6 +146,26 @@ def test_exiger_site_refuse_un_site_non_rattache_ou_inconnu():
             exiger_site(u, site)
 
 
+def test_exiger_site_refuse_un_id_mal_forme_sans_autre_erreur():
+    m1 = magasin("M1")
+    u = utilisateur("awa", m1)
+
+    for site in ("abc", "", None, "1.5", [m1.pk]):
+        with pytest.raises(SiteNonAutorise, match="Ce site ne vous est pas autorisé."):
+            exiger_site(u, site)
+
+
+def test_acces_tous_sites_donne_par_un_groupe_voit_tous_les_sites_non_archives():
+    m1, m2 = magasin("M1"), magasin("M2")
+    magasin("M3", archive=True)
+    chefs = Group.objects.create(name="Chefs")
+    chefs.permissions.add(Permission.objects.get(codename="acces_tous_sites"))
+    chef = utilisateur("chef")
+    chef.groups.add(chefs)
+
+    assert set(sites_en_ecriture(chef)) == {m1, m2}
+
+
 def test_site_non_autorise_est_rendu_en_403_avec_le_message_en_francais():
     m2 = magasin("M2")
     u = utilisateur("awa", magasin("M1"))
@@ -175,7 +196,7 @@ def _formset_admin(u, lignes):
     requete.user = Utilisateur.objects.create_superuser(username="admin", password="essai-s3")
     en_ligne = SiteAutoriseEnLigne(Utilisateur, admin.site)
     Formset = en_ligne.get_formset(requete, u)
-    existants = list(u.sites_autorises.order_by("pk"))
+    existants = list(u.rattachements.order_by("pk"))
     prefixe = Formset.get_default_prefix()
     donnees = {
         f"{prefixe}-TOTAL_FORMS": str(len(existants) + len(lignes)),
@@ -229,3 +250,67 @@ def test_la_fiche_utilisateur_de_l_admin_montre_les_sites_autorises(client):
 
     assert reponse.status_code == 200
     assert "sites autorisés" in reponse.content.decode().lower()
+
+
+def _donnees_du_formulaire(form):
+    """Valeurs actuelles d'un formulaire de l'admin, telles qu'un navigateur les renverrait."""
+    donnees = {}
+    for champ in form:
+        if champ.field.disabled:
+            continue
+        nom, valeur, widget = champ.html_name, champ.value(), champ.field.widget
+        if isinstance(widget, MultiWidget):
+            for suffixe, partie in zip(
+                widget.widgets_names, widget.decompress(valeur), strict=True
+            ):
+                donnees[nom + suffixe] = "" if partie is None else str(partie)
+        elif isinstance(widget, CheckboxInput):
+            if valeur:
+                donnees[nom] = "on"
+        elif isinstance(valeur, (list, tuple)):
+            donnees[nom] = [str(v.pk if hasattr(v, "pk") else v) for v in valeur]
+        elif valeur is not None:
+            donnees[nom] = str(valeur)
+    return donnees
+
+
+def test_un_equipier_rattache_un_site_par_la_fiche_utilisateur_de_l_admin(client):
+    m1 = magasin("M1")
+    u = utilisateur("awa")
+    equipier = utilisateur("moussa", is_staff=True)
+    equipier.user_permissions.add(
+        *Permission.objects.filter(
+            content_type__app_label="comptes",
+            codename__in=[
+                "view_utilisateur",
+                "change_utilisateur",
+                "view_siteautorise",
+                "add_siteautorise",
+                "change_siteautorise",
+            ],
+        )
+    )
+    client.force_login(equipier)
+    adresse = f"/admin/comptes/utilisateur/{u.pk}/change/"
+
+    page = client.get(adresse)
+    assert page.status_code == 200
+    formulaire = page.context["adminform"].form
+    [en_ligne] = page.context["inline_admin_formsets"]
+    formset = en_ligne.formset
+    # Les champs qu'on va remplir sont bien présents (le formulaire n'est pas en lecture seule).
+    assert {"username", "is_active"} <= set(formulaire.fields)
+    assert "site" in formset.empty_form.fields
+
+    donnees = _donnees_du_formulaire(formulaire)
+    donnees.update(_donnees_du_formulaire(formset.management_form))
+    prefixe = formset.prefix
+    donnees[f"{prefixe}-TOTAL_FORMS"] = "1"
+    donnees[f"{prefixe}-0-site"] = str(m1.pk)
+    donnees[f"{prefixe}-0-utilisateur"] = str(u.pk)
+    reponse = client.post(adresse, donnees)
+
+    assert reponse.status_code == 302, reponse.context and reponse.context["errors"]
+    assert list(SiteAutorise.objects.filter(utilisateur=u).values_list("site", flat=True)) == [
+        m1.pk
+    ]
