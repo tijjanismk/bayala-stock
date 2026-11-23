@@ -6,15 +6,19 @@ import pytest
 
 from metier.commandes import (
     CAUSES_ANNULATION,
+    CAUSES_RETOUR,
     controler_annulation,
     controler_article_une_fois,
     controler_au_moins_une_ligne,
     controler_cause_annulation,
+    controler_cause_retour,
+    controler_client_pour_reprise,
     controler_livraison,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
     controler_site_de_livraison,
+    controler_site_du_retour,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
@@ -219,3 +223,40 @@ def test_une_cause_absente_ou_inconnue_est_refusee(cause):
 
 def test_les_trois_causes_de_h43():
     assert CAUSES_ANNULATION == ("rupture", "client", "erreur")
+
+
+# Retour (M-9, B12, H32, H42, H57)
+
+
+@pytest.mark.parametrize("cause", ["client", "erreur_saisie"])
+def test_une_cause_de_retour_connue_est_acceptee(cause):
+    assert controler_cause_retour(cause) == cause
+
+
+@pytest.mark.parametrize("cause", [None, "", "Client", "erreur", "rupture", 1, ["client"]])
+def test_une_cause_de_retour_absente_ou_inconnue_est_refusee(cause):
+    with pytest.raises(RefusMetier, match="client ou erreur_saisie"):
+        controler_cause_retour(cause)
+
+
+def test_les_deux_causes_de_retour():
+    assert CAUSES_RETOUR == ("client", "erreur_saisie")
+
+
+def test_seul_le_magasin_qui_a_livre_recoit_le_retour():
+    controler_site_du_retour(3, 3, "Magasin du marché")
+    for autre in (4, "3", None, True):
+        with pytest.raises(RefusMetier, match="« Magasin du marché », reçoit son retour"):
+            controler_site_du_retour(autre, 3, "Magasin du marché")
+
+
+def test_une_reprise_pour_un_client_archive_est_refusee():
+    controler_client_pour_reprise(False, "Awa Traoré")
+    with pytest.raises(RefusMetier, match="« Awa Traoré » est archivé.*H57"):
+        controler_client_pour_reprise(True, "Awa Traoré")
+
+
+def test_un_retour_jusqu_au_livre_passe_au_dela_est_refuse():
+    controler_retour(D("10"), D("6"), D("4"))
+    with pytest.raises(RefusMetier, match=r"reste à rendre \(4\)"):
+        controler_retour(D("10"), D("6"), D("4.001"))

@@ -15,6 +15,7 @@ ATTENDU = {
     "Gestionnaire de magasin": {
         "commandes.annuler_non_livre",
         "commandes.livrer",
+        "commandes.recevoir_retour",
         "commandes.saisir_commande",
         "referentiels.gerer_clients",
         "stock.antidater",
@@ -32,6 +33,7 @@ ATTENDU = {
         "audit.voir_journal_audit",
         "commandes.annuler_non_livre",
         "commandes.livrer",
+        "commandes.recevoir_retour",
         "commandes.saisir_commande",
         "comptes.acces_tous_sites",
         "comptes.voir_stock_tous_sites",

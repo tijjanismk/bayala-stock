@@ -6,14 +6,14 @@ puis elle est figée en entier (H6, ADR 0008, B9) ; la base tient cette règle
 Ses modifications vont au journal d'audit, pas sa création ni ses premières
 lignes (ADR 0005, T80). Le seul chemin d'écriture prévu est `commandes/services.py`.
 Livraisons (tables 13 et 14) : M-7 ; annulations du non-livré (tables 15 et 16) :
-M-8 ; insertion seule en base (ADR 0003). Les retours viennent avec M-9.
+M-8 ; retours (tables 17 et 18) : M-9 ; insertion seule en base (ADR 0003).
 """
 
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Now
 
-from metier.commandes import CAUSES_ANNULATION
+from metier.commandes import CAUSES_ANNULATION, CAUSES_RETOUR
 from referentiels.models import Article, Client, Site
 from stock.models import QUANTITE, Operation
 
@@ -250,3 +250,88 @@ class LigneAnnulation(models.Model):
 
     def __str__(self) -> str:
         return f"{self.ligne_commande} : {self.quantite} annulés"
+
+
+class Retour(models.Model):
+    """Marchandise rendue, rattachée à une livraison (M-9, H13), remise en stock du magasin
+    qui a livré (H32).
+
+    L'opération (nature `retour`, site = celui de la livraison) porte l'auteur, les dates
+    et le motif ; ses mouvements valent +quantité par ligne. Cause `client` : le reste à
+    livrer ne change pas ; cause `erreur_saisie` (reprise pour erreur) : il est rouvert
+    (B12, H42, ADR 0008). Le geste garantit nature et site (`commandes/retours.py`) ; la
+    base refuse une cause absente ou inconnue (B12) et toute modification ou suppression
+    (ADR 0003)."""
+
+    class Cause(models.TextChoices):
+        CLIENT = "client", "rendu par le client"
+        ERREUR_SAISIE = "erreur_saisie", "reprise pour erreur de saisie"
+
+    operation = models.OneToOneField(
+        Operation,
+        verbose_name="opération",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="retour",
+    )
+    livraison = models.ForeignKey(
+        Livraison, verbose_name="livraison", on_delete=models.PROTECT, related_name="retours"
+    )
+    cause = models.CharField("cause", max_length=15, choices=Cause.choices)
+
+    class Meta:
+        verbose_name = "retour"
+        verbose_name_plural = "retours"
+        ordering = ["operation"]
+        default_permissions = ["view"]
+        permissions = [("recevoir_retour", "Recevoir un retour")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cause__in=CAUSES_RETOUR),
+                name="commandes_retour_cause_connue",
+                violation_error_message=(
+                    "Un retour porte une cause : client ou erreur_saisie (B12)."
+                ),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"retour n° {self.pk}"
+
+
+class LigneRetour(models.Model):
+    """Quantité rendue d'une ligne de livraison ; le mouvement porte +quantite (ADR 0003).
+    Au plus livré − déjà retourné, causes confondues (service, sous le verrou de la
+    commande, B10)."""
+
+    retour = models.ForeignKey(
+        Retour, verbose_name="retour", on_delete=models.PROTECT, related_name="lignes"
+    )
+    ligne_livraison = models.ForeignKey(
+        LigneLivraison,
+        verbose_name="ligne de livraison",
+        on_delete=models.PROTECT,
+        related_name="lignes_retour",
+    )
+    quantite = models.DecimalField("quantité", **QUANTITE)
+
+    class Meta:
+        verbose_name = "ligne de retour"
+        verbose_name_plural = "lignes de retour"
+        ordering = ["retour", "id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="commandes_ligneretour_quantite_positive",
+                violation_error_message="Une ligne de retour a une quantité positive.",
+            ),
+            models.UniqueConstraint(
+                fields=["retour", "ligne_livraison"],
+                name="commandes_ligneretour_ligne_une_fois",
+                violation_error_message="Une ligne de livraison figure une fois par retour.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.ligne_livraison} : {self.quantite} rendus"
