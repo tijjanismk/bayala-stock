@@ -72,7 +72,8 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
     non soldée (B3, H44, H55, M-7) : les mêmes règles que les déclencheurs
     `referentiels_*_reste_a_livrer()` de `commandes/0002`.
 
-    Reste d'une ligne = commandé − livré (M-8 et M-9 ajouteront l'annulé et le repris).
+    Reste d'une ligne = commandé − livré − annulé (M-8 ; M-9 ajoutera le repris), comme
+    `commandes/0003`.
     Les modèles des commandes sont lus sans import : `commandes` dépend de `referentiels`.
     """
     if not instance.archive or instance.pk is None:
@@ -89,32 +90,37 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
             controler_magasin_sans_commande_ouverte(str(instance), ouverte)
         else:
             LigneCommande = apps.get_model("commandes", "LigneCommande")
-            LigneLivraison = apps.get_model("commandes", "LigneLivraison")
-            # Une sous-requête par cumul (M-8 et M-9 ajouteront annulé et repris) :
-            # deux `Sum` sur deux relations inverses gonfleraient les sommes.
-            livre = (
-                LigneLivraison.objects.filter(ligne_commande=models.OuterRef("pk"))
-                .values("ligne_commande")
-                .annotate(total=models.Sum("quantite"))
-                .values("total")
-            )
+            # Une sous-requête par cumul (M-9 ajoutera le repris) : deux `Sum` sur deux
+            # relations inverses dans un même `annotate` gonfleraient les sommes.
+            livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"))
+            annule = _somme_par_ligne(apps.get_model("commandes", "LigneAnnulation"))
             reste = (
                 LigneCommande.objects.filter(
                     article_id=instance.pk, commande__soldee_le__isnull=True
                 )
-                .annotate(
-                    livre=Coalesce(
-                        models.Subquery(livre, output_field=models.DecimalField()),
-                        models.Value(Decimal("0")),
-                        output_field=models.DecimalField(),
-                    )
-                )
-                .filter(quantite__gt=models.F("livre"))
+                .annotate(livre=livre, annule=annule)
+                .filter(quantite__gt=models.F("livre") + models.F("annule"))
                 .exists()
             )
             controler_article_sans_reste(str(instance), reste)
     except RefusMetier as refus:
         raise ValidationError(refus.message) from refus
+
+
+def _somme_par_ligne(modele) -> Coalesce:
+    """Somme des quantités de `modele` d'une ligne de commande (sous-requête corrélée,
+    zéro si rien)."""
+    somme = (
+        modele.objects.filter(ligne_commande=models.OuterRef("pk"))
+        .values("ligne_commande")
+        .annotate(total=models.Sum("quantite"))
+        .values("total")
+    )
+    return Coalesce(
+        models.Subquery(somme, output_field=models.DecimalField()),
+        models.Value(Decimal("0")),
+        output_field=models.DecimalField(),
+    )
 
 
 def non_vide(champ: str, nom: str) -> models.CheckConstraint:

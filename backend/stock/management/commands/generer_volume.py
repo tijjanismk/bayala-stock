@@ -2,11 +2,13 @@
 
 Jamais sur une vraie base : `--base` doit nommer la base connectée, et la base ne
 doit contenir aucune opération. Tout passe par le service de M-3
-(`enregistrer_operation`), cinq natures jouées directement (annulation et retour
-attendent leurs gestes, M-8 et M-9) ; l'envoi et la réception passent par leurs
+(`enregistrer_operation`), quatre natures jouées directement (le retour attend son
+geste, M-9) ; l'envoi et la réception passent par leurs
 gestes (`stock/transferts.py`, M-10), qui écrivent leur `Transfert` et leur
 `Reception` ; chaque livraison sert une vraie commande, créée juste avant par le
-service de M-6 et livrée en entier par `livrer` (M-7, T102) ; `maintenant` vaut
+service de M-6 et livrée en entier par `livrer` (M-7, T102) ; chaque annulation
+porte sur une commande d'une unité du premier article, créée juste avant et annulée en entier par
+`annuler_non_livre` (M-8, T108), sans tirage de hasard de plus ; `maintenant` vaut
 la date réelle simulée, sinon l'antidatage borné à sept jours (H35) refuserait
 l'historique. La commande tient son propre stock : aucun retrait n'est refusé ;
 chaque envoi est reçu en entier le lendemain, parfois avec un écart (le transit
@@ -26,6 +28,7 @@ from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
+from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
@@ -133,9 +136,9 @@ class Generateur:
                 content_type__app_label="stock",
                 codename__in=["envoyer_transfert", "recevoir_transfert"],
             ),
-            *Permission.objects.filter(  # commande et livraison (M-6, M-7)
+            *Permission.objects.filter(  # commande, livraison, annulation (M-6 à M-8)
                 content_type__app_label="commandes",
-                codename__in=["saisir_commande", "livrer"],
+                codename__in=["saisir_commande", "livrer", "annuler_non_livre"],
             ),
         )
         self.client, _ = Client.objects.get_or_create(nom="Client volume")
@@ -219,7 +222,7 @@ class Generateur:
         self.livrer(magasin, [(article, un)], ensuite())
         self.geste(Nature.CORRECTION, magasin, ensuite(), [Ligne(article, un)], motif="recompte")
         self.geste(Nature.RETOUR, magasin, ensuite(), [Ligne(article, un)], motif="rendu")
-        self.geste(Nature.ANNULATION, magasin, ensuite(), [], motif="non livré")
+        self.annuler(magasin, ensuite())
         transfert = self.envoyer(depot, magasin, [(article, un)], ensuite())
         self.recevoir(transfert, magasin, [(article, un)], ensuite())
 
@@ -277,7 +280,7 @@ class Generateur:
             lignes = [Ligne(article=a, quantite=Decimal(h.randint(1, 5))) for a in self.choisir(2)]
             self.geste(Nature.RETOUR, site, moment, lignes, motif="rendu par le client")
         else:
-            self.geste(Nature.ANNULATION, h.choice(self.magasins), moment, [], motif="non livré")
+            self.annuler(h.choice(self.magasins), moment)
 
     def livrer(self, magasin, choix, moment):
         """Une commande du client du volume, créée puis livrée en entier au même instant
@@ -303,6 +306,29 @@ class Generateur:
         for article, q in choix:
             self.stock[(magasin, article)] -= q
         self.mouvements += len(choix)
+
+    def annuler(self, magasin, moment):
+        """Une commande d'une unité du premier article, du client du volume, créée puis
+        annulée en entier au même instant (B7 permet l'égalité) par les gestes de M-6 et
+        M-8 : elle est soldée aussitôt, sans mouvement ni tirage de hasard (T108)."""
+        commande = creer_commande(
+            self.compte,
+            client=self.client,
+            magasin=magasin,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            lignes=[LigneDemandee(article=self.articles[0], quantite=Decimal(1))],
+            maintenant=moment,
+        ).commande
+        annuler_non_livre(
+            self.compte,
+            commande,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            cause="rupture",
+            motif="non livré",
+            maintenant=moment,
+        )
 
     def envoyer(self, origine, destination, choix, moment) -> int:
         """Envoi par son geste (M-10) ; rend le numéro du transfert."""

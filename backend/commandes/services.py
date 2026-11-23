@@ -55,7 +55,7 @@ from stock.gestes import exiger_droit
 from stock.models import QUANTITE
 from stock.services import CleDejaUtilisee
 
-from .models import Commande, LigneCommande, LigneLivraison, Livraison
+from .models import Annulation, Commande, LigneAnnulation, LigneCommande, LigneLivraison, Livraison
 
 DROIT = "commandes.saisir_commande"
 GESTE = "de saisir ou de modifier une commande"
@@ -74,6 +74,7 @@ __all__ = [
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
+    "sommes_annulees",
     "sommes_livrees",
     "verrouiller_commande",
 ]
@@ -409,14 +410,14 @@ def retirer_ligne(utilisateur, commande: Commande | int, *, article: object) -> 
         ligne.delete()
 
 
-def _livre_par_ligne() -> Coalesce:
-    """Livré d'une ligne de commande, par sous-requête corrélée (zéro si rien).
+def _somme_par_ligne(modele) -> Coalesce:
+    """Somme des quantités de `modele` (lignes de livraison, d'annulation, puis de retour
+    avec M-9) d'une ligne de commande, par sous-requête corrélée (zéro si rien).
 
     Une sous-requête par cumul, jamais deux `Sum` sur deux relations inverses dans le
-    même `annotate` : la jointure multiplierait les lignes et gonflerait les sommes
-    quand M-8 (annulé) et M-9 (repris) s'ajouteront."""
+    même `annotate` : la jointure multiplierait les lignes et gonflerait les sommes."""
     somme = (
-        LigneLivraison.objects.filter(ligne_commande=OuterRef("pk"))
+        modele.objects.filter(ligne_commande=OuterRef("pk"))
         .values("ligne_commande")
         .annotate(total=Sum("quantite"))
         .values("total")
@@ -428,35 +429,55 @@ def _livre_par_ligne() -> Coalesce:
     )
 
 
+def _livre_par_ligne() -> Coalesce:
+    """Livré d'une ligne de commande (M-7)."""
+    return _somme_par_ligne(LigneLivraison)
+
+
+def _annule_par_ligne() -> Coalesce:
+    """Annulé d'une ligne de commande (M-8)."""
+    return _somme_par_ligne(LigneAnnulation)
+
+
+def _par_ligne(commande: Commande | int, somme: Coalesce) -> dict[int, Decimal]:
+    commande_id = commande.pk if isinstance(commande, Commande) else commande
+    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(total=somme)
+    return {ligne.pk: ligne.total for ligne in lignes}
+
+
 def sommes_livrees(commande: Commande | int) -> dict[int, Decimal]:
     """Livré de chaque ligne de la commande, par id de ligne de commande (zéro si rien).
 
     Juste sous le verrou de la commande (`verrouiller_commande`, ADR 0008) : aucune
-    livraison de cette commande ne s'enregistre alors en même temps. Servira à M-8 et M-9.
+    livraison de cette commande ne s'enregistre alors en même temps. Sert à M-8 et M-9.
     """
-    commande_id = commande.pk if isinstance(commande, Commande) else commande
-    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
-        livre=_livre_par_ligne()
-    )
-    return {ligne.pk: ligne.livre for ligne in lignes}
+    return _par_ligne(commande, _livre_par_ligne())
+
+
+def sommes_annulees(commande: Commande | int) -> dict[int, Decimal]:
+    """Annulé de chaque ligne de la commande, par id de ligne de commande (zéro si rien) ;
+    juste sous le verrou de la commande, comme `sommes_livrees`. Servira à M-9."""
+    return _par_ligne(commande, _annule_par_ligne())
 
 
 def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
     """Reste à livrer de chaque ligne, par id d'article (B12), en une seule requête.
 
-    Livré : somme des livraisons (M-7), à lire sous le verrou de la commande pour
-    décider d'un geste. Repris pour erreur et annulé valent zéro en dur jusqu'à M-9
-    et M-8 (une sous-requête chacun, comme `_livre_par_ligne`). Sans livraison, le
-    reste vaut la quantité commandée.
+    Livré (M-7) et annulé (M-8) : une sous-requête corrélée chacun, à lire sous le verrou
+    de la commande pour décider d'un geste. Repris pour erreur vaut zéro en dur jusqu'à
+    M-9 (une sous-requête de plus). Sans geste, le reste vaut la quantité commandée.
     """
     commande_id = commande.pk if isinstance(commande, Commande) else commande
     zero = Decimal("0")
     lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
-        livre=_livre_par_ligne()
+        livre=_livre_par_ligne(), annule=_annule_par_ligne()
     )
     return {
         ligne.article_id: reste_a_livrer(
-            commande=ligne.quantite, livre=ligne.livre, repris_pour_erreur=zero, annule=zero
+            commande=ligne.quantite,
+            livre=ligne.livre,
+            repris_pour_erreur=zero,
+            annule=ligne.annule,
         )
         for ligne in lignes
     }
@@ -468,20 +489,24 @@ def figer_et_solder(commande: Commande, *, maintenant: datetime | None = None) -
     - `figee_le` posée si elle est nulle (première livraison ou annulation, ADR 0008),
       à l'heure du serveur (T101) ;
     - `soldee_le` posée si tout reste est nul (`restes_a_livrer`, geste qu'on vient
-      d'écrire compris), à la date réelle la plus tardive des gestes de la commande
-      (T101 : avec l'antidatage, le dernier saisi n'est pas forcément le plus tardif).
-
-    Public pour M-8 (l'annulation fige et solde aussi), qui ajoutera ses dates au `Max`.
+      d'écrire compris), à la date réelle la plus tardive des livraisons et des
+      annulations de la commande (T101, T107 : avec l'antidatage, le dernier saisi
+      n'est pas forcément le plus tardif).
     """
     champs = []
     if commande.figee_le is None:
         commande.figee_le = maintenant or timezone.now()
         champs.append("figee_le")
     if commande.soldee_le is None and not any(restes_a_livrer(commande).values()):
-        derniere = Livraison.objects.filter(commande=commande).aggregate(
-            date=Max("operation__date_reelle")
-        )["date"]
-        if derniere is not None:
+        dates = [
+            modele.objects.filter(commande=commande).aggregate(date=Max("operation__date_reelle"))[
+                "date"
+            ]
+            for modele in (Livraison, Annulation)
+        ]
+        dates = [date for date in dates if date is not None]
+        if dates:
+            derniere = max(dates)
             commande.soldee_le = derniere
             champs.append("soldee_le")
     if champs:

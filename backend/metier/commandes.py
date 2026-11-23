@@ -52,6 +52,22 @@ def controler_annulation(reste: Decimal, quantite: Decimal) -> None:
         )
 
 
+# Annulation du non-livré (M-8) : cause codée (B11, H43).
+
+CAUSES_ANNULATION = ("rupture", "client", "erreur")
+
+
+def controler_cause_annulation(cause: object) -> str:
+    """Une annulation porte une cause connue : rupture, client (il renonce) ou erreur
+    (H43) ; le rapport des ruptures ne compte que « rupture ». La base le refuse aussi."""
+    if not isinstance(cause, str) or cause not in CAUSES_ANNULATION:
+        raise RefusMetier(
+            "Une annulation porte une cause : rupture, client ou erreur (H43).",
+            causes=list(CAUSES_ANNULATION),
+        )
+    return cause
+
+
 def controler_retour(livre: Decimal, deja_retourne: Decimal, quantite: Decimal) -> None:
     """Les retours d'une ligne livrée, causes « client » et « erreur de saisie » confondues,
     ne dépassent pas le livré."""
