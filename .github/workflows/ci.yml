@@ -26,6 +26,8 @@ jobs:
           sudo apt-get install -y -q postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q postgresql-18
+          # L'image du runner ne cree pas de grappe a l'installation : on la cree.
+          [ -d /etc/postgresql/18/main ] || sudo pg_createcluster 18 main
           sudo pg_ctlcluster 18 main status || sudo pg_ctlcluster 18 main start
           # Le port depend des grappes deja presentes sur l'image : on le lit.
           port=$(pg_lsclusters -h | awk '$1 == "18" { print $3 }')
