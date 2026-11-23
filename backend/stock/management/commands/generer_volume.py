@@ -29,6 +29,9 @@ from stock.models import Mouvement, Nature, Operation
 from stock.services import Ligne, enregistrer_operation
 
 NOM_COMPTE = "volume"
+CODE_SITE = r"^(VM[0-9]{2,}|VD[0-9]{3,})$"  # codes créés par `preparer`
+CODE_ARTICLE = r"^VA[0-9]{5,}$"
+OUVERTURE, FERMETURE = time(7), time(23)  # une journée de saisie
 
 
 class Command(BaseCommand):
@@ -49,13 +52,27 @@ class Command(BaseCommand):
             raise CommandError(
                 f"La base connectée est « {base} », pas « {options['base']} » : rien n'est écrit."
             )
+        for nom in ("mouvements", "jours", "magasins", "depots_par_magasin", "articles"):
+            if options[nom] < 1:
+                option = "--" + nom.replace("_", "-")
+                raise CommandError(f"{option} est un entier positif : rien n'est écrit.")
         if Operation.objects.exists():
             raise CommandError("La base contient déjà des opérations : rien n'est écrit.")
-        if options["mouvements"] < 1 or options["jours"] < 1:
-            raise CommandError("--mouvements et --jours sont des entiers positifs.")
+        etrangers = Site.objects.exclude(code__regex=CODE_SITE).count()
+        etrangers += Article.objects.exclude(code__regex=CODE_ARTICLE).count()
+        if etrangers:
+            raise CommandError(
+                f"La base contient {etrangers} site(s) ou article(s) qui ne viennent pas de "
+                "cette commande : rien n'est écrit."
+            )
         generateur = Generateur(options, self.stdout)
         generateur.preparer()
         generateur.jouer()
+        if generateur.mouvements < options["mouvements"]:
+            raise CommandError(
+                f"{generateur.mouvements} mouvements écrits sur {options['mouvements']} "
+                "demandés : volume non atteint."
+            )
         self.stdout.write(
             f"{Mouvement.objects.count()} mouvements, {Operation.objects.count()} opérations "
             f"sur {options['jours']} jours, dans « {base} »."
@@ -155,27 +172,31 @@ class Generateur:
                 for a in self.articles[::2]
             ]
             self.geste(Nature.STOCK_INITIAL, site, debut, lignes, reference="volume.xlsx")
-        par_jour = max(1, (o["mouvements"] - self.mouvements) // o["jours"])
+        # Cible cumulée : un jour en retard se rattrape le lendemain.
+        initial, reste = self.mouvements, max(0, o["mouvements"] - self.mouvements)
         for n in range(1, o["jours"] + 1):
             jour = premier + timedelta(days=n)
-            self.jouer_jour(jour, par_jour, tous)
+            self.jouer_jour(jour, initial + reste * n // o["jours"], tous)
             if self.mouvements >= o["mouvements"]:
                 break
             if n % 30 == 0:
                 self.sortie.write(f"{jour} : {self.mouvements} mouvements")
 
-    def jouer_jour(self, jour: date, par_jour: int, tous: list[int]):
-        moment = datetime.combine(jour, time(7), FUSEAU)
-        cible = self.mouvements + par_jour
+    def jouer_jour(self, jour: date, cible: int, tous: list[int]):
+        """Joue des gestes jusqu'à `cible` mouvements, ou jusqu'à la fermeture."""
+        moment = datetime.combine(jour, OUVERTURE, FUSEAU)
+        fermeture = datetime.combine(jour, FERMETURE, FUSEAU)
         # Réceptions des envois de la veille, d'abord.
         envois, self.envois = self.envois, []
         for destination, lignes in envois:
-            moment += timedelta(seconds=30)
+            moment += timedelta(seconds=1)
             self.recevoir(destination, lignes, moment)
-        while self.mouvements < cible:
-            moment += timedelta(seconds=self.hasard.randint(20, 90))
-            if moment.date() != jour:  # journée pleine : la suite demain
-                break
+        while self.mouvements < cible and moment < fermeture:
+            # Cadence tirée du reste à faire (deux mouvements par geste au moins, en
+            # moyenne) : jusqu'à 57 600 gestes par jour, au moins une seconde chacun.
+            gestes = max(1, (cible - self.mouvements) // 2)
+            pas = (fermeture - moment) / gestes * self.hasard.uniform(0.2, 1.0)
+            moment += max(pas, timedelta(seconds=1))  # la journée finit toujours
             self.un_geste(moment, tous)
 
     def un_geste(self, moment, tous):

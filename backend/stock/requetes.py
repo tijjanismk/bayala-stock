@@ -5,12 +5,15 @@ J » = mouvements dont la date réelle précède le début du jour J + 1 à Bama
 (T23) ; à date réelle égale, l'id départage.
 
 Périmètre (ADR 0009, H46, T48) :
-- quantités (`stock_a_date`, `stock_total`, `transit`) : sites de
+- quantités (`stock_present`, `stock_a_date`, `stock_total`, `transit`) : sites de
   `sites_en_lecture` (archivés compris, B4), ou tous les sites avec le droit
   `comptes.voir_stock_tous_sites` ; elles ne portent ni auteur ni motif ;
 - fiche article (auteur, motif, opération) : sites de `sites_en_lecture`
   seulement ; ce droit ne la donne pas. Un site hors lecture lève
   `SiteNonAutorise` (même texte, T49).
+Un site demandé explicitement et non lisible (inconnu, hors périmètre, id mal
+formé) lève `SiteNonAutorise` dans toutes les requêtes ; un article mal formé ou
+un jour hors du calendrier lève `RefusMetier`.
 Un mouvement se lit par son propre site : la ligne en transit d'un envoi se lit
 sur le site qui va recevoir (T88). La lecture de la réception par l'origine
 attend la table Transfert (M-10).
@@ -26,9 +29,10 @@ from django.db.models import Q, Sum
 
 from comptes.perimetre import SiteNonAutorise, sites_en_lecture
 from metier.dates import debut_du_jour_a_bamako
+from metier.erreurs import RefusMetier
 from referentiels.models import Article, Site
 
-from .models import Mouvement
+from .models import Mouvement, Solde
 
 ZERO = Decimal("0.000")
 DROIT_TOUS_SITES = "comptes.voir_stock_tous_sites"
@@ -75,19 +79,51 @@ class LigneFiche:
 
 def _borne(jour: date) -> datetime:
     """Premier instant qui n'appartient plus au jour `jour` (T23)."""
-    return debut_du_jour_a_bamako(jour + timedelta(days=1))
+    try:
+        return debut_du_jour_a_bamako(jour) + timedelta(days=1)
+    except OverflowError:
+        raise RefusMetier("Ce jour est hors du calendrier.") from None
 
 
-def _mouvements_lisibles(utilisateur, sites: Iterable[int] | None):
+def _id(valeur, erreur: Exception) -> int:
+    """L'id d'un objet ou d'un entier ; `erreur` pour tout le reste (« abc », None…)."""
+    if isinstance(valeur, Site | Article):
+        valeur = valeur.pk
+    if isinstance(valeur, bool):
+        raise erreur
+    try:
+        return int(valeur)
+    except TypeError, ValueError:
+        raise erreur from None
+
+
+def _articles(articles: Iterable | None) -> list[int] | None:
+    if articles is None:
+        return None
+    return [_id(article, RefusMetier("Article inconnu.")) for article in articles]
+
+
+def _sites_pour_les_quantites(utilisateur, sites: Iterable | None) -> list[int] | None:
+    """Sites dont l'utilisateur lit les quantités, ou `None` pour « tous » (ADR 0009, H46).
+
+    Un site demandé qui n'est pas lisible (ou qui n'existe pas) lève `SiteNonAutorise` (T49).
+    """
+    actif = utilisateur.is_authenticated and utilisateur.is_active
+    tous = actif and utilisateur.has_perm(DROIT_TOUS_SITES)
+    lisibles = Site.objects.all() if tous else sites_en_lecture(utilisateur)
+    if sites is None:
+        return None if tous else list(lisibles.values_list("pk", flat=True))
+    demandes = {_id(site, SiteNonAutorise()) for site in sites}
+    if lisibles.filter(pk__in=demandes).count() != len(demandes):
+        raise SiteNonAutorise()
+    return sorted(demandes)
+
+
+def _mouvements_lisibles(utilisateur, sites: Iterable | None):
     """Mouvements dont l'utilisateur lit les quantités (ADR 0009, H46)."""
+    ids = _sites_pour_les_quantites(utilisateur, sites)
     mouvements = Mouvement.objects.all()
-    if not (utilisateur.is_authenticated and utilisateur.is_active):
-        return mouvements.none()
-    if not utilisateur.has_perm(DROIT_TOUS_SITES):
-        mouvements = mouvements.filter(site__in=sites_en_lecture(utilisateur))
-    if sites is not None:
-        mouvements = mouvements.filter(site_id__in=list(sites))
-    return mouvements
+    return mouvements if ids is None else mouvements.filter(site_id__in=ids)
 
 
 def _sommes():
@@ -95,6 +131,30 @@ def _sommes():
         "disponible": Sum("quantite", filter=Q(en_transit=False), default=ZERO),
         "transit": Sum("quantite", filter=Q(en_transit=True), default=ZERO),
     }
+
+
+def stock_present(
+    utilisateur,
+    *,
+    sites: Iterable | None = None,
+    articles: Iterable | None = None,
+) -> list[StockSite]:
+    """Stock présent de chaque (site, article) qui a un solde, lu sur `Solde` (ADR 0004 :
+    il « sert directement l'écran stock par site du jour »). Hors transit, que
+    `transit()` donne à part : `transit` vaut zéro ici. Triés par site puis article.
+    """
+    articles = _articles(articles)
+    ids = _sites_pour_les_quantites(utilisateur, sites)
+    soldes = Solde.objects.all() if ids is None else Solde.objects.filter(site_id__in=ids)
+    if articles is not None:
+        soldes = soldes.filter(article_id__in=articles)
+    lignes = soldes.order_by("site_id", "article_id").values_list(
+        "site_id", "article_id", "quantite"
+    )
+    return [
+        StockSite(site_id=site_id, article_id=article_id, disponible=q, transit=ZERO, total=q)
+        for site_id, article_id, q in lignes
+    ]
 
 
 def stock_a_date(
@@ -109,9 +169,10 @@ def stock_a_date(
     Triés par site puis article ; `sites` et `articles` restreignent la lecture,
     jamais au-delà du périmètre.
     """
-    mouvements = _mouvements_lisibles(utilisateur, sites).filter(date_reelle__lt=_borne(jour))
+    borne, articles = _borne(jour), _articles(articles)
+    mouvements = _mouvements_lisibles(utilisateur, sites).filter(date_reelle__lt=borne)
     if articles is not None:
-        mouvements = mouvements.filter(article_id__in=list(articles))
+        mouvements = mouvements.filter(article_id__in=articles)
     lignes = (
         mouvements.values("site_id", "article_id")
         .annotate(**_sommes())
@@ -136,9 +197,10 @@ def stock_total(
 
     Un site archivé depuis compte à une date passée (B4).
     """
-    mouvements = _mouvements_lisibles(utilisateur, None).filter(date_reelle__lt=_borne(jour))
+    borne, articles = _borne(jour), _articles(articles)
+    mouvements = _mouvements_lisibles(utilisateur, None).filter(date_reelle__lt=borne)
     if articles is not None:
-        mouvements = mouvements.filter(article_id__in=list(articles))
+        mouvements = mouvements.filter(article_id__in=articles)
     lignes = mouvements.values("article_id").annotate(**_sommes()).order_by("article_id")
     return [
         StockTotal(
@@ -156,9 +218,10 @@ def transit(
 ) -> list[StockSite]:
     """Marchandise en transit vers chaque site, à la fin du jour `jour` (aujourd'hui
     si `None`) ; seuls les couples dont le transit n'est pas nul (index partiel)."""
+    borne = _borne(jour) if jour is not None else None
     mouvements = _mouvements_lisibles(utilisateur, sites).filter(en_transit=True)
-    if jour is not None:
-        mouvements = mouvements.filter(date_reelle__lt=_borne(jour))
+    if borne is not None:
+        mouvements = mouvements.filter(date_reelle__lt=borne)
     lignes = (
         mouvements.values("site_id", "article_id")
         .annotate(transit=Sum("quantite"))
@@ -211,20 +274,15 @@ def fiche_article(
     `site=None` : tous les sites de `sites_en_lecture` ; la dernière ligne de chaque
     site égale son solde. `depuis` et `jusqua` bornent la période, jours compris.
     """
+    article_id = _id(article, RefusMetier("Article inconnu."))
     lisibles = sites_en_lecture(utilisateur)
     if site is None:
         sites = list(lisibles.values_list("pk", flat=True))
     else:
-        site_id = site.pk if isinstance(site, Site) else site
-        try:
-            if not lisibles.filter(pk=site_id).exists():
-                raise SiteNonAutorise()
-        except TypeError, ValueError:
-            raise SiteNonAutorise() from None
+        site_id = _id(site, SiteNonAutorise())
+        if not lisibles.filter(pk=site_id).exists():
+            raise SiteNonAutorise()
         sites = [site_id]
-    if not sites:
-        return []
-    article_id = article.pk if isinstance(article, Article) else article
     periode, bornes = ["TRUE"], []
     if depuis is not None:
         periode.append("f.date_reelle >= %s")
@@ -232,6 +290,8 @@ def fiche_article(
     if jusqua is not None:
         periode.append("f.date_reelle < %s")
         bornes.append(_borne(jusqua))
+    if not sites:
+        return []
     requete = FICHE.format(periode=" AND ".join(periode))
     with connection.cursor() as curseur:
         curseur.execute(requete, [article_id, sites, *bornes])

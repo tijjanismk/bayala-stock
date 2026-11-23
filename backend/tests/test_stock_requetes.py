@@ -31,6 +31,7 @@ from django.core.management import call_command
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.dates import FUSEAU
+from metier.erreurs import RefusMetier
 from referentiels.models import Article, Site
 from stock.models import Nature, Solde
 from stock.requetes import (
@@ -39,6 +40,7 @@ from stock.requetes import (
     StockTotal,
     fiche_article,
     stock_a_date,
+    stock_present,
     stock_total,
     transit,
 )
@@ -269,7 +271,8 @@ def test_sans_le_droit_un_utilisateur_de_depot_ne_lit_pas_un_autre_site(
     scenario, moussa, magasin, depot, riz
 ):
     assert {ligne.site_id for ligne in stock_a_date(moussa, J2)} == {depot.pk}
-    assert stock_a_date(moussa, J2, sites=[magasin.pk]) == []
+    with pytest.raises(SiteNonAutorise):
+        stock_a_date(moussa, J2, sites=[magasin.pk])
     assert par_article(stock_total(moussa, J2)) == {riz.pk: (D(30), D(0), D(30))}
     assert transit(moussa, J2) == []
     with pytest.raises(SiteNonAutorise):
@@ -325,3 +328,93 @@ def test_le_stock_total_d_une_date_passee_compte_un_site_archive_depuis(chef, fa
         assert par_article(stock_total(utilisateur, J2))[riz.pk] == (D(5), D(0), D(5))
     assert par_site(stock_a_date(chef, J1))[(ferme.pk, riz.pk)] == (D(10), D(0), D(10))
     assert [x.stock_apres for x in fiche_article(chef, riz, ferme)] == [D(10), D(0)]
+
+
+# Stock présent par `Solde` (ADR 0004)
+
+
+def sans_zero_disponible(lignes):
+    return {(x.site_id, x.article_id): x.disponible for x in lignes if x.disponible}
+
+
+def test_stock_present_egal_au_stock_a_date_du_jour(scenario, chef, moussa, fanta, depot, riz):
+    aujourdhui = date.today()
+    for utilisateur in (chef, moussa, fanta):
+        present = stock_present(utilisateur)
+        assert sans_zero_disponible(present) == sans_zero_disponible(
+            stock_a_date(utilisateur, aujourdhui)
+        )
+        assert all(x.transit == 0 for x in present)
+    assert par_site(stock_present(moussa)) == {(depot.pk, riz.pk): (D(30), D(0), D(30))}
+    assert len(stock_present(fanta)) == 3  # quantités des autres sites (H46)
+
+
+# Site demandé hors périmètre, saisies mal formées (T49)
+
+
+def test_un_site_demande_et_non_lisible_est_refuse_partout(scenario, moussa, magasin, depot, riz):
+    inconnu = 999_999
+    for site in (magasin.pk, inconnu, "abc", None):
+        with pytest.raises(SiteNonAutorise):
+            stock_a_date(moussa, J2, sites=[depot.pk, site])
+        with pytest.raises(SiteNonAutorise):
+            transit(moussa, J2, sites=[site])
+        with pytest.raises(SiteNonAutorise):
+            stock_present(moussa, sites=[site])
+        with pytest.raises(SiteNonAutorise):
+            fiche_article(moussa, riz, site if site is not None else "")
+
+
+def test_un_article_mal_forme_est_un_refus_lisible(scenario, chef):
+    with pytest.raises(RefusMetier, match="Article inconnu"):
+        fiche_article(chef, "abc")
+    with pytest.raises(RefusMetier, match="Article inconnu"):
+        stock_a_date(chef, J2, articles=["abc"])
+
+
+def test_un_jour_hors_du_calendrier_est_un_refus_lisible(scenario, chef, riz):
+    with pytest.raises(RefusMetier, match="hors du calendrier"):
+        stock_a_date(chef, date.max)
+    with pytest.raises(RefusMetier, match="hors du calendrier"):
+        stock_total(chef, date.max)
+    with pytest.raises(RefusMetier, match="hors du calendrier"):
+        fiche_article(chef, riz, jusqua=date.max)
+
+
+# « Stock après » : ordre par date réelle, puis par id (T23, T85)
+
+
+def test_une_livraison_saisie_apres_coup_se_range_a_sa_date_reelle(chef, magasin, riz):
+    jouer(chef, Nature.STOCK_INITIAL, magasin, a(J1, 10), (riz, "10"))
+    jouer(chef, Nature.ENTREE, magasin, a(J1, 12), (riz, "5"))
+    jouer(chef, Nature.LIVRAISON, magasin, a(J1, 11), (riz, "-3"))  # saisie en dernier
+
+    lignes = fiche_article(chef, riz, magasin)
+
+    assert [x.nature for x in lignes] == [Nature.STOCK_INITIAL, Nature.LIVRAISON, Nature.ENTREE]
+    assert [x.stock_apres for x in lignes] == [D(10), D(7), D(12)]
+    assert lignes[1].mouvement_id > lignes[2].mouvement_id  # l'id ne décide pas ici
+
+
+def test_a_date_reelle_egale_l_id_departage(chef, magasin, riz):
+    moment = a(J1, 9)
+    for quantite in ("10", "-2", "5", "-1"):
+        nature = Nature.ENTREE if not quantite.startswith("-") else Nature.LIVRAISON
+        jouer(chef, nature, magasin, moment, (riz, quantite))
+
+    lignes = fiche_article(chef, riz, magasin)
+
+    assert [x.mouvement_id for x in lignes] == sorted(x.mouvement_id for x in lignes)
+    assert [x.stock_apres for x in lignes] == [D(10), D(8), D(13), D(12)]
+
+
+def test_un_site_qui_n_a_que_du_transit(chef, magasin, depot, riz):
+    jouer(chef, Nature.STOCK_INITIAL, magasin, a(J1, 8), (riz, "10"))
+    jouer(chef, Nature.ENVOI, magasin, a(J1, 9), (riz, "-4"), (riz, "4", depot))
+
+    lignes = fiche_article(chef, riz, depot)
+
+    assert [(x.en_transit, x.stock_apres) for x in lignes] == [(True, D(0))]
+    assert not Solde.objects.filter(site=depot, article=riz).exists()
+    assert (depot.pk, riz.pk) not in par_site(stock_present(chef))
+    assert par_site(transit(chef, J1)) == {(depot.pk, riz.pk): (D(0), D(4), D(4))}

@@ -50,3 +50,53 @@ def test_refuse_une_base_qui_a_deja_des_operations():
     with pytest.raises(CommandError, match="déjà des opérations"):
         generer(**PETIT)
     assert Operation.objects.count() == avant
+
+
+@pytest.mark.parametrize("option", ["magasins", "depots_par_magasin", "articles", "jours"])
+def test_refuse_une_option_a_zero(option):
+    with pytest.raises(CommandError, match="entier positif"):
+        generer(**{**PETIT, option: 0})
+    assert not Operation.objects.exists()
+
+
+@pytest.mark.parametrize("etranger", ["site", "article"])
+def test_refuse_une_base_qui_a_des_sites_ou_articles_d_ailleurs(etranger):
+    """Garde contre une base neuve de production nommée comme la cible."""
+    from referentiels.models import Article, Site
+
+    if etranger == "site":
+        Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+    else:
+        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    with pytest.raises(CommandError, match="ne viennent pas de cette commande"):
+        generer(**PETIT)
+    assert not Operation.objects.exists()
+
+
+def test_echoue_si_le_volume_demande_n_est_pas_atteint(monkeypatch):
+    from stock.management.commands.generer_volume import Generateur
+
+    monkeypatch.setattr(Generateur, "un_geste", lambda self, moment, tous: None)
+    with pytest.raises(CommandError, match="volume non atteint"):
+        generer(**PETIT)
+
+
+def test_la_cadence_suit_le_volume_demande(monkeypatch):
+    """20 000 mouvements en un jour (D-5 : 5 500 par jour) ; l'ancienne cadence fixe
+    (20 à 90 s entre deux gestes) plafonnait vers 1 100 gestes. Gestes simulés : deux
+    mouvements chacun, sans base, pour mesurer la cadence seule."""
+    from stock.management.commands.generer_volume import Generateur
+
+    moments = []
+
+    def geste_simule(self, moment, tous):
+        moments.append(moment)
+        self.mouvements += 2
+
+    monkeypatch.setattr(Generateur, "un_geste", geste_simule)
+    generer(**{**PETIT, "mouvements": 20_000, "jours": 1})
+
+    assert len(moments) >= (20_000 - Mouvement.objects.count()) // 2
+    assert moments == sorted(moments)
+    assert len({moment.date() for moment in moments}) == 1
+    assert max(moments) < timezone.now()
