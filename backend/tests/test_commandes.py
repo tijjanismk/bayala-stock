@@ -234,6 +234,8 @@ DECLENCHEURS_ATTENDUS = {
         "t_commandes_lignecommande_figee",
         "t_commandes_lignecommande_audit",
     },
+    "commandes_livraison": {"t_commandes_livraison_insertion_seule"},  # M-7 (ADR 0003)
+    "commandes_lignelivraison": {"t_commandes_lignelivraison_insertion_seule"},
 }
 
 

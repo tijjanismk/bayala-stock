@@ -245,6 +245,7 @@ def test_les_ids_sont_des_entiers_et_les_lignes_fautives_sont_reunies(
         "message",
         "disponible",
         "manque",
+        "present_suffit",
     }
     assert lignes[2]["message"].startswith("Un article ne figure qu'une fois")
     assert "flottant" in lignes[3]["message"]

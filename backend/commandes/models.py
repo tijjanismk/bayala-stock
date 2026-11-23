@@ -5,7 +5,8 @@ puis elle est figée en entier (H6, ADR 0008, B9) ; la base tient cette règle
 (déclencheurs « commande figée » de la migration `0001_initial`), même en SQL.
 Ses modifications vont au journal d'audit, pas sa création ni ses premières
 lignes (ADR 0005, T80). Le seul chemin d'écriture prévu est `commandes/services.py`.
-Livraisons, annulations et retours viennent avec M-7, M-8 et M-9.
+Livraisons (tables 13 et 14) : M-7, insertion seule en base (ADR 0003) ;
+annulations et retours viennent avec M-8 et M-9.
 """
 
 from django.conf import settings
@@ -13,7 +14,7 @@ from django.db import models
 from django.db.models.functions import Now
 
 from referentiels.models import Article, Client, Site
-from stock.models import QUANTITE
+from stock.models import QUANTITE, Operation
 
 
 class Commande(models.Model):
@@ -100,3 +101,68 @@ class LigneCommande(models.Model):
 
     def __str__(self) -> str:
         return f"{self.article} : {self.quantite}"
+
+
+class Livraison(models.Model):
+    """Marchandise remise au client pour une commande ; plusieurs par commande (M-7).
+
+    L'opération (nature `livraison`) porte le magasin, l'auteur et les dates ; le
+    geste garantit sa nature et que son site est le magasin de la commande (T102).
+    Insertion seule : la base refuse UPDATE et DELETE (ADR 0003)."""
+
+    operation = models.OneToOneField(
+        Operation,
+        verbose_name="opération",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="livraison",
+    )
+    commande = models.ForeignKey(
+        Commande, verbose_name="commande", on_delete=models.PROTECT, related_name="livraisons"
+    )
+
+    class Meta:
+        verbose_name = "livraison"
+        verbose_name_plural = "livraisons"
+        ordering = ["operation"]
+        default_permissions = ["view"]
+        permissions = [("livrer", "Livrer une commande")]
+
+    def __str__(self) -> str:
+        return f"livraison n° {self.pk}"
+
+
+class LigneLivraison(models.Model):
+    """Quantité livrée d'une ligne de commande ; le mouvement porte −quantite (ADR 0003)."""
+
+    livraison = models.ForeignKey(
+        Livraison, verbose_name="livraison", on_delete=models.PROTECT, related_name="lignes"
+    )
+    ligne_commande = models.ForeignKey(
+        LigneCommande,
+        verbose_name="ligne de commande",
+        on_delete=models.PROTECT,
+        related_name="lignes_livraison",
+    )
+    quantite = models.DecimalField("quantité", **QUANTITE)
+
+    class Meta:
+        verbose_name = "ligne de livraison"
+        verbose_name_plural = "lignes de livraison"
+        ordering = ["livraison", "id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="commandes_lignelivraison_quantite_positive",
+                violation_error_message="Une ligne de livraison a une quantité positive.",
+            ),
+            models.UniqueConstraint(
+                fields=["livraison", "ligne_commande"],
+                name="commandes_lignelivraison_ligne_une_fois",
+                violation_error_message="Une ligne de commande figure une fois par livraison.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.ligne_commande} : {self.quantite} livrés"

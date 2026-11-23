@@ -105,3 +105,15 @@ def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
             "La dernière ligne d'une commande ne se retire pas : "
             "annulez le non-livré pour solder la commande (H51)."
         )
+
+
+# Livraison (M-7) : le magasin de la commande livre, depuis son propre stock (H2).
+
+
+def controler_site_de_livraison(site_id: int, magasin_id: int, libelle_magasin: str) -> None:
+    """Seul le magasin de la commande la livre (H2, schéma, table 13)."""
+    if site_id != magasin_id:
+        raise RefusMetier(
+            f"Seul le magasin de la commande, « {libelle_magasin} », la livre (H2).",
+            magasin_id=magasin_id,
+        )

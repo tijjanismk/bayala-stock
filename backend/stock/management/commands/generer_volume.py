@@ -2,12 +2,15 @@
 
 Jamais sur une vraie base : `--base` doit nommer la base connectée, et la base ne
 doit contenir aucune opération. Tout passe par le service de M-3
-(`enregistrer_operation`), six natures jouées directement ; l'envoi et la
-réception passent par leurs gestes (`stock/transferts.py`, M-10), qui écrivent
-leur `Transfert` et leur `Reception` ; `maintenant` vaut la date réelle simulée,
-sinon l'antidatage borné à sept jours (H35) refuserait l'historique. La commande
-tient son propre stock : aucun retrait n'est refusé ; chaque envoi est reçu en
-entier le lendemain, parfois avec un écart (le transit reste à zéro ou plus).
+(`enregistrer_operation`), cinq natures jouées directement (annulation et retour
+attendent leurs gestes, M-8 et M-9) ; l'envoi et la réception passent par leurs
+gestes (`stock/transferts.py`, M-10), qui écrivent leur `Transfert` et leur
+`Reception` ; chaque livraison sert une vraie commande, créée juste avant par le
+service de M-6 et livrée en entier par `livrer` (M-7, T102) ; `maintenant` vaut
+la date réelle simulée, sinon l'antidatage borné à sept jours (H35) refuserait
+l'historique. La commande tient son propre stock : aucun retrait n'est refusé ;
+chaque envoi est reçu en entier le lendemain, parfois avec un écart (le transit
+reste à zéro ou plus).
 
 Forme du volume : quelques articles très demandés et une longue traîne (poids
 1 / rang), des livraisons sur les magasins, des entrées surtout sur les dépôts,
@@ -23,9 +26,11 @@ from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
+from commandes.livraisons import livrer
+from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
 from metier.dates import FUSEAU, jour_a_bamako
-from referentiels.models import Article, Site
+from referentiels.models import Article, Client, Site
 from stock.models import Mouvement, Nature, Operation
 from stock.services import Ligne, enregistrer_operation
 from stock.transferts import envoyer_transfert, recevoir_transfert
@@ -128,7 +133,12 @@ class Generateur:
                 content_type__app_label="stock",
                 codename__in=["envoyer_transfert", "recevoir_transfert"],
             ),
+            *Permission.objects.filter(  # commande et livraison (M-6, M-7)
+                content_type__app_label="commandes",
+                codename__in=["saisir_commande", "livrer"],
+            ),
         )
+        self.client, _ = Client.objects.get_or_create(nom="Client volume")
         self.compte = Utilisateur.objects.get(pk=compte.pk)
 
     # Gestes
@@ -206,7 +216,7 @@ class Generateur:
             return moment
 
         self.geste(Nature.ENTREE, depot, ensuite(), [Ligne(article, un)], reference="BL 1")
-        self.geste(Nature.LIVRAISON, magasin, ensuite(), [Ligne(article, -un)])
+        self.livrer(magasin, [(article, un)], ensuite())
         self.geste(Nature.CORRECTION, magasin, ensuite(), [Ligne(article, un)], motif="recompte")
         self.geste(Nature.RETOUR, magasin, ensuite(), [Ligne(article, un)], motif="rendu")
         self.geste(Nature.ANNULATION, magasin, ensuite(), [], motif="non livré")
@@ -235,12 +245,11 @@ class Generateur:
         h = self.hasard
         if tirage < 0.55:
             site = h.choice(self.magasins)
-            lignes = [
-                Ligne(article=a, quantite=-self.quantite(dispo))
-                for a, dispo in self.disponibles(site, h.randint(1, 8))
+            choix = [
+                (a, self.quantite(dispo)) for a, dispo in self.disponibles(site, h.randint(1, 8))
             ]
-            if lignes:
-                self.geste(Nature.LIVRAISON, site, moment, lignes)
+            if choix:
+                self.livrer(site, choix, moment)
         elif tirage < 0.72:
             site = h.choice(tous) if h.random() < 0.3 else h.choice(self.depots)[0]
             lignes = [Ligne(article=a, quantite=self.quantite() * 5) for a in self.choisir(8)]
@@ -269,6 +278,31 @@ class Generateur:
             self.geste(Nature.RETOUR, site, moment, lignes, motif="rendu par le client")
         else:
             self.geste(Nature.ANNULATION, h.choice(self.magasins), moment, [], motif="non livré")
+
+    def livrer(self, magasin, choix, moment):
+        """Une commande du client du volume, créée puis livrée en entier au même instant
+        (B7 permet l'égalité) par les gestes de M-6 et M-7 : elle est soldée aussitôt."""
+        commande = creer_commande(
+            self.compte,
+            client=self.client,
+            magasin=magasin,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            lignes=[LigneDemandee(article=a, quantite=q) for a, q in choix],
+            maintenant=moment,
+        ).commande
+        livrer(
+            self.compte,
+            commande,
+            site=magasin,
+            date_reelle=moment,
+            cle=uuid.uuid4(),
+            lignes=choix,
+            maintenant=moment,
+        )
+        for article, q in choix:
+            self.stock[(magasin, article)] -= q
+        self.mouvements += len(choix)
 
     def envoyer(self, origine, destination, choix, moment) -> int:
         """Envoi par son geste (M-10) ; rend le numéro du transfert."""

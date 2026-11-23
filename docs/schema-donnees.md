@@ -496,6 +496,7 @@ ceux de la base.
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
 | unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
 | archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant (envoi non reçu) par `stock/0004` (T97), reste à livrer en M-7 |
+| archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; M-8 et M-9 étendent le reste (annulé, repris) |
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
