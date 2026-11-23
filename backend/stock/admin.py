@@ -6,7 +6,7 @@ solde est tenu par la base (ADR 0003, 0004).
 
 from django.contrib import admin
 
-from stock.models import Mouvement, Operation, Solde
+from stock.models import Mouvement, Operation, Reception, Solde, Transfert
 
 
 class LectureSeule(admin.ModelAdmin):
@@ -61,3 +61,16 @@ class SoldeAdmin(LectureSeule):
     list_filter = ["site"]
     list_select_related = ["site", "article"]
     search_fields = ["article__code", "article__nom"]
+
+
+@admin.register(Transfert)
+class TransfertAdmin(LectureSeule):
+    list_display = ["operation", "site_destination"]
+    list_filter = ["site_destination"]
+    list_select_related = ["operation", "site_destination"]
+
+
+@admin.register(Reception)
+class ReceptionAdmin(LectureSeule):
+    list_display = ["operation", "transfert"]
+    list_select_related = ["operation", "transfert"]

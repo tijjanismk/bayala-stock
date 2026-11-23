@@ -1,0 +1,146 @@
+"""M-11 : la commande de développement `generer_volume` (réutilisée en D-5)."""
+
+import io
+
+import pytest
+from django.core.management import CommandError, call_command
+from django.db import connection
+from django.db.models import Max, Sum
+from django.utils import timezone
+
+from stock.models import Mouvement, Nature, Operation
+
+pytestmark = pytest.mark.django_db
+
+PETIT = {"mouvements": 600, "jours": 6, "magasins": 2, "depots_par_magasin": 1, "articles": 12}
+
+
+def generer(**options):
+    sortie = io.StringIO()
+    call_command("generer_volume", base=connection.settings_dict["NAME"], stdout=sortie, **options)
+    return sortie.getvalue()
+
+
+def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
+    sortie = generer(**PETIT)
+
+    assert Mouvement.objects.count() >= PETIT["mouvements"]
+    assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
+    assert "mouvements" in sortie
+    # Le dernier jour simulé est la veille : rien n'est daté dans le futur.
+    assert Operation.objects.aggregate(d=Max("date_reelle"))["d"] < timezone.now()
+    call_command("verifier_soldes", stdout=io.StringIO())  # lève s'il y a un écart
+    transits = (
+        Mouvement.objects.filter(en_transit=True)
+        .values("site", "article")
+        .annotate(transit=Sum("quantite"))
+    )
+    assert all(ligne["transit"] >= 0 for ligne in transits)
+
+
+def test_refuse_une_autre_base_que_celle_connectee():
+    with pytest.raises(CommandError, match="rien n'est écrit"):
+        call_command("generer_volume", base="bayala_stock", stdout=io.StringIO(), **PETIT)
+    assert not Operation.objects.exists()
+
+
+def test_refuse_une_base_qui_a_deja_des_operations():
+    generer(**PETIT)
+    avant = Operation.objects.count()
+    with pytest.raises(CommandError, match="déjà des opérations"):
+        generer(**PETIT)
+    assert Operation.objects.count() == avant
+
+
+@pytest.mark.parametrize("option", ["magasins", "depots_par_magasin", "articles", "jours"])
+def test_refuse_une_option_a_zero(option):
+    with pytest.raises(CommandError, match="entier positif"):
+        generer(**{**PETIT, option: 0})
+    assert not Operation.objects.exists()
+
+
+@pytest.mark.parametrize("etranger", ["site", "article"])
+def test_refuse_une_base_qui_a_des_sites_ou_articles_d_ailleurs(etranger):
+    """Garde contre une base neuve de production nommée comme la cible."""
+    from referentiels.models import Article, Site
+
+    if etranger == "site":
+        Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+    else:
+        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    with pytest.raises(CommandError, match="ne viennent pas de cette commande"):
+        generer(**PETIT)
+    assert not Operation.objects.exists()
+
+
+def test_echoue_si_le_volume_demande_n_est_pas_atteint(monkeypatch):
+    from stock.management.commands.generer_volume import Generateur
+
+    monkeypatch.setattr(Generateur, "un_geste", lambda self, moment, tous: None)
+    with pytest.raises(CommandError, match="volume non atteint"):
+        generer(**PETIT)
+
+
+def test_la_cadence_suit_le_volume_demande(monkeypatch):
+    """20 000 mouvements en un jour (D-5 : 5 500 par jour) ; l'ancienne cadence fixe
+    (20 à 90 s entre deux gestes) plafonnait vers 1 100 gestes. Gestes simulés : deux
+    mouvements chacun, sans base, pour mesurer la cadence seule."""
+    from stock.management.commands.generer_volume import Generateur
+
+    moments = []
+
+    def geste_simule(self, moment, tous):
+        moments.append(moment)
+        self.mouvements += 2
+
+    monkeypatch.setattr(Generateur, "un_geste", geste_simule)
+    generer(**{**PETIT, "mouvements": 20_000, "jours": 1})
+
+    assert len(moments) >= (20_000 - Mouvement.objects.count()) // 2
+    assert moments == sorted(moments)
+    assert len({moment.date() for moment in moments}) == 1
+    assert max(moments) < timezone.now()
+
+
+def empreinte():
+    """Le volume écrit, sans aucune clé primaire : natures, codes, quantités, dates."""
+    return list(
+        Mouvement.objects.order_by("id").values_list(
+            "operation__nature", "site__code", "article__code", "quantite", "en_transit",
+            "date_reelle",
+        )
+    )  # fmt: skip
+
+
+def vider_et_decaler_les_sequences(decalage):
+    """Base vidée (TRUNCATE n'est pas bloqué, ADR 0003), séquences décalées."""
+    with connection.cursor() as curseur:
+        curseur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # déclencheurs différés joués avant
+        curseur.execute(
+            "TRUNCATE stock_mouvement, stock_solde, stock_operation, "
+            "referentiels_site, referentiels_article CASCADE"
+        )
+        for table in ("referentiels_site", "referentiels_article", "stock_operation"):
+            curseur.execute(
+                "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                "(SELECT last_value FROM pg_sequences WHERE sequencename = %s) + %s)",
+                [table, f"{table}_id_seq", decalage],
+            )
+
+
+def test_la_meme_graine_donne_le_meme_volume_quelles_que_soient_les_cles():
+    """Deux passages sur une base vidée, clés primaires décalées entre les deux."""
+    petit = {**PETIT, "mouvements": 120, "jours": 2}
+    vider_et_decaler_les_sequences(7)
+    generer(**petit)
+    premier = empreinte()
+    vider_et_decaler_les_sequences(1013)
+    generer(**petit)
+
+    assert empreinte() == premier
+    assert len(premier) >= 120
+
+
+def test_chaque_nature_des_le_plus_petit_volume():
+    generer(**{**PETIT, "mouvements": 1, "jours": 1})
+    assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)

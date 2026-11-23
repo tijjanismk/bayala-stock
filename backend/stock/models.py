@@ -1,11 +1,13 @@
-"""Stock : opérations, mouvements, soldes (ADR 0003, 0004 ; schéma, tables 6 à 8).
+"""Stock : opérations, mouvements, soldes, transferts (ADR 0003, 0004 ; schéma, tables 6 à 10).
 
 La base tient les règles (déclencheurs de la migration `0001_initial`) :
 - Operation et Mouvement ne reçoivent que des insertions, même en SQL brut ;
 - Solde est tenu par un déclencheur à chaque mouvement hors transit (T53) ;
   Python ne l'écrit jamais (ADR 0004) ;
 - l'unité d'un article est figée dès son premier mouvement (B1), et un site ou
-  un article qui a un solde ou du transit ne s'archive pas (B3, T54).
+  un article qui a un solde ou du transit ne s'archive pas (B3, T54), ni un site
+  qui a un envoi non reçu (migration `0004`, T97) ;
+- Transfert et Reception ne reçoivent que des insertions (`0004`).
 Les permissions se réduisent à « voir » (T26) ; l'admin est en lecture seule.
 Le seul service qui écrit les opérations est `stock/services.py` (M-3).
 """
@@ -190,3 +192,59 @@ class Solde(models.Model):
 
     def __str__(self) -> str:
         return f"{self.article.code} sur {self.site.code} : {self.quantite}"
+
+
+class Transfert(models.Model):
+    """Détail d'un envoi du site A (celui de l'opération) vers le site B (H11, H12 ; M-10).
+
+    Les quantités envoyées sont les mouvements en transit de l'opération, sur B.
+    « En transit » tant qu'aucune réception n'existe, « reçu » ensuite. Insertion seule.
+    """
+
+    operation = models.OneToOneField(
+        Operation,
+        verbose_name="envoi",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="transfert",
+    )
+    site_destination = models.ForeignKey(
+        Site,
+        verbose_name="site de destination",
+        on_delete=models.PROTECT,
+        related_name="transferts_recus",
+    )
+
+    class Meta:
+        verbose_name = "transfert"
+        verbose_name_plural = "transferts"
+        ordering = ["-operation"]
+        default_permissions = ["view"]  # droits des gestes sur Operation (T79)
+
+    def __str__(self) -> str:
+        return f"transfert n° {self.pk}"
+
+
+class Reception(models.Model):
+    """Clôt un envoi, une seule fois : faite par B, ou par A pour un retour à l'expéditeur
+    (H33). L'écart (envoyé − reçu) quitte le stock total ici, avec un motif (H37)."""
+
+    operation = models.OneToOneField(
+        Operation,
+        verbose_name="réception",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="reception",
+    )
+    transfert = models.OneToOneField(  # unique : une seule réception par envoi (H11)
+        Transfert, verbose_name="transfert", on_delete=models.PROTECT, related_name="reception"
+    )
+
+    class Meta:
+        verbose_name = "réception"
+        verbose_name_plural = "réceptions"
+        ordering = ["-operation"]
+        default_permissions = ["view"]
+
+    def __str__(self) -> str:
+        return f"réception n° {self.pk}"

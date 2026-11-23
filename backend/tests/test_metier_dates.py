@@ -139,3 +139,24 @@ def test_borne_d_antidater_j_moins_2_a_23_h_59_acceptee():
 def test_borne_d_antidater_j_moins_3_a_00_h_00_refusee():
     with pytest.raises(RefusMetier, match="« antidater long »"):
         controler_date_reelle(datetime(2026, 11, 20, 0, 0, tzinfo=FUSEAU), MAINTENANT, **ANTIDATER)
+
+
+# Début d'un jour à Bamako (M-11, T23)
+
+
+def test_le_debut_du_jour_est_minuit_a_bamako():
+    from datetime import date
+
+    from metier.dates import debut_du_jour_a_bamako
+
+    debut = debut_du_jour_a_bamako(date(2026, 11, 3))
+    assert debut == datetime(2026, 11, 3, 0, 0, tzinfo=FUSEAU)
+    assert jour_a_bamako(debut) == date(2026, 11, 3)
+    assert jour_a_bamako(debut - timedelta(seconds=1)) == date(2026, 11, 2)
+
+
+def test_le_debut_du_jour_refuse_une_date_avec_heure():
+    from metier.dates import debut_du_jour_a_bamako
+
+    with pytest.raises(RefusMetier, match="sans heure"):
+        debut_du_jour_a_bamako(MAINTENANT)

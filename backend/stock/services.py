@@ -5,8 +5,10 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    rendue sans rien écrire ; sinon `CleDejaUtilisee` (ADR 0007, T72) ;
 2. saisie : site de l'opération dans le périmètre en écriture (`exiger_site`,
    ADR 0002), date réelle (`metier.dates`, droits `antidater` et
-   `antidater_long`), motif des natures qui l'exigent, quantités ;
-3. dans une transaction : verrou partagé des sites touchés, puis des articles,
+   `antidater_long`), motif des natures qui l'exigent, quantités ; une ligne en
+   transit hors envoi et réception est refusée (T73, M-10) ;
+3. dans une transaction (celle du geste, après son verrou de la commande ou du
+   transfert, T98) : verrou partagé des sites touchés, puis des articles,
    triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
    initial du site de l'opération (B7) ; lignes
    refusées : article ou site archivé, ligne hors transit sur un autre site
@@ -21,9 +23,10 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde.
 
 Règles pour les gestes (M-4 et après) :
-- ordre global des verrous : la commande (ADR 0008), puis les sites, les
-  articles et les soldes, chacun trié ; un geste qui verrouille d'abord autre
-  chose ouvre sa transaction, prend son verrou, puis appelle ce service ;
+- ordre global des verrous : la commande (ADR 0008) ou le transfert (réception,
+  T98), puis les sites, les articles et les soldes, chacun trié ; un geste qui
+  verrouille d'abord autre chose ouvre sa transaction, prend son verrou, puis
+  appelle ce service ;
 - un geste lit la clé (`operation_deja_enregistree`) avant ses propres
   contrôles, et n'écrit pas ses lignes de détail si l'opération est déjà
   enregistrée (`Enregistrement.deja_enregistree`) ;
@@ -52,6 +55,7 @@ from referentiels.models import Article, Site
 from .models import AVEC_MOTIF, Mouvement, Nature, Operation
 
 CONTRAINTE_CLE = "stock_operation_cle_unique"
+AVEC_TRANSIT = (Nature.ENVOI, Nature.RECEPTION)  # natures qui écrivent du transit (T73, M-10)
 CONTRAINTE_STOCK_INITIAL = "stock_operation_un_stock_initial_par_site"
 
 
@@ -136,7 +140,12 @@ def enregistrer_operation(
         raise RefusMetier("Une correction, une annulation ou un retour porte un motif.")
     if "\x00" in motif or "\x00" in reference:  # PostgreSQL refuse l'octet nul (DataError)
         raise RefusMetier("Un motif ou une référence ne contient pas de caractère nul.")
+    if not _encodable(motif) or not _encodable(reference):  # psycopg : UnicodeEncodeError
+        raise RefusMetier("Un motif ou une référence ne contient que des caractères valides.")
     lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
+    if nature not in AVEC_TRANSIT and any(ligne.en_transit for ligne in lignes):
+        # Sinon le site de la ligne en transit lirait l'opération, son auteur et son motif.
+        raise RefusMetier("Seuls l'envoi et la réception d'un transfert écrivent du transit (T73).")
     _controler_doublons(lignes)
 
     try:
@@ -146,6 +155,15 @@ def enregistrer_operation(
             )
     except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
         return deja.enregistrement
+
+
+def _encodable(texte: str) -> bool:
+    """Faux pour un texte que PostgreSQL ne peut pas recevoir (demi-paire UTF-16 isolée)."""
+    try:
+        texte.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 class _DejaEnregistree(Exception):

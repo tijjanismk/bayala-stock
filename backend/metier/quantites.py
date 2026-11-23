@@ -13,6 +13,27 @@ _PAS = Decimal("0.001")
 
 def lire_quantite(valeur: object) -> Decimal:
     """Rend la quantité en `Decimal` à trois décimales, ou lève `RefusMetier`."""
+    quantite = _lire_ecriture(valeur)
+    if quantite <= 0:
+        raise RefusMetier("Une quantité doit être strictement positive.")
+    if quantite > PLAFOND:
+        raise RefusMetier(f"Une quantité ne dépasse pas {afficher_quantite(PLAFOND)}.")
+    return quantite.quantize(_PAS)
+
+
+def lire_quantite_ou_zero(valeur: object) -> Decimal:
+    """Comme `lire_quantite`, mais un zéro strict est rendu (0.000) au lieu d'être refusé :
+    une valeur que `lire_quantite` accepterait si elle n'était pas nulle (« 0 », « 0.000 »,
+    0, `Decimal("0.00")`). « -0 », `Decimal("-0")`, `Decimal("0E-5")`, « 0.0000 », 0.0
+    et `False` restent refusés. Sert aux lignes ignorées à zéro (stock initial, T93)."""
+    quantite = _lire_ecriture(valeur)
+    if quantite == 0 and not quantite.is_signed():
+        return Decimal(0).quantize(_PAS)
+    return lire_quantite(valeur)
+
+
+def _lire_ecriture(valeur: object) -> Decimal:
+    """La forme d'une quantité (type, chiffres, décimales), sans juger sa valeur."""
     if isinstance(valeur, bool | float):
         raise RefusMetier("Une quantité s'écrit en décimal exact, jamais en nombre flottant.")
     if isinstance(valeur, str):
@@ -32,12 +53,7 @@ def lire_quantite(valeur: object) -> Decimal:
         quantite = valeur
     else:
         raise RefusMetier("Une quantité s'écrit en décimal exact.")
-
-    if quantite <= 0:
-        raise RefusMetier("Une quantité doit être strictement positive.")
-    if quantite > PLAFOND:
-        raise RefusMetier(f"Une quantité ne dépasse pas {afficher_quantite(PLAFOND)}.")
-    return quantite.quantize(_PAS)
+    return quantite
 
 
 def exiger_decimal(valeur: object, nom: str) -> Decimal:

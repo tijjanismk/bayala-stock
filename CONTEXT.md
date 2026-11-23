@@ -45,7 +45,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
-- Ce qui écrit plusieurs lignes tourne dans une transaction ; ordre des verrous : la commande (ADR 0008), puis les sites touchés, les articles et les soldes, chacun trié (`stock/services.py`, T70).
+- Ce qui écrit plusieurs lignes tourne dans une transaction ; ordre des verrous : la commande (ADR 0008) ou le transfert (T98), puis les sites touchés, les articles et les soldes, chacun trié (`stock/services.py`, T70).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).

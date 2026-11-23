@@ -12,7 +12,9 @@ def controler_utilisable(archive: bool, libelle: str) -> None:
         )
 
 
-def controler_archivable(libelle: str, solde_non_nul: bool, en_transit: bool) -> None:
+def controler_archivable(
+    libelle: str, solde_non_nul: bool, en_transit: bool, transit_sortant: bool = False
+) -> None:
     """Refuse d'archiver un site ou un article qui a du stock ou du transit (B3, H44).
 
     Un article archivé ne sert plus : un transit vers lui ne se fermerait plus.
@@ -26,6 +28,13 @@ def controler_archivable(libelle: str, solde_non_nul: bool, en_transit: bool) ->
     if en_transit:
         raise RefusMetier(
             f"« {libelle} » a de la marchandise en transit : on ne l'archive pas.",
+            libelle=libelle,
+        )
+    # M-10 (T54, T97) : un site d'origine qui a un envoi non reçu ne s'archive pas.
+    if transit_sortant:
+        raise RefusMetier(
+            f"« {libelle} » a envoyé de la marchandise qui n'est pas encore reçue : "
+            "on ne l'archive pas.",
             libelle=libelle,
         )
 
