@@ -21,6 +21,7 @@ PROPOSITION: dict[str, list[str]] = {
     ],
     "Gestionnaire de dépôt": [],
     "Chef": [
+        "audit.voir_journal_audit",
         "comptes.acces_tous_sites",
         "comptes.voir_stock_tous_sites",  # « compris dans tous les sites » (T66)
         "referentiels.gerer_articles",
@@ -28,6 +29,7 @@ PROPOSITION: dict[str, list[str]] = {
         "referentiels.importer_referentiels",
     ],
     "Administrateur": [
+        "audit.voir_journal_audit",
         "referentiels.gerer_articles",
         "referentiels.gerer_sites",
         "referentiels.importer_referentiels",

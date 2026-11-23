@@ -274,12 +274,17 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_article_identite_immuable",
         "t_referentiels_article_unite_figee",  # posé par la migration de stock (B1, T54)
         "t_referentiels_article_archivage",  # idem (B3, T54)
+        "t_referentiels_article_audit",  # posé par la migration d'audit (ADR 0005)
     },
-    "referentiels_client": {"t_referentiels_client_identite_immuable"},
+    "referentiels_client": {
+        "t_referentiels_client_identite_immuable",
+        "t_referentiels_client_audit",  # idem
+    },
     "referentiels_site": {
         "t_referentiels_site_controler",
         "t_referentiels_site_identite_immuable",
         "t_referentiels_site_archivage",  # posé par la migration de stock (B3, T54)
+        "t_referentiels_site_audit",  # posé par la migration d'audit (ADR 0005)
     },
 }
 
