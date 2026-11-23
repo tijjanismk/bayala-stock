@@ -29,7 +29,10 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 
+from commandes.livraisons import livrer
 from commandes.models import Annulation, Commande, Livraison
+from commandes.retours import recevoir_retour
+from commandes.services import LigneDemandee, creer_commande
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.dates import FUSEAU
@@ -156,6 +159,30 @@ def detail_de_commande(operation):
     return operation
 
 
+def livrer_par_le_geste(utilisateur, magasin, moment, article, quantite):
+    """Une commande puis sa livraison par leurs gestes (M-6, M-7), datées `moment` : un
+    retour (M-9) se rattache à une vraie ligne livrée."""
+    client, _ = Client.objects.get_or_create(nom="Client des essais")
+    commande = creer_commande(
+        utilisateur,
+        client=client,
+        magasin=magasin,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=article.pk, quantite=D(quantite))],
+        maintenant=moment,
+    ).commande
+    return livrer(
+        utilisateur,
+        commande,
+        site=magasin,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=[(article.pk, quantite)],
+        maintenant=moment,
+    ).livraison
+
+
 def envoyer(utilisateur, origine, destination, moment, *lignes):
     """Un envoi par son geste (M-10), daté `moment`."""
     return envoyer_transfert(
@@ -190,10 +217,13 @@ def scenario(chef, magasin, depot, riz, mil):
           reference="ouverture.xlsx")  # fmt: skip
     jouer(chef, Nature.STOCK_INITIAL, depot, a(J1, 8), (riz, "50"), reference="depot.xlsx")
     jouer(chef, Nature.ENTREE, magasin, a(J1, 10), (riz, "20"), reference="BL 17")
-    jouer(chef, Nature.LIVRAISON, magasin, a(J1, 23, 59, 59), (riz, "-30"))
+    livree = livrer_par_le_geste(chef, magasin, a(J1, 23, 59, 59), riz, "30")
     jouer(chef, Nature.CORRECTION, magasin, a(J2, 0), (mil, "-5"), motif="sacs percés")
     jouer(chef, Nature.ANNULATION, magasin, a(J2, 9), motif="client parti")
-    jouer(chef, Nature.RETOUR, magasin, a(J2, 10), (riz, "4"), motif="erreur de client")
+    recevoir_retour(
+        chef, livree.pk, site=magasin, date_reelle=a(J2, 10), cle=uuid.uuid4(), cause="client",
+        motif="erreur de client", lignes=[(riz.pk, "4")], maintenant=a(J2, 10),
+    )  # fmt: skip
     envoi = envoyer(chef, depot, magasin, a(J2, 11), (riz, "20"))
     recevoir(chef, envoi, magasin, a(J3, 9), (riz, "18"), motif="deux sacs manquent")
     jouer(chef, Nature.CORRECTION, magasin, a(J3, 10), (mil, "2"), motif="recompte")

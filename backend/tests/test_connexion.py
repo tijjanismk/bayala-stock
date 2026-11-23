@@ -303,6 +303,7 @@ def test_moi_donne_les_droits_venus_d_un_groupe(navigateur):
     assert corps["droits"] == [
         "commandes.annuler_non_livre",
         "commandes.livrer",
+        "commandes.recevoir_retour",
         "commandes.saisir_commande",
         "referentiels.gerer_clients",
         "stock.antidater",

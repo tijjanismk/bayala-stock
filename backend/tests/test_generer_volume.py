@@ -8,7 +8,7 @@ from django.db import connection
 from django.db.models import F, Max, Sum
 from django.utils import timezone
 
-from commandes.models import Commande, LigneAnnulation
+from commandes.models import Commande, LigneAnnulation, Retour
 from stock.models import Mouvement, Nature, Operation
 
 pytestmark = pytest.mark.django_db
@@ -53,6 +53,13 @@ def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
     annulees = LigneAnnulation.objects.select_related("annulation", "ligne_commande")
     assert len({ligne.ligne_commande.article_id for ligne in annulees}) > 1
     assert {ligne.annulation.cause for ligne in annulees} == {"rupture", "client", "erreur"}
+    # Chaque retour passe par son geste (M-9, T119) : une livraison du même magasin, les
+    # deux causes ; chaque reprise a été relivrée (aucune commande non soldée, plus haut).
+    retours = Operation.objects.filter(nature=Nature.RETOUR)
+    assert retours.exists()
+    assert not retours.filter(retour__isnull=True).exists()
+    assert not retours.exclude(site=F("retour__livraison__operation__site")).exists()
+    assert set(Retour.objects.values_list("cause", flat=True)) == {"client", "erreur_saisie"}
 
 
 def test_refuse_une_autre_base_que_celle_connectee():

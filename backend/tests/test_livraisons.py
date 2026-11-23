@@ -22,6 +22,7 @@ from audit.models import JournalAudit
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.models import Commande, LigneCommande, LigneLivraison, Livraison
+from commandes.retours import recevoir_retour
 from commandes.services import (
     CleDejaUtilisee,
     LigneDemandee,
@@ -30,12 +31,14 @@ from commandes.services import (
     restes_a_livrer,
     sommes_annulees,
     sommes_livrees,
+    sommes_reprises,
 )
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
 from referentiels.models import Article, Client, Site
+from stock.corrections import corriger_stock
 from stock.entrees import saisir_entree
 from stock.models import Mouvement, Nature, Operation, Solde
 
@@ -177,9 +180,13 @@ def verifier_invariants_des_livraisons():
         assert all(m.site_id == faite.operation.site_id and not m.en_transit for m in mouvements)
     for commande in Commande.objects.all():
         livre, annule = sommes_livrees(commande), sommes_annulees(commande)
+        repris = sommes_reprises(commande)  # M-9 : le repris pour erreur redevient dû
         lignes = list(commande.lignes.all())
-        assert all(livre[ligne.pk] + annule[ligne.pk] <= ligne.quantite for ligne in lignes)
-        un_reste = any(livre[ligne.pk] + annule[ligne.pk] < ligne.quantite for ligne in lignes)
+        servi = {
+            ligne.pk: livre[ligne.pk] - repris[ligne.pk] + annule[ligne.pk] for ligne in lignes
+        }
+        assert all(servi[ligne.pk] <= ligne.quantite for ligne in lignes)
+        un_reste = any(servi[ligne.pk] < ligne.quantite for ligne in lignes)
         assert (commande.soldee_le is None) == un_reste  # T28
 
 
@@ -600,6 +607,7 @@ def test_un_magasin_qui_a_une_commande_non_soldee_ne_s_archive_pas(
 
 
 # Les trois formules du reste à livrer d'un article (M-8 y a ajouté l'annulé ; M-9 le repris)
+# Reste = commandé − livré − annulé + repris pour erreur (B12, H42, ADR 0008).
 
 
 class _Defait(Exception):
@@ -610,11 +618,13 @@ def reste_selon_les_trois_formules(article, ligne):
     """(règle pure de `metier/`, déclencheur SQL, ORM de `clean()`) : un reste positif ?
 
     Le stock de l'article doit être nul : sinon la règle « encore du stock » refuse avant."""
-    zero = D("0")
     livre = sommes_livrees(ligne.commande_id)[ligne.pk]
     annule = sommes_annulees(ligne.commande_id)[ligne.pk]
+    repris = sommes_reprises(ligne.commande_id)[ligne.pk]
     pure = (
-        reste_a_livrer(commande=ligne.quantite, livre=livre, repris_pour_erreur=zero, annule=annule)
+        reste_a_livrer(
+            commande=ligne.quantite, livre=livre, repris_pour_erreur=repris, annule=annule
+        )
         > 0
     )
     try:
@@ -670,9 +680,81 @@ def test_les_trois_formules_du_reste_a_livrer_disent_la_meme_chose(
     annuler(riz, "2")
     assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)
     entree(chef, magasin, (riz, "4"))
-    livraison(gestionnaire, commande, (riz, "4"))
+    seconde = livraison(gestionnaire, commande, (riz, "4")).livraison
     assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
     assert relue(commande).soldee_le is not None
+
+    # Repris (M-9) : un retour du client ne change pas le reste ; une reprise pour erreur
+    # le rouvre (signe +). Le stock remis est corrigé à zéro, sinon la règle « encore du
+    # stock » refuserait l'archivage avant celle du reste.
+    def retour(cause, q):
+        recevoir_retour(
+            chef,
+            seconde.pk,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            cause=cause,
+            motif="rendu",
+            lignes=[(riz.pk, q)],
+        )
+        corriger_stock(
+            chef,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[(riz.pk, "-" + q)],
+            motif="remis au fournisseur",
+        )
+
+    retour("client", "1")
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    assert relue(commande).soldee_le is not None
+    retour("erreur_saisie", "2")
+    assert relue(commande).soldee_le is None
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)  # 2 rouverts
+    entree(chef, magasin, (riz, "2"))
+    livraison(gestionnaire, commande, (riz, "2"))
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    assert relue(commande).soldee_le is not None
+
+
+def test_le_repris_est_filtre_par_la_cause_aux_trois_endroits(
+    gestionnaire, chef, client_awa, magasin, riz, mil
+):
+    """Commande ouverte (le mil reste dû) : un retour du client ne rouvre rien, une reprise
+    rouvre ; sur une commande soldée, déclencheur et `clean()` ne lisent rien (M-9, T117)."""
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "3"), (mil, "1"))
+    ligne_riz = commande.lignes.get(article=riz)
+    entree(chef, magasin, (riz, "3"))
+    livree = livraison(gestionnaire, commande, (riz, "3")).livraison
+    assert relue(commande).soldee_le is None
+
+    def retour(cause):
+        recevoir_retour(
+            chef,
+            livree.pk,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            cause=cause,
+            motif="rendu",
+            lignes=[(riz.pk, "1")],
+        )
+        corriger_stock(
+            chef,
+            site=magasin,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[(riz.pk, "-1")],
+            motif="remis au fournisseur",
+        )
+
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    retour("client")
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (False, False, False)
+    retour("erreur_saisie")
+    assert reste_selon_les_trois_formules(riz, ligne_riz) == (True, True, True)
 
 
 # Concurrence (ADR 0008, B10)
