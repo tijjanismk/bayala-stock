@@ -1,0 +1,117 @@
+"""S-5 : commande `initialiser_groupes` (T65, T66)."""
+
+from io import StringIO
+
+import pytest
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from comptes.management.commands import initialiser_groupes as commande
+
+pytestmark = pytest.mark.django_db
+
+ATTENDU = {
+    "Gestionnaire de magasin": {"referentiels.gerer_clients"},
+    "Gestionnaire de dépôt": set(),
+    "Chef": {
+        "comptes.acces_tous_sites",
+        "comptes.voir_stock_tous_sites",
+        "referentiels.gerer_articles",
+        "referentiels.gerer_clients",
+        "referentiels.importer_referentiels",
+    },
+    "Administrateur": {
+        "referentiels.gerer_articles",
+        "referentiels.gerer_sites",
+        "referentiels.importer_referentiels",
+    },
+}
+
+
+def lancer() -> str:
+    sortie = StringIO()
+    call_command("initialiser_groupes", stdout=sortie)
+    return sortie.getvalue()
+
+
+def etat() -> dict[str, set[str]]:
+    return {
+        g.name: {f"{p.content_type.app_label}.{p.codename}" for p in g.permissions.all()}
+        for g in Group.objects.prefetch_related("permissions__content_type")
+    }
+
+
+def droit(nom: str) -> Permission:
+    app_label, _, codename = nom.partition(".")
+    return Permission.objects.get(content_type__app_label=app_label, codename=codename)
+
+
+def test_les_quatre_groupes_recoivent_exactement_les_droits_declares():
+    lancer()
+
+    assert etat() == ATTENDU
+
+
+def test_lancee_deux_fois_la_commande_donne_le_meme_resultat():
+    lancer()
+    premier = etat()
+    lancer()
+
+    assert etat() == premier == ATTENDU
+    assert Group.objects.count() == 4
+
+
+def test_un_droit_retire_a_la_main_revient():
+    lancer()
+    Group.objects.get(name="Chef").permissions.remove(droit("comptes.acces_tous_sites"))
+
+    sortie = lancer()
+
+    assert etat() == ATTENDU
+    assert "ajouté : comptes.acces_tous_sites" in sortie
+
+
+def test_un_droit_ajoute_a_la_main_reste_et_est_signale():
+    lancer()
+    Group.objects.get(name="Gestionnaire de dépôt").permissions.add(
+        droit("referentiels.gerer_clients")
+    )
+
+    sortie = lancer()
+
+    assert etat()["Gestionnaire de dépôt"] == {"referentiels.gerer_clients"}
+    assert "en plus de la proposition, gardé : referentiels.gerer_clients" in sortie
+
+
+def test_aucun_droit_sur_les_comptes_ni_droit_par_defaut_de_django():
+    lancer()
+
+    for droits in etat().values():
+        for nom in droits:
+            codename = nom.partition(".")[2]
+            assert not codename.startswith(("add_", "change_", "delete_", "view_")), nom
+
+
+def test_tout_droit_declare_dans_un_modele_est_dans_la_proposition():
+    # Un droit nouveau s'ajoute à la commande avec sa tâche (taches.md).
+    proposes = {nom for noms in commande.PROPOSITION.values() for nom in noms}
+    declares = {
+        f"{p.content_type.app_label}.{p.codename}"
+        for p in Permission.objects.select_related("content_type")
+        if not p.codename.startswith(("add_", "change_", "delete_", "view_"))
+    }
+
+    assert declares == proposes
+
+
+def test_un_droit_introuvable_fait_echouer_la_commande_sans_rien_ecrire(monkeypatch):
+    monkeypatch.setattr(
+        commande,
+        "PROPOSITION",
+        {"Chef": ["comptes.acces_tous_sites"], "Fantôme": ["stock.droit_inexistant"]},
+    )
+
+    with pytest.raises(CommandError, match="stock.droit_inexistant"):
+        lancer()
+    assert not Group.objects.exists()
