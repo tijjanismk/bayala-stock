@@ -1,0 +1,207 @@
+"""Gestes « envoi » et « réception » d'un transfert (H11, H12, H33, H37 ; M-10).
+
+Envoi : opération `envoi` sur le site d'origine A ; (A, −q) puis (B, +q, en
+transit) ; puis le détail `Transfert`. Réception : opération `reception` sur B,
+ou sur A pour un retour à l'expéditeur (H33) ; (B, −envoyé, en transit) pour
+chaque article de l'envoi, puis (site qui reçoit, +reçu) si le reçu est positif ;
+puis le détail `Reception`. L'écart (envoyé − reçu) quitte ainsi le stock total,
+avec un motif (H37).
+
+Ordre (`stock/gestes.py`, T75) : rejeu de la clé, droit du geste, lignes, puis
+les contrôles propres ; un seul `atomic` contient l'appel au service et le
+détail (jamais d'envoi sans `Transfert`, ADR 0003). La réception verrouille son
+transfert (`FOR UPDATE`) avant les verrous du service : transfert, puis sites,
+articles et soldes (T98). Le transit d'un envoi ne devient jamais négatif : une
+seule réception par envoi (verrou, puis index unique en base), qui sort
+exactement l'envoyé de chaque article (H37, T96).
+"""
+
+from collections.abc import Iterable
+from datetime import datetime
+from uuid import UUID
+
+from django.db import transaction
+
+from comptes.perimetre import exiger_site
+from metier.dates import controler_ordre
+from metier.erreurs import RefusMetier
+from metier.quantites import lire_quantite
+from metier.transferts import controler_reception, lire_quantite_recue
+from referentiels.models import Article, Site
+
+from .gestes import _refus, exiger_droit, lire_lignes, rejeu
+from .models import Mouvement, Nature, Reception, Transfert
+from .services import Enregistrement, Ligne, enregistrer_operation
+
+DROIT_ENVOI = "stock.envoyer_transfert"
+DROIT_RECEPTION = "stock.recevoir_transfert"
+
+
+def envoyer_transfert(
+    utilisateur,
+    *,
+    site: Site | int,
+    site_destination: Site | int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: Iterable[tuple[object, object]],
+    maintenant: datetime | None = None,
+) -> Enregistrement:
+    """Envoie de `site` vers `site_destination`, ou lève `RefusMetier`, `SiteNonAutorise`,
+    `CleDejaUtilisee`.
+
+    Le site de destination n'a pas à être dans le périmètre de l'utilisateur (T73).
+    Les refus de ligne du service gardent le rang de la saisie pour le site
+    d'origine (lignes 1 à n) ; ceux du transit portent le rang n + i.
+    """
+    deja = rejeu(utilisateur, cle, Nature.ENVOI)
+    if deja is not None:
+        return deja
+    exiger_droit(utilisateur, DROIT_ENVOI, "d'envoyer un transfert")
+    lues = lire_lignes(lignes, lire_quantite, "Un envoi porte au moins un article.", site)
+    origine = _id_de_site(site)
+    destination = _id_de_site(site_destination)
+    if destination is None:
+        raise RefusMetier("Site de destination inconnu.")
+    if destination == origine:
+        raise RefusMetier("Un transfert va vers un autre site que celui qui envoie (H12).")
+
+    sorties = [Ligne(article=ligne.article, quantite=-ligne.quantite) for ligne in lues]
+    transit = [
+        Ligne(article=ligne.article, quantite=ligne.quantite, site=destination, en_transit=True)
+        for ligne in lues
+    ]
+    with transaction.atomic():
+        enregistrement = enregistrer_operation(
+            utilisateur,
+            nature=Nature.ENVOI,
+            site=site,
+            date_reelle=date_reelle,
+            cle=cle,
+            lignes=sorties + transit,
+            maintenant=maintenant,
+        )
+        if not enregistrement.deja_enregistree:
+            Transfert.objects.create(
+                operation=enregistrement.operation, site_destination_id=destination
+            )
+    return enregistrement
+
+
+def recevoir_transfert(
+    utilisateur,
+    *,
+    transfert: Transfert | int,
+    site: Site | int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: Iterable[tuple[object, object]],
+    motif: str = "",
+    maintenant: datetime | None = None,
+) -> Enregistrement:
+    """Reçoit l'envoi `transfert` sur `site` (la destination, ou l'origine pour un retour
+    à l'expéditeur), ou lève `RefusMetier`, `SiteNonAutorise`, `CleDejaUtilisee`.
+
+    `lignes` : chaque article de l'envoi avec sa quantité reçue, zéro compris (T95).
+    """
+    deja = rejeu(utilisateur, cle, Nature.RECEPTION)
+    if deja is not None:
+        return deja
+    exiger_droit(utilisateur, DROIT_RECEPTION, "de recevoir un transfert")
+    # Avant de lire l'envoi : rien n'en est dit à qui n'a pas ce site (T99).
+    site_reception = exiger_site(utilisateur, site)
+    lues = lire_lignes(
+        lignes,
+        lire_quantite_recue,
+        "Une réception porte chaque article de l'envoi.",
+        site_reception,
+    )
+    if not isinstance(motif, str):
+        raise RefusMetier("Le motif d'une réception est un texte.")
+    motif = motif.strip()
+    transfert_id = getattr(transfert, "pk", transfert)
+    if not _est_id(transfert_id):
+        raise RefusMetier("Envoi inconnu.")
+    if not isinstance(date_reelle, datetime):
+        raise RefusMetier("La date réelle d'une réception est une date et une heure.")
+
+    with transaction.atomic():
+        envoi = (
+            Transfert.objects.select_for_update(of=("self",))
+            .select_related("operation")
+            .filter(pk=transfert_id)
+            .first()
+        )
+        if envoi is None:
+            raise RefusMetier("Envoi inconnu.")
+        # Une même clé envoyée deux fois en même temps attendait ce verrou (ADR 0007).
+        deja = rejeu(utilisateur, cle, Nature.RECEPTION)
+        if deja is not None:
+            return deja
+        if Reception.objects.filter(transfert_id=envoi.pk).exists():
+            raise RefusMetier(f"L'envoi n° {envoi.pk} a déjà sa réception (H11).")
+        origine = envoi.operation.site_id
+        destination = envoi.site_destination_id
+        if site_reception.pk not in (origine, destination):
+            raise RefusMetier(
+                "Seul le site de destination reçoit cet envoi, ou son site d'origine "
+                "pour un retour à l'expéditeur (H33)."
+            )
+        controler_ordre(date_reelle, envoi.operation.date_reelle, geste="réception", parent="envoi")
+
+        envoye = dict(
+            Mouvement.objects.filter(operation_id=envoi.pk, en_transit=True)
+            .order_by("article_id")
+            .values_list("article_id", "quantite")
+        )
+        recu = [(ligne.article, ligne.quantite) for ligne in lues]
+        _juger(envoye, recu, motif, site_reception.pk)
+
+        lignes_service = [
+            Ligne(article=article, quantite=-quantite, site=destination, en_transit=True)
+            for article, quantite in envoye.items()
+        ] + [Ligne(article=article, quantite=quantite) for article, quantite in recu if quantite]
+        enregistrement = enregistrer_operation(
+            utilisateur,
+            nature=Nature.RECEPTION,
+            site=site_reception,
+            date_reelle=date_reelle,
+            cle=cle,
+            lignes=lignes_service,
+            motif=motif,
+            maintenant=maintenant,
+        )
+        if not enregistrement.deja_enregistree:
+            Reception.objects.create(operation=enregistrement.operation, transfert=envoi)
+    return enregistrement
+
+
+def _juger(envoye: dict, recu: list, motif: str, site_id: int) -> None:
+    """`controler_reception`, ses refus de ligne mis à la forme de ceux du service (T74)."""
+    try:
+        controler_reception(envoye, recu, motif)
+    except RefusMetier as erreur:
+        lignes = erreur.details.get("lignes")
+        if not lignes:
+            raise
+        articles = Article.objects.in_bulk({ligne["article_id"] for ligne in lignes})
+        refus = [
+            _refus(
+                ligne["rang"],
+                articles[ligne["article_id"]],
+                site_id,
+                f"{articles[ligne['article_id']]} : {ligne['message']}",
+            )
+            for ligne in lignes
+        ]
+        message = refus[0]["message"] if len(refus) == 1 else erreur.message
+        raise RefusMetier(message, lignes=refus) from None
+
+
+def _est_id(valeur: object) -> bool:
+    return isinstance(valeur, int) and not isinstance(valeur, bool)
+
+
+def _id_de_site(site: object) -> int | None:
+    valeur = site.pk if isinstance(site, Site) else site
+    return valeur if _est_id(valeur) else None

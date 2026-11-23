@@ -5,7 +5,8 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    rendue sans rien écrire ; sinon `CleDejaUtilisee` (ADR 0007, T72) ;
 2. saisie : site de l'opération dans le périmètre en écriture (`exiger_site`,
    ADR 0002), date réelle (`metier.dates`, droits `antidater` et
-   `antidater_long`), motif des natures qui l'exigent, quantités ;
+   `antidater_long`), motif des natures qui l'exigent, quantités ; une ligne en
+   transit hors envoi et réception est refusée (T73, M-10) ;
 3. dans une transaction : verrou partagé des sites touchés, puis des articles,
    triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
    initial du site de l'opération (B7) ; lignes
@@ -52,6 +53,7 @@ from referentiels.models import Article, Site
 from .models import AVEC_MOTIF, Mouvement, Nature, Operation
 
 CONTRAINTE_CLE = "stock_operation_cle_unique"
+AVEC_TRANSIT = (Nature.ENVOI, Nature.RECEPTION)  # natures qui écrivent du transit (T73, M-10)
 CONTRAINTE_STOCK_INITIAL = "stock_operation_un_stock_initial_par_site"
 
 
@@ -137,6 +139,9 @@ def enregistrer_operation(
     if "\x00" in motif or "\x00" in reference:  # PostgreSQL refuse l'octet nul (DataError)
         raise RefusMetier("Un motif ou une référence ne contient pas de caractère nul.")
     lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
+    if nature not in AVEC_TRANSIT and any(ligne.en_transit for ligne in lignes):
+        # Sinon le site de la ligne en transit lirait l'opération, son auteur et son motif.
+        raise RefusMetier("Seuls l'envoi et la réception d'un transfert écrivent du transit (T73).")
     _controler_doublons(lignes)
 
     try:
