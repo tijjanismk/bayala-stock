@@ -134,9 +134,27 @@ def test_quantite_signee_lue(valeur, attendu):
 
 
 @pytest.mark.parametrize(
-    "valeur",
-    ["-0", "0", "--1", "-", "- 1", "-1.0005", "-1e3", -1.5, True, Decimal("-0"), Decimal("-NaN")],
+    ("valeur", "motif"),
+    [
+        ("-0", "jamais nulle"),
+        ("0", "jamais nulle"),
+        ("0.000", "jamais nulle"),
+        (0, "jamais nulle"),
+        (Decimal("-0"), "jamais nulle"),
+        ("--1", "chiffres et un point"),
+        ("-", "chiffres et un point"),
+        ("- 1", "chiffres et un point"),
+        ("-1.0005", "chiffres et un point"),
+        ("-1e3", "chiffres et un point"),
+        (Decimal("-1.0005"), "trois décimales"),
+        (-1.5, "flottant"),
+        (True, "flottant"),
+        (Decimal("-NaN"), "nombre fini"),
+        (Decimal("-sNaN"), "nombre fini"),
+        (Decimal("-Infinity"), "nombre fini"),
+        ("-1000000000", "ne dépasse pas"),
+    ],
 )
-def test_quantite_signee_illisible_refusee(valeur):
-    with pytest.raises(RefusMetier):
+def test_quantite_signee_illisible_refusee(valeur, motif):
+    with pytest.raises(RefusMetier, match=motif):
         lire_quantite_signee(valeur)

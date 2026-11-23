@@ -79,17 +79,22 @@ def exiger_signee(valeur: object, nom: str) -> Decimal:
     return quantite
 
 
-def lire_quantite_signee(valeur: object, nom: str = "quantité") -> Decimal:
-    """Lit une quantité signée (correction) : le signe « - » à part, la valeur absolue par
-    `lire_quantite`, le résultat par `exiger_signee` (T76)."""
+def lire_quantite_signee(valeur: object) -> Decimal:
+    """Lit une quantité signée (correction) : le signe « - » à part, la valeur absolue
+    par `lire_quantite` ; zéro refusé par son propre message (T76)."""
+    if isinstance(valeur, Decimal) and not valeur.is_finite():
+        raise RefusMetier("Une quantité doit être un nombre fini.")
+    signe, absolue = 1, valeur
     if isinstance(valeur, str) and valeur.startswith("-"):
-        return exiger_signee(-lire_quantite(valeur[1:]), nom)
-    negative = (isinstance(valeur, Decimal) and valeur.is_signed()) or (
-        isinstance(valeur, int) and not isinstance(valeur, bool) and valeur < 0
-    )
-    if negative:
-        return exiger_signee(-lire_quantite(-valeur), nom)
-    return exiger_signee(lire_quantite(valeur), nom)
+        signe, absolue = -1, valeur[1:]
+    elif isinstance(valeur, Decimal | int) and not isinstance(valeur, bool) and valeur < 0:
+        signe, absolue = -1, -valeur
+    nulle = (
+        isinstance(absolue, str) and _ECRITURE.fullmatch(absolue) and Decimal(absolue) == 0
+    ) or (isinstance(absolue, Decimal | int) and not isinstance(absolue, bool) and absolue == 0)
+    if nulle:
+        raise RefusMetier("Une quantité signée n'est jamais nulle.")
+    return signe * lire_quantite(absolue)
 
 
 def afficher_quantite(quantite: Decimal) -> str:

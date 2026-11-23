@@ -1,7 +1,8 @@
 """Geste « correction » : ajustement du stock d'un site (H9, M-4, T75).
 
-Ordre : clé déjà connue (rejeu rendu tel quel, avant le droit, T72) ; droit
-`stock.corriger_stock` (T77) ; lignes et quantités signées
+Ordre (`stock/gestes.py`) : clé déjà connue (rejeu rendu tel quel, avant le
+droit, T72) ; droit `stock.corriger_stock` (T77 ; un utilisateur inactif reçoit
+ce refus, pas `SiteNonAutorise`) ; lignes et quantités signées
 (`lire_quantite_signee`, T76) ; motif obligatoire ; puis un seul appel au
 service de M-3, qui refuse tout stock négatif, même à une date passée (H7).
 Une correction qui répare un geste en cite le numéro dans son motif (ADR 0003,
@@ -16,7 +17,7 @@ from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite_signee
 from referentiels.models import Site
 
-from .entrees import exiger_droit, lire_lignes, rejeu
+from .gestes import exiger_droit, lire_lignes, rejeu
 from .models import Nature
 from .services import Enregistrement, enregistrer_operation
 
@@ -38,7 +39,9 @@ def corriger_stock(
     if deja is not None:
         return deja
     exiger_droit(utilisateur, DROIT, "de corriger le stock")
-    lues = lire_lignes(lignes, lire_quantite_signee, "Une correction porte au moins un article.")
+    lues = lire_lignes(
+        lignes, lire_quantite_signee, "Une correction porte au moins un article.", site
+    )
     if not isinstance(motif, str) or not motif.strip():
         raise RefusMetier("Une correction porte un motif.")
     return enregistrer_operation(
