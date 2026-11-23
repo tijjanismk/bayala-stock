@@ -63,10 +63,17 @@ class Operation(models.Model):
         verbose_name_plural = "opérations"
         ordering = ["-date_reelle", "-id"]
         default_permissions = ["view"]
-        # Lus par le service d'enregistrement (M-3, T34, T70) ; libellés du schéma.
+        # Antidater : lus par le service (M-3, T34, T70) ; entrée et correction : lus par
+        # leurs gestes (M-4, T75) ; libellés du schéma.
         permissions = [
             ("antidater", "Saisir à la date de la veille ou de l'avant-veille, sur ses sites"),
             ("antidater_long", "Saisir jusqu'à sept jours en arrière"),
+            ("saisir_entree", "Enregistrer une entrée"),  # M-4, H8
+            ("corriger_stock", "Corriger le stock"),  # M-4, H9
+            # Déclarés par M-4 pour M-5 et M-10 : une seule migration du stock en vol (T79).
+            ("importer_stock_initial", "Importer le stock initial"),  # M-5, H10
+            ("envoyer_transfert", "Envoyer un transfert"),  # M-10, H11
+            ("recevoir_transfert", "Recevoir un transfert"),  # M-10, H11
         ]
         constraints = [
             models.CheckConstraint(

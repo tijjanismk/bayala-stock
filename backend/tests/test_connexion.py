@@ -300,7 +300,13 @@ def test_moi_donne_les_droits_venus_d_un_groupe(navigateur):
     connecter(navigateur)
     corps = navigateur.get("/api/moi").json()
 
-    assert corps["droits"] == ["referentiels.gerer_clients", "stock.antidater"]
+    assert corps["droits"] == [
+        "referentiels.gerer_clients",
+        "stock.antidater",
+        "stock.envoyer_transfert",
+        "stock.recevoir_transfert",
+        "stock.saisir_entree",
+    ]
     assert corps["sites"] == [resume(m1, True)]
 
 
