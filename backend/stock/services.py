@@ -138,6 +138,8 @@ def enregistrer_operation(
         raise RefusMetier("Une correction, une annulation ou un retour porte un motif.")
     if "\x00" in motif or "\x00" in reference:  # PostgreSQL refuse l'octet nul (DataError)
         raise RefusMetier("Un motif ou une référence ne contient pas de caractère nul.")
+    if not _encodable(motif) or not _encodable(reference):  # psycopg : UnicodeEncodeError
+        raise RefusMetier("Un motif ou une référence ne contient que des caractères valides.")
     lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
     if nature not in AVEC_TRANSIT and any(ligne.en_transit for ligne in lignes):
         # Sinon le site de la ligne en transit lirait l'opération, son auteur et son motif.
@@ -151,6 +153,15 @@ def enregistrer_operation(
             )
     except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
         return deja.enregistrement
+
+
+def _encodable(texte: str) -> bool:
+    """Faux pour un texte que PostgreSQL ne peut pas recevoir (demi-paire UTF-16 isolée)."""
+    try:
+        texte.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 class _DejaEnregistree(Exception):

@@ -9,7 +9,9 @@ Les déclencheurs sont dans la migration `0001_initial`.
 Deux règles lisent le stock et vivent dans la migration de `stock` (T54) :
 l'unité figée dès le premier mouvement (B1) et l'archivage refusé tant qu'il
 reste un solde ou du transit (B3). Le contrôle d'archivage est aussi fait par
-`clean()`, pour que l'admin affiche le refus au lieu d'une erreur.
+`clean()`, pour que l'admin affiche le refus au lieu d'une erreur. De même, un
+client qui a une commande non soldée ne s'archive pas : déclencheur posé par la
+migration de `commandes` (B3, T83), même contrôle dans `Client.clean()`.
 """
 
 from django.apps import apps
@@ -19,7 +21,7 @@ from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThan
 
 from metier.erreurs import RefusMetier
-from metier.referentiels import controler_archivable
+from metier.referentiels import controler_archivable, controler_client_archivable
 
 
 def controler_archivage(instance: models.Model, filtre: str) -> None:
@@ -177,3 +179,17 @@ class Client(models.Model):
 
     def __str__(self) -> str:
         return self.nom
+
+    def clean(self) -> None:
+        # Le même refus que le déclencheur de la migration de commandes (B3, T83) ;
+        # Commande est lue sans import : `commandes` dépend de `referentiels`.
+        if not self.archive or self.pk is None:
+            return
+        if not Client.objects.filter(pk=self.pk, archive=False).exists():
+            return  # déjà archivé
+        Commande = apps.get_model("commandes", "Commande")
+        non_soldee = Commande.objects.filter(client_id=self.pk, soldee_le__isnull=True).exists()
+        try:
+            controler_client_archivable(str(self), non_soldee)
+        except RefusMetier as refus:
+            raise ValidationError(refus.message) from refus

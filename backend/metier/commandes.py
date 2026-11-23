@@ -1,4 +1,5 @@
-"""Reste à livrer d'une ligne de commande, reprise pour erreur comprise (ADR 0008, H42, T44).
+"""Règles d'une commande : reste à livrer d'une ligne, reprise pour erreur comprise
+(ADR 0008, H42, T44), et saisie (magasin, articles, lignes ; H2, H36, H51).
 
 Reste à livrer = commandé − livré + repris pour erreur − annulé.
 Un retour de cause « client » ne change pas le reste ; les retours des deux
@@ -64,4 +65,43 @@ def controler_retour(livre: Decimal, deja_retourne: Decimal, quantite: Decimal) 
         raise RefusMetier(
             f"Le retour dépasse ce qui reste à rendre ({afficher_quantite(retournable)}).",
             retournable=retournable,
+        )
+
+
+# Saisie d'une commande (M-6) : magasin, articles, quantités (H2, H36, H51).
+
+
+def controler_magasin(est_magasin: bool, libelle: str) -> None:
+    """Seul un magasin reçoit une commande ; un dépôt ne livre pas (H2)."""
+    if not est_magasin:
+        raise RefusMetier(
+            f"« {libelle} » est un dépôt : seul un magasin reçoit une commande (H2).",
+            libelle=libelle,
+        )
+
+
+def controler_au_moins_une_ligne(nombre_de_lignes: int) -> None:
+    """Une commande porte au moins une ligne (H51)."""
+    if nombre_de_lignes < 1:
+        raise RefusMetier("Une commande porte au moins une ligne.")
+
+
+def controler_article_une_fois(article: object, deja_vus: set) -> None:
+    """Une commande ne porte pas deux fois le même article : on augmente la quantité de
+    la ligne (H36)."""
+    if article in deja_vus:
+        raise RefusMetier(
+            "Un article ne figure qu'une fois dans une commande : "
+            "augmentez la quantité de sa ligne (H36).",
+            article=article,
+        )
+
+
+def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
+    """La dernière ligne ne se retire pas (H51) : une commande saisie par erreur se solde
+    par l'annulation du non-livré."""
+    if nombre_de_lignes <= 1:
+        raise RefusMetier(
+            "La dernière ligne d'une commande ne se retire pas : "
+            "annulez le non-livré pour solder la commande (H51)."
         )
