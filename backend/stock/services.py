@@ -134,6 +134,8 @@ def enregistrer_operation(
     )
     if nature in AVEC_MOTIF and not motif.strip():
         raise RefusMetier("Une correction, une annulation ou un retour porte un motif.")
+    if "\x00" in motif or "\x00" in reference:  # PostgreSQL refuse l'octet nul (DataError)
+        raise RefusMetier("Un motif ou une référence ne contient pas de caractère nul.")
     lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
     _controler_doublons(lignes)
 

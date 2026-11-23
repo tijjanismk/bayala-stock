@@ -5,7 +5,12 @@ from decimal import Decimal
 import pytest
 
 from metier.erreurs import RefusMetier
-from metier.quantites import afficher_quantite, exiger_signee, lire_quantite
+from metier.quantites import (
+    afficher_quantite,
+    exiger_signee,
+    lire_quantite,
+    lire_quantite_signee,
+)
 
 
 @pytest.mark.parametrize(
@@ -109,3 +114,47 @@ def test_quantite_signee_acceptee(valeur):
 def test_quantite_signee_refusee(valeur, motif):
     with pytest.raises(RefusMetier, match=motif):
         exiger_signee(valeur, "quantité")
+
+
+@pytest.mark.parametrize(
+    ("valeur", "attendu"),
+    [
+        ("-3", Decimal("-3.000")),
+        ("2.5", Decimal("2.500")),
+        ("-0.001", Decimal("-0.001")),
+        (Decimal("-1.25"), Decimal("-1.250")),
+        (-4, Decimal("-4.000")),
+        (4, Decimal("4.000")),
+    ],
+)
+def test_quantite_signee_lue(valeur, attendu):
+    resultat = lire_quantite_signee(valeur)
+    assert resultat == attendu
+    assert resultat.as_tuple().exponent == -3
+
+
+@pytest.mark.parametrize(
+    ("valeur", "motif"),
+    [
+        ("-0", "jamais nulle"),
+        ("0", "jamais nulle"),
+        ("0.000", "jamais nulle"),
+        (0, "jamais nulle"),
+        (Decimal("-0"), "jamais nulle"),
+        ("--1", "chiffres et un point"),
+        ("-", "chiffres et un point"),
+        ("- 1", "chiffres et un point"),
+        ("-1.0005", "chiffres et un point"),
+        ("-1e3", "chiffres et un point"),
+        (Decimal("-1.0005"), "trois décimales"),
+        (-1.5, "flottant"),
+        (True, "flottant"),
+        (Decimal("-NaN"), "nombre fini"),
+        (Decimal("-sNaN"), "nombre fini"),
+        (Decimal("-Infinity"), "nombre fini"),
+        ("-1000000000", "ne dépasse pas"),
+    ],
+)
+def test_quantite_signee_illisible_refusee(valeur, motif):
+    with pytest.raises(RefusMetier, match=motif):
+        lire_quantite_signee(valeur)
