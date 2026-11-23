@@ -17,6 +17,7 @@ from django.db import transaction
 
 PROPOSITION: dict[str, list[str]] = {
     "Gestionnaire de magasin": [
+        "commandes.saisir_commande",
         "referentiels.gerer_clients",
         "stock.antidater",
         "stock.envoyer_transfert",
@@ -31,6 +32,7 @@ PROPOSITION: dict[str, list[str]] = {
     ],
     "Chef": [
         "audit.voir_journal_audit",
+        "commandes.saisir_commande",
         "comptes.acces_tous_sites",
         "comptes.voir_stock_tous_sites",  # « compris dans tous les sites » (T66)
         "referentiels.gerer_articles",

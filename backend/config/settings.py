@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "referentiels",
     "stock",
     "audit",
+    "commandes",
 ]
 
 MIDDLEWARE = [

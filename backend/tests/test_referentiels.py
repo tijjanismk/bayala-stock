@@ -278,6 +278,7 @@ DECLENCHEURS_ATTENDUS = {
     },
     "referentiels_client": {
         "t_referentiels_client_identite_immuable",
+        "t_referentiels_client_archivage",  # posé par la migration de commandes (B3, T83)
         "t_referentiels_client_audit",  # idem
     },
     "referentiels_site": {

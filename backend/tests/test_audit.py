@@ -26,9 +26,9 @@ pytestmark = pytest.mark.django_db
 APRES_TOUT_GESTE = 1 + 4 + 8 + 16
 
 # Tables suivies de l'ADR 0005 et type de leur déclencheur. Celles qui
-# n'existent pas encore (commandes en M-6, jeton MCP en A-8) sont vérifiées dès
-# que leur table apparaît ; une table peut avoir son type propre (M-6 pourrait
-# ne pas journaliser les INSERT).
+# n'existent pas encore (jeton MCP en A-8) sont vérifiées dès que leur table
+# apparaît ; une table peut avoir son type propre. Les commandes (M-6) gardent
+# l'INSERT : c'est la fonction qui écarte la création et ses premières lignes (T80).
 TABLES_SUIVIES = {
     "referentiels_site": APRES_TOUT_GESTE,
     "referentiels_article": APRES_TOUT_GESTE,
@@ -373,12 +373,8 @@ def test_chaque_table_suivie_presente_porte_son_declencheur_d_audit_actif():
         )
         presents = {table: (nom, type_, etat) for table, nom, type_, etat in curseur.fetchall()}
 
-    # Les 9 tables de S-4 existent toutes : la restriction ne les dispense pas.
-    assert set(TABLES_SUIVIES) - tables_presentes <= {
-        "commandes_commande",
-        "commandes_lignecommande",
-        "assistant_jetonmcp",
-    }
+    # Les tables de S-4 et de M-6 existent toutes : la restriction ne les dispense pas.
+    assert set(TABLES_SUIVIES) - tables_presentes <= {"assistant_jetonmcp"}
     assert presents == {
         table: (f"t_{table}_audit", TABLES_SUIVIES[table], "O") for table in tables_presentes
     }
