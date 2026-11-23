@@ -56,7 +56,7 @@ class Operation(models.Model):
     date_saisie = models.DateTimeField("date de saisie", db_default=Now(), editable=False)
     motif = models.TextField("motif", blank=True, default="", db_default="")
     reference = models.CharField("référence", max_length=200, blank=True, default="", db_default="")
-    cle = models.UUIDField("clé d'idempotence", unique=True)  # ADR 0007, créée par l'écran
+    cle = models.UUIDField("clé d'idempotence")  # ADR 0007, créée par l'écran ; unique (Meta)
 
     class Meta:
         verbose_name = "opération"
@@ -75,6 +75,12 @@ class Operation(models.Model):
                 violation_error_message=(
                     "Une correction, une annulation ou un retour porte un motif."
                 ),
+            ),
+            # Nommée, pour que M-3 reconnaisse un doublon de clé par `constraint_name`.
+            models.UniqueConstraint(
+                fields=["cle"],
+                name="stock_operation_cle_unique",
+                violation_error_message="Ce geste est déjà enregistré (même clé, ADR 0007).",
             ),
             models.UniqueConstraint(
                 fields=["site"],

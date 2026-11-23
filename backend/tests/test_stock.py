@@ -6,6 +6,7 @@ Le service d'enregistrement vient en M-3 : ici, on écrit directement en base.
 """
 
 import io
+import threading
 import uuid
 from decimal import Decimal as D
 
@@ -87,10 +88,20 @@ def sql(requete, *parametres):
         curseur.execute(requete, parametres)
 
 
-def soldes_justes():
-    """`verifier_soldes` après un scénario (ADR 0004) : lève `CommandError` sur un écart."""
-    call_command("verifier_soldes", stdout=io.StringIO())
-    return True
+@pytest.fixture(autouse=True)
+def soldes_verifies_apres_chaque_test(request, db):
+    """`verifier_soldes` après chaque scénario (ADR 0004, T55) : un écart fait échouer le test.
+
+    Un test qui provoque un écart exprès demande la fixture `ecart_provoque`.
+    """
+    yield
+    if "ecart_provoque" not in request.fixturenames:
+        call_command("verifier_soldes", stdout=io.StringIO())
+
+
+@pytest.fixture
+def ecart_provoque():
+    """Désactive la vérification des soldes en fin de test."""
 
 
 # Insertion seule (ADR 0003, critère « Intégrité »)
@@ -142,7 +153,6 @@ def test_les_mouvements_tiennent_le_solde(magasin, auteur, riz):
     mouvement(op, riz, "-4")  # un retrait légitime passe (T53)
 
     assert solde(magasin, riz) == D("8.500")
-    assert soldes_justes()
 
 
 def test_le_transit_n_entre_pas_dans_le_solde(magasin, depot, auteur, riz):
@@ -159,7 +169,6 @@ def test_le_transit_n_entre_pas_dans_le_solde(magasin, depot, auteur, riz):
     mouvement(reception, riz, "3")
 
     assert solde(depot, riz) == D("3")
-    assert soldes_justes()
 
 
 def test_un_mouvement_qui_rendrait_le_solde_negatif_fait_echouer_la_transaction(
@@ -173,7 +182,6 @@ def test_un_mouvement_qui_rendrait_le_solde_negatif_fait_echouer_la_transaction(
 
     assert solde(magasin, riz) == D("10")
     assert Operation.objects.count() == 1  # l'opération du retrait refusé n'existe pas
-    assert soldes_justes()
 
 
 def test_un_retrait_sans_aucun_stock_est_refuse(magasin, auteur, riz):
@@ -233,7 +241,7 @@ def test_deux_operations_de_meme_cle_la_seconde_est_refusee(magasin, auteur):
     cle = uuid.uuid4()
     operation(magasin, auteur, cle=cle)
 
-    with pytest.raises(IntegrityError, match="cle"), transaction.atomic():
+    with pytest.raises(IntegrityError, match="stock_operation_cle_unique"), transaction.atomic():
         operation(magasin, auteur, cle=cle)
 
 
@@ -416,14 +424,30 @@ def test_l_admin_refuse_de_changer_l_unite_d_un_article_qui_a_un_mouvement(
     assert riz.unite == "sac"
 
 
-def test_le_stock_n_a_que_des_permissions_voir():
+def test_aucune_permission_ajouter_modifier_supprimer_sur_le_stock():
+    # Les droits des gestes (M-4, M-5, M-10) s'ajouteront ; jamais add, change, delete (T26).
     codes = set(
         Permission.objects.filter(content_type__app_label="stock").values_list(
             "codename", flat=True
         )
     )
 
-    assert codes == {"view_operation", "view_mouvement", "view_solde"}
+    assert {"view_operation", "view_mouvement", "view_solde"} <= codes
+    assert not [c for c in codes if c.startswith(("add_", "change_", "delete_"))]
+
+
+def test_l_admin_d_une_operation_a_50_mouvements_borne_ses_requetes(
+    admin_client, magasin, auteur, django_assert_max_num_queries
+):
+    op = operation(magasin, auteur)
+    for n in range(50):
+        article = Article.objects.create(code=f"ART{n}", nom=f"Article {n}")
+        mouvement(op, article, "1")
+
+    with django_assert_max_num_queries(20):
+        reponse = admin_client.get(f"/admin/stock/operation/{op.id}/change/")
+
+    assert reponse.status_code == 200
 
 
 @pytest.mark.parametrize("modele", ["operation", "mouvement", "solde"])
@@ -464,7 +488,9 @@ def test_verifier_soldes_ne_trouve_rien_apres_les_scenarios(magasin, depot, aute
     assert "Aucun écart" in capsys.readouterr().out
 
 
-def test_verifier_soldes_trouve_un_solde_modifie_en_sql(magasin, auteur, riz, capsys):
+def test_verifier_soldes_trouve_un_solde_modifie_en_sql(
+    magasin, auteur, riz, capsys, ecart_provoque
+):
     entree(magasin, auteur, riz, "10")
     sql("UPDATE stock_solde SET quantite = 12 WHERE site_id = %s", magasin.id)
 
@@ -474,7 +500,9 @@ def test_verifier_soldes_trouve_un_solde_modifie_en_sql(magasin, auteur, riz, ca
     assert "site M1, article RIZ50 : solde 12.000, mouvements 10.000" in capsys.readouterr().out
 
 
-def test_verifier_soldes_trouve_des_mouvements_sans_solde(magasin, auteur, riz, capsys):
+def test_verifier_soldes_trouve_des_mouvements_sans_solde(
+    magasin, auteur, riz, capsys, ecart_provoque
+):
     entree(magasin, auteur, riz, "10")
     sql("DELETE FROM stock_solde WHERE site_id = %s", magasin.id)
 
@@ -559,3 +587,145 @@ def test_un_changement_d_article_attend_un_mouvement_en_cours(changement, refus,
             sql(modifier, riz.id)
     finally:
         autre.close()
+
+
+def connexion():
+    """Une seconde connexion à la base de test, hors de Django, avec un délai de garde."""
+    reglages = connection.settings_dict
+    autre = psycopg.connect(
+        dbname=reglages["NAME"],
+        user=reglages["USER"],
+        password=reglages["PASSWORD"],
+        host=reglages["HOST"],
+        port=reglages["PORT"],
+    )
+    autre.execute("SET lock_timeout = '10s'")  # un test bloqué échoue au lieu de pendre
+    autre.commit()
+    return autre
+
+
+def inserer_mouvement(curseur, site_id, auteur_id, article_id, quantite, en_transit=False):
+    nature, motif = ("entree", "") if quantite > 0 and not en_transit else ("correction", "essai")
+    curseur.execute(
+        "INSERT INTO stock_operation (nature, site_id, auteur_id, date_reelle, motif, cle) "
+        "VALUES (%s, %s, %s, now(), %s, gen_random_uuid()) RETURNING id",
+        (nature, site_id, auteur_id, motif),
+    )
+    (operation_id,) = curseur.fetchone()
+    curseur.execute(
+        "INSERT INTO stock_mouvement (operation_id, site_id, article_id, quantite, en_transit, "
+        "date_reelle) VALUES (%s, %s, %s, %s, %s, now())",
+        (operation_id, site_id, article_id, quantite, en_transit),
+    )
+
+
+class EnAttente(threading.Thread):
+    """Exécute une transaction dans une seconde connexion ; garde l'erreur levée."""
+
+    def __init__(self, fonction):
+        super().__init__(daemon=True)
+        self.fonction = fonction
+        self.erreur = None
+
+    def run(self):
+        conn = connexion()
+        try:
+            with conn.cursor() as curseur:
+                self.fonction(curseur)
+            conn.commit()
+        except Exception as erreur:  # rendue au test principal
+            self.erreur = erreur
+            conn.rollback()
+        finally:
+            conn.close()
+
+    def bloquee(self):
+        """Démarre et vérifie que la transaction attend un verrou."""
+        self.start()
+        self.join(timeout=0.5)
+        return self.is_alive()
+
+
+def deux_sites_et_un_article():
+    magasin = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
+    depot = Site.objects.create(code="D1", nom="Dépôt", nature=Site.Nature.DEPOT, magasin=magasin)
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return magasin, depot, riz
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("changement", "refus"),
+    [("archive = true", "encore du stock"), ("unite = 'kg'", "est figée")],
+)
+def test_un_changement_en_attente_reprend_et_voit_le_mouvement_valide(changement, refus, auteur):
+    magasin, _, riz = deux_sites_et_un_article()
+    premier = connexion()
+    try:
+        with premier.cursor() as curseur:  # premier mouvement, pas encore validé
+            inserer_mouvement(curseur, magasin.id, auteur.id, riz.id, 5)
+        changer = EnAttente(
+            lambda c: c.execute(
+                f"UPDATE referentiels_article SET {changement} WHERE id = %s", (riz.id,)
+            )
+        )
+        assert changer.bloquee()
+
+        premier.commit()
+        changer.join(timeout=10)
+    finally:
+        premier.close()
+
+    assert isinstance(changer.erreur, psycopg.errors.CheckViolation)
+    assert refus in str(changer.erreur)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("cible", ["article", "site"])
+def test_un_mouvement_en_attente_d_un_archivage_valide_est_refuse(cible, auteur):
+    magasin, depot, riz = deux_sites_et_un_article()
+    archiveur = connexion()
+    try:
+        with archiveur.cursor() as curseur:  # archivage, pas encore validé
+            table, ident = (
+                ("referentiels_article", riz.id)
+                if cible == "article"
+                else (
+                    "referentiels_site",
+                    depot.id,
+                )
+            )
+            curseur.execute(f"UPDATE {table} SET archive = true WHERE id = %s", (ident,))
+        # (a) un mouvement de l'article ; (b) du transit vers le dépôt
+        envoi = EnAttente(
+            lambda c: inserer_mouvement(c, depot.id, auteur.id, riz.id, 5, en_transit=True)
+        )
+        assert envoi.bloquee()
+
+        archiveur.commit()
+        envoi.join(timeout=10)
+    finally:
+        archiveur.close()
+
+    assert isinstance(envoi.erreur, psycopg.errors.CheckViolation)
+    assert "archivé" in str(envoi.erreur)
+    assert not Mouvement.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deux_premiers_mouvements_simultanes_d_un_couple_neuf(auteur):
+    magasin, _, riz = deux_sites_et_un_article()
+    premier = connexion()
+    try:
+        with premier.cursor() as curseur:  # +5, crée la ligne de solde, pas encore validé
+            inserer_mouvement(curseur, magasin.id, auteur.id, riz.id, 5)
+        retrait = EnAttente(lambda c: inserer_mouvement(c, magasin.id, auteur.id, riz.id, -3))
+        assert retrait.bloquee()  # attend la ligne de solde du premier
+
+        premier.commit()
+        retrait.join(timeout=10)
+    finally:
+        premier.close()
+
+    assert retrait.erreur is None
+    assert solde(magasin, riz) == D("2")

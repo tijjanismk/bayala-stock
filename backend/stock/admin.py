@@ -27,6 +27,10 @@ class MouvementEnLigne(admin.TabularInline):
     extra = 0
     can_delete = False
 
+    def get_queryset(self, request):
+        # Sans jointure, chaque ligne lit son site et son article : 2 requêtes par mouvement.
+        return super().get_queryset(request).select_related("site", "article")
+
     def has_add_permission(self, request, obj=None) -> bool:
         return False
 

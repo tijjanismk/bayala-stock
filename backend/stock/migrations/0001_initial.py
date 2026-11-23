@@ -201,7 +201,7 @@ class Migration(migrations.Migration):
                 ('date_saisie', models.DateTimeField(db_default=django.db.models.functions.datetime.Now(), editable=False, verbose_name='date de saisie')),
                 ('motif', models.TextField(blank=True, db_default='', default='', verbose_name='motif')),
                 ('reference', models.CharField(blank=True, db_default='', default='', max_length=200, verbose_name='référence')),
-                ('cle', models.UUIDField(unique=True, verbose_name="clé d'idempotence")),
+                ('cle', models.UUIDField(verbose_name="clé d'idempotence")),
                 ('auteur', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='operations', to=settings.AUTH_USER_MODEL, verbose_name='auteur')),
                 ('site', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='operations', to='referentiels.site', verbose_name='site')),
             ],
@@ -256,6 +256,10 @@ class Migration(migrations.Migration):
         migrations.AddIndex(
             model_name='operation',
             index=models.Index(fields=['auteur', 'date_saisie'], name='stock_op_auteur_saisie'),
+        ),
+        migrations.AddConstraint(
+            model_name='operation',
+            constraint=models.UniqueConstraint(fields=('cle',), name='stock_operation_cle_unique', violation_error_message='Ce geste est déjà enregistré (même clé, ADR 0007).'),
         ),
         migrations.AddConstraint(
             model_name='operation',
