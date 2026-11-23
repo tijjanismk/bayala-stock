@@ -38,6 +38,8 @@ function Etape {
     if ($code -ne 0) { Echec $Nom }
 }
 
+# Tailles des fichiers de contexte (.contexte-budgets) : une limite que rien ne controle finit depassee.
+Etape "contexte : tailles" "." $python @("scripts/mesurer_contexte.py", ".")
 Etape "serveur : lint" "backend" $python @("-m", "ruff", "check", ".")
 Etape "serveur : format" "backend" $python @("-m", "ruff", "format", "--check", ".")
 Etape "serveur : migrations manquantes" "backend" $python @("manage.py", "makemigrations", "--check", "--dry-run")

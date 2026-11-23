@@ -9,8 +9,8 @@ ADR 0001. Pas de Docker. Tout en français ; identifiants de code sans accents.
 
 1. `CONTEXT.md` : règles, conventions, vocabulaire.
 2. `docs/plan/en-cours.md` : où on en est, ce qui bloque, ce qu'il ne faut pas refaire.
-3. La ligne de la tâche visée dans `docs/plan/taches.md`.
-4. Le dernier ADR de `docs/adr/` s'il concerne la tâche.
+3. La ligne de la tâche dans `docs/plan/taches.md`, sa section dans `docs/plan/consignes.md`.
+4. Les ADR que l'index `docs/adr/README.md` désigne pour la tâche, et eux seuls.
 
 ## Plan en cinq lignes avant le code
 
@@ -22,8 +22,8 @@ quels tests, ce qui est flou. Pas de code avant l'accord du porteur.
 1. L'humain décide : périmètre, dépendance, table, données personnelles,
    déploiement. Je propose avec un avis ; je ne tranche pas.
 2. Un choix fait seul s'écrit avant d'agir (« je choisis X parce que Y ») et
-   se note en T<n> dans `docs/hypotheses.md` ; accepté, il va dans
-   `en-cours.md`, « Décisions de la session ». Non écrit = n'existe pas.
+   se note en T<n> dans `docs/hypotheses.md` ; validé, sa ligne passe dans
+   `docs/choix-techniques.md`, cité dans « Décisions de la session ». Non écrit = n'existe pas.
 3. Une tâche par conversation ; si elle déborde, on redécoupe dans le plan.
 4. Les tests s'écrivent avec le code ; une étape est finie quand
    `scripts/verifier.ps1` (ou `.sh`) dit « Tout est vert ».
@@ -44,19 +44,15 @@ quels tests, ce qui est flou. Pas de code avant l'accord du porteur.
 ## Fin de session (« on arrête »)
 
 1. Lancer `scripts/verifier.*` ; dire ce qui passe et ce qui ne passe pas.
-2. Réécrire `docs/plan/en-cours.md` en entier, vingt lignes au plus (`docs/rituels-ia.md`).
+2. Réécrire `docs/plan/en-cours.md` : 20 lignes de 200 caractères au plus ; le passé va au journal.
 3. Mettre à jour l'état de la tâche dans `docs/plan/taches.md`.
 4. Écrire l'ADR s'il y a eu une décision structurante.
 5. Proposer le message de commit `type(portée): résumé`, sans commiter.
 
-## Commandes
+## Commandes (installer et lancer l'application : `README.md`)
 
 ```
-backend>  uv sync                              # .venv aux versions de uv.lock
-frontend> npm ci                               # node_modules aux versions de package-lock.json
 racine>   scripts/verifier.ps1                 # ou bash scripts/verifier.sh : « Tout est vert »
-backend>  uv run python manage.py runserver    # http://127.0.0.1:8000/api/sante
-frontend> npm run dev                          # http://localhost:5173, /api transmis à Django
 backend>  uv run pytest tests/test_sante.py -q # un test ; navigateur : npx vitest run <fichier>
 backend>  uv run python manage.py makemigrations <application>
 frontend> npm run api                          # après un changement d'API : schéma et types

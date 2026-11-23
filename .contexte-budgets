@@ -1,0 +1,14 @@
+# Budgets du contexte, lus par scripts/mesurer_contexte.py (étape de verifier).
+# « motif = lignes » ou « motif = lignes / caracteres par ligne ». 0 : pas de limite,
+# fichier jamais chargé d'office (on y cherche). Le premier motif qui correspond l'emporte.
+CLAUDE.md = 60 / 120                 # chargé à chaque conversation : des règles
+CONTEXT.md = 120                     # lu au début de chaque tâche
+docs/plan/en-cours.md = 20 / 200     # l'état se réécrit, le passé va au journal
+docs/adr/README.md = 40              # l'index qui désigne les ADR à lire
+docs/adr/0000-modele.md = 80
+docs/adr/*.md = 250                  # ADR acceptés, jamais réécrits : on fige l'existant
+docs/plan/journal.md = 0             # historique daté, on y cherche
+docs/plan/consignes.md = 0           # une section par tâche, lue seule
+docs/plan/decisions-a-prendre.md = 0 # document du porteur
+docs/choix-techniques.md = 0         # choix validés, on y cherche
+docs/hypotheses.md = 150             # hypothèses et choix encore à trancher

@@ -38,6 +38,8 @@ etape() {
     (cd "$racine/$dossier" && "$@") || echec "$nom"
 }
 
+# Tailles des fichiers de contexte (.contexte-budgets) : une limite que rien ne controle finit depassee.
+etape "contexte : tailles" . "$python" scripts/mesurer_contexte.py .
 etape "serveur : lint" backend "$python" -m ruff check .
 etape "serveur : format" backend "$python" -m ruff format --check .
 etape "serveur : migrations manquantes" backend "$python" manage.py makemigrations --check --dry-run
