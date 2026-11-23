@@ -103,8 +103,11 @@ export interface components {
             code: string;
             /** Nom */
             nom: string;
-            /** Nature */
-            nature: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
             /** Archive */
             archive: boolean;
             /** Ecriture */

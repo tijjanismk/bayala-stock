@@ -1,13 +1,16 @@
 """S-5 : connexion, déconnexion et `/api/moi` (ADR 0001, T67 à T69)."""
 
 import json
+from io import StringIO
 
 import pytest
 from django.conf import settings
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
 from django.test import Client
 
 from comptes.models import SiteAutorise, Utilisateur
+from config.api import api
 from referentiels.models import Site
 
 pytestmark = pytest.mark.django_db
@@ -262,3 +265,65 @@ def test_la_deconnexion_sans_session_repond_401(navigateur):
 
     assert reponse.status_code == 401
     assert reponse.json() == NON_CONNECTE
+
+
+@pytest.mark.parametrize("champ", ["identifiant", "mot_de_passe"])
+@pytest.mark.parametrize("valeur", ["awa\x00", "a\ud800"], ids=["nul", "demi-paire"])
+def test_une_saisie_illisible_donne_le_401_des_mauvais_identifiants(navigateur, champ, valeur):
+    compte("awa")
+    donnees = {"identifiant": "awa", "mot_de_passe": MOT_DE_PASSE, champ: valeur}
+
+    reponse = poster(navigateur, "/api/connexion", donnees)
+
+    assert reponse.status_code == 401
+    assert reponse.json() == IDENTIFIANTS_INCORRECTS
+    assert navigateur.get("/api/moi").status_code == 401
+
+
+def test_la_connexion_change_la_cle_de_session(navigateur):
+    compte("awa")
+    navigateur.session.save()  # session anonyme posée avant la connexion
+    avant = navigateur.cookies[settings.SESSION_COOKIE_NAME].value
+
+    connecter(navigateur)
+
+    assert navigateur.cookies[settings.SESSION_COOKIE_NAME].value != avant
+    assert navigateur.get("/api/moi").status_code == 200
+
+
+def test_moi_donne_les_droits_venus_d_un_groupe(navigateur):
+    call_command("initialiser_groupes", stdout=StringIO())
+    m1 = site("M1")
+    u = compte("awa", m1)
+    u.groups.add(Group.objects.get(name="Gestionnaire de magasin"))
+
+    connecter(navigateur)
+    corps = navigateur.get("/api/moi").json()
+
+    assert corps["droits"] == ["referentiels.gerer_clients"]
+    assert corps["sites"] == [resume(m1, True)]
+
+
+# Défaut sûr (T67)
+
+
+def test_seules_la_sonde_moi_et_la_connexion_sont_publiques():
+    schema = api.get_openapi_schema()
+    publiques = {
+        operation["operationId"]
+        for chemin in schema["paths"].values()
+        for operation in chemin.values()
+        if not operation.get("security")
+    }
+
+    assert publiques == {"sante", "moi", "connexion"}
+
+
+def test_une_route_sans_auth_declaree_exige_la_session_et_le_jeton(navigateur):
+    compte("awa")
+    connecter(navigateur)
+    route = api.get_openapi_schema()["paths"]["/api/deconnexion"]["post"]
+
+    assert route["security"] == [{"SessionRequise": []}]
+    reponse = poster(navigateur, "/api/deconnexion", avec_jeton=False)
+    assert reponse.status_code == 403

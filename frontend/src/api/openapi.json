@@ -219,6 +219,10 @@
             "type": "string"
           },
           "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
             "title": "Nature",
             "type": "string"
           },

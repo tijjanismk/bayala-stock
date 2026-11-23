@@ -5,6 +5,8 @@ Qui agit vient de la session, jamais d'un paramètre de la requête.
 L'écran obtient son jeton CSRF par `GET /api/moi`, même sans session (T68).
 """
 
+from typing import Literal
+
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from ninja import Router, Schema, Status
@@ -17,6 +19,21 @@ from comptes.perimetre import sites_en_ecriture, sites_en_lecture
 MESSAGE_CSRF = "Jeton CSRF absent ou invalide."
 MESSAGE_IDENTIFIANTS = "Identifiant ou mot de passe incorrect."
 MESSAGE_NON_CONNECTE = "Vous n'êtes pas connecté."
+
+
+def saisie_acceptable(texte: str) -> bool:
+    """Faux pour un texte que PostgreSQL ou le hachage refuseraient.
+
+    Un caractère nul ou une moitié de paire UTF-16 (« \\ud800 ») ferait
+    répondre 500 ; la connexion les traite comme de mauvais identifiants.
+    """
+    if "\x00" in texte:
+        return False
+    try:
+        texte.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def exiger_csrf(request) -> None:
@@ -52,7 +69,7 @@ class SiteDuPerimetre(Schema):
     id: int
     code: str
     nom: str
-    nature: str
+    nature: Literal["magasin", "depot"]
     archive: bool
     ecriture: bool
 
@@ -96,12 +113,17 @@ def decrire(utilisateur) -> dict:
 
 @router.post(
     "/connexion",
+    auth=None,  # route publique (T67) : contrôle CSRF fait à la main
     response={200: Moi, 401: Erreur, 403: Erreur},
     operation_id="connexion",
     summary="Ouvre une session",
 )
 def connexion(request, identifiants: Identifiants):
     exiger_csrf(request)
+    if not (
+        saisie_acceptable(identifiants.identifiant) and saisie_acceptable(identifiants.mot_de_passe)
+    ):
+        return Status(401, {"detail": MESSAGE_IDENTIFIANTS})
     # Un compte inactif n'est pas authentifié par Django : même réponse (T67).
     utilisateur = authenticate(
         request, username=identifiants.identifiant, password=identifiants.mot_de_passe
@@ -113,8 +135,7 @@ def connexion(request, identifiants: Identifiants):
 
 
 @router.post(
-    "/deconnexion",
-    auth=session_requise,
+    "/deconnexion",  # session et jeton CSRF : auth par défaut de l'API
     response={204: None, 401: Erreur, 403: Erreur},
     operation_id="deconnexion",
     summary="Ferme la session",
@@ -126,6 +147,7 @@ def deconnexion(request):
 
 @router.get(
     "/moi",
+    auth=None,  # route publique (T67) : doit répondre 401 en posant le cookie CSRF
     response={200: Moi, 401: Erreur},
     operation_id="moi",
     summary="Utilisateur connecté : nom, droits, sites autorisés",

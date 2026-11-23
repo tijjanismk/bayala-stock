@@ -12,11 +12,14 @@ from django.db import DatabaseError, connection
 from ninja import NinjaAPI, Schema, Status
 from ninja.errors import AuthenticationError
 
-from comptes.api import MESSAGE_NON_CONNECTE
+from comptes.api import MESSAGE_NON_CONNECTE, session_requise
 from comptes.api import router as router_comptes
 from comptes.perimetre import SiteNonAutorise
 
+# Défaut sûr (T67) : ninja exempte ses vues du CSRF de Django ; toute route
+# exige la session et le jeton CSRF, sauf celles qui déclarent `auth=None`.
 api = NinjaAPI(
+    auth=session_requise,
     title="Bayala Stock",
     version="0.1.0",
     docs_url="/docs" if settings.DEBUG else None,
@@ -45,6 +48,7 @@ class Sante(Schema):
 
 @api.get(
     "/sante",
+    auth=None,  # route publique : sonde
     response={200: Sante, 503: Sante},
     operation_id="sante",
     summary="Sonde : le serveur et la base répondent",

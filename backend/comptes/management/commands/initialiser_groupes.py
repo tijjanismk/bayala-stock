@@ -5,6 +5,8 @@ limitée aux droits déjà déclarés dans les modèles : chaque tâche qui déc
 un droit l'ajoute ici. La commande ajoute ce qui manque et ne retire rien :
 l'administrateur ajuste les groupes dans l'admin (T65). Elle écrit ce qui
 dépasse la proposition. Lancée deux fois, elle donne le même résultat.
+Les groupes sont repérés par leur nom : un groupe renommé dans l'admin est
+recréé sous son nom d'origine au passage suivant.
 Aucun droit sur les comptes (Utilisateur, Group, SiteAutorise) : qui gère
 les comptes reste une décision du porteur.
 """
