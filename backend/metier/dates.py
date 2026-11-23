@@ -73,3 +73,11 @@ def controler_ordre(
             geste=geste,
             parent=parent,
         )
+
+
+def debut_du_jour_a_bamako(jour: date) -> datetime:
+    """Minuit au début du jour `jour` à Bamako (T23) : « stock au jour J » compte les
+    mouvements dont la date réelle précède le début du jour J + 1 (M-11)."""
+    if isinstance(jour, datetime) or not isinstance(jour, date):
+        raise RefusMetier("Un jour se donne en date du calendrier, sans heure.")
+    return datetime(jour.year, jour.month, jour.day, tzinfo=FUSEAU)

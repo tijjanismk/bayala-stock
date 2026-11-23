@@ -1,0 +1,327 @@
+"""M-11 : requêtes de stock et fiche article (ADR 0004, 0009 ; B4, B5, H46, T23).
+
+Les gestes métier (M-4, M-5, M-10) ne sont pas encore là : le scénario passe par
+le service de M-3 avec les natures directement, lignes en transit comprises.
+Bamako est en UTC+0 toute l'année : la borne d'un jour est minuit.
+
+Scénario, stocks calculés à la main (M1 magasin, D1 dépôt) :
+  02/11 08:00  stock initial M1 : riz +100, mil +40 ; stock initial D1 : riz +50
+  02/11 10:00  entrée M1 : riz +20
+  02/11 23:59:59 livraison M1 : riz -30          fin du 02 : M1 riz 90, mil 40 ; D1 riz 50
+  03/11 00:00  correction M1 : mil -5
+  03/11 09:00  annulation M1 : aucun mouvement
+  03/11 10:00  retour M1 : riz +4
+  03/11 11:00  envoi D1 : D1 riz -20, M1 riz +20 en transit
+                fin du 03 : M1 riz 94 (+20 en transit), mil 35 ; D1 riz 30
+  04/11 09:00  réception M1 : M1 riz -20 en transit, M1 riz +18 (écart de 2)
+  04/11 10:00  correction M1 : mil +2
+                fin du 04 : M1 riz 112, mil 37 ; D1 riz 30 ; plus de transit
+"""
+
+import io
+import uuid
+from dataclasses import fields
+from datetime import date, datetime
+from decimal import Decimal as D
+
+import pytest
+from django.contrib.auth.models import Permission
+from django.core.management import call_command
+
+from comptes.models import SiteAutorise
+from comptes.perimetre import SiteNonAutorise
+from metier.dates import FUSEAU
+from referentiels.models import Article, Site
+from stock.models import Nature, Solde
+from stock.requetes import (
+    LigneFiche,
+    StockSite,
+    StockTotal,
+    fiche_article,
+    stock_a_date,
+    stock_total,
+    transit,
+)
+from stock.services import Ligne, enregistrer_operation
+
+pytestmark = pytest.mark.django_db
+
+J1, J2, J3 = date(2026, 11, 2), date(2026, 11, 3), date(2026, 11, 4)
+
+
+def a(jour, heure, minute=0, seconde=0):
+    return datetime(jour.year, jour.month, jour.day, heure, minute, seconde, tzinfo=FUSEAU)
+
+
+@pytest.fixture
+def magasin():
+    return Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+
+
+@pytest.fixture
+def depot(magasin):
+    return Site.objects.create(
+        code="D1", nom="Dépôt de Kalaban", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+
+
+@pytest.fixture
+def riz():
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+
+
+@pytest.fixture
+def mil():
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+
+
+@pytest.fixture
+def chef(django_user_model):
+    return django_user_model.objects.create_superuser("chef", password="essai-local")
+
+
+def utilisateur_du_depot(django_user_model, depot, nom, *, voir_tous=False):
+    utilisateur = django_user_model.objects.create_user(nom, password="essai-local")
+    SiteAutorise.objects.create(utilisateur=utilisateur, site=depot)
+    if voir_tous:
+        utilisateur.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="comptes", codename="voir_stock_tous_sites"
+            )
+        )
+    return type(utilisateur).objects.get(pk=utilisateur.pk)  # sans cache de droits
+
+
+@pytest.fixture
+def moussa(django_user_model, depot):
+    """Gestionnaire du dépôt, sans `voir_stock_tous_sites`."""
+    return utilisateur_du_depot(django_user_model, depot, "moussa")
+
+
+@pytest.fixture
+def fanta(django_user_model, depot):
+    """Gestionnaire du dépôt, avec `voir_stock_tous_sites`."""
+    return utilisateur_du_depot(django_user_model, depot, "fanta", voir_tous=True)
+
+
+def jouer(utilisateur, nature, site, moment, *lignes, motif="", reference=""):
+    """Un geste par le service de M-3, daté `moment` (la date du jour est `moment`)."""
+    return enregistrer_operation(
+        utilisateur,
+        nature=nature,
+        site=site,
+        date_reelle=moment,
+        cle=uuid.uuid4(),
+        lignes=[
+            Ligne(
+                article=article.pk,
+                quantite=D(quantite),
+                site=autre.pk if autre else None,
+                en_transit=autre is not None,
+            )
+            for article, quantite, autre in (
+                ligne if len(ligne) == 3 else (*ligne, None) for ligne in lignes
+            )
+        ],
+        motif=motif,
+        reference=reference,
+        maintenant=moment,
+    ).operation
+
+
+@pytest.fixture
+def scenario(chef, magasin, depot, riz, mil):
+    """Les huit natures (ADR 0003), dans l'ordre du docstring du module."""
+    jouer(chef, Nature.STOCK_INITIAL, magasin, a(J1, 8), (riz, "100"), (mil, "40"),
+          reference="ouverture.xlsx")  # fmt: skip
+    jouer(chef, Nature.STOCK_INITIAL, depot, a(J1, 8), (riz, "50"), reference="depot.xlsx")
+    jouer(chef, Nature.ENTREE, magasin, a(J1, 10), (riz, "20"), reference="BL 17")
+    jouer(chef, Nature.LIVRAISON, magasin, a(J1, 23, 59, 59), (riz, "-30"))
+    jouer(chef, Nature.CORRECTION, magasin, a(J2, 0), (mil, "-5"), motif="sacs percés")
+    jouer(chef, Nature.ANNULATION, magasin, a(J2, 9), motif="client parti")
+    jouer(chef, Nature.RETOUR, magasin, a(J2, 10), (riz, "4"), motif="erreur de client")
+    jouer(chef, Nature.ENVOI, depot, a(J2, 11), (riz, "-20"), (riz, "20", magasin))
+    jouer(chef, Nature.RECEPTION, magasin, a(J3, 9), (riz, "-20", magasin), (riz, "18"),
+          motif="deux sacs manquent")  # fmt: skip
+    jouer(chef, Nature.CORRECTION, magasin, a(J3, 10), (mil, "2"), motif="recompte")
+
+
+@pytest.fixture(autouse=True)
+def soldes_verifies_apres_chaque_test(db):
+    """`verifier_soldes` après chaque scénario (ADR 0004, T55)."""
+    yield
+    call_command("verifier_soldes", stdout=io.StringIO())
+
+
+def par_site(lignes):
+    return {(x.site_id, x.article_id): (x.disponible, x.transit, x.total) for x in lignes}
+
+
+def par_article(lignes):
+    return {x.article_id: (x.disponible, x.transit, x.total) for x in lignes}
+
+
+# Stocks à trois dates (critère 1)
+
+
+def test_stock_a_trois_dates_egal_au_calcul_a_la_main(scenario, chef, magasin, depot, riz, mil):
+    m, d, r, mi = magasin.pk, depot.pk, riz.pk, mil.pk
+    assert par_site(stock_a_date(chef, J1)) == {
+        (m, r): (D(90), D(0), D(90)),
+        (m, mi): (D(40), D(0), D(40)),
+        (d, r): (D(50), D(0), D(50)),
+    }
+    assert par_site(stock_a_date(chef, J2)) == {
+        (m, r): (D(94), D(20), D(114)),
+        (m, mi): (D(35), D(0), D(35)),
+        (d, r): (D(30), D(0), D(30)),
+    }
+    assert par_site(stock_a_date(chef, J3)) == {
+        (m, r): (D(112), D(0), D(112)),
+        (m, mi): (D(37), D(0), D(37)),
+        (d, r): (D(30), D(0), D(30)),
+    }
+
+
+def test_la_borne_du_jour_est_minuit_a_bamako(scenario, chef, magasin, mil, riz):
+    """23:59:59 du jour compte (livraison), 00:00:00 du lendemain non (correction)."""
+    au_j1 = par_site(stock_a_date(chef, J1, sites=[magasin.pk]))
+    assert au_j1[(magasin.pk, riz.pk)][0] == D(90)  # livraison de 23:59:59 comptée
+    assert au_j1[(magasin.pk, mil.pk)][0] == D(40)  # correction de 00:00 du 03 non comptée
+    assert stock_a_date(chef, date(2026, 11, 1)) == []
+
+
+def test_stock_total_compte_le_transit(scenario, chef, riz, mil):
+    assert par_article(stock_total(chef, J2)) == {
+        riz.pk: (D(124), D(20), D(144)),
+        mil.pk: (D(35), D(0), D(35)),
+    }
+    # La réception sort l'écart de 2 du stock total (H37).
+    assert par_article(stock_total(chef, J3))[riz.pk] == (D(142), D(0), D(142))
+
+
+def test_transit_par_site(scenario, chef, magasin, riz):
+    assert par_site(transit(chef, J2)) == {(magasin.pk, riz.pk): (D(0), D(20), D(20))}
+    assert transit(chef, J3) == []
+    assert transit(chef) == []
+
+
+def test_restreindre_aux_sites_et_aux_articles(scenario, chef, depot, riz):
+    lignes = stock_a_date(chef, J3, sites=[depot.pk], articles=[riz.pk])
+    assert par_site(lignes) == {(depot.pk, riz.pk): (D(30), D(0), D(30))}
+
+
+def test_l_annulation_n_ecrit_aucun_mouvement(scenario, chef, magasin):
+    lignes = fiche_article(chef, Article.objects.get(code="MIL"), magasin)
+    assert Nature.ANNULATION not in {ligne.nature for ligne in lignes}
+
+
+# Fiche article (critère 2)
+
+
+def test_fiche_article_d_un_site(scenario, chef, magasin, riz):
+    lignes = fiche_article(chef, riz, magasin)
+
+    assert [ligne.stock_apres for ligne in lignes] == [
+        D(100), D(120), D(90), D(94), D(94), D(94), D(112)
+    ]  # fmt: skip
+    assert [ligne.nature for ligne in lignes] == [
+        Nature.STOCK_INITIAL, Nature.ENTREE, Nature.LIVRAISON, Nature.RETOUR,
+        Nature.ENVOI, Nature.RECEPTION, Nature.RECEPTION,
+    ]  # fmt: skip
+    assert [ligne.en_transit for ligne in lignes] == [False] * 4 + [True, True, False]
+    reception = lignes[-1]
+    assert reception.auteur == "chef"
+    assert reception.motif == "deux sacs manquent"
+    assert reception.date_reelle == a(J3, 9)
+    assert reception.date_saisie is not None
+    assert lignes[1].reference == "BL 17"
+    assert all(ligne.site_id == magasin.pk for ligne in lignes)
+
+
+def test_stock_apres_jamais_negatif_et_derniere_ligne_egale_au_solde(scenario, chef, riz, mil):
+    for article in (riz, mil):
+        lignes = fiche_article(chef, article)
+        assert all(ligne.stock_apres >= 0 for ligne in lignes)
+        derniers = {ligne.site_id: ligne.stock_apres for ligne in lignes}
+        soldes = dict(Solde.objects.filter(article=article).values_list("site_id", "quantite"))
+        assert derniers == soldes
+
+
+def test_fiche_tous_sites_dans_l_ordre_des_dates(scenario, chef, magasin, depot, riz):
+    lignes = fiche_article(chef, riz)
+    assert {ligne.site_id for ligne in lignes} == {magasin.pk, depot.pk}
+    cles = [(ligne.date_reelle, ligne.mouvement_id) for ligne in lignes]
+    assert cles == sorted(cles)
+    assert [x.stock_apres for x in lignes if x.site_id == depot.pk] == [D(50), D(30)]
+
+
+def test_fiche_bornee_garde_le_stock_apres_de_tout_l_historique(scenario, chef, magasin, riz):
+    lignes = fiche_article(chef, riz, magasin, depuis=J2, jusqua=J2)
+    assert [ligne.stock_apres for ligne in lignes] == [D(94), D(94)]
+    assert fiche_article(chef, riz, magasin, jusqua=J1)[-1].stock_apres == D(90)
+
+
+# Périmètre (critères 3 et 4 : B5, H46)
+
+
+def test_sans_le_droit_un_utilisateur_de_depot_ne_lit_pas_un_autre_site(
+    scenario, moussa, magasin, depot, riz
+):
+    assert {ligne.site_id for ligne in stock_a_date(moussa, J2)} == {depot.pk}
+    assert stock_a_date(moussa, J2, sites=[magasin.pk]) == []
+    assert par_article(stock_total(moussa, J2)) == {riz.pk: (D(30), D(0), D(30))}
+    assert transit(moussa, J2) == []
+    with pytest.raises(SiteNonAutorise):
+        fiche_article(moussa, riz, magasin)
+    assert {ligne.site_id for ligne in fiche_article(moussa, riz)} == {depot.pk}
+
+
+def test_avec_le_droit_il_lit_les_quantites_sans_auteur_ni_motif(
+    scenario, fanta, magasin, depot, riz, mil
+):
+    assert par_site(stock_a_date(fanta, J2)) == {
+        (magasin.pk, riz.pk): (D(94), D(20), D(114)),
+        (magasin.pk, mil.pk): (D(35), D(0), D(35)),
+        (depot.pk, riz.pk): (D(30), D(0), D(30)),
+    }
+    assert par_site(transit(fanta, J2)) == {(magasin.pk, riz.pk): (D(0), D(20), D(20))}
+    assert par_article(stock_total(fanta, J2))[riz.pk] == (D(124), D(20), D(144))
+    for classe in (StockSite, StockTotal):
+        noms = {champ.name for champ in fields(classe)}
+        assert not noms & {"auteur", "motif", "operation_id", "reference"}
+    # Le droit ne donne pas la fiche détaillée des autres sites (ADR 0009).
+    with pytest.raises(SiteNonAutorise):
+        fiche_article(fanta, riz, magasin)
+    assert {ligne.site_id for ligne in fiche_article(fanta, riz)} == {depot.pk}
+    assert {"auteur", "motif"} <= {champ.name for champ in fields(LigneFiche)}
+
+
+def test_un_compte_inactif_ou_un_site_mal_forme_ne_lit_rien(scenario, moussa, riz):
+    with pytest.raises(SiteNonAutorise):
+        fiche_article(moussa, riz, "abc")
+    moussa.is_active = False
+    moussa.save()
+    assert stock_a_date(moussa, J3) == []
+    assert stock_total(moussa, J3) == []
+    assert fiche_article(moussa, riz) == []
+
+
+# Site archivé (critère 5 : B4)
+
+
+def test_le_stock_total_d_une_date_passee_compte_un_site_archive_depuis(chef, fanta, magasin, riz):
+    ferme = Site.objects.create(
+        code="D2", nom="Dépôt fermé", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+    jouer(chef, Nature.STOCK_INITIAL, magasin, a(J1, 8), (riz, "5"))
+    jouer(chef, Nature.STOCK_INITIAL, ferme, a(J1, 8), (riz, "10"))
+    jouer(chef, Nature.CORRECTION, ferme, a(J2, 8), (riz, "-10"), motif="dépôt vidé")
+    ferme.archive = True
+    ferme.save()
+
+    for utilisateur in (chef, fanta):
+        assert par_article(stock_total(utilisateur, J1))[riz.pk] == (D(15), D(0), D(15))
+        assert par_article(stock_total(utilisateur, J2))[riz.pk] == (D(5), D(0), D(5))
+    assert par_site(stock_a_date(chef, J1))[(ferme.pk, riz.pk)] == (D(10), D(0), D(10))
+    assert [x.stock_apres for x in fiche_article(chef, riz, ferme)] == [D(10), D(0)]
