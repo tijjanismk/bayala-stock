@@ -5,14 +5,15 @@ puis elle est figée en entier (H6, ADR 0008, B9) ; la base tient cette règle
 (déclencheurs « commande figée » de la migration `0001_initial`), même en SQL.
 Ses modifications vont au journal d'audit, pas sa création ni ses premières
 lignes (ADR 0005, T80). Le seul chemin d'écriture prévu est `commandes/services.py`.
-Livraisons (tables 13 et 14) : M-7, insertion seule en base (ADR 0003) ;
-annulations et retours viennent avec M-8 et M-9.
+Livraisons (tables 13 et 14) : M-7 ; annulations du non-livré (tables 15 et 16) :
+M-8 ; insertion seule en base (ADR 0003). Les retours viennent avec M-9.
 """
 
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Now
 
+from metier.commandes import CAUSES_ANNULATION
 from referentiels.models import Article, Client, Site
 from stock.models import QUANTITE, Operation
 
@@ -166,3 +167,86 @@ class LigneLivraison(models.Model):
 
     def __str__(self) -> str:
         return f"{self.ligne_commande} : {self.quantite} livrés"
+
+
+class Annulation(models.Model):
+    """Annulation du non-livré : geste explicite, jamais automatique, qui solde tout ou
+    partie du reste d'une commande (M-8, H5, H43).
+
+    L'opération (nature `annulation`, site = magasin de la commande) porte l'auteur, les
+    dates et le motif ; elle n'écrit aucun mouvement. Le geste garantit sa nature et son
+    site (`commandes/annulations.py`). La base refuse une cause absente ou inconnue (B11)
+    et toute modification ou suppression (ADR 0003)."""
+
+    class Cause(models.TextChoices):
+        RUPTURE = "rupture", "rupture de stock"
+        CLIENT = "client", "le client renonce"
+        ERREUR = "erreur", "erreur de commande"
+
+    operation = models.OneToOneField(
+        Operation,
+        verbose_name="opération",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="annulation",
+    )
+    commande = models.ForeignKey(
+        Commande, verbose_name="commande", on_delete=models.PROTECT, related_name="annulations"
+    )
+    cause = models.CharField("cause", max_length=10, choices=Cause.choices)
+
+    class Meta:
+        verbose_name = "annulation du non-livré"
+        verbose_name_plural = "annulations du non-livré"
+        ordering = ["operation"]
+        default_permissions = ["view"]
+        permissions = [("annuler_non_livre", "Annuler le non-livré")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cause__in=CAUSES_ANNULATION),
+                name="commandes_annulation_cause_connue",
+                violation_error_message=(
+                    "Une annulation porte une cause : rupture, client ou erreur (B11)."
+                ),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"annulation n° {self.pk}"
+
+
+class LigneAnnulation(models.Model):
+    """Quantité annulée d'une ligne de commande ; aucun mouvement (H5). Source du rapport
+    des ruptures (cause `rupture`, B11)."""
+
+    annulation = models.ForeignKey(
+        Annulation, verbose_name="annulation", on_delete=models.PROTECT, related_name="lignes"
+    )
+    ligne_commande = models.ForeignKey(
+        LigneCommande,
+        verbose_name="ligne de commande",
+        on_delete=models.PROTECT,
+        related_name="lignes_annulation",
+    )
+    quantite = models.DecimalField("quantité", **QUANTITE)
+
+    class Meta:
+        verbose_name = "ligne d'annulation"
+        verbose_name_plural = "lignes d'annulation"
+        ordering = ["annulation", "id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="commandes_ligneannulation_quantite_positive",
+                violation_error_message="Une ligne d'annulation a une quantité positive.",
+            ),
+            models.UniqueConstraint(
+                fields=["annulation", "ligne_commande"],
+                name="commandes_ligneannulation_ligne_une_fois",
+                violation_error_message="Une ligne de commande figure une fois par annulation.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.ligne_commande} : {self.quantite} annulés"

@@ -30,7 +30,6 @@ Ordre (T100) :
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 from uuid import UUID
 
 from django.db import transaction
@@ -39,19 +38,13 @@ from metier.commandes import controler_livraison, controler_site_de_livraison
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
-from referentiels.models import Article, Site
+from referentiels.models import Site
 from stock.gestes import exiger_droit, lire_lignes, rejeu
 from stock.models import Nature
 from stock.services import Enregistrement, Ligne, enregistrer_operation
 
-from .models import Commande, LigneCommande, LigneLivraison, Livraison
-from .services import (
-    _lever,
-    _refus_de_ligne,
-    figer_et_solder,
-    restes_a_livrer,
-    verrouiller_commande,
-)
+from .models import Commande, LigneLivraison, Livraison
+from .services import figer_et_solder, lignes_dans_le_reste, verrouiller_commande
 
 DROIT = "commandes.livrer"
 GESTE = "de livrer une commande"
@@ -102,7 +95,7 @@ def livrer(
             return _relue(deja)
         controler_site_de_livraison(site_id, commande.magasin_id, str(commande.magasin))
         controler_ordre(date_reelle, commande.date_reelle, geste="livraison", parent="commande")
-        servies = _servir(commande, lues)
+        servies = lignes_dans_le_reste(commande, lues, controler_livraison)
 
         try:
             enregistrement = enregistrer_operation(
@@ -125,7 +118,7 @@ def livrer(
                     annulation_possible=True,
                 ) from None
             raise
-        if enregistrement.deja_enregistree:  # sous le verrou, ne devrait pas arriver
+        if enregistrement.deja_enregistree:  # même clé en même temps pour une autre commande
             return _relue(enregistrement)
 
         livraison = Livraison.objects.create(operation=enregistrement.operation, commande=commande)
@@ -141,28 +134,3 @@ def _relue(enregistrement: Enregistrement) -> LivraisonFaite:
     return LivraisonFaite(
         Livraison.objects.get(operation=enregistrement.operation), deja_enregistree=True
     )
-
-
-def _servir(commande: Commande, lues: list[Ligne]) -> list[tuple[LigneCommande, Decimal]]:
-    """Chaque ligne demandée : (ligne de commande, quantité) ; tous les refus réunis
-    (article hors de la commande, quantité au-delà du reste lu sous le verrou)."""
-    par_article = {ligne.article_id: ligne for ligne in commande.lignes.all()}
-    articles = Article.objects.in_bulk({demandee.article for demandee in lues})
-    restes = restes_a_livrer(commande)  # la seule source du reste (M-8 et M-9 l'étendent)
-    refus: list[dict] = []
-    servies = []
-    for rang, demandee in enumerate(lues, start=1):
-        article = articles[demandee.article]  # existe : lu par `lire_lignes`
-        ligne = par_article.get(demandee.article)
-        try:
-            if ligne is None:
-                raise RefusMetier("cet article n'est pas dans la commande.")
-            reste = restes[demandee.article]
-            controler_livraison(reste, demandee.quantite)
-        except RefusMetier as erreur:
-            message = RefusMetier(f"{article} : {erreur.message}")
-            refus.append(_refus_de_ligne(rang, article, commande.magasin_id, message))
-        else:
-            servies.append((ligne, demandee.quantite))
-    _lever(refus)
-    return servies
