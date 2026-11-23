@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "ninja",
     "comptes",
     "referentiels",
+    "stock",
 ]
 
 MIDDLEWARE = [

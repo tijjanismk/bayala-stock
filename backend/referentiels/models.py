@@ -5,12 +5,49 @@ code immuable, nature d'un site immuable, parent d'un dépôt de nature
 magasin, ni suppression ni changement d'identifiant. Les valeurs par défaut
 sont aussi tenues par la base (`db_default`, T47).
 Les déclencheurs sont dans la migration `0001_initial`.
+
+Deux règles lisent le stock et vivent dans la migration de `stock` (T54) :
+l'unité figée dès le premier mouvement (B1) et l'archivage refusé tant qu'il
+reste un solde ou du transit (B3). Le contrôle d'archivage est aussi fait par
+`clean()`, pour que l'admin affiche le refus au lieu d'une erreur.
 """
 
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThan
+
+from metier.erreurs import RefusMetier
+from metier.referentiels import controler_archivable
+
+
+def controler_archivage(instance: models.Model, filtre: str) -> None:
+    """Refuse d'archiver `instance` si elle a un solde ou du transit (B3, H44, T54).
+
+    Ne contrôle que le passage à « archivé », comme le déclencheur. Les modèles
+    du stock sont lus sans import : `stock` dépend de `referentiels`, jamais
+    l'inverse.
+    """
+    if not instance.archive or instance.pk is None:
+        return
+    modele = type(instance)
+    if not modele.objects.filter(pk=instance.pk, archive=False).exists():
+        return  # déjà archivé
+    Solde = apps.get_model("stock", "Solde")
+    Mouvement = apps.get_model("stock", "Mouvement")
+    solde_non_nul = Solde.objects.filter(**{filtre: instance.pk}).exclude(quantite=0).exists()
+    en_transit = (
+        Mouvement.objects.filter(**{filtre: instance.pk}, en_transit=True)
+        .values("site_id", "article_id")
+        .annotate(total=models.Sum("quantite"))
+        .exclude(total=0)
+        .exists()
+    )
+    try:
+        controler_archivable(str(instance), solde_non_nul, en_transit)
+    except RefusMetier as refus:
+        raise ValidationError(refus.message) from refus
 
 
 def non_vide(champ: str, nom: str) -> models.CheckConstraint:
@@ -75,6 +112,7 @@ class Site(models.Model):
             raise ValidationError({"magasin": "Un dépôt doit être rattaché à un magasin."})
         if self.nature == self.Nature.MAGASIN and self.magasin_id is not None:
             raise ValidationError({"magasin": "Un magasin n'est rattaché à aucun site."})
+        controler_archivage(self, "site_id")
 
 
 class Article(models.Model):
@@ -101,6 +139,18 @@ class Article(models.Model):
 
     def __str__(self) -> str:
         return f"{self.code} — {self.nom}"
+
+    def clean(self) -> None:
+        # Le même refus que le déclencheur « unité figée » (B1), lisible dans l'admin.
+        if (
+            self.pk is not None
+            and Article.objects.filter(pk=self.pk).exclude(unite=self.unite).exists()
+            and apps.get_model("stock", "Mouvement").objects.filter(article_id=self.pk).exists()
+        ):
+            raise ValidationError(
+                f"L'unité de « {self} » est figée : l'article a déjà des mouvements."
+            )
+        controler_archivage(self, "article_id")
 
 
 class Client(models.Model):

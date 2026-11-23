@@ -11,7 +11,7 @@ from metier.commandes import (
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
-from metier.referentiels import controler_utilisable
+from metier.referentiels import controler_archivable, controler_utilisable
 
 
 def test_reste_d_une_ligne_sans_geste():
@@ -130,3 +130,11 @@ def test_deja_retourne_superieur_au_livre_est_incoherent():
 def test_reste_a_livrer_n_accepte_que_des_parametres_nommes():
     with pytest.raises(TypeError):
         reste_a_livrer(D("10"), D("0"), D("0"), D("0"))
+
+
+def test_referentiel_avec_stock_ou_transit_non_archivable():
+    controler_archivable("Riz brisé 50 kg", solde_non_nul=False, en_transit=False)
+    with pytest.raises(RefusMetier, match="a encore du stock"):
+        controler_archivable("Riz brisé 50 kg", solde_non_nul=True, en_transit=False)
+    with pytest.raises(RefusMetier, match="en transit"):
+        controler_archivable("Riz brisé 50 kg", solde_non_nul=False, en_transit=True)

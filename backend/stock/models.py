@@ -1,0 +1,180 @@
+"""Stock : opérations, mouvements, soldes (ADR 0003, 0004 ; schéma, tables 6 à 8).
+
+La base tient les règles (déclencheurs de la migration `0001_initial`) :
+- Operation et Mouvement ne reçoivent que des insertions, même en SQL brut ;
+- Solde est tenu par un déclencheur à chaque mouvement hors transit (T53) ;
+  Python ne l'écrit jamais (ADR 0004) ;
+- l'unité d'un article est figée dès son premier mouvement (B1), et un site ou
+  un article qui a un solde ou du transit ne s'archive pas (B3, T54).
+Les permissions se réduisent à « voir » (T26) ; l'admin est en lecture seule.
+Le seul service qui écrit les opérations vient en M-3.
+"""
+
+from django.conf import settings
+from django.db import models
+from django.db.models.functions import Length, Now, Trim
+from django.db.models.lookups import GreaterThan
+
+from referentiels.models import Article, Site
+
+QUANTITE = {"max_digits": 12, "decimal_places": 3}  # numeric(12,3) (H15, T22)
+
+
+class Nature(models.TextChoices):
+    """Nature d'une opération : ce que chaque geste écrit est dans l'ADR 0003."""
+
+    STOCK_INITIAL = "stock_initial", "stock initial"
+    ENTREE = "entree", "entrée"
+    CORRECTION = "correction", "correction"
+    LIVRAISON = "livraison", "livraison"
+    ANNULATION = "annulation", "annulation du non-livré"
+    RETOUR = "retour", "retour"
+    ENVOI = "envoi", "envoi"
+    RECEPTION = "reception", "réception"
+
+
+# Natures dont le motif est obligatoire (H5, H9, H13).
+AVEC_MOTIF = [Nature.CORRECTION, Nature.ANNULATION, Nature.RETOUR]
+
+
+class Operation(models.Model):
+    """Geste validé et tracé : qui, où, quand (deux dates), pourquoi (ADR 0003)."""
+
+    Nature = Nature
+
+    nature = models.CharField("nature", max_length=20, choices=Nature.choices)
+    site = models.ForeignKey(
+        Site, verbose_name="site", on_delete=models.PROTECT, related_name="operations"
+    )
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="auteur",
+        on_delete=models.PROTECT,
+        related_name="operations",
+    )
+    date_reelle = models.DateTimeField("date réelle")
+    date_saisie = models.DateTimeField("date de saisie", db_default=Now(), editable=False)
+    motif = models.TextField("motif", blank=True, default="", db_default="")
+    reference = models.CharField("référence", max_length=200, blank=True, default="", db_default="")
+    cle = models.UUIDField("clé d'idempotence")  # ADR 0007, créée par l'écran ; unique (Meta)
+
+    class Meta:
+        verbose_name = "opération"
+        verbose_name_plural = "opérations"
+        ordering = ["-date_reelle", "-id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(nature__in=Nature.values),
+                name="stock_operation_nature_valide",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(nature__in=[n.value for n in AVEC_MOTIF])
+                | models.Q(GreaterThan(Length(Trim("motif")), 0)),
+                name="stock_operation_motif_obligatoire",
+                violation_error_message=(
+                    "Une correction, une annulation ou un retour porte un motif."
+                ),
+            ),
+            # Nommée, pour que M-3 reconnaisse un doublon de clé par `constraint_name`.
+            models.UniqueConstraint(
+                fields=["cle"],
+                name="stock_operation_cle_unique",
+                violation_error_message="Ce geste est déjà enregistré (même clé, ADR 0007).",
+            ),
+            models.UniqueConstraint(
+                fields=["site"],
+                condition=models.Q(nature="stock_initial"),
+                name="stock_operation_un_stock_initial_par_site",
+                violation_error_message="Ce site a déjà son stock initial (H34).",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["site", "date_reelle"], name="stock_op_site_date"),
+            models.Index(fields=["nature", "date_reelle"], name="stock_op_nature_date"),
+            models.Index(fields=["auteur", "date_saisie"], name="stock_op_auteur_saisie"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_nature_display()} n° {self.id}"
+
+
+class Mouvement(models.Model):
+    """Variation de stock écrite par une opération : le grand livre (ADR 0003)."""
+
+    operation = models.ForeignKey(
+        Operation, verbose_name="opération", on_delete=models.PROTECT, related_name="mouvements"
+    )
+    site = models.ForeignKey(
+        Site, verbose_name="site", on_delete=models.PROTECT, related_name="mouvements"
+    )
+    article = models.ForeignKey(
+        Article, verbose_name="article", on_delete=models.PROTECT, related_name="mouvements"
+    )
+    quantite = models.DecimalField("quantité", **QUANTITE)
+    en_transit = models.BooleanField("en transit", default=False, db_default=False)
+    date_reelle = models.DateTimeField("date réelle")  # copie de celle de l'opération
+
+    class Meta:
+        verbose_name = "mouvement"
+        verbose_name_plural = "mouvements"
+        ordering = ["date_reelle", "id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(quantite=0),
+                name="stock_mouvement_quantite_non_nulle",
+                violation_error_message="Un mouvement a une quantité non nulle.",
+            ),
+            models.UniqueConstraint(
+                fields=["operation", "site", "article", "en_transit"],
+                name="stock_mouvement_article_une_fois",
+                violation_error_message=(
+                    "Un article ne figure qu'une fois par opération, site et état (B8)."
+                ),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["site", "article", "date_reelle", "id"], name="stock_mvt_site_art_date"
+            ),
+            models.Index(fields=["article", "date_reelle", "id"], name="stock_mvt_art_date"),
+            models.Index(fields=["date_reelle"], name="stock_mvt_date"),
+            models.Index(
+                fields=["site", "article"],
+                condition=models.Q(en_transit=True),
+                name="stock_mvt_transit",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantite:+} {self.article.code} sur {self.site.code}"
+
+
+class Solde(models.Model):
+    """Stock présent d'un article sur un site, hors transit, tenu par la base (ADR 0004)."""
+
+    site = models.ForeignKey(
+        Site, verbose_name="site", on_delete=models.PROTECT, related_name="soldes"
+    )
+    article = models.ForeignKey(
+        Article, verbose_name="article", on_delete=models.PROTECT, related_name="soldes"
+    )
+    quantite = models.DecimalField("quantité", db_default=0, **QUANTITE)
+
+    class Meta:
+        verbose_name = "solde"
+        verbose_name_plural = "soldes"
+        ordering = ["site", "article"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gte=0),
+                name="stock_solde_quantite_positive",
+                violation_error_message="Le stock ne descend pas sous zéro (H7).",
+            ),
+            models.UniqueConstraint(fields=["site", "article"], name="stock_solde_site_article"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.article.code} sur {self.site.code} : {self.quantite}"

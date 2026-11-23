@@ -272,11 +272,14 @@ DECLENCHEURS_ATTENDUS = {
     "referentiels_article": {
         "t_referentiels_article_code_immuable",
         "t_referentiels_article_identite_immuable",
+        "t_referentiels_article_unite_figee",  # posé par la migration de stock (B1, T54)
+        "t_referentiels_article_archivage",  # idem (B3, T54)
     },
     "referentiels_client": {"t_referentiels_client_identite_immuable"},
     "referentiels_site": {
         "t_referentiels_site_controler",
         "t_referentiels_site_identite_immuable",
+        "t_referentiels_site_archivage",  # posé par la migration de stock (B3, T54)
     },
 }
 
