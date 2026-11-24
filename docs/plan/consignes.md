@@ -48,7 +48,11 @@ Pour qui mène ou fusionne une tâche :
 Pour A-1 à A-4 (et les rapports A-5 à A-7) :
 - traduire `RefusMetier` (`details["lignes"]` : rang, site, `en_transit`),
   `SiteNonAutorise` (403), `CleDejaUtilisee` (409) ; le refus « sans le
-  droit » attend la décision 403 ou 422 (T77, `decisions-a-prendre.md`) ;
+  droit » (`details["droit"]`) rend 403, les erreurs de saisie 422 (T77,
+  décision du porteur du 2026-11-23) ;
+- date réelle facultative dans toute route d'écriture : absente, le serveur
+  prend son heure (minuit, portable mal réglé) ; les écrans ne montrent le
+  champ date qu'avec `stock.antidater` (porteur, 2026-11-23) ;
 - un objet inconnu et un objet d'un autre site doivent donner la même
   réponse : aujourd'hui « Commande inconnue. » ou « Livraison inconnue. »
   passe avant le contrôle du site (fuite d'existence).
@@ -62,8 +66,9 @@ autres exigent la session (T67), et le balayage le vérifie.
 
 - Fiche article : `stock_apres` vaut `None` sur les lignes d'un autre site
   (exception de lecture de l'origine, ADR 0009) ; la fiche tous sites
-  dépasse 200 ms sur tout l'historique (période par défaut ou pagination).
-- Date réelle par défaut autour de minuit : décision à prendre.
+  dépasse 200 ms sur tout l'historique : sans période, elle porte sur les
+  trois derniers mois (porteur, 2026-11-23).
+- Date réelle par défaut : l'heure du serveur (consigne API).
 
 ## A-3
 
@@ -87,8 +92,9 @@ rapport des ruptures ne compte que les annulations de cause `rupture` (H43).
 ## A-8
 
 Vider soi-même l'auteur si on appelle `poser_auteur` ; dépendre de la
-dernière migration de `commandes` et repartir de son corps de
-`audit_journaliser()` (garder les masques `password` et `last_login`).
+dernière migration de `commandes` et repartir du dernier corps de
+`audit_journaliser()`, celui de S-8 s'il est fait (garder les masques
+`password` et `last_login`, et le changement de mot de passe sans hachage).
 
 ## E-1
 
@@ -104,14 +110,16 @@ Proposer la date de la livraison pour une reprise pour erreur (T117).
 ## E-8
 
 Afficher sans « stock après » les lignes d'un autre site dans la fiche
-(`stock_apres` à `None`) ; période par défaut sur la fiche tous sites.
+(`stock_apres` à `None`) ; la fiche tous sites s'ouvre sur les trois
+derniers mois (porteur, 2026-11-23).
 
 ## I-3
 
 Passer toutes les lignes de données dans l'ordre (zéros et vides compris)
 et ajouter le décalage de l'en-tête ; convertir cellules vides et flottants
-d'openpyxl ; un site par transaction ; importer le stock initial d'un site
-avant toute autre opération du site (H34).
+d'openpyxl ; une case de quantité vide vaut zéro et se compte à part au
+rapport de contrôle (H61) ; un site par transaction ; importer le stock
+initial d'un site avant toute autre opération du site (H34, T92).
 
 ## D-2
 

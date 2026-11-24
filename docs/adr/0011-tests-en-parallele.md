@@ -1,4 +1,4 @@
-# ADR 0010 — Suite serveur jouée en parallèle avec pytest-xdist
+# ADR 0011 — Suite serveur jouée en parallèle avec pytest-xdist
 
 Statut : accepté le 2026-11-23
 
