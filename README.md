@@ -28,7 +28,7 @@ Docker), Node 26 LTS, git.
    puis `npm ci` dans `frontend/`.
 3. Vérifier, depuis la racine : `scripts/verifier.ps1` (Windows) ou
    `bash scripts/verifier.sh`. La dernière ligne doit être « Tout est vert ».
-   Pendant le développement, `uv run pytest -n auto -m "not lent"` dans `backend/`
+   Pendant le développement, `uv run pytest -n auto --dist loadfile -m "not lent"` dans `backend/`
    écarte les tests lents (plusieurs connexions, gros volume) ; `verifier` et
    la CI les jouent toujours (T122).
 4. Lancer, dans deux terminaux :
