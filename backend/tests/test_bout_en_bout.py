@@ -25,6 +25,7 @@ d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure r�
 Chaque valeur attendue est écrite à la main, avec son calcul en commentaire.
 """
 
+import copy
 import hashlib
 import io
 import uuid
@@ -33,8 +34,10 @@ from decimal import Decimal as D
 from types import SimpleNamespace
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
+from django.db import transaction
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
@@ -80,8 +83,8 @@ def membre(django_user_model, nom, groupe, *sites):
     return type(utilisateur).objects.get(pk=utilisateur.pk)  # sans cache de droits
 
 
-@pytest.fixture
-def monde(django_user_model):
+def construire_monde():
+    django_user_model = get_user_model()
     call_command("initialiser_groupes", stdout=io.StringIO())
     m1 = Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
     m2 = Site.objects.create(code="M2", nom="Magasin de Lafiabougou", nature=Site.Nature.MAGASIN)
@@ -233,9 +236,25 @@ def corriger(utilisateur, site, moment, *paires, motif):
 # Le scénario
 
 
+@pytest.fixture(scope="module")
+def scenario_du_module(django_db_setup, django_db_blocker):
+    """Le scénario joué une fois pour tout le module (T123), comme `setUpTestData` de Django :
+    dans une transaction annulée à la fin du module. Chaque test tourne dans son point de
+    sauvegarde (`db`), annulé à sa fin : ce qu'un test écrit ne se voit pas dans les autres.
+    """
+    with django_db_blocker.unblock(), transaction.atomic():
+        yield jouer_scenario(construire_monde())
+        transaction.set_rollback(True)
+
+
 @pytest.fixture
-def scenario(monde):
-    w = monde
+def scenario(scenario_du_module, db):
+    """Une copie des objets du scénario par test : un test qui les modifie en mémoire ne
+    change pas ceux des autres."""
+    return copy.deepcopy(scenario_du_module)
+
+
+def jouer_scenario(w):
     # J1 : ouverture des sites, entrée, commande.
     initial(w.chef, w.m1, a(J1, 8), (w.riz, "100"), (w.mil, "40"))
     initial(w.chef, w.m2, a(J1, 8), (w.riz, "30"))
