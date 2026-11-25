@@ -246,3 +246,28 @@ session, essais), M-12 (stock), M-13 (commandes) ; critères ajoutés à A-2,
 A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 (comptes et administration) proposé, puis accepté par le porteur le
 2026-11-23 : « J'accepte l'ADR ».
+
+## 2026-11-24 et 2026-11-25 — contexte, tests accélérés, fusion
+
+- Plan de contexte (porteur : « Oui, applique-le ») : `en-cours.md` ramené de 3 710 à
+  440 tokens ; `CLAUDE.md` en 59 lignes ; index `docs/adr/README.md` ; choix T validés
+  dans `docs/choix-techniques.md` (162 lignes T et H identiques avant et après) ;
+  `.contexte-budgets` et `scripts/mesurer_contexte.py`, première étape de `verifier`
+  (limite en lignes et en caractères par ligne). Fusion d5e40bc, CI verte.
+- Suite de tests accélérée (porteur : « Oui, accepte et applique » pour pytest-xdist) :
+  hachage MD5 limité aux tests, scénario de bout en bout construit une fois par module,
+  générateur de volume allégé, `-n auto --dist loadfile`. 824 tests en 324 s, puis
+  826 en 47 s ; `verifier` 5 min 24 puis 1 min 22 ; CI 3 min 50 puis 1 min 38.
+- Collision : la séance de décisions et la suite accélérée avaient toutes deux un ADR
+  0010 ; celui des tests est devenu l'ADR 0011 (fichier, titre, index, commentaires).
+- Relecture neuve de la suite accélérée : fusionnable après deux corrections, faites.
+  Un test repasse par le vrai Argon2 (avant, un Argon2 cassé passait inaperçu) ; tâche
+  S-10 au plan (juger un blocage par `pg_stat_activity` au lieu de 0,5 s). Fusion
+  9974ea5 avec la séance de décisions, CI verte.
+- Passation : sur `main`, en local, `verifier` donne 825 tests sur 826 ; le test de
+  concurrence `…ne_s_attendent_pas` échoue sous charge et passe seul (3 sur 3), cas
+  annoncé par la relecture : S-10 passe en tête. Une exécution a saturé PostgreSQL
+  (100 connexions), non reproduite (pic à 10).
+- Ménage : sessions finies archivées (phases 2 et 3, S-1, S-2, M-1, S-3, M-2,
+  orchestration de nuit, séance de décisions, tests accélérés) ; bases des tâches
+  supprimées ; il ne reste que `main` et la base `bayala_stock`.
