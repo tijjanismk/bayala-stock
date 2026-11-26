@@ -14,26 +14,13 @@ from ninja.errors import HttpError
 from ninja.security import SessionAuth
 from ninja.utils import check_csrf
 
+from comptes.connexion import identifiant_bloque, saisie_acceptable
 from comptes.perimetre import sites_en_ecriture, sites_en_lecture
 
 MESSAGE_CSRF = "Jeton CSRF absent ou invalide."
 MESSAGE_IDENTIFIANTS = "Identifiant ou mot de passe incorrect."
 MESSAGE_NON_CONNECTE = "Vous n'êtes pas connecté."
-
-
-def saisie_acceptable(texte: str) -> bool:
-    """Faux pour un texte que PostgreSQL ou le hachage refuseraient.
-
-    Un caractère nul ou une moitié de paire UTF-16 (« \\ud800 ») ferait
-    répondre 500 ; la connexion les traite comme de mauvais identifiants.
-    """
-    if "\x00" in texte:
-        return False
-    try:
-        texte.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
+MESSAGE_TROP_D_ESSAIS = "Trop d'essais. Réessayez dans quelques minutes."
 
 
 def exiger_csrf(request) -> None:
@@ -114,7 +101,7 @@ def decrire(utilisateur) -> dict:
 @router.post(
     "/connexion",
     auth=None,  # route publique (T67) : contrôle CSRF fait à la main
-    response={200: Moi, 401: Erreur, 403: Erreur},
+    response={200: Moi, 401: Erreur, 403: Erreur, 429: Erreur},
     operation_id="connexion",
     summary="Ouvre une session",
 )
@@ -129,6 +116,9 @@ def connexion(request, identifiants: Identifiants):
         request, username=identifiants.identifiant, password=identifiants.mot_de_passe
     )
     if utilisateur is None:
+        # Bloqué ou non, un identifiant inconnu répond comme un vrai (ADR 0012, T159).
+        if identifiant_bloque(identifiants.identifiant):
+            return Status(429, {"detail": MESSAGE_TROP_D_ESSAIS})
         return Status(401, {"detail": MESSAGE_IDENTIFIANTS})
     login(request, utilisateur)  # change la clé de session et le jeton CSRF
     return decrire(utilisateur)
