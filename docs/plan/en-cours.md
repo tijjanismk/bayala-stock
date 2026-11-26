@@ -13,8 +13,8 @@ Pièges récents : `bloque()` exige `ligne=` ou `insertion=` (S-11) ; `pg_stat_a
 Pièges récents : `comptes/0003` échoue si deux identifiants ne diffèrent que par la casse ; un groupe Administrateur existant se retire à la main.
 Décisions de la session :
 - S-7 à S-11 fusionnées sans revue vierge — porteur, 2026-11-26 (« renomme les branches… et fusionne », « Oui, fusionne S-9 ») ;
-- table `comptes.EchecConnexion` et ADR 0012 — porteur, 2026-11-26 (« Table + ADR 0012 ») ; le reste de S-9 validé par le parent sur délégation ;
+- table `comptes.EchecConnexion`, ADR 0012, T156, T161, T162 — porteur, 2026-11-26 ; le reste de S-9 validé par le parent sur délégation ;
 - plans de S-7, S-8, S-11 et T128 à T146 validés par le parent sur délégation — porteur, 2026-11-26 (« repond a leur question ») ;
 - S-6 ignorée, on reste sur Django 6.1 — porteur, 2026-11-25 ; à trancher : abandonnée ou reportée (6.1 non supporté en décembre 2027).
 Consignes par tâche : `docs/plan/consignes.md` ; historique : `docs/plan/journal.md` ; décisions reportées : `decisions-a-prendre.md`.
-Hypothèses à confirmer : `docs/hypotheses.md` (H1 à H31 sauf H6, H14 ; T65, T66, T68, T71, T74, T78, T81, T84 à T87, T89, T120, T156, T161, T162).
+Hypothèses à confirmer : `docs/hypotheses.md` (H1 à H31 sauf H6, H14 ; T65, T66, T68, T71, T74, T78, T81, T84 à T87, T89, T120).

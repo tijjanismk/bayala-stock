@@ -335,3 +335,7 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Maquettes (E-0) : commitées par leur session dans `claude/maquettes-ecrans-355f81`
   (982c4f1), non poussées, non fusionnées ; T153 à T155 attendent le porteur.
 - `verifier` sur `main` avec S-9 fusionnée : « Tout est vert », 888 tests en 55 s.
+- CI verte sur `main` avec S-9 (4aadba4, 1 min 40). Ménage de S-9 : session archivée,
+  worktree retiré, branche `tache/s9-connexion` et base `bayala_stock_s9` supprimées.
+- T156, T161 et T162 validés par le porteur (« valide T156, T161 et T162 ») : passés de
+  `hypotheses.md` à `choix-techniques.md`.
