@@ -116,18 +116,28 @@ qui n'ont pas leur maquette suivent le modèle des deux rapports dessinés.
   leur cadre ; rien ne dépasse de sa ligne ni de sa carte ; un `h1` par
   page ; chaque champ a son libellé ; boutons, champs, tuiles et lignes de
   liste font 44 px au moins ; aucun lien cassé entre les pages.
-- Clavier, touche Tab sur `commande-nouvelle.html` à 320 px : le contour
-  bleu du focus se voit sur chaque arrêt, le champ en cours ne passe pas
-  sous la barre de validation, le dernier arrêt est le bouton principal.
+- Clavier, touche Tab sur `commande-nouvelle.html` et `retour.html` à
+  320 px : le premier arrêt est le lien « Aller au contenu », visible ; le
+  contour bleu du focus se voit sur chaque arrêt ; le champ en cours ne
+  passe pas sous la barre de validation ; le dernier arrêt est le bouton
+  principal.
 - Clavier, sur `livraison-refus-chef.html` : Échap ferme le tiroir et la
   fenêtre de confirmation ; le focus entre dans le tiroir à l'ouverture et
   revient sur le bouton du menu.
-- Sur les autres pages, seul l'ordre des éléments dans la page a été lu,
-  pas un passage à la touche Tab.
-- Non vérifié : zoom à 200 %, lecteur d'écran, impression sur A4.
-- `scripts/verifier` n'a pas tourné dans ce worktree (ni `backend/.venv`
-  ni `frontend/node_modules`) ; seule l'étape des tailles de contexte a
-  été lancée : dans les limites.
+- Sur les 33 pages, par programme : 441 arrêts de focus, dans l'ordre de
+  lecture, aucun `tabindex` positif ; aucun champ ne se pose sous la barre
+  de validation. Ce n'est pas un passage à la touche Tab.
+- Zoom à 200 % : les 33 pages à 640 × 400 px (un portable de 1280 × 800
+  agrandi deux fois) ne défilent pas à l'horizontale et la barre de
+  validation y fait moins de 200 px de haut.
+- Impression : stock, fiche article, rapport d'un client et journal des
+  mouvements imprimés en PDF par le navigateur. Le menu, le fil d'Ariane
+  et les boutons ne s'impriment pas ; le tableau tient en entier dans la
+  page (corrigé : il était coupé à droite avec sa barre de défilement).
+- Non vérifié : lecteur d'écran.
+- `scripts/verifier.sh`, dans ce worktree, sur la base `bayala_stock_e0` :
+  « Tout est vert », 834 tests du serveur et 3 du navigateur. Les maquettes
+  ne touchent ni au serveur ni à `frontend/`.
 
 ## Ce qui n'est pas dessiné
 

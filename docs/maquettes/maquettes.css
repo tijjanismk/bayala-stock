@@ -1328,11 +1328,28 @@ dialog .actions {
   .voile,
   .validation,
   .note-maquette,
-  .actions {
+  .actions,
+  .fil,
+  .bouton {
     display: none;
   }
 
   body {
     background: var(--blanc);
+  }
+
+  /* Sur papier rien ne defile : le tableau entier tient dans la page. */
+  .cadre-defilant {
+    overflow: visible;
+  }
+
+  table {
+    font-size: 0.8125rem;
+  }
+
+  th,
+  td {
+    padding: 0.375rem 0.5rem;
+    white-space: normal;
   }
 }
