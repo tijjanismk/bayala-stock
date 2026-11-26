@@ -3728,6 +3728,906 @@
           }
         ]
       }
+    },
+    "/api/rapports/transit": {
+      "get": {
+        "operationId": "rapport_transit",
+        "summary": "Marchandise en transit : envois sans réception, filtres site, article, période",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTransit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/transit.xlsx": {
+      "get": {
+        "operationId": "rapport_transit_xlsx",
+        "summary": "Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/ecarts": {
+      "get": {
+        "operationId": "rapport_ecarts",
+        "summary": "Écarts à la réception des transferts : filtres site, article, période",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageEcarts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/ecarts.xlsx": {
+      "get": {
+        "operationId": "rapport_ecarts_xlsx",
+        "summary": "Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/audit": {
+      "get": {
+        "operationId": "rapport_audit",
+        "summary": "Journal d'audit : filtres table, objet, auteur, période ; récents d'abord",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "referentiels_site",
+                    "referentiels_article",
+                    "referentiels_client",
+                    "comptes_utilisateur",
+                    "comptes_utilisateur_groups",
+                    "comptes_utilisateur_user_permissions",
+                    "auth_group",
+                    "auth_group_permissions",
+                    "auth_permission",
+                    "comptes_siteautorise",
+                    "commandes_commande",
+                    "commandes_lignecommande"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Table"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "objet",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Objet"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAudit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/audit.xlsx": {
+      "get": {
+        "operationId": "rapport_audit_xlsx",
+        "summary": "Journal d'audit en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "referentiels_site",
+                    "referentiels_article",
+                    "referentiels_client",
+                    "comptes_utilisateur",
+                    "comptes_utilisateur_groups",
+                    "comptes_utilisateur_user_permissions",
+                    "auth_group",
+                    "auth_group_permissions",
+                    "auth_permission",
+                    "comptes_siteautorise",
+                    "commandes_commande",
+                    "commandes_lignecommande"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Table"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "objet",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Objet"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4713,42 +5613,35 @@
       },
       "FiltresTransferts": {
         "properties": {
-          "page": {
-            "default": 1,
-            "minimum": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "par_page": {
-            "default": 50,
-            "maximum": 200,
-            "minimum": 1,
-            "title": "Par Page",
-            "type": "integer"
-          },
-          "sens": {
-            "default": "tous",
-            "enum": [
-              "envois",
-              "arrivees",
-              "tous"
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Sens",
-            "type": "string"
+            "title": "Depuis"
           },
-          "etat": {
-            "default": "en_cours",
-            "enum": [
-              "en_cours",
-              "recus",
-              "tous"
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Etat",
-            "type": "string"
+            "title": "Jusqua"
           },
           "site": {
             "anyOf": [
               {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               {
@@ -4756,6 +5649,19 @@
               }
             ],
             "title": "Site"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
           }
         },
         "title": "FiltresTransferts",
@@ -6668,6 +7574,677 @@
           }
         },
         "title": "FiltresPeriode",
+        "type": "object"
+      },
+      "PageTransfertsFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          }
+        },
+        "title": "PageTransfertsFiltres",
+        "type": "object"
+      },
+      "LigneTransit": {
+        "properties": {
+          "transfert_id": {
+            "title": "Transfert Id",
+            "type": "integer"
+          },
+          "date_envoi": {
+            "format": "date-time",
+            "title": "Date Envoi",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "envoye": {
+            "title": "Envoye",
+            "type": "string"
+          },
+          "auteur_envoi": {
+            "title": "Auteur Envoi",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transfert_id",
+          "date_envoi",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "article_id",
+          "article_code",
+          "article_nom",
+          "envoye",
+          "auteur_envoi",
+          "reference"
+        ],
+        "title": "LigneTransit",
+        "type": "object"
+      },
+      "PageTransit": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneTransit"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageTransit",
+        "type": "object"
+      },
+      "LigneEcart": {
+        "properties": {
+          "transfert_id": {
+            "title": "Transfert Id",
+            "type": "integer"
+          },
+          "date_envoi": {
+            "format": "date-time",
+            "title": "Date Envoi",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "envoye": {
+            "title": "Envoye",
+            "type": "string"
+          },
+          "auteur_envoi": {
+            "title": "Auteur Envoi",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "recu": {
+            "title": "Recu",
+            "type": "string"
+          },
+          "ecart": {
+            "title": "Ecart",
+            "type": "string"
+          },
+          "reception_id": {
+            "title": "Reception Id",
+            "type": "integer"
+          },
+          "date_reception": {
+            "format": "date-time",
+            "title": "Date Reception",
+            "type": "string"
+          },
+          "site_reception_code": {
+            "title": "Site Reception Code",
+            "type": "string"
+          },
+          "retour_expediteur": {
+            "title": "Retour Expediteur",
+            "type": "boolean"
+          },
+          "auteur_reception": {
+            "title": "Auteur Reception",
+            "type": "string"
+          },
+          "motif_reception": {
+            "title": "Motif Reception",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transfert_id",
+          "date_envoi",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "article_id",
+          "article_code",
+          "article_nom",
+          "envoye",
+          "auteur_envoi",
+          "reference",
+          "recu",
+          "ecart",
+          "reception_id",
+          "date_reception",
+          "site_reception_code",
+          "retour_expediteur",
+          "auteur_reception",
+          "motif_reception"
+        ],
+        "title": "LigneEcart",
+        "type": "object"
+      },
+      "PageEcarts": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneEcart"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageEcarts",
+        "type": "object"
+      },
+      "PageAuditFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "enum": [
+                  "referentiels_site",
+                  "referentiels_article",
+                  "referentiels_client",
+                  "comptes_utilisateur",
+                  "comptes_utilisateur_groups",
+                  "comptes_utilisateur_user_permissions",
+                  "auth_group",
+                  "auth_group_permissions",
+                  "auth_permission",
+                  "comptes_siteautorise",
+                  "commandes_commande",
+                  "commandes_lignecommande"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table"
+          },
+          "objet": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objet"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "title": "PageAuditFiltres",
+        "type": "object"
+      },
+      "LigneAudit": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "quand": {
+            "format": "date-time",
+            "title": "Quand",
+            "type": "string"
+          },
+          "table_suivie": {
+            "title": "Table Suivie",
+            "type": "string"
+          },
+          "table_libelle": {
+            "title": "Table Libelle",
+            "type": "string"
+          },
+          "objet_id": {
+            "title": "Objet Id",
+            "type": "integer"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "action_libelle": {
+            "title": "Action Libelle",
+            "type": "string"
+          },
+          "auteur_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur Id"
+          },
+          "auteur_nom": {
+            "title": "Auteur Nom",
+            "type": "string"
+          },
+          "avant_lisible": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avant Lisible"
+          },
+          "apres_lisible": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres Lisible"
+          }
+        },
+        "required": [
+          "id",
+          "quand",
+          "table_suivie",
+          "table_libelle",
+          "objet_id",
+          "action",
+          "action_libelle",
+          "auteur_id",
+          "auteur_nom",
+          "avant_lisible",
+          "apres_lisible"
+        ],
+        "title": "LigneAudit",
+        "type": "object"
+      },
+      "PageAudit": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneAudit"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageAudit",
+        "type": "object"
+      },
+      "FiltresAudit": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "enum": [
+                  "referentiels_site",
+                  "referentiels_article",
+                  "referentiels_client",
+                  "comptes_utilisateur",
+                  "comptes_utilisateur_groups",
+                  "comptes_utilisateur_user_permissions",
+                  "auth_group",
+                  "auth_group_permissions",
+                  "auth_permission",
+                  "comptes_siteautorise",
+                  "commandes_commande",
+                  "commandes_lignecommande"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table"
+          },
+          "objet": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objet"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "title": "FiltresAudit",
         "type": "object"
       }
     },

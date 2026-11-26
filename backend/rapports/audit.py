@@ -1,0 +1,126 @@
+"""Rapport du journal d'audit (A-7 ; ADR 0005) : qui, quand, quelle ligne, avant, après.
+
+Ouvert par le droit `audit.voir_journal_audit`, sans site : qui a le droit lit les lignes
+de tous les sites (T221). Filtres : table suivie, objet, auteur, période sur `quand`
+(90 derniers jours sans période, T208). Les plus récentes d'abord.
+
+Instantanés (T222) : objets JSON pour l'écran (`avant_lisible`, `apres_lisible` : le modèle
+a déjà `avant` et `apres`), texte JSON écrit par la base pour Excel.
+Le déclencheur retire déjà le hachage du mot de passe ; la requête retire encore la clé
+`password`, au cas où. `mot_de_passe_modifie` dit qu'il a changé, sans rien en montrer.
+Données personnelles : les instantanés des clients portent nom, téléphone et quartier,
+ceux des comptes l'identifiant, le nom, l'adresse électronique et les drapeaux de droits.
+"""
+
+from datetime import date
+
+from django.db.models import (
+    Case,
+    CharField,
+    F,
+    Func,
+    JSONField,
+    QuerySet,
+    TextField,
+    Value,
+    When,
+)
+from django.db.models.functions import Cast, Coalesce
+
+from audit.models import Action, DecodeurDecimal, JournalAudit
+
+from .commun import debut, fin
+from .export import Colonne
+
+# Tables suivies (ADR 0005, `docs/schema-donnees.md`) et leur nom pour l'écran.
+TABLES = {
+    "referentiels_site": "sites",
+    "referentiels_article": "articles",
+    "referentiels_client": "clients",
+    "comptes_utilisateur": "comptes",
+    "comptes_utilisateur_groups": "groupes d'un compte",
+    "comptes_utilisateur_user_permissions": "droits d'un compte",
+    "auth_group": "groupes",
+    "auth_group_permissions": "droits d'un groupe",
+    "auth_permission": "droits",
+    "comptes_siteautorise": "sites autorisés",
+    "commandes_commande": "commandes",
+    "commandes_lignecommande": "lignes de commande",
+}
+SANS_AUTEUR = "hors application (console, migration)"  # ADR 0005
+
+TABLE_LIBELLE = Case(
+    *[When(table_suivie=table, then=Value(libelle)) for table, libelle in TABLES.items()],
+    default=F("table_suivie"),
+    output_field=CharField(),
+)
+ACTION_LIBELLE = Case(
+    *[When(action=code, then=Value(libelle)) for code, libelle in Action.choices],
+    default=F("action"),
+    output_field=CharField(),
+)
+
+
+class SansMotDePasse(Func):
+    """`instantane - 'password'` : l'instantané sans la clé du hachage (T222)."""
+
+    template = "(%(expressions)s)"
+    arg_joiner = " - "
+    output_field = JSONField(decoder=DecodeurDecimal)
+
+    def __init__(self, champ: str):
+        super().__init__(F(champ), Cast(Value("password"), TextField()))
+
+
+def journal_d_audit(
+    *,
+    table: str | None = None,
+    objet: int | None = None,
+    auteur: int | None = None,
+    depuis: date | None = None,
+    jusqua: date | None = None,
+) -> QuerySet:
+    """Les lignes du journal, filtrées ; aucun site : la porte est le droit."""
+    lignes = JournalAudit.objects.all()
+    if table is not None:
+        lignes = lignes.filter(table_suivie=table)
+    if objet is not None:
+        lignes = lignes.filter(objet_id=objet)
+    if auteur is not None:
+        lignes = lignes.filter(auteur_id=auteur)
+    if depuis is not None:
+        lignes = lignes.filter(quand__gte=debut(depuis))
+    if jusqua is not None:
+        lignes = lignes.filter(quand__lt=fin(jusqua))
+    return (
+        lignes.annotate(
+            avant_lisible=SansMotDePasse("avant"), apres_lisible=SansMotDePasse("apres")
+        )
+        .order_by("-quand", "-id")
+        .values(
+            "id",
+            "quand",
+            "table_suivie",
+            "objet_id",
+            "action",
+            "auteur_id",
+            "avant_lisible",
+            "apres_lisible",
+            table_libelle=TABLE_LIBELLE,
+            action_libelle=ACTION_LIBELLE,
+            auteur_nom=Coalesce(F("auteur__username"), Value(SANS_AUTEUR)),
+            avant_texte=Cast("avant_lisible", TextField()),
+            apres_texte=Cast("apres_lisible", TextField()),
+        )
+    )
+
+
+COLONNES_AUDIT = [
+    Colonne("quand", "Quand", "date_heure"),
+    Colonne("table_libelle", "Table", "texte", 20),
+    Colonne("objet_id", "Objet", "entier"),
+    Colonne("action_libelle", "Action", "texte", 14),
+    Colonne("auteur_nom", "Auteur", "texte", 20),
+    Colonne("avant_texte", "Avant", "texte", 60),
+    Colonne("apres_texte", "Après", "texte", 60),
+]
