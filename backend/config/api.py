@@ -21,6 +21,7 @@ from comptes.api import MESSAGE_NON_CONNECTE
 from comptes.api import router as router_comptes
 from comptes.portes import porte_publique, session_requise
 from config import erreurs
+from config.rendu import RenduJSON
 from referentiels.api import router as router_referentiels
 from stock.api import router as router_stock
 
@@ -28,6 +29,7 @@ from stock.api import router as router_stock
 # porte exige quand même la session et le jeton CSRF, et le balayage la refuse.
 api = NinjaAPI(
     auth=session_requise,
+    renderer=RenduJSON(),  # dates à la microseconde (T204)
     title="Bayala Stock",
     version="0.1.0",
     docs_url="/docs" if settings.DEBUG else None,

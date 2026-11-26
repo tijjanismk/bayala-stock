@@ -9,7 +9,7 @@ import pytest
 
 from metier.erreurs import RefusMetier
 from metier.referentiels import controler_archivable
-from metier.transferts import controler_reception
+from metier.transferts import controler_reception, controler_site_de_reception
 
 ENVOYE = {1: D("10"), 2: D("4")}
 
@@ -83,3 +83,25 @@ def test_un_retour_avec_ecart_exige_le_droit_de_corriger():
 def test_la_destination_n_a_pas_besoin_du_droit_de_corriger_pour_un_ecart():
     recu = [(1, D("9")), (2, D("4"))]
     assert controler_reception(ENVOYE, recu, "un sac volé") == {1: D("1")}
+
+
+# A-4 : drapeau « retour à l'expéditeur » contrôlé contre le site (T198)
+
+
+@pytest.mark.parametrize(("site", "retour"), [(2, False), (1, True)])
+def test_le_drapeau_et_le_site_disent_le_meme_geste(site, retour):
+    controler_site_de_reception(site, 1, 2, retour_expediteur=retour)
+
+
+@pytest.mark.parametrize(
+    ("site", "retour", "message"),
+    [
+        (1, False, "retour à l'expéditeur"),
+        (2, True, "site d'origine"),
+        (3, False, "ni l'origine ni la destination"),
+        (3, True, "ni l'origine ni la destination"),
+    ],
+)
+def test_un_drapeau_contraire_au_site_est_refuse(site, retour, message):
+    with pytest.raises(RefusMetier, match=message):
+        controler_site_de_reception(site, 1, 2, retour_expediteur=retour)

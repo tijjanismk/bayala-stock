@@ -1323,6 +1323,402 @@
         ]
       }
     },
+    "/api/transferts": {
+      "get": {
+        "operationId": "lister_transferts",
+        "summary": "Transferts lus par l'origine (envois) ou la destination (arrivées), récents d'abord",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "default": "tous",
+              "enum": [
+                "envois",
+                "arrivees",
+                "tous"
+              ],
+              "title": "Sens",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "default": "en_cours",
+              "enum": [
+                "en_cours",
+                "recus",
+                "tous"
+              ],
+              "title": "Etat",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTransferts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "envoyer_transfert",
+        "summary": "Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransfertDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvoiSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/transferts/{transfert_id}": {
+      "get": {
+        "operationId": "lire_transfert",
+        "summary": "Un transfert : envoi, réception, envoyé, reçu et écart par article",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfert_id",
+            "schema": {
+              "title": "Transfert Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransfertDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/transferts/{transfert_id}/reception": {
+      "post": {
+        "operationId": "recevoir_transfert",
+        "summary": "Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfert_id",
+            "schema": {
+              "title": "Transfert Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransfertDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/commandes": {
       "get": {
         "operationId": "lister_commandes",
@@ -2057,6 +2453,104 @@
             "Porte": []
           }
         ]
+      },
+      "get": {
+        "operationId": "lister_livraisons",
+        "summary": "Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLivraisons"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
       }
     },
     "/api/commandes/{commande_id}/annulations": {
@@ -2154,6 +2648,113 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnnulationSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/livraisons/{livraison_id}/retours": {
+      "post": {
+        "operationId": "recevoir_retour",
+        "summary": "Enregistre un retour de lignes d'une livraison (en-tête Idempotency-Key)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "livraison_id",
+            "schema": {
+              "title": "Livraison Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetourSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetourSaisie"
               }
             }
           },
@@ -2797,9 +3398,6 @@
             "type": "integer"
           },
           "quantite": {
-            "description": "Chaîne décimale, « 12.5 »",
-            "maxLength": 30,
-            "minLength": 1,
             "title": "Quantite",
             "type": "string"
           }
@@ -3149,6 +3747,468 @@
           "elements"
         ],
         "title": "PageFiche",
+        "type": "object"
+      },
+      "FiltresTransferts": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "sens": {
+            "default": "tous",
+            "enum": [
+              "envois",
+              "arrivees",
+              "tous"
+            ],
+            "title": "Sens",
+            "type": "string"
+          },
+          "etat": {
+            "default": "en_cours",
+            "enum": [
+              "en_cours",
+              "recus",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "title": "FiltresTransferts",
+        "type": "object"
+      },
+      "PageTransferts": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/TransfertResume"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageTransferts",
+        "type": "object"
+      },
+      "TransfertResume": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "en_cours",
+              "recu"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "retour_expediteur": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retour Expediteur"
+          }
+        },
+        "required": [
+          "id",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "date_reelle",
+          "date_saisie",
+          "etat",
+          "reception_id",
+          "retour_expediteur"
+        ],
+        "title": "TransfertResume",
+        "type": "object"
+      },
+      "LigneTransfert": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "envoye": {
+            "title": "Envoye",
+            "type": "string"
+          },
+          "recu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recu"
+          },
+          "ecart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecart"
+          }
+        },
+        "required": [
+          "article_id",
+          "code",
+          "nom",
+          "envoye",
+          "recu",
+          "ecart"
+        ],
+        "title": "LigneTransfert",
+        "type": "object"
+      },
+      "ReceptionSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "date_reelle",
+          "date_saisie",
+          "motif"
+        ],
+        "title": "ReceptionSortie",
+        "type": "object"
+      },
+      "TransfertDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "en_cours",
+              "recu"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "retour_expediteur": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retour Expediteur"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneTransfert"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "reception": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceptionSortie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "date_reelle",
+          "date_saisie",
+          "etat",
+          "reception_id",
+          "retour_expediteur",
+          "lignes",
+          "reception"
+        ],
+        "title": "TransfertDetail",
+        "type": "object"
+      },
+      "EnvoiSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "site_destination": {
+            "title": "Site Destination",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          }
+        },
+        "required": [
+          "site",
+          "site_destination",
+          "lignes"
+        ],
+        "title": "EnvoiSaisie",
+        "type": "object"
+      },
+      "ReceptionSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "retour_expediteur": {
+            "title": "Retour Expediteur",
+            "type": "boolean"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "motif": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Motif",
+            "type": "string"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          }
+        },
+        "required": [
+          "site",
+          "retour_expediteur",
+          "lignes"
+        ],
+        "title": "ReceptionSaisie",
         "type": "object"
       },
       "FiltresCommandes": {
@@ -3608,6 +4668,131 @@
         "title": "LivraisonSaisie",
         "type": "object"
       },
+      "Pagination": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          }
+        },
+        "title": "Pagination",
+        "type": "object"
+      },
+      "LigneLivree": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "livre": {
+            "title": "Livre",
+            "type": "string"
+          },
+          "retourne": {
+            "title": "Retourne",
+            "type": "string"
+          },
+          "retournable": {
+            "title": "Retournable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "article_code",
+          "article_nom",
+          "livre",
+          "retourne",
+          "retournable"
+        ],
+        "title": "LigneLivree",
+        "type": "object"
+      },
+      "LivraisonDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneLivree"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "commande_id",
+          "operation_id",
+          "site_id",
+          "auteur",
+          "date_reelle",
+          "lignes"
+        ],
+        "title": "LivraisonDetail",
+        "type": "object"
+      },
+      "PageLivraisons": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonDetail"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageLivraisons",
+        "type": "object"
+      },
       "AnnulationSortie": {
         "properties": {
           "id": {
@@ -3710,6 +4895,113 @@
           "motif"
         ],
         "title": "AnnulationSaisie",
+        "type": "object"
+      },
+      "RetourSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "livraison_id": {
+            "title": "Livraison Id",
+            "type": "integer"
+          },
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDuGeste"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "livraison_id",
+          "commande_id",
+          "operation_id",
+          "site_id",
+          "date_reelle",
+          "cause",
+          "motif",
+          "lignes"
+        ],
+        "title": "RetourSortie",
+        "type": "object"
+      },
+      "RetourSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "cause": {
+            "enum": [
+              "client",
+              "erreur_saisie"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "site",
+          "cause",
+          "motif",
+          "lignes"
+        ],
+        "title": "RetourSaisie",
         "type": "object"
       }
     },
