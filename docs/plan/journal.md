@@ -301,3 +301,26 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   00 h 10 à Bamako. Défaut d'avant S-10 ; le fichier repasse (52 tests) après 00 h 10.
 - `verifier` relancé à 00 h 10 : « Tout est vert », 834 tests, 2 min 15 en tout ; les
   11 min de la veille ne se reproduisent pas.
+
+## 2026-11-26 — S-7, S-8, S-11 en sessions enfants, fusionnées
+
+- S-10 fusionnée dans `main` (378f817) et poussée, CI verte, sans revue vierge (porteur).
+- Trois sessions enfants parties de cc5ceef, chacune avec son worktree, sa base et sa
+  plage de T ; plans validés par le parent sur délégation du porteur (« repond a leur
+  question ») : `gerer_sites` dans aucun groupe (T131), `mot_de_passe_modifie` (T135),
+  `bloque(ligne=…)` ou `bloque(insertion=…)` (T142).
+- S-7 (228bff0) : comptes jamais supprimés, admin des comptes et des groupes aux
+  superutilisateurs, identifiant sans la casse, trois groupes, `SiteArchive`. 847 tests.
+- S-8 (7ef1e77) : changement de mot de passe et `auth_permission` au journal. 839 tests ;
+  la session mesure la suite à 96 s avant, 111 s après (droits réécrits à chaque vidage).
+- S-11 (7a609ce) : chaque attente déclare sa table ; 30 attentes sur une ligne, 7 pendant
+  une insertion ; « même clé » sur un même site attend la création du solde. 845 tests.
+- Relu par le parent : les trois diffs ; `verifier` relancé dans chaque worktree. Celui de
+  S-11 a d'abord saturé PostgreSQL alors qu'il tournait seul ; relancé : vert, pic à 12.
+- Branches renommées `tache/s7-comptes`, `tache/s8-journal`, `tache/s11-quel-verrou`,
+  fusionnées dans cet ordre : S-11, S-8, S-7. Conflits de documents seulement
+  (`choix-techniques.md`, lignes S-7 et S-8 de `taches.md`).
+- Session « maquettes » lancée (Fable 5.2, effort élevé) : bleu en couleur principale,
+  règles d'interface à fixer avec le porteur ; T149 à T155.
+- `verifier` sur l'ensemble fusionné : « Tout est vert », 863 tests en 59 s (834 + 13 de
+  S-7, 5 de S-8, 11 de S-11).
