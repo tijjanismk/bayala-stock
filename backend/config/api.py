@@ -22,6 +22,7 @@ from comptes.api import router as router_comptes
 from comptes.portes import porte_publique, session_requise
 from config import erreurs
 from config.rendu import RenduJSON
+from rapports.api import router as router_rapports
 from referentiels.api import router as router_referentiels
 from stock.api import router as router_stock
 
@@ -48,6 +49,7 @@ api.add_router("", router_comptes)
 api.add_router("", router_referentiels)
 api.add_router("", router_stock)
 api.add_router("", router_commandes)
+api.add_router("", router_rapports)
 
 
 class Sante(Schema):
