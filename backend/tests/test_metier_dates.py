@@ -4,7 +4,13 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from metier.dates import FUSEAU, controler_date_reelle, controler_ordre, jour_a_bamako
+from metier.dates import (
+    FUSEAU,
+    controler_date_reelle,
+    controler_date_saisie,
+    controler_ordre,
+    jour_a_bamako,
+)
 from metier.erreurs import RefusMetier
 
 MAINTENANT = datetime(2026, 11, 23, 10, 0, tzinfo=FUSEAU)
@@ -160,3 +166,28 @@ def test_le_debut_du_jour_refuse_une_date_avec_heure():
 
     with pytest.raises(RefusMetier, match="sans heure"):
         debut_du_jour_a_bamako(MAINTENANT)
+
+
+# Date de saisie d'un superutilisateur (H58, T164)
+
+
+def test_une_date_de_saisie_entre_la_date_reelle_et_maintenant_passe():
+    reelle = MAINTENANT - timedelta(days=3)
+    controler_date_saisie(reelle, reelle, MAINTENANT)
+    controler_date_saisie(MAINTENANT, reelle, MAINTENANT)
+
+
+def test_une_date_de_saisie_dans_le_futur_est_refusee():
+    with pytest.raises(RefusMetier, match="futur"):
+        controler_date_saisie(MAINTENANT + timedelta(seconds=1), MAINTENANT, MAINTENANT)
+
+
+def test_une_date_de_saisie_avant_la_date_reelle_est_refusee():
+    with pytest.raises(RefusMetier, match="précéder la date réelle"):
+        controler_date_saisie(MAINTENANT - timedelta(seconds=1), MAINTENANT, MAINTENANT)
+
+
+@pytest.mark.parametrize("valeur", ["2026-11-23T10:00", datetime(2026, 11, 23, 9, 0)])
+def test_une_date_de_saisie_sans_fuseau_ou_qui_n_est_pas_une_date_est_refusee(valeur):
+    with pytest.raises(RefusMetier):
+        controler_date_saisie(valeur, MAINTENANT - timedelta(days=1), MAINTENANT)

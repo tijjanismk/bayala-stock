@@ -521,13 +521,13 @@ def test_la_cle_d_un_autre_geste_est_refusee(envoi, dia, awa, depot, riz, mil):
         recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"), cle=envoi.operation.cle)
 
 
-# Retour à l'expéditeur (H33)
+# Retour à l'expéditeur (H33, H60)
 
 
 def test_le_retour_a_l_expediteur_est_une_reception_faite_par_l_origine(
     envoi, awa, magasin, depot, riz, mil
 ):
-    resultat = recevoir(awa, envoi, magasin, (riz, "10"), (mil, "4"))
+    resultat = recevoir(awa, envoi, magasin, (riz, "10"), (mil, "4"), motif="refusé par le dépôt")
 
     assert resultat.operation.site == magasin
     assert resultat.operation.reception.transfert.site_destination == depot
@@ -537,13 +537,56 @@ def test_le_retour_a_l_expediteur_est_une_reception_faite_par_l_origine(
     assert not Mouvement.objects.filter(site=depot, en_transit=False).exists()
 
 
-def test_un_retour_a_l_expediteur_avec_un_ecart_porte_un_motif(envoi, awa, magasin, riz, mil):
-    with pytest.raises(RefusMetier, match="porte un motif"):
-        recevoir(awa, envoi, magasin, (riz, "9"), (mil, "4"))
+@pytest.mark.parametrize("motif", ["", "   "])
+def test_un_retour_a_l_expediteur_sans_motif_est_refuse_meme_sans_ecart(
+    envoi, awa, magasin, riz, mil, motif
+):
+    avant = comptes()
 
-    recevoir(awa, envoi, magasin, (riz, "9"), (mil, "4"), motif="un sac volé")
+    with pytest.raises(RefusMetier, match="retour à l'expéditeur porte un motif"):
+        recevoir(awa, envoi, magasin, (riz, "10"), (mil, "4"), motif=motif)
 
+    assert comptes() == avant
+
+
+def test_la_destination_recoit_sans_motif_quand_il_n_y_a_pas_d_ecart(envoi, dia, depot, riz, mil):
+    recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"))
+
+    assert solde(depot, riz) == D("10")
+
+
+def test_un_retour_a_l_expediteur_avec_un_ecart_sans_corriger_stock_est_refuse(
+    envoi, awa, magasin, depot, riz, mil
+):
+    avant = comptes()
+
+    with pytest.raises(RefusMetier, match="corriger le stock") as refus:
+        recevoir(awa, envoi, magasin, (riz, "9"), (mil, "4"), motif="un sac volé")
+
+    assert refus.value.details["droit"] == "stock.corriger_stock"
+    assert comptes() == avant and transit(depot, riz) == D("10")
+
+
+def test_un_retour_a_l_expediteur_avec_un_ecart_et_le_droit_est_accepte(
+    envoi, django_user_model, magasin, depot, riz, mil
+):
+    awa_corrige = gestionnaire(
+        django_user_model, "awa2", magasin, "recevoir_transfert", "corriger_stock"
+    )
+
+    recevoir(awa_corrige, envoi, magasin, (riz, "9"), (mil, "4"), motif="un sac volé")
+
+    # L'écart d'un sac quitte le stock total ; le reste revient au magasin.
     assert total(riz) == D("19") and solde(magasin, riz) == D("19")
+    assert transit(depot, riz) == D("0")
+
+
+def test_la_destination_recoit_un_ecart_avec_un_motif_sans_corriger_stock(
+    envoi, dia, depot, riz, mil
+):
+    recevoir(dia, envoi, depot, (riz, "9"), (mil, "4"), motif="un sac volé")
+
+    assert total(riz) == D("19") and solde(depot, riz) == D("9")
 
 
 # Insertion seule (ADR 0003)
@@ -726,7 +769,7 @@ def test_deux_receptions_simultanees_d_un_envoi_une_seule_passe(
     stocker(chef, magasin, riz, "20")
     stocker(chef, magasin, mil, "5")
     envoi = envoyer(awa, magasin, depot, (riz, "10"), (mil, "4"))
-    retour = Fil(lambda: recevoir(awa, envoi, magasin, (riz, "10"), (mil, "4")))
+    retour = Fil(lambda: recevoir(awa, envoi, magasin, (riz, "10"), (mil, "4"), motif="refusé"))
 
     with transaction.atomic():
         recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"))

@@ -4,7 +4,9 @@ Une réception porte chaque article de l'envoi, une seule fois, avec sa quantit�
 reçue, zéro compris (T95, lue par `metier.quantites.lire_quantite_ou_zero`) : un
 manque, même total, est un geste explicite. Le reçu ne dépasse pas l'envoyé ;
 la différence est l'écart, qui quitte le stock total et exige un motif (H37).
-Un article absent de l'envoi est refusé (B8).
+Un article absent de l'envoi est refusé (B8). Un retour à l'expéditeur (réception
+par le site d'origine, H33) porte toujours un motif, et son écart exige en plus le
+droit de corriger le stock, comme toute sortie déclarée par un site seul (H60).
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,14 +17,21 @@ from .quantites import afficher_quantite
 
 
 def controler_reception(
-    envoye: Mapping[int, Decimal], recu: Sequence[tuple[int, Decimal]], motif: str
+    envoye: Mapping[int, Decimal],
+    recu: Sequence[tuple[int, Decimal]],
+    motif: str,
+    *,
+    retour: bool = False,
+    peut_corriger: bool = False,
 ) -> dict[int, Decimal]:
     """Rend l'écart (envoyé − reçu) de chaque article qui en a un, ou lève `RefusMetier`.
 
     `envoye` : quantité envoyée par article ; `recu` : paires (article, quantité
     reçue) dans l'ordre de la saisie, chaque article une fois. Les lignes fautives
     sont listées dans `details["lignes"]` (rang à partir de 1, article, message) ;
-    les articles de l'envoi sans quantité reçue dans `details["omis"]`.
+    les articles de l'envoi sans quantité reçue dans `details["omis"]`. `retour` : la
+    réception est faite par le site d'origine ; `peut_corriger` : l'utilisateur a le
+    droit de corriger le stock (H60).
     """
     refus = []
     for rang, (article, quantite) in enumerate(recu, start=1):
@@ -52,9 +61,18 @@ def controler_reception(
         for article, quantite in recu
         if envoye[article] != quantite
     }
+    if retour and not motif.strip():
+        raise RefusMetier("Un retour à l'expéditeur porte un motif (H60).")
     if ecarts and not motif.strip():
         raise RefusMetier(
             "Une réception avec un écart porte un motif (H37).",
             ecarts={article: str(ecart) for article, ecart in ecarts.items()},
+        )
+    if retour and ecarts and not peut_corriger:
+        raise RefusMetier(
+            "Un retour à l'expéditeur avec un écart demande aussi le droit "
+            "« corriger le stock » (H60).",
+            ecarts={article: str(ecart) for article, ecart in ecarts.items()},
+            droit="stock.corriger_stock",
         )
     return ecarts

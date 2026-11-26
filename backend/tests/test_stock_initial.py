@@ -25,6 +25,7 @@ from stock.transferts import envoyer_transfert
 pytestmark = pytest.mark.django_db
 
 EMPREINTE = "ab" * 32
+AUTRE_EMPREINTE = "cd" * 32
 
 
 # Données
@@ -173,7 +174,7 @@ def test_un_transit_entrant_ne_bloque_pas_le_stock_initial(chef, magasin, depot,
     )
     assert not Operation.objects.filter(site=magasin).exists()
 
-    initial(chef, magasin, (riz, "1"))
+    initial(chef, magasin, (riz, "1"), empreinte=AUTRE_EMPREINTE)
 
     assert Operation.objects.count() == 3 and solde(magasin, riz) == D("1")
     transit = Mouvement.objects.filter(site=magasin, article=riz, en_transit=True)
@@ -212,8 +213,53 @@ def test_refuse_si_le_site_a_une_operation_sans_mouvement(chef, magasin, riz):
 def test_un_autre_site_n_est_pas_gene(chef, magasin, depot, riz):
     initial(chef, magasin, (riz, "10"))
 
-    initial(chef, depot, (riz, "3"))
+    initial(chef, depot, (riz, "3"), empreinte=AUTRE_EMPREINTE)
     assert solde(depot, riz) == D("3")
+
+
+# Un fichier pour un seul site (H61, T165)
+
+
+def test_le_meme_fichier_sur_un_second_site_est_refuse_avec_le_site_deja_fait(
+    chef, magasin, depot, riz
+):
+    initial(chef, magasin, (riz, "10"))
+    avant = comptes()
+
+    # Même empreinte, autre nom et casse : c'est le même fichier.
+    with pytest.raises(RefusMetier, match="stock initial du site « M1 — ") as refus:
+        initial(chef, depot, (riz, "3"), nom="copie.xlsx", empreinte=EMPREINTE.upper())
+
+    assert refus.value.details["site_id"] == magasin.pk
+    assert comptes() == avant
+
+
+def test_le_meme_nom_avec_une_autre_empreinte_passe(chef, magasin, depot, riz):
+    initial(chef, magasin, (riz, "10"))
+
+    initial(chef, depot, (riz, "3"), empreinte=AUTRE_EMPREINTE)
+
+    assert solde(depot, riz) == D("3")
+
+
+def test_la_base_refuse_la_meme_empreinte_sur_deux_stocks_initiaux(chef, magasin, depot, riz):
+    """Deux imports simultanés passent chacun le contrôle du geste (verrou par site) :
+    l'index unique de `stock/0005` refuse le second, traduit par le service."""
+    initial(chef, magasin, (riz, "10"))
+    avant = comptes()
+
+    with pytest.raises(RefusMetier, match=r"autre site \(H61\)"):
+        enregistrer_operation(
+            chef,
+            nature=Nature.STOCK_INITIAL,
+            site=depot,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[],
+            reference=reference_du_fichier("autre.xlsx", EMPREINTE),
+        )
+
+    assert comptes() == avant
 
 
 # Lignes (H53, T93)

@@ -5,7 +5,8 @@ transit) ; puis le détail `Transfert`. Réception : opération `reception` sur 
 ou sur A pour un retour à l'expéditeur (H33) ; (B, −envoyé, en transit) pour
 chaque article de l'envoi, puis (site qui reçoit, +reçu) si le reçu est positif ;
 puis le détail `Reception`. L'écart (envoyé − reçu) quitte ainsi le stock total,
-avec un motif (H37).
+avec un motif (H37). Un retour à l'expéditeur porte toujours un motif, et son
+écart exige aussi `corriger_stock` (H60), jugé sous le verrou du transfert.
 
 Ordre (`stock/gestes.py`, T75) : rejeu de la clé, droit du geste, lignes, puis
 les contrôles propres ; un seul `atomic` contient l'appel au service et le
@@ -37,6 +38,7 @@ from .services import Enregistrement, Ligne, enregistrer_operation
 
 DROIT_ENVOI = "stock.envoyer_transfert"
 DROIT_RECEPTION = "stock.recevoir_transfert"
+DROIT_CORRIGER = "stock.corriger_stock"  # écart d'un retour à l'expéditeur (H60)
 ENVOI_INCONNU = "Envoi inconnu."
 
 
@@ -159,7 +161,15 @@ def recevoir_transfert(
             .values_list("article_id", "quantite")
         )
         recu = [(ligne.article, ligne.quantite) for ligne in lues]
-        _juger(envoye, recu, motif, site_reception.pk)
+        retour = site_reception.pk == envoi.operation.site_id  # retour à l'expéditeur (H33)
+        _juger(
+            envoye,
+            recu,
+            motif,
+            site_reception.pk,
+            retour=retour,
+            peut_corriger=retour and utilisateur.has_perm(DROIT_CORRIGER),
+        )
 
         rang_saisi = {article: rang for rang, (article, _) in enumerate(recu, start=1)}
         lignes_service = [
@@ -196,10 +206,12 @@ def _au_rang_de_la_saisie(rangs: list[int], utilisateur, **operation) -> Enregis
         raise
 
 
-def _juger(envoye: dict, recu: list, motif: str, site_id: int) -> None:
+def _juger(
+    envoye: dict, recu: list, motif: str, site_id: int, *, retour: bool, peut_corriger: bool
+) -> None:
     """`controler_reception`, ses refus de ligne mis à la forme de ceux du service (T74)."""
     try:
-        controler_reception(envoye, recu, motif)
+        controler_reception(envoye, recu, motif, retour=retour, peut_corriger=peut_corriger)
     except RefusMetier as erreur:
         lignes = erreur.details.get("lignes")
         if not lignes:

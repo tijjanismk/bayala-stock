@@ -244,6 +244,62 @@ def test_la_date_de_saisie_est_posee_par_la_base(magasin, auteur):
     assert op.date_saisie >= avant - timezone.timedelta(seconds=5)
 
 
+def saisie_en_sql_brut(site, auteur, date_saisie):
+    """Une opération insérée en SQL, avec une date de saisie explicite ; sa date relue."""
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "INSERT INTO stock_operation "
+            "(nature, site_id, auteur_id, date_reelle, cle, date_saisie) "
+            "VALUES ('entree', %s, %s, now(), gen_random_uuid(), %s) RETURNING date_saisie",
+            (site.id, auteur.id, date_saisie),
+        )
+        return curseur.fetchone()[0]
+
+
+ANCIENNE = timezone.datetime(2020, 1, 1, 8, tzinfo=timezone.UTC)
+
+
+def test_en_sql_brut_la_date_de_saisie_d_un_auteur_ordinaire_est_l_heure_de_l_insertion(
+    magasin, auteur
+):
+    avant = timezone.now()
+
+    date_saisie = saisie_en_sql_brut(magasin, auteur, ANCIENNE)
+
+    assert date_saisie != ANCIENNE and date_saisie >= avant - timezone.timedelta(seconds=5)
+
+
+def test_en_sql_brut_la_date_de_saisie_d_un_superutilisateur_est_gardee(magasin, django_user_model):
+    chef = django_user_model.objects.create_superuser("chef", password="essai-local")
+
+    assert saisie_en_sql_brut(magasin, chef, ANCIENNE) == ANCIENNE
+
+
+def test_en_sql_brut_un_superutilisateur_desactive_n_impose_pas_sa_date(magasin, django_user_model):
+    chef = django_user_model.objects.create_superuser("chef", password="essai-local")
+    chef.is_active = False
+    chef.save()
+
+    assert saisie_en_sql_brut(magasin, chef, ANCIENNE) != ANCIENNE
+
+
+def test_un_mouvement_d_une_autre_date_reelle_que_son_operation_est_refuse(magasin, auteur, riz):
+    op = operation(magasin, auteur)
+
+    with pytest.raises(IntegrityError, match="date réelle de son opération"), transaction.atomic():
+        sql(
+            "INSERT INTO stock_mouvement (operation_id, site_id, article_id, quantite, "
+            "date_reelle) VALUES (%s, %s, %s, 5, %s)",
+            op.id,
+            magasin.id,
+            riz.id,
+            op.date_reelle - timezone.timedelta(seconds=1),
+        )
+
+    mouvement(op, riz, "5")  # la même date : permis
+    assert Mouvement.objects.get(operation=op).date_reelle == op.date_reelle
+
+
 def test_un_second_stock_initial_sur_un_site_est_refuse(magasin, depot, auteur):
     operation(magasin, auteur, nature="stock_initial")
     operation(depot, auteur, nature="stock_initial")  # un autre site : permis
@@ -485,6 +541,37 @@ def test_l_admin_du_stock_est_en_lecture_seule_meme_pour_un_superutilisateur(
     assert admin_client.post(f"{base}{ligne.pk}/change/", {}).status_code == 403
 
 
+MODELES_DU_STOCK = ["operation", "mouvement", "solde", "transfert", "reception"]
+
+
+def test_un_compte_de_l_equipe_avec_le_droit_voir_recoit_403_sur_l_admin_du_stock(
+    client, django_user_model, magasin, auteur, riz
+):
+    """ADR 0010, M-12 : le droit « voir » ne suffit pas, même avec l'accès à l'admin."""
+    op = entree(magasin, auteur, riz, "2")
+    equipier = django_user_model.objects.create_user("moussa", password="essai-local")
+    equipier.is_staff = True
+    equipier.save()
+    equipier.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="stock", codename__startswith="view_")
+    )
+    equipier = django_user_model.objects.get(pk=equipier.pk)  # sans cache de droits
+    assert equipier.has_perm("stock.view_operation")
+    client.force_login(equipier)
+
+    for modele in MODELES_DU_STOCK:
+        assert client.get(f"/admin/stock/{modele}/").status_code == 403, modele
+    assert client.get(f"/admin/stock/operation/{op.id}/change/").status_code == 403
+    accueil = client.get("/admin/")
+    assert accueil.status_code == 200
+    assert "stock" not in {app["app_label"] for app in accueil.context["app_list"]}
+
+
+def test_un_superutilisateur_voit_chaque_admin_du_stock(admin_client):
+    for modele in MODELES_DU_STOCK:
+        assert admin_client.get(f"/admin/stock/{modele}/").status_code == 200, modele
+
+
 # verifier_soldes (ADR 0004, T55)
 
 
@@ -532,11 +619,15 @@ def test_verifier_soldes_trouve_des_mouvements_sans_solde(
 
 
 DECLENCHEURS_ATTENDUS = {
-    "stock_operation": {"t_stock_operation_insertion_seule"},
+    "stock_operation": {
+        "t_stock_operation_insertion_seule",
+        "t_stock_operation_date_saisie",  # M-12, H58
+    },
     "stock_mouvement": {
         "t_stock_mouvement_insertion_seule",
         "t_stock_mouvement_controler",
         "t_stock_mouvement_solde",
+        "t_stock_mouvement_date_reelle",  # M-12, ADR 0003
     },
     "stock_solde": set(),
     "stock_transfert": {"t_stock_transfert_insertion_seule"},  # M-10

@@ -54,3 +54,32 @@ def test_un_site_qui_a_un_envoi_non_recu_ne_s_archive_pas():
     controler_archivable("M1", solde_non_nul=False, en_transit=False, transit_sortant=False)
     with pytest.raises(RefusMetier, match="pas encore reçue"):
         controler_archivable("M1", solde_non_nul=False, en_transit=False, transit_sortant=True)
+
+
+# Retour à l'expéditeur (H60)
+
+
+@pytest.mark.parametrize("motif", ["", "   "])
+def test_un_retour_sans_motif_est_refuse_meme_sans_ecart(motif):
+    with pytest.raises(RefusMetier, match="retour à l'expéditeur porte un motif"):
+        controler_reception(ENVOYE, [(1, D("10")), (2, D("4"))], motif, retour=True)
+
+
+def test_un_retour_sans_ecart_avec_motif_passe_sans_le_droit_de_corriger():
+    recu = [(1, D("10")), (2, D("4"))]
+    assert controler_reception(ENVOYE, recu, "refusé", retour=True) == {}
+
+
+def test_un_retour_avec_ecart_exige_le_droit_de_corriger():
+    recu = [(1, D("9")), (2, D("4"))]
+    with pytest.raises(RefusMetier, match="corriger le stock") as refus:
+        controler_reception(ENVOYE, recu, "un sac volé", retour=True)
+    assert refus.value.details["ecarts"] == {1: "1"}
+
+    ecarts = controler_reception(ENVOYE, recu, "un sac volé", retour=True, peut_corriger=True)
+    assert ecarts == {1: D("1")}
+
+
+def test_la_destination_n_a_pas_besoin_du_droit_de_corriger_pour_un_ecart():
+    recu = [(1, D("9")), (2, D("4"))]
+    assert controler_reception(ENVOYE, recu, "un sac volé") == {1: D("1")}

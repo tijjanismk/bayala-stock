@@ -5,7 +5,9 @@ droit, T72) ; droit `stock.importer_stock_initial` ; nom et empreinte du fichier
 (référence, T91) ; lignes, une ligne à zéro étant ignorée (T93) et au moins un
 article non nul exigé (H53) ; site dans le périmètre ; puis, dans une
 transaction : verrou exclusif du site, rejeu relu, refus si le site a déjà une
-opération à lui (T92), et un seul appel au service de M-3, qui juge la date,
+opération à lui (T92), refus si le même fichier (même empreinte) a fait le stock
+initial d'un autre site (H61 ; deux imports simultanés : index unique de
+`stock/0005`, T165), et un seul appel au service de M-3, qui juge la date,
 l'archivage et le plafond ; les rangs de ses refus sont ramenés à ceux des lignes
 reçues. Le fichier Excel est lu par I-3 : M-5 ne reçoit pas le fichier ; sa
 conservation relève d'I-3.
@@ -68,6 +70,7 @@ def importer_stock_initial(
         if deja is not None:
             return deja
         _exiger_site_vierge(site_operation.pk)
+        _exiger_fichier_neuf(reference)
         try:
             return enregistrer_operation(
                 utilisateur,
@@ -102,6 +105,22 @@ def reference_du_fichier(nom_fichier: object, empreinte: object) -> str:
     if len(nom) > place:
         nom = nom[: place - 1].rstrip() + "…"
     return nom + suffixe
+
+
+def _exiger_fichier_neuf(reference: str) -> None:
+    """Un fichier déjà importé pour un site (même empreinte) est refusé pour un autre,
+    avec le nom du site déjà fait (H61). La référence finit par l'empreinte (T91)."""
+    empreinte = reference[reference.rindex(" (SHA-256 ") :]
+    deja = (
+        Operation.objects.filter(nature=Nature.STOCK_INITIAL, reference__endswith=empreinte)
+        .select_related("site")
+        .first()
+    )
+    if deja is not None:
+        raise RefusMetier(
+            f"Ce fichier a déjà servi au stock initial du site « {deja.site} » (H61).",
+            site_id=deja.site_id,
+        )
 
 
 def _verrouiller_site(site_id: int) -> None:
