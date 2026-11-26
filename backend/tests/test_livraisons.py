@@ -819,7 +819,8 @@ def test_deux_livraisons_simultanees_de_la_meme_ligne_ne_depassent_pas_le_reste(
 
     with transaction.atomic():
         livraison(gestionnaire, commande, (riz, "6"))
-        assert autre.bloque()  # le verrou de la commande fait attendre la seconde
+        # le verrou de la commande fait attendre la seconde
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)
@@ -835,7 +836,7 @@ def test_une_modification_de_10_a_4_puis_une_livraison_de_10_simultanee(
 
     with transaction.atomic():
         changer_quantite(gestionnaire, commande, article=riz.pk, quantite="4")
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur  # le reste relu sous le verrou vaut 4
     assert isinstance(erreur, RefusMetier)
@@ -850,7 +851,7 @@ def test_une_livraison_de_10_puis_une_modification_a_4_simultanee(gestionnaire, 
 
     with transaction.atomic():
         livraison(gestionnaire, commande, (riz, "10"))
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier) and "figée" in erreur.message
@@ -865,7 +866,7 @@ def test_deux_envois_simultanes_de_la_meme_cle_livrent_une_seule_fois(gestionnai
 
     with transaction.atomic():
         premiere = livraison(gestionnaire, commande, (riz, "3"), cle=cle)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     seconde = autre.fin()
     assert seconde.erreur is None and seconde.resultat.deja_enregistree
@@ -884,7 +885,7 @@ def test_un_archivage_de_l_article_attend_la_livraison_qui_solde(
 
     with transaction.atomic():
         livraison(gestionnaire, commande, (riz, "10"))
-        assert autre.bloque()
+        assert autre.bloque(ligne="referentiels_article")
 
     assert autre.fin().erreur is None  # reste et stock nuls une fois la livraison validée
     assert Article.objects.get(pk=riz.pk).archive

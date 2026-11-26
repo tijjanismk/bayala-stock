@@ -561,7 +561,8 @@ def test_deux_retours_simultanes_de_la_meme_ligne_ne_depassent_pas_le_livre(
 
     with transaction.atomic():
         retour(gestionnaire, livree, (riz, "6"))
-        assert autre.bloque()  # le verrou de la commande fait attendre le second
+        # le verrou de la commande fait attendre le second
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)
@@ -580,7 +581,7 @@ def test_un_archivage_du_client_pendant_une_reprise_attend_puis_est_refuse(
 
     with transaction.atomic():
         retour(gestionnaire, livree, (riz, "2"), cause="erreur_saisie")
-        assert autre.bloque()
+        assert autre.bloque(ligne="referentiels_client")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, IntegrityError) and "commande non soldée" in str(erreur)
@@ -598,7 +599,7 @@ def test_une_reprise_pendant_un_archivage_du_client_attend_puis_recoit_le_refus_
 
     with transaction.atomic():
         Client.objects.filter(pk=client_awa.pk).update(archive=True)
-        assert autre.bloque()  # attend le verrou du client
+        assert autre.bloque(ligne="referentiels_client")  # attend le verrou du client
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier) and "(H57)" in erreur.message
@@ -613,7 +614,7 @@ def test_deux_envois_simultanes_de_la_meme_cle_retournent_une_seule_fois(gestion
 
     with transaction.atomic():
         retour(gestionnaire, livree, (riz, "3"), cle=cle)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     fait = autre.fin().resultat
     assert fait is not None and fait.deja_enregistree
