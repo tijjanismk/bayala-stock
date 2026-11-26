@@ -16,6 +16,7 @@ from django.db import DatabaseError, connection
 from ninja import NinjaAPI, Schema, Status
 from ninja.errors import AuthenticationError
 
+from commandes.api import router as router_commandes
 from comptes.api import MESSAGE_NON_CONNECTE
 from comptes.api import router as router_comptes
 from comptes.portes import porte_publique, session_requise
@@ -44,6 +45,7 @@ def non_connecte(request, exc: AuthenticationError):
 api.add_router("", router_comptes)
 api.add_router("", router_referentiels)
 api.add_router("", router_stock)
+api.add_router("", router_commandes)
 
 
 class Sante(Schema):
