@@ -9,40 +9,53 @@ requête de `stock/` et laissent `config/erreurs.py` traduire les refus (T177).
   Réponse : 201 et le détail de l'opération, le même au rejeu (T186).
 - Quantités (stock d'un site, total) : périmètre de `stock/requetes.py` (ADR 0009,
   H46) ; fiche et détail d'une opération : sites en lecture seulement (T190).
+- Transferts (A-4) : envoi, réception (drapeau « retour à l'expéditeur » contrôlé
+  contre le site, T198), liste et détail lus par l'origine comme par la destination
+  (ADR 0009, T199) ; un envoi d'un autre site répond comme un inconnu (404, T183).
 """
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import Annotated, Literal
 
 from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
-from ninja import Query, Router, Schema, Status
-from pydantic import StrictInt, StrictStr
+from ninja import Field, Query, Router, Schema, Status
+from pydantic import BeforeValidator, StrictBool, StrictInt, StrictStr
+from pydantic_core import PydanticCustomError
 
-from comptes.perimetre import sites_en_lecture
+from comptes.perimetre import exiger_site, sites_en_lecture
 from comptes.portes import OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from metier.dates import jour_a_bamako
+from metier.transferts import controler_site_de_reception
 from referentiels.models import Article
 
 from .corrections import DROIT as DROIT_CORRECTION
 from .corrections import corriger_stock
 from .entrees import DROIT as DROIT_ENTREE
 from .entrees import saisir_entree
-from .models import Mouvement, Nature, Operation
+from .models import Mouvement, Nature, Operation, Reception, Transfert
 from .requetes import (
     ZERO,
     StockSite,
     fiche_article,
+    lignes_du_transfert,
+    reception_de,
     stock_a_date,
     stock_present,
     stock_total,
+    transferts_lisibles,
     transit,
 )
+from .services import CleDejaUtilisee
+from .transferts import DROIT_ENVOI, DROIT_RECEPTION, ENVOI_INCONNU
+from .transferts import envoyer_transfert as envoyer_le_transfert
+from .transferts import recevoir_transfert as recevoir_le_transfert
 
 router = Router(tags=["stock"])
 
@@ -161,6 +174,23 @@ class Saisie(Schema):
 class LigneSaisie(Saisie):
     article: StrictInt
     quantite: StrictStr  # « 12.5 » ; un nombre JSON est refusé (T185)
+
+
+def date_iso(valeur: object) -> object:
+    """`date_reelle` des routes de A-4 (T201) : un texte ISO 8601 avec son fuseau, jamais
+    un nombre (que pydantic lirait comme un horodatage Unix, même écrit en texte)."""
+    if valeur is None or isinstance(valeur, datetime):
+        return valeur
+    try:
+        lue = datetime.fromisoformat(valeur) if isinstance(valeur, str) else None
+    except ValueError:
+        lue = None
+    if lue is None or lue.tzinfo is None:
+        raise PydanticCustomError("date_iso", "Une date est un texte ISO 8601 avec son fuseau.")
+    return lue
+
+
+DateReelle = Annotated[datetime | None, BeforeValidator(date_iso)]
 
 
 class EntreeSaisie(Saisie):
@@ -359,3 +389,228 @@ def fiche(request, article_id: int, filtres: Query[FiltresFiche]):
         "jusqua": jusqua,
         **page_de(elements, filtres),
     }
+
+
+# Transferts (A-4)
+
+
+class EnvoiSaisie(Saisie):
+    site: StrictInt
+    site_destination: StrictInt
+    lignes: list[LigneSaisie]
+    date_reelle: DateReelle = None  # absente : l'heure du serveur (T187)
+
+
+class ReceptionSaisie(Saisie):
+    site: StrictInt
+    retour_expediteur: StrictBool  # obligatoire, contrôlé contre le site (T198)
+    lignes: list[LigneSaisie]  # chaque article de l'envoi, zéro compris (T95)
+    motif: StrictStr = Field("", max_length=500)  # comme le motif d'un retour
+    date_reelle: DateReelle = None
+
+
+class TransfertResume(Schema):
+    id: int  # celui de l'opération d'envoi
+    origine_id: int
+    origine_code: str
+    origine_nom: str
+    destination_id: int
+    destination_code: str
+    destination_nom: str
+    auteur: str
+    date_reelle: datetime
+    date_saisie: datetime
+    etat: Literal["en_cours", "recu"]
+    reception_id: int | None
+    retour_expediteur: bool | None  # vide tant que l'envoi n'est pas reçu
+
+
+class LigneTransfert(Schema):
+    article_id: int
+    code: str
+    nom: str
+    envoye: str
+    recu: str | None
+    ecart: str | None  # envoyé − reçu (H37)
+
+
+class ReceptionSortie(Schema):
+    id: int
+    site_id: int
+    site_code: str
+    site_nom: str
+    auteur: str
+    date_reelle: datetime
+    date_saisie: datetime
+    motif: str
+
+
+class TransfertDetail(TransfertResume):
+    lignes: list[LigneTransfert]
+    reception: ReceptionSortie | None
+
+
+class PageTransferts(Page):
+    elements: list[TransfertResume]
+
+
+class FiltresTransferts(Pagination):
+    sens: Literal["envois", "arrivees", "tous"] = "tous"
+    etat: Literal["en_cours", "recus", "tous"] = "en_cours"
+    site: int | None = None  # absent : tous les sites lus
+
+
+def resumer(transfert: Transfert, reception: Reception | None) -> dict:
+    envoi = transfert.operation
+    return {
+        "id": transfert.pk,
+        "origine_id": envoi.site_id,
+        "origine_code": envoi.site.code,
+        "origine_nom": envoi.site.nom,
+        "destination_id": transfert.site_destination_id,
+        "destination_code": transfert.site_destination.code,
+        "destination_nom": transfert.site_destination.nom,
+        "auteur": envoi.auteur.username,
+        "date_reelle": envoi.date_reelle,
+        "date_saisie": envoi.date_saisie,
+        "etat": "en_cours" if reception is None else "recu",
+        "reception_id": None if reception is None else reception.pk,
+        "retour_expediteur": None
+        if reception is None
+        else reception.operation.site_id == envoi.site_id,
+    }
+
+
+def detailler_transfert(transfert: Transfert) -> dict:
+    reception = reception_de(transfert)
+    sortie = resumer(transfert, reception)
+    sortie["lignes"] = [
+        {
+            "article_id": ligne.article_id,
+            "code": ligne.code,
+            "nom": ligne.nom,
+            "envoye": quantite(ligne.envoye),
+            "recu": quantite(ligne.recu),
+            "ecart": quantite(ligne.ecart),
+        }
+        for ligne in lignes_du_transfert(transfert)
+    ]
+    sortie["reception"] = None
+    if reception is not None:
+        operation = reception.operation
+        sortie["reception"] = {
+            "id": operation.pk,
+            "site_id": operation.site_id,
+            "site_code": operation.site.code,
+            "site_nom": operation.site.nom,
+            "auteur": operation.auteur.username,
+            "date_reelle": operation.date_reelle,
+            "date_saisie": operation.date_saisie,
+            "motif": operation.motif,
+        }
+    return sortie
+
+
+def avec_sites(requete):
+    return requete.select_related("operation__site", "operation__auteur", "site_destination")
+
+
+def transfert_lu(utilisateur, transfert_id: int) -> Transfert:
+    """L'envoi si l'utilisateur lit son origine ou sa destination ; sinon 404, comme un
+    envoi inconnu (T183)."""
+    transfert = avec_sites(transferts_lisibles(utilisateur).filter(pk=transfert_id)).first()
+    if transfert is None:
+        raise Http404(ENVOI_INCONNU)
+    return transfert
+
+
+@router.get(
+    "/transferts",
+    auth=porte(site=PERIMETRE),
+    response={200: PageTransferts, **ERREURS},
+    operation_id="lister_transferts",
+    summary="Transferts lus par l'origine (envois) ou la destination (arrivées), récents d'abord",
+)
+def lister_transferts(request, filtres: Query[FiltresTransferts]):
+    requete = transferts_lisibles(request.user, sens=filtres.sens, site=filtres.site)
+    if filtres.etat == "en_cours":
+        requete = requete.filter(reception__isnull=True)
+    elif filtres.etat == "recus":
+        requete = requete.filter(reception__isnull=False)
+    requete = avec_sites(requete).order_by("-operation__date_reelle", "-pk")
+    debut = (filtres.page - 1) * filtres.par_page
+    page = list(requete[debut : debut + filtres.par_page])
+    # Les réceptions de la page en une requête, pas une par transfert.
+    receptions = {
+        r.transfert_id: r
+        for r in Reception.objects.filter(transfert__in=page).select_related("operation")
+    }
+    return {
+        "elements": [resumer(t, receptions.get(t.pk)) for t in page],
+        "total": requete.count(),
+    }
+
+
+@router.get(
+    "/transferts/{transfert_id}",
+    auth=porte(site=OBJET),
+    response={200: TransfertDetail, 404: Erreur, **ERREURS},
+    operation_id="lire_transfert",
+    summary="Un transfert : envoi, réception, envoyé, reçu et écart par article",
+)
+def lire_transfert(request, transfert_id: int):
+    return detailler_transfert(transfert_lu(request.user, transfert_id))
+
+
+@router.post(
+    "/transferts",
+    auth=porte(DROIT_ENVOI, site="site"),
+    response={201: TransfertDetail, **ERREURS_ECRITURE},
+    operation_id="envoyer_transfert",
+    summary="Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire",
+)
+def envoyer(request, saisie: EnvoiSaisie):
+    cle = lire_cle(request)
+    enregistrement = envoyer_le_transfert(
+        request.user,
+        site=saisie.site,
+        site_destination=saisie.site_destination,
+        **dater(saisie.date_reelle),
+        cle=cle,
+        lignes=paires(saisie.lignes),
+    )
+    transfert = avec_sites(Transfert.objects).get(pk=enregistrement.operation.pk)
+    return Status(201, detailler_transfert(transfert))
+
+
+@router.post(
+    "/transferts/{transfert_id}/reception",
+    auth=porte(DROIT_RECEPTION, site="site"),
+    response={201: TransfertDetail, 404: Erreur, **ERREURS_ECRITURE},
+    operation_id="recevoir_transfert",
+    summary="Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire",
+)
+def recevoir(request, transfert_id: int, saisie: ReceptionSaisie):
+    cle = lire_cle(request)
+    transfert = transfert_lu(request.user, transfert_id)
+    exiger_site(request.user, saisie.site)  # 403 avant tout jugement du drapeau
+    controler_site_de_reception(
+        saisie.site,
+        transfert.operation.site_id,
+        transfert.site_destination_id,
+        retour_expediteur=saisie.retour_expediteur,
+    )
+    enregistrement = recevoir_le_transfert(
+        request.user,
+        transfert=transfert.pk,
+        site=saisie.site,
+        **dater(saisie.date_reelle),
+        cle=cle,
+        lignes=paires(saisie.lignes),
+        motif=saisie.motif,
+    )
+    if enregistrement.deja_enregistree and (
+        enregistrement.operation.reception.transfert_id != transfert.pk
+    ):
+        raise CleDejaUtilisee()  # la clé d'une autre réception (T202)
+    return Status(201, detailler_transfert(transfert))

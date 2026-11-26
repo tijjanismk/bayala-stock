@@ -27,7 +27,7 @@ from comptes.models import SiteAutorise, Utilisateur
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
 from referentiels.models import Article, Client, Site
 from stock.models import Nature, Operation
-from tests import exemples_commandes
+from tests import exemples_commandes, exemples_transferts
 
 
 @dataclass(frozen=True)
@@ -103,6 +103,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
         f"/operations/{operation_du_site_interdit(m).pk}"
     ),
     **exemples_commandes.EXEMPLES,  # A-3
+    **exemples_transferts.EXEMPLES,  # A-4
 }
 
 

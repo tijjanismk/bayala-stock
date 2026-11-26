@@ -467,10 +467,8 @@ def test_le_detail_d_une_operation_donne_nature_site_auteur_dates_motif_lignes(c
     )
     assert detail["auteur"] == "chef"
     assert datetime.fromisoformat(detail["date_reelle"]) == a(2)
-    # Le JSON garde les millisecondes (encodeur de Django).
-    assert abs(datetime.fromisoformat(detail["date_saisie"]) - operation.date_saisie) < timedelta(
-        milliseconds=1
-    )
+    # Le JSON garde les microsecondes (T204).
+    assert datetime.fromisoformat(detail["date_saisie"]) == operation.date_saisie
     assert (detail["motif"], detail["reference"]) == ("Sac percé", "")
     assert detail["lignes"] == [
         {

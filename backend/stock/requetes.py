@@ -34,7 +34,7 @@ from metier.dates import debut_du_jour_a_bamako
 from metier.erreurs import RefusMetier
 from referentiels.models import Article, Site
 
-from .models import Mouvement, Solde
+from .models import Mouvement, Reception, Solde, Transfert
 
 ZERO = Decimal("0.000")
 DROIT_TOUS_SITES = "comptes.voir_stock_tous_sites"
@@ -314,3 +314,76 @@ def fiche_article(
     with connection.cursor() as curseur:
         curseur.execute(requete, parametres)
         return [LigneFiche(*ligne) for ligne in curseur.fetchall()]
+
+
+# Transferts vus des deux côtés (ADR 0009, A-4)
+
+
+@dataclass(frozen=True)
+class LigneDeTransfert:
+    """Un article d'un envoi : envoyé, reçu et écart ; reçu et écart vides avant la
+    réception (T199)."""
+
+    article_id: int
+    code: str
+    nom: str
+    envoye: Decimal
+    recu: Decimal | None
+    ecart: Decimal | None  # envoyé − reçu (H37)
+
+
+def transferts_lisibles(utilisateur, *, sens: str = "tous", site: int | None = None):
+    """Transferts dont l'origine (`sens="envois"`), la destination (`"arrivees"`) ou l'une
+    des deux (`"tous"`) est en lecture (ADR 0009, T199) ; `site` restreint à ce site, une
+    liste vide s'il n'est pas lu (comme T197). `voir_stock_tous_sites` ne les donne pas,
+    comme le détail d'une opération (T190)."""
+    lisibles = sites_en_lecture(utilisateur)
+    if site is not None:
+        lisibles = lisibles.filter(pk=site)
+    lisibles = lisibles.values("pk")
+    envois = Q(operation__site__in=lisibles)
+    arrivees = Q(site_destination__in=lisibles)
+    filtres = {"envois": envois, "arrivees": arrivees, "tous": envois | arrivees}
+    return Transfert.objects.filter(filtres[sens])
+
+
+def reception_de(transfert: Transfert) -> Reception | None:
+    return (
+        Reception.objects.filter(transfert=transfert)
+        .select_related("operation__site", "operation__auteur")
+        .first()
+    )
+
+
+def lignes_du_transfert(transfert: Transfert) -> list[LigneDeTransfert]:
+    """Par article de l'envoi, trié par code : l'envoyé (mouvements en transit de
+    l'envoi) et, une fois reçu, le reçu (entrées hors transit de la réception, zéro
+    s'il n'y en a pas, T95) et l'écart."""
+    envoye = {
+        m.article_id: m
+        for m in Mouvement.objects.filter(
+            operation_id=transfert.pk, en_transit=True
+        ).select_related("article")
+    }
+    reception = Reception.objects.filter(transfert=transfert).first()
+    recu = None
+    if reception is not None:
+        recu = dict(
+            Mouvement.objects.filter(operation_id=reception.pk, en_transit=False).values_list(
+                "article_id", "quantite"
+            )
+        )
+    lignes = []
+    for article_id, mouvement in envoye.items():
+        quantite_recue = None if recu is None else recu.get(article_id, ZERO)
+        lignes.append(
+            LigneDeTransfert(
+                article_id=article_id,
+                code=mouvement.article.code,
+                nom=mouvement.article.nom,
+                envoye=mouvement.quantite,
+                recu=quantite_recue,
+                ecart=None if quantite_recue is None else mouvement.quantite - quantite_recue,
+            )
+        )
+    return sorted(lignes, key=lambda ligne: ligne.code)

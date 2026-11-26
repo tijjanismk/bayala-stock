@@ -68,6 +68,7 @@ def message_de_validation(erreur: dict) -> str:
         "model_attributes_type": "Le corps de la requête est un objet JSON.",
         "dict_type": "Le corps de la requête est un objet JSON.",
         "extra_forbidden": "Ce champ n'est pas permis.",
+        "date_iso": "Une date est un texte ISO 8601 avec son fuseau.",  # A-4, T201
     }
     return messages.get(erreur.get("type"), "Valeur refusée.")
 

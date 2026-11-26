@@ -15,6 +15,10 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
 - Les lectures demandent la session et le périmètre, sans droit (T196) ; un filtre
   sur un magasin hors du périmètre rend une liste vide (T197).
 - Quantités : chaînes décimales en entrée comme en sortie, jamais de flottant.
+- Retours (A-4) : `POST /livraisons/{id}/retours` ; une livraison d'un autre site répond
+  comme une inconnue (404, T183) ; saisie stricte (T201) ; sans date, l'heure du serveur,
+  y compris pour une reprise, dont l'écran propose la date de la livraison (T203) ; les
+  livraisons d'une commande se lisent avec le retournable de chaque ligne (T200).
 """
 
 from datetime import datetime
@@ -24,6 +28,7 @@ from typing import Literal
 from django.db.models import F
 from django.http import Http404
 from ninja import Field, Query, Router, Schema, Status
+from pydantic import StrictInt, StrictStr
 
 from comptes.perimetre import sites_en_lecture
 from comptes.portes import OBJET, PERIMETRE, porte
@@ -32,10 +37,15 @@ from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination, paginer
 from metier.commandes import reste_a_livrer
+from stock.api import DateReelle
+from stock.api import LigneSaisie as LigneStricte
+from stock.services import CleDejaUtilisee
 
 from .annulations import annuler_non_livre
 from .livraisons import livrer
-from .models import Annulation, Commande, Livraison
+from .models import Annulation, Commande, Livraison, Retour
+from .retours import DROIT as DROIT_RETOUR
+from .retours import recevoir_retour
 from .services import (
     LigneDemandee,
     ajouter_ligne,
@@ -45,6 +55,7 @@ from .services import (
     sommes_annulees,
     sommes_livrees,
     sommes_reprises,
+    sommes_retournees,
 )
 
 router = Router(tags=["commandes"])
@@ -52,6 +63,7 @@ router = Router(tags=["commandes"])
 ERREURS = {401: Erreur, 403: Erreur, 422: Erreur}
 ECRITURE = {400: Erreur, 404: Erreur, 409: Erreur, **ERREURS}
 MESSAGE_INCONNUE = "Commande inconnue."
+MESSAGE_LIVRAISON_INCONNUE = "Livraison inconnue."
 
 Quantite = Field(min_length=1, max_length=30, description="Chaîne décimale, « 12.5 »")
 
@@ -386,5 +398,153 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
             "cause": annulation.cause,
             "motif": operation.motif,
             "lignes": lignes_du_geste(annulation),
+        },
+    )
+
+
+# Retours (A-4)
+
+
+class LigneLivree(Schema):
+    article_id: int
+    article_code: str
+    article_nom: str
+    livre: Decimal
+    retourne: Decimal  # causes « client » et « erreur_saisie » confondues (H13)
+    retournable: Decimal  # livré − retourné
+
+
+class LivraisonDetail(Schema):
+    id: int
+    commande_id: int
+    operation_id: int
+    site_id: int
+    auteur: str
+    date_reelle: datetime  # l'écran la propose pour une reprise (T117, T203)
+    lignes: list[LigneLivree]
+
+
+class PageLivraisons(Page):
+    elements: list[LivraisonDetail]
+
+
+class RetourSaisie(Saisie):
+    site: StrictInt
+    cause: Literal["client", "erreur_saisie"]
+    motif: StrictStr = Field(min_length=1, max_length=500)
+    date_reelle: DateReelle = None  # absente : l'heure du serveur, reprise comprise (T203)
+    lignes: list[LigneStricte]
+
+
+class RetourSortie(Schema):
+    id: int
+    livraison_id: int
+    commande_id: int
+    operation_id: int
+    site_id: int
+    date_reelle: datetime
+    cause: str
+    motif: str
+    lignes: list[LigneDuGeste]
+
+
+def detailler_livraison(livraison: Livraison) -> dict:
+    retourne = sommes_retournees(livraison)
+    lignes = livraison.lignes.select_related("ligne_commande__article").order_by("pk")
+    return {
+        "id": livraison.pk,
+        "commande_id": livraison.commande_id,
+        "operation_id": livraison.operation_id,
+        "site_id": livraison.operation.site_id,
+        "auteur": livraison.operation.auteur.username,
+        "date_reelle": livraison.operation.date_reelle,
+        "lignes": [
+            {
+                "article_id": ligne.ligne_commande.article_id,
+                "article_code": ligne.ligne_commande.article.code,
+                "article_nom": ligne.ligne_commande.article.nom,
+                "livre": ligne.quantite,
+                "retourne": retourne[ligne.pk],
+                "retournable": ligne.quantite - retourne[ligne.pk],
+            }
+            for ligne in lignes
+        ],
+    }
+
+
+def livraison_lue(request, livraison_id: int) -> Livraison:
+    """La livraison si l'utilisateur lit le magasin de sa commande ; sinon 404, comme une
+    inconnue (T183)."""
+    livraison = Livraison.objects.filter(
+        pk=livraison_id, commande__magasin__in=sites_en_lecture(request.user)
+    ).first()
+    if livraison is None:
+        raise Http404(MESSAGE_LIVRAISON_INCONNUE)
+    return livraison
+
+
+@router.get(
+    "/commandes/{commande_id}/livraisons",
+    auth=porte(site=OBJET),
+    response={200: PageLivraisons, 404: Erreur, **ERREURS},
+    operation_id="lister_livraisons",
+    summary="Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne",
+)
+def lister_livraisons(request, commande_id: int, pagination: Query[Pagination]):
+    commande = commande_lue(request, commande_id)
+    requete = (
+        Livraison.objects.filter(commande=commande)
+        .select_related("operation__auteur")
+        .order_by("operation__date_reelle", "pk")
+    )
+    page = paginer(requete, pagination)
+    page["elements"] = [detailler_livraison(livraison) for livraison in page["elements"]]
+    return page
+
+
+@router.post(
+    "/livraisons/{livraison_id}/retours",
+    auth=porte(DROIT_RETOUR, site=OBJET),
+    response={201: RetourSortie, **ECRITURE},
+    operation_id="recevoir_retour",
+    summary="Enregistre un retour de lignes d'une livraison (en-tête Idempotency-Key)",
+)
+def retourner(request, livraison_id: int, saisie: RetourSaisie):
+    cle = lire_cle(request)
+    livraison = livraison_lue(request, livraison_id)
+    fait = recevoir_retour(
+        request.user,
+        livraison.pk,
+        site=saisie.site,
+        **dater(saisie.date_reelle),
+        cle=cle,
+        cause=saisie.cause,
+        motif=saisie.motif,
+        lignes=paires(saisie.lignes),
+    )
+    retour: Retour = fait.retour
+    if retour.livraison_id != livraison.pk:
+        raise CleDejaUtilisee()  # la clé du retour d'une autre livraison (T202)
+    operation = retour.operation
+    return Status(
+        201,
+        {
+            "id": retour.pk,
+            "livraison_id": retour.livraison_id,
+            "commande_id": livraison.commande_id,
+            "operation_id": operation.pk,
+            "site_id": operation.site_id,
+            "date_reelle": operation.date_reelle,
+            "cause": retour.cause,
+            "motif": operation.motif,
+            "lignes": [
+                {
+                    "article_id": ligne.ligne_livraison.ligne_commande.article_id,
+                    "quantite": ligne.quantite,
+                }
+                for ligne in retour.lignes.select_related(
+                    "ligne_livraison__ligne_commande"
+                ).order_by("pk")
+            ],
         },
     )

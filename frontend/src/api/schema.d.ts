@@ -261,6 +261,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transferts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transferts lus par l'origine (envois) ou la destination (arrivées), récents d'abord */
+        get: operations["lister_transferts"];
+        put?: never;
+        /** Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire */
+        post: operations["envoyer_transfert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transferts/{transfert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un transfert : envoi, réception, envoyé, reçu et écart par article */
+        get: operations["lire_transfert"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transferts/{transfert_id}/reception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire */
+        post: operations["recevoir_transfert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commandes": {
         parameters: {
             query?: never;
@@ -354,7 +406,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne */
+        get: operations["lister_livraisons"];
         put?: never;
         /** Livre des lignes d'une commande (en-tête Idempotency-Key) */
         post: operations["livrer"];
@@ -375,6 +428,23 @@ export interface paths {
         put?: never;
         /** Annule le non-livré de lignes ou de toute la commande (en-tête Idempotency-Key) */
         post: operations["annuler_non_livre"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/livraisons/{livraison_id}/retours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enregistre un retour de lignes d'une livraison (en-tête Idempotency-Key) */
+        post: operations["recevoir_retour"];
         delete?: never;
         options?: never;
         head?: never;
@@ -624,10 +694,7 @@ export interface components {
         LigneSaisie: {
             /** Article */
             article: number;
-            /**
-             * Quantite
-             * @description Chaîne décimale, « 12.5 »
-             */
+            /** Quantite */
             quantite: string;
         };
         /** CorrectionSaisie */
@@ -753,6 +820,186 @@ export interface components {
             jusqua: string | null;
             /** Elements */
             elements: components["schemas"]["LigneDeFiche"][];
+        };
+        /** FiltresTransferts */
+        FiltresTransferts: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /**
+             * Sens
+             * @default tous
+             * @enum {string}
+             */
+            sens: "envois" | "arrivees" | "tous";
+            /**
+             * Etat
+             * @default en_cours
+             * @enum {string}
+             */
+            etat: "en_cours" | "recus" | "tous";
+            /** Site */
+            site?: number | null;
+        };
+        /** PageTransferts */
+        PageTransferts: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["TransfertResume"][];
+        };
+        /** TransfertResume */
+        TransfertResume: {
+            /** Id */
+            id: number;
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "en_cours" | "recu";
+            /** Reception Id */
+            reception_id: number | null;
+            /** Retour Expediteur */
+            retour_expediteur: boolean | null;
+        };
+        /** LigneTransfert */
+        LigneTransfert: {
+            /** Article Id */
+            article_id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Envoye */
+            envoye: string;
+            /** Recu */
+            recu: string | null;
+            /** Ecart */
+            ecart: string | null;
+        };
+        /** ReceptionSortie */
+        ReceptionSortie: {
+            /** Id */
+            id: number;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Motif */
+            motif: string;
+        };
+        /** TransfertDetail */
+        TransfertDetail: {
+            /** Id */
+            id: number;
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "en_cours" | "recu";
+            /** Reception Id */
+            reception_id: number | null;
+            /** Retour Expediteur */
+            retour_expediteur: boolean | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneTransfert"][];
+            reception: components["schemas"]["ReceptionSortie"] | null;
+        };
+        /** EnvoiSaisie */
+        EnvoiSaisie: {
+            /** Site */
+            site: number;
+            /** Site Destination */
+            site_destination: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /** Date Reelle */
+            date_reelle?: string | null;
+        };
+        /** ReceptionSaisie */
+        ReceptionSaisie: {
+            /** Site */
+            site: number;
+            /** Retour Expediteur */
+            retour_expediteur: boolean;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /**
+             * Motif
+             * @default
+             */
+            motif: string;
+            /** Date Reelle */
+            date_reelle?: string | null;
         };
         /** FiltresCommandes */
         FiltresCommandes: {
@@ -928,6 +1175,61 @@ export interface components {
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
         };
+        /** Pagination */
+        Pagination: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+        };
+        /** LigneLivree */
+        LigneLivree: {
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Livre */
+            livre: string;
+            /** Retourne */
+            retourne: string;
+            /** Retournable */
+            retournable: string;
+        };
+        /** LivraisonDetail */
+        LivraisonDetail: {
+            /** Id */
+            id: number;
+            /** Commande Id */
+            commande_id: number;
+            /** Operation Id */
+            operation_id: number;
+            /** Site Id */
+            site_id: number;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Lignes */
+            lignes: components["schemas"]["LigneLivree"][];
+        };
+        /** PageLivraisons */
+        PageLivraisons: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["LivraisonDetail"][];
+        };
         /** AnnulationSortie */
         AnnulationSortie: {
             /** Id */
@@ -966,6 +1268,46 @@ export interface components {
              * @default false
              */
             toute_la_commande: boolean;
+        };
+        /** RetourSortie */
+        RetourSortie: {
+            /** Id */
+            id: number;
+            /** Livraison Id */
+            livraison_id: number;
+            /** Commande Id */
+            commande_id: number;
+            /** Operation Id */
+            operation_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Cause */
+            cause: string;
+            /** Motif */
+            motif: string;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDuGeste"][];
+        };
+        /** RetourSaisie */
+        RetourSaisie: {
+            /** Site */
+            site: number;
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "client" | "erreur_saisie";
+            /** Motif */
+            motif: string;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
         };
     };
     responses: never;
@@ -1844,6 +2186,266 @@ export interface operations {
             };
         };
     };
+    lister_transferts: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                sens?: "envois" | "arrivees" | "tous";
+                etat?: "en_cours" | "recus" | "tous";
+                site?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTransferts"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    envoyer_transfert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvoiSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransfertDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_transfert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransfertDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    recevoir_transfert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceptionSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransfertDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     lister_commandes: {
         parameters: {
             query?: {
@@ -2271,6 +2873,67 @@ export interface operations {
             };
         };
     };
+    lister_livraisons: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+            };
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLivraisons"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     livrer: {
         parameters: {
             query?: never;
@@ -2373,6 +3036,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnulationSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    recevoir_retour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                livraison_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetourSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetourSortie"];
                 };
             };
             /** @description Bad Request */

@@ -16,6 +16,23 @@ from .erreurs import RefusMetier
 from .quantites import afficher_quantite
 
 
+def controler_site_de_reception(
+    site: int, origine: int, destination: int, *, retour_expediteur: bool
+) -> None:
+    """Le drapeau « retour à l'expéditeur » saisi doit dire le même geste que le site qui
+    reçoit (consigne A-4, H33, T198) : pour qui a les deux sites, seul le site choisi
+    distinguerait une réception d'un retour. Lève `RefusMetier` sinon."""
+    if site not in (origine, destination):
+        raise RefusMetier("Ce site n'est ni l'origine ni la destination de l'envoi.")
+    if retour_expediteur and site != origine:
+        raise RefusMetier("Un retour à l'expéditeur se reçoit sur le site d'origine de l'envoi.")
+    if not retour_expediteur and site != destination:
+        raise RefusMetier(
+            "Sur le site d'origine, la réception d'un envoi est un retour à l'expéditeur : "
+            "cochez « retour à l'expéditeur »."
+        )
+
+
 def controler_reception(
     envoye: Mapping[int, Decimal],
     recu: Sequence[tuple[int, Decimal]],
