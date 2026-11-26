@@ -409,3 +409,21 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - `verifier` sur l'ensemble : « Tout est vert », 1017 tests en 48 s.
 - Vague 3 lancée depuis ce `main` : A-4 (retours et transferts) et A-5 (export Excel et
   rapports des mouvements).
+
+## 2026-11-26 — partie API, vague 3 fusionnée : A-4 et A-5
+
+- A-4 et A-5 lancées par le porteur depuis 9bb85d7 (cartes), plans validés par lui dans
+  chaque session. Le porteur ouvre les fichiers de A-5 dans Excel : pas de réparation,
+  « =SOMME(A1:A9) » reste du texte. Il décide « Dates en microsecondes » (T204).
+- Deux sous-agents relisent les worktrees avant commit : « fusionnable avec réserves »,
+  aucun bloquant. Compte rendu : `docs/revues/2026-11-26-api-a4-a5.md`. Le porteur
+  fait corriger les petits défauts d'abord (« Oui, corrige d'abord ») : les deux sessions
+  corrigent, `verifier` relancé par le parent dans chaque worktree (1089 et 1083 tests).
+- Commités par le parent, branches renommées `tache/a4-retours-transferts` (5005c89) et
+  `tache/a5-rapports` (0137657), fusionnées dans cet ordre ; conflits réglés en gardant
+  les deux côtés ; `uv sync` (openpyxl 3.1.5) et types régénérés.
+- `verifier` sur l'ensemble : « Tout est vert », 1155 tests en 81 s.
+- Reste ouvert : rejeu avant le contrôle du site (A-4 répond des deux façons) ; consigne
+  des écrans sur les dates à la microseconde ; T198, T199, T201, T209 à valider ;
+  `essais-excel-a5/` encore dans le worktree de A-5 (fichier ouvert dans Excel).
+- Serveur de développement lancé à la demande du porteur (ports 8000 et 5173).
