@@ -14,6 +14,7 @@ reste un texte : jamais lu comme une formule (« =… »), caractères de contr�
 coupé à 32 767 caractères. Aides des routes : `rapports/commun.py`.
 """
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -47,6 +48,7 @@ FORMATS = {
     "jour": "dd/mm/yyyy",
 }
 LARGEURS = {"texte": 24, "entier": 10, "quantite": 14, "date_heure": 17, "jour": 12}
+HORS_XML = re.compile("[\ud800-\udfff\ufffe\uffff]")  # laissés par le filtre d'openpyxl
 INTERDITS_DANS_UN_TITRE = str.maketrans({c: " " for c in "[]:*?/\\"})
 
 
@@ -78,8 +80,11 @@ def en_json(ligne: Mapping, quantites: Iterable[str], dates: Iterable[str]) -> d
 
 
 def texte(valeur) -> str:
-    """Sans caractère de contrôle, coupé à la limite d'une cellule d'Excel (T209)."""
-    return ILLEGAL_CHARACTERS_RE.sub("", str(valeur))[:MAX_CARACTERES]
+    """Sans caractère que XML 1.0 refuse (contrôles, U+FFFE, U+FFFF, moitié isolée d'une
+    paire de substitution : le fichier ne se relirait pas), coupé à la limite d'une cellule
+    d'Excel (T209)."""
+    valeur = ILLEGAL_CHARACTERS_RE.sub("", str(valeur))
+    return HORS_XML.sub("", valeur)[:MAX_CARACTERES]
 
 
 def cellule(feuille, colonne: Colonne, valeur) -> WriteOnlyCell:

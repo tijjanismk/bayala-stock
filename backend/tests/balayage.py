@@ -121,6 +121,23 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/ruptures.xlsx"): lambda m: Appel(
         f"/rapports/ruptures.xlsx?site={m.site_interdit.pk}"
     ),
+    # A-6 : rapports des commandes et des clients
+    ("GET", "/rapports/commandes"): lambda m: Appel(
+        f"/rapports/commandes?site={m.site_interdit.pk}"
+    ),
+    ("GET", "/rapports/commandes.xlsx"): lambda m: Appel(
+        f"/rapports/commandes.xlsx?site={m.site_interdit.pk}"
+    ),
+    ("GET", "/rapports/client"): lambda m: Appel(
+        f"/rapports/client?client={m.client.pk}&site={m.site_interdit.pk}"
+    ),
+    ("GET", "/rapports/client.xlsx"): lambda m: Appel(
+        f"/rapports/client.xlsx?client={m.client.pk}&site={m.site_interdit.pk}"
+    ),
+    ("GET", "/rapports/clients"): lambda m: Appel(f"/rapports/clients?site={m.site_interdit.pk}"),
+    ("GET", "/rapports/clients.xlsx"): lambda m: Appel(
+        f"/rapports/clients.xlsx?site={m.site_interdit.pk}"
+    ),
 }
 
 

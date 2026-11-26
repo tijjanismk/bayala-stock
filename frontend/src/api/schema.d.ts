@@ -553,6 +553,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/commandes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commandes et reste à livrer, ligne par ligne : site, client, article, état, période */
+        get: operations["rapport_commandes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/commandes.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Commandes et reste à livrer en fichier Excel (mêmes filtres, toutes les lignes)
+         * @description L'état se lit dans le nom du fichier, comme la période : « commandes_ouvertes_debut_au_…»
+         *     sans filtre (T213).
+         */
+        get: operations["rapport_commandes_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport d'un client sur une période, par magasin et par article */
+        get: operations["rapport_client"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/client.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport d'un client en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_client_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport global des clients : une ligne par client, avec ses magasins */
+        get: operations["rapport_clients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/clients.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_clients_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1602,6 +1708,244 @@ export interface components {
             site?: number | null;
             /** Article */
             article?: number | null;
+        };
+        /** PageRapportCommandesFiltres */
+        PageRapportCommandesFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Client */
+            client?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Etat */
+            etat?: ("ouvertes" | "soldees" | "toutes") | null;
+        };
+        /** LigneCommandeRapport */
+        LigneCommandeRapport: {
+            /** Commande Id */
+            commande_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Magasin Id */
+            magasin_id: number;
+            /** Magasin Code */
+            magasin_code: string;
+            /** Magasin Nom */
+            magasin_nom: string;
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Client Quartier */
+            client_quartier: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Unite */
+            unite: string;
+            /** Commandee */
+            commandee: string;
+            /** Livre */
+            livre: string;
+            /** Annule */
+            annule: string;
+            /** Retourne */
+            retourne: string;
+            /** Reste */
+            reste: string;
+            /** Soldee */
+            soldee: boolean;
+        };
+        /** PageCommandesRapport */
+        PageCommandesRapport: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Etat */
+            etat: string;
+            /** Elements */
+            elements: components["schemas"]["LigneCommandeRapport"][];
+        };
+        /** FiltresRapportCommandes */
+        FiltresRapportCommandes: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Client */
+            client?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Etat */
+            etat?: ("ouvertes" | "soldees" | "toutes") | null;
+        };
+        /** PageRapportClientFiltres */
+        PageRapportClientFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Client */
+            client: number;
+            /** Site */
+            site?: number | null;
+        };
+        /** ClientRapport */
+        ClientRapport: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Quartier */
+            quartier: string;
+        };
+        /** LigneRapportClient */
+        LigneRapportClient: {
+            /** Magasin Id */
+            magasin_id: number;
+            /** Magasin Code */
+            magasin_code: string;
+            /** Magasin Nom */
+            magasin_nom: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Unite */
+            unite: string;
+            /** Commandee */
+            commandee: string;
+            /** Livre */
+            livre: string;
+            /** Annule */
+            annule: string;
+            /** Retourne */
+            retourne: string;
+            /** Reste */
+            reste: string;
+            /** Commandes */
+            commandes: number;
+        };
+        /** PageRapportClient */
+        PageRapportClient: {
+            /** Total */
+            total: number;
+            client: components["schemas"]["ClientRapport"];
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneRapportClient"][];
+        };
+        /** FiltresRapportClient */
+        FiltresRapportClient: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Client */
+            client: number;
+            /** Site */
+            site?: number | null;
+        };
+        /** PageRapportClientsFiltres */
+        PageRapportClientsFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+        };
+        /** LigneRapportClients */
+        LigneRapportClients: {
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Client Quartier */
+            client_quartier: string;
+            /** Magasins */
+            magasins: string;
+            /** Commandes */
+            commandes: number;
+            /** Commandes Ouvertes */
+            commandes_ouvertes: number;
+            /** Lignes A Livrer */
+            lignes_a_livrer: number;
+            /**
+             * Derniere Commande
+             * Format: date-time
+             */
+            derniere_commande: string;
+        };
+        /** PageRapportClients */
+        PageRapportClients: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneRapportClients"][];
+        };
+        /** FiltresRapportClients */
+        FiltresRapportClients: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
         };
     };
     responses: never;
@@ -3747,6 +4091,344 @@ export interface operations {
                 jusqua?: string | null;
                 site?: number | null;
                 article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_commandes: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                client?: number | null;
+                article?: number | null;
+                etat?: ("ouvertes" | "soldees" | "toutes") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCommandesRapport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_commandes_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                client?: number | null;
+                article?: number | null;
+                etat?: ("ouvertes" | "soldees" | "toutes") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_client: {
+        parameters: {
+            query: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                client: number;
+                site?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRapportClient"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_client_xlsx: {
+        parameters: {
+            query: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                client: number;
+                site?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_clients: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRapportClients"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_clients_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
             };
             header?: never;
             path?: never;

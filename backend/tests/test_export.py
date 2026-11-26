@@ -88,6 +88,15 @@ def test_les_caracteres_de_controle_sont_retires():
     assert feuille["C2"].value == "Riz blanc"
 
 
+@pytest.mark.parametrize("intrus", ["\ufffe", "\uffff", "\ud800", "\udfff"])
+def test_les_caracteres_refuses_par_xml_sont_retires_et_le_fichier_se_relit(intrus):
+    """Relecture de A-7 : « Awa » suivi de U+FFFE donnait un fichier que `load_workbook`
+    refusait (ParseError) ; une moitié isolée de paire de substitution aussi. Un émoji
+    (hors du plan de base, un seul caractère en Python) reste."""
+    feuille = relire(classeur("R", COLONNES, [ligne(nom=f"Awa{intrus} \U0001f600")]))
+    assert feuille["C2"].value == "Awa \U0001f600"
+
+
 def test_oui_non_et_cellule_vide():
     feuille = relire(classeur("R", COLONNES, [ligne(transit=True, rang=None)]))
     assert feuille["F2"].value == "oui"
