@@ -24,6 +24,7 @@ from ninja.testing import TestClient
 from comptes.models import SiteAutorise, Utilisateur
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
 from referentiels.models import Article, Client, Site
+from tests import exemples_commandes
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ PUBLIQUES = {("GET", "/sante"), ("GET", "/moi"), ("POST", "/connexion")}
 # Opérations, mouvements, transferts, réceptions, livraisons, annulations, retours,
 # journal d'audit : insertion seule, jamais de PUT ni de PATCH (critère « Intégrité »).
 MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_id}")}
+MODIFIABLES.add(("PATCH", "/commandes/{commande_id}/lignes/{article_id}"))  # A-3, non figée
 
 EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/sante"): lambda m: Appel("/sante"),
@@ -74,6 +76,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
         f"/clients/{m.client.pk}", {"nom": "Balayage"}
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
+    **exemples_commandes.EXEMPLES,  # A-3
 }
 
 

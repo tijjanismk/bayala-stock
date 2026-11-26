@@ -76,6 +76,7 @@ REGLAGE_NAISSANTE = "bayala.commande_naissante"  # lu par audit_journaliser() (T
 
 __all__ = [
     "CleDejaUtilisee",
+    "CommandeFigee",
     "Creation",
     "LigneDemandee",
     "ajouter_ligne",
@@ -111,6 +112,10 @@ class Creation:
 
     commande: Commande
     deja_enregistree: bool
+
+
+class CommandeFigee(RefusMetier):
+    """Modification d'une commande figée (H6, ADR 0008) ; l'API la rend en 409 (T192)."""
 
 
 class _DejaEnregistree(Exception):
@@ -365,7 +370,7 @@ def verrouiller_commande(utilisateur, commande: Commande | int) -> Commande:
 def refuser_si_figee(commande: Commande) -> None:
     """Une commande figée ne se modifie plus (H6) ; la base le refuse aussi (B9)."""
     if commande.figee_le is not None:
-        raise RefusMetier(
+        raise CommandeFigee(
             f"La {commande} est figée : elle ne se modifie plus. "
             "Un besoin en plus passe par une nouvelle commande (H6)."
         )

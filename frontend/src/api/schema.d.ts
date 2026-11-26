@@ -159,6 +159,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commandes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commandes des magasins lus, les plus récentes d'abord ; par magasin, client, état */
+        get: operations["lister_commandes"];
+        put?: never;
+        /** Crée une commande (en-tête Idempotency-Key) */
+        post: operations["creer_commande"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une commande et le reste à livrer de chaque ligne */
+        get: operations["lire_commande"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/lignes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajoute un article à une commande non figée */
+        post: operations["ajouter_ligne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/lignes/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change la quantité d'une ligne d'une commande non figée */
+        patch: operations["changer_quantite"];
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/lignes/{article_id}/retrait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire une ligne d'une commande non figée, jamais la dernière */
+        post: operations["retirer_ligne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/livraisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Livre des lignes d'une commande (en-tête Idempotency-Key) */
+        post: operations["livrer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/annulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule le non-livré de lignes ou de toute la commande (en-tête Idempotency-Key) */
+        post: operations["annuler_non_livre"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -217,6 +337,8 @@ export interface components {
             }[] | null;
             /** Droit */
             droit?: string | null;
+            /** Annulation Possible */
+            annulation_possible?: boolean | null;
         };
         /** Identifiants */
         Identifiants: {
@@ -335,6 +457,229 @@ export interface components {
             quartier?: string | null;
             /** Archive */
             archive?: boolean | null;
+        };
+        /** FiltresCommandes */
+        FiltresCommandes: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Magasin */
+            magasin?: number | null;
+            /** Client */
+            client?: number | null;
+            /**
+             * Etat
+             * @default toutes
+             * @enum {string}
+             */
+            etat: "ouvertes" | "soldees" | "toutes";
+        };
+        /** CommandeResume */
+        CommandeResume: {
+            /** Id */
+            id: number;
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Magasin Id */
+            magasin_id: number;
+            /** Magasin Code */
+            magasin_code: string;
+            /** Magasin Nom */
+            magasin_nom: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Figee Le */
+            figee_le: string | null;
+            /** Soldee Le */
+            soldee_le: string | null;
+        };
+        /** PageCommandes */
+        PageCommandes: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["CommandeResume"][];
+        };
+        /** CommandeDetail */
+        CommandeDetail: {
+            /** Id */
+            id: number;
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Magasin Id */
+            magasin_id: number;
+            /** Magasin Code */
+            magasin_code: string;
+            /** Magasin Nom */
+            magasin_nom: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Figee Le */
+            figee_le: string | null;
+            /** Soldee Le */
+            soldee_le: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDetail"][];
+        };
+        /** LigneDetail */
+        LigneDetail: {
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Unite */
+            unite: string;
+            /** Quantite */
+            quantite: string;
+            /** Livre */
+            livre: string;
+            /** Annule */
+            annule: string;
+            /** Repris */
+            repris: string;
+            /** Reste */
+            reste: string;
+        };
+        /** CommandeCreation */
+        CommandeCreation: {
+            /** Client */
+            client: number;
+            /** Magasin */
+            magasin: number;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** LigneSaisie */
+        LigneSaisie: {
+            /** Article */
+            article: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+        };
+        /** LigneAjout */
+        LigneAjout: {
+            /** Article */
+            article: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+        };
+        /** QuantiteModification */
+        QuantiteModification: {
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+        };
+        /** LigneDuGeste */
+        LigneDuGeste: {
+            /** Article Id */
+            article_id: number;
+            /** Quantite */
+            quantite: string;
+        };
+        /** LivraisonSortie */
+        LivraisonSortie: {
+            /** Id */
+            id: number;
+            /** Commande Id */
+            commande_id: number;
+            /** Operation Id */
+            operation_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDuGeste"][];
+        };
+        /** LivraisonSaisie */
+        LivraisonSaisie: {
+            /** Site */
+            site: number;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** AnnulationSortie */
+        AnnulationSortie: {
+            /** Id */
+            id: number;
+            /** Commande Id */
+            commande_id: number;
+            /** Operation Id */
+            operation_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Cause */
+            cause: string;
+            /** Motif */
+            motif: string;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDuGeste"][];
+        };
+        /** AnnulationSaisie */
+        AnnulationSaisie: {
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "rupture" | "client" | "erreur";
+            /** Motif */
+            motif: string;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes?: components["schemas"]["LigneSaisie"][] | null;
+            /**
+             * Toute La Commande
+             * @default false
+             */
+            toute_la_commande: boolean;
         };
     };
     responses: never;
@@ -840,6 +1185,593 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_commandes: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                magasin?: number | null;
+                client?: number | null;
+                etat?: "ouvertes" | "soldees" | "toutes";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCommandes"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    creer_commande: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandeCreation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_commande: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    ajouter_ligne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LigneAjout"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    changer_quantite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuantiteModification"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    retirer_ligne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    livrer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LivraisonSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivraisonSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    annuler_non_livre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnulationSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnulationSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

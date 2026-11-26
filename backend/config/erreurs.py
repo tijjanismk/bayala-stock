@@ -5,7 +5,7 @@ les trois derniers facultatifs. Statuts :
 - 422 : erreur de saisie (validation de ninja, `ValidationError` de Django, `RefusMetier`) ;
 - 403 : `RefusMetier` porteur de `details["droit"]` (sans le droit), `SiteNonAutorise`, CSRF ;
 - 404 : objet inconnu ; un objet d'un autre site répond de même (T183) ;
-- 409 : `CleDejaUtilisee` (ADR 0007).
+- 409 : `CleDejaUtilisee` (ADR 0007), `CommandeFigee` (T192).
 
 `installer(api)` branche ces traductions sur une API ninja ; une route n'a qu'à
 lever l'exception, jamais à construire la réponse d'erreur elle-même.
@@ -20,6 +20,7 @@ from ninja import Schema
 from ninja.errors import ValidationError as ErreurDeValidation
 from pydantic import model_serializer
 
+from commandes.services import CommandeFigee
 from comptes.perimetre import SiteNonAutorise
 from metier.erreurs import RefusMetier
 from stock.services import CleDejaUtilisee
@@ -40,6 +41,7 @@ class Erreur(Schema):
     champs: dict[str, str] | None = None
     lignes: list[dict[str, Any]] | None = None
     droit: str | None = None
+    annulation_possible: bool | None = None  # refus de livraison, à qui peut annuler (T104)
 
     @model_serializer(mode="wrap")
     def sans_les_absents(self, suite):
@@ -138,6 +140,11 @@ def installer(api) -> None:
 
     @api.exception_handler(CleDejaUtilisee)
     def cle_deja_utilisee(request, exc: CleDejaUtilisee):
+        return api.create_response(request, {"detail": exc.message}, status=409)
+
+    @api.exception_handler(CommandeFigee)
+    def commande_figee(request, exc: CommandeFigee):
+        """Modification d'une commande figée (H6, ADR 0008) : 409 (T192)."""
         return api.create_response(request, {"detail": exc.message}, status=409)
 
     @api.exception_handler(ErreurDeValidation)
