@@ -232,14 +232,16 @@ pourquoi. Insertion seule. De l'ordre de 1 000 à 1 500 lignes par jour.
 | site | → Site | | chaque opération porte son site |
 | auteur | → Utilisateur | | traçabilité |
 | date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée, H45 |
-| date_saisie | timestamptz | posée par la base | H21 |
-| motif | text | défaut vide ; non vide pour `correction`, `annulation`, `retour` (CHECK) ; exigé par le service pour une réception avec écart | H5, H9, H13, H37 |
+| date_saisie | timestamptz | posée par la base (heure de l'insertion), sauf pour un auteur superutilisateur, dont le service la borne (déclencheur, T163, T164) | H21, H58 |
+| motif | text | défaut vide ; non vide pour `correction`, `annulation`, `retour` (CHECK) ; exigé par le service pour une réception avec écart et pour tout retour à l'expéditeur (H60) | H5, H9, H13, H37 |
 | reference | varchar(200) | défaut vide ; référence libre d'une entrée ; nom et empreinte SHA-256 du fichier d'un stock initial | H8, H10 |
 | cle | uuid | unique, obligatoire ; créée par l'écran (B6) | ADR 0007 |
 
 Index : `(site, date_reelle)`, `(nature, date_reelle)`, `(auteur,
 date_saisie)` ; unique partiel `(site) WHERE nature = 'stock_initial'`
-(H34). Déclencheur : refus de UPDATE et de DELETE.
+(H34) ; unique partiel sur l'empreinte lue à la fin de `reference`, `WHERE
+nature = 'stock_initial'` (H61, T165). Déclencheurs : refus de UPDATE et de
+DELETE ; `BEFORE INSERT` qui pose `date_saisie` (H58).
 
 ### 7. `stock.Mouvement` — variation de stock
 
@@ -255,14 +257,15 @@ Le grand livre (ADR 0003) : une ligne par article et par site touché, 1 à
 | article | → Article | | |
 | quantite | numeric(12,3) | `<> 0` (CHECK) ; positive : entre ; négative : sort | H15 |
 | en_transit | boolean | défaut faux | H11 : compte dans le total, pas dans le disponible |
-| date_reelle | timestamptz | copie de celle de l'opération (un test vérifie l'égalité) | requêtes de stock sans jointure |
+| date_reelle | timestamptz | copie de celle de l'opération (la base refuse une autre date, M-12) | requêtes de stock sans jointure |
 
 Index : `(site, article, date_reelle, id)` (stock à une date, fiche article
 d'un site) ; `(article, date_reelle, id)` (fiche article, tous sites) ;
 `(date_reelle)` (journal des mouvements) ; partiel `(site, article) WHERE
 en_transit` (transit). Unique `(operation, site, article, en_transit)` : un
 article ne figure qu'une fois par opération, site et état (B8).
-Déclencheurs : refus de UPDATE et de DELETE ; `AFTER INSERT` vers `Solde`.
+Déclencheurs : refus de UPDATE et de DELETE ; `AFTER INSERT` vers `Solde` ;
+`BEFORE INSERT` qui refuse une date réelle autre que celle de l'opération.
 
 ### 8. `stock.Solde` — stock présent d'un article sur un site
 
@@ -506,6 +509,8 @@ ceux de la base.
 |---|---|---|
 | refus de UPDATE et de DELETE | Operation, Mouvement, Transfert, Reception, Livraison, LigneLivraison, Annulation, LigneAnnulation, Retour, LigneRetour, JournalAudit | ADR 0003, 0005 |
 | solde tenu à chaque insertion | Mouvement → Solde | ADR 0004 |
+| date de saisie = heure de l'insertion, sauf auteur superutilisateur | Operation | H58, T163 ; `stock/0005` (M-12) |
+| date réelle d'un mouvement = celle de son opération | Mouvement | ADR 0003 ; `stock/0005` (M-12) |
 | journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |

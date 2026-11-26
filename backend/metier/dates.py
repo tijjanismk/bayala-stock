@@ -61,6 +61,22 @@ def controler_date_reelle(
         )
 
 
+def controler_date_saisie(
+    date_saisie: datetime, date_reelle: datetime, maintenant: datetime
+) -> None:
+    """Bornes d'une date de saisie donnée par un superutilisateur (H58, T164) : ni dans
+    le futur, ni avant la date réelle du geste. Qui peut la donner est jugé ailleurs."""
+    if not isinstance(date_saisie, datetime):
+        raise RefusMetier("La date de saisie est une date et une heure.")
+    _exiger_fuseau(date_saisie, "date de saisie")
+    _exiger_fuseau(date_reelle, "date réelle")
+    _exiger_fuseau(maintenant, "maintenant")
+    if date_saisie > maintenant:
+        raise RefusMetier("La date de saisie ne peut pas être dans le futur.")
+    if date_saisie < date_reelle:
+        raise RefusMetier("La date de saisie ne peut pas précéder la date réelle.")
+
+
 def controler_ordre(
     date_geste: datetime, date_parent: datetime, *, geste: str, parent: str
 ) -> None:

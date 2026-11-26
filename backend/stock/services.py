@@ -19,7 +19,8 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
 5. chaque retrait hors transit contrôlé à sa date et après (`controler_retrait`,
    T71), chaque entrée sous le plafond du solde ; tous les refus de ligne réunis
    en un seul `RefusMetier` (T74) ;
-6. insertion de l'opération (la base pose `date_saisie`), puis des mouvements,
+6. insertion de l'opération (la base pose `date_saisie`, sauf d'un
+   superutilisateur, H58), puis des mouvements,
    qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde.
 
 Règles pour les gestes (M-4 et après) :
@@ -45,7 +46,7 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
-from metier.dates import controler_date_reelle, controler_ordre
+from metier.dates import controler_date_reelle, controler_date_saisie, controler_ordre
 from metier.disponibilite import controler_retrait
 from metier.erreurs import RefusMetier
 from metier.quantites import PLAFOND, afficher_quantite, exiger_signee
@@ -57,6 +58,7 @@ from .models import AVEC_MOTIF, Mouvement, Nature, Operation
 CONTRAINTE_CLE = "stock_operation_cle_unique"
 AVEC_TRANSIT = (Nature.ENVOI, Nature.RECEPTION)  # natures qui écrivent du transit (T73, M-10)
 CONTRAINTE_STOCK_INITIAL = "stock_operation_un_stock_initial_par_site"
+CONTRAINTE_EMPREINTE = "stock_operation_empreinte_unique"  # index de `stock/0005` (H61, T165)
 
 
 @dataclass(frozen=True)
@@ -112,8 +114,14 @@ def enregistrer_operation(
     motif: str = "",
     reference: str = "",
     maintenant: datetime | None = None,
+    date_saisie: datetime | None = None,
 ) -> Enregistrement:
     """Enregistre l'opération et ses mouvements, ou lève l'erreur qui dit pourquoi.
+
+    `date_saisie` : réservée à un superutilisateur actif (reprise de données,
+    réparation), bornée par `controler_date_saisie` ; aucune route ni aucun écran ne
+    la passe (H58, T164). Sans elle, la base pose l'heure de l'insertion, et elle
+    remplace celle d'un autre auteur même en SQL brut (`stock/0005`).
 
     Erreurs : `SiteNonAutorise` (403), `CleDejaUtilisee` (409), `RefusMetier`
     (saisie refusée ; `details["lignes"]` liste les lignes refusées).
@@ -130,12 +138,17 @@ def enregistrer_operation(
         return deja
 
     site_operation = exiger_site(utilisateur, site)
+    maintenant = maintenant or timezone.now()
     controler_date_reelle(
         date_reelle,
-        maintenant or timezone.now(),
+        maintenant,
         antidater=utilisateur.has_perm("stock.antidater"),
         antidater_long=utilisateur.has_perm("stock.antidater_long"),
     )
+    if date_saisie is not None:
+        if not utilisateur.is_superuser:  # inactif : refusé plus haut
+            raise RefusMetier("Seul un superutilisateur donne la date de saisie (H58).")
+        controler_date_saisie(date_saisie, date_reelle, maintenant)
     if nature in AVEC_MOTIF and not motif.strip():
         raise RefusMetier("Une correction, une annulation ou un retour porte un motif.")
     if "\x00" in motif or "\x00" in reference:  # PostgreSQL refuse l'octet nul (DataError)
@@ -151,7 +164,15 @@ def enregistrer_operation(
     try:
         with transaction.atomic():
             return _enregistrer(
-                utilisateur, nature, site_operation.pk, date_reelle, cle, lignes, motif, reference
+                utilisateur,
+                nature,
+                site_operation.pk,
+                date_reelle,
+                cle,
+                lignes,
+                motif,
+                reference,
+                date_saisie,
             )
     except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
         return deja.enregistrement
@@ -210,6 +231,7 @@ def _enregistrer(
     lignes: list[Ligne],
     motif: str,
     reference: str,
+    date_saisie: datetime | None,
 ) -> Enregistrement:
     sites = _verrouiller(Site, {site_operation} | {ligne.site for ligne in lignes}, "Site inconnu.")
     if sites[site_operation].archive:  # archivé entre le contrôle et le verrou (T130)
@@ -270,11 +292,17 @@ def _enregistrer(
                 motif=motif,
                 reference=reference,
                 cle=cle,
+                # Sans valeur, le défaut de la colonne ; la base juge l'auteur (H58).
+                **({"date_saisie": date_saisie} if date_saisie is not None else {}),
             )
     except IntegrityError as erreur:
         contrainte = _contrainte(erreur)
         if contrainte == CONTRAINTE_STOCK_INITIAL:
             raise RefusMetier("Ce site a déjà son stock initial (H34).") from None
+        if contrainte == CONTRAINTE_EMPREINTE:  # import simultané sur un autre site (T165)
+            raise RefusMetier(
+                "Ce fichier a déjà servi au stock initial d'un autre site (H61)."
+            ) from None
         if contrainte != CONTRAINTE_CLE:
             raise
         # Même clé envoyée en même temps sur un autre site : l'index unique a

@@ -121,7 +121,7 @@ def initial(utilisateur, site, moment, *paires):
         cle=uuid.uuid4(),
         lignes=lignes(*paires),
         nom_fichier=f"ouverture-{site.code}.xlsx",
-        # Une empreinte par site : le même fichier sur deux sites reste une question ouverte.
+        # Une empreinte par site : le même fichier sur deux sites est refusé (H61).
         empreinte=hashlib.sha256(site.code.encode()).hexdigest(),
         maintenant=moment,
     ).operation

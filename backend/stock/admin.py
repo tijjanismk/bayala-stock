@@ -1,15 +1,21 @@
-"""Admin du stock : lecture seule, pour tout le monde, superutilisateur compris (T26).
+"""Admin du stock : réservée aux superutilisateurs actifs (ADR 0010, M-12), et en
+lecture seule, superutilisateur compris (T26).
 
-Rien ne s'écrit ici : les opérations passent par le service de M-3 et le
-solde est tenu par la base (ADR 0003, 0004).
+Un compte de l'équipe qui a le droit « voir » n'y entre pas : elle montre tous les
+sites, auteur et motif compris, sans le filtre du périmètre (ADR 0002). Rien ne
+s'écrit ici : les opérations passent par le service de M-3 et le solde est tenu
+par la base (ADR 0003, 0004).
 """
 
 from django.contrib import admin
 
+from comptes.admin import ReserveAuxSuperutilisateurs
 from stock.models import Mouvement, Operation, Reception, Solde, Transfert
 
 
-class LectureSeule(admin.ModelAdmin):
+class LectureSeule(ReserveAuxSuperutilisateurs, admin.ModelAdmin):
+    """Voir : superutilisateur seul (garde héritée) ; ajouter, modifier, supprimer : personne."""
+
     def has_add_permission(self, request, obj=None) -> bool:
         return False
 

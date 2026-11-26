@@ -153,7 +153,7 @@ def test_une_entree_ecrit_l_operation_ses_mouvements_et_tient_le_solde(chef, mag
     operation = Operation.objects.get()
     assert resultat.operation == operation
     assert operation.auteur == chef and operation.site == magasin
-    assert operation.date_saisie is not None  # posée par la base, jamais par le service
+    assert operation.date_saisie is not None  # posée par la base (H58)
     assert solde(magasin, riz) == D("10") and solde(magasin, mil) == D("2.5")
 
 
@@ -669,3 +669,59 @@ def test_un_archivage_du_site_attend_la_fin_de_l_operation_puis_est_refuse(chef,
     erreur = autre.fin().erreur
     assert isinstance(erreur, IntegrityError) and "encore du stock" in str(erreur)
     assert not Site.objects.get(pk=magasin.pk).archive
+
+
+# Date de saisie donnée par un superutilisateur (H58, T164)
+
+
+def entree_datee(utilisateur, site, riz, date_saisie, date_reelle=None):
+    return enregistrer_operation(
+        utilisateur,
+        nature=Nature.ENTREE,
+        site=site,
+        date_reelle=date_reelle or timezone.now() - timedelta(hours=2),
+        cle=uuid.uuid4(),
+        lignes=[Ligne(article=riz.pk, quantite=D("3"))],
+        date_saisie=date_saisie,
+    )
+
+
+def test_le_service_garde_la_date_de_saisie_d_un_superutilisateur(chef, magasin, riz):
+    date_reelle = timezone.now() - timedelta(hours=2)
+    date_saisie = date_reelle + timedelta(minutes=30)
+
+    operation = entree_datee(chef, magasin, riz, date_saisie, date_reelle).operation
+
+    assert operation.date_saisie == date_saisie
+
+
+def test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte(awa, magasin, riz):
+    awa = donner_droit(awa, "saisir_entree")
+    avant = Operation.objects.count()
+
+    with pytest.raises(RefusMetier, match="Seul un superutilisateur"):
+        entree_datee(awa, magasin, riz, timezone.now() - timedelta(hours=1))
+
+    assert Operation.objects.count() == avant
+
+
+@pytest.mark.parametrize(
+    ("decalage", "refus"),
+    [
+        (timedelta(hours=1), "dans le futur"),  # depuis maintenant
+        (-timedelta(hours=3), "précéder la date réelle"),  # date réelle : il y a deux heures
+    ],
+)
+def test_une_date_de_saisie_hors_bornes_est_refusee(chef, magasin, riz, decalage, refus):
+    with pytest.raises(RefusMetier, match=refus):
+        entree_datee(chef, magasin, riz, timezone.now() + decalage)
+
+    assert not Operation.objects.exists()
+
+
+def test_sans_date_de_saisie_le_superutilisateur_a_l_heure_de_l_insertion(chef, magasin, riz):
+    avant = timezone.now()
+
+    operation = entree_datee(chef, magasin, riz, None).operation
+
+    assert operation.date_saisie >= avant
