@@ -9,12 +9,14 @@ Création (`creer_commande`), dans cet ordre (comme les gestes de stock, T72, T7
    date réelle (H35 avec les droits `stock.antidater` et `stock.antidater_long`,
    sans B7 : une commande ne bouge pas de stock), lignes lues une à une (id
    d'article entier, article une fois, quantité par `lire_quantite`), au moins
-   une ligne (H51) ;
+   une ligne (H51) ; date de saisie donnée par un superutilisateur seul (H58,
+   `controler_date_saisie`), sans route ni écran ;
 4. dans une transaction : verrou partagé du client, du magasin, puis des articles
    triés (`FOR SHARE`, T81) : un archivage simultané attend la fin de la création ;
    client archivé, dépôt refusés ; articles inconnus ou archivés refusés ligne par
    ligne (`details["lignes"]`, clés de T74) ;
-5. insertion de la commande (la base pose `date_saisie`), puis de ses lignes ; ni
+5. insertion de la commande (la base pose `date_saisie`, sauf celle d'un
+   superutilisateur, déclencheur de `commandes/0005`), puis de ses lignes ; ni
    l'une ni les autres ne vont au journal (ADR 0005, T80).
 
 Modification (`ajouter_ligne`, `changer_quantite`, `retirer_ligne`) : droit, puis
@@ -43,6 +45,7 @@ from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
 from metier.commandes import (
     controler_article_une_fois,
     controler_au_moins_une_ligne,
+    controler_date_saisie,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
@@ -159,8 +162,12 @@ def creer_commande(
     cle: UUID,
     lignes: list[LigneDemandee],
     maintenant: datetime | None = None,
+    date_saisie: datetime | None = None,
 ) -> Creation:
     """Crée la commande et ses lignes, ou lève l'erreur qui dit pourquoi.
+
+    `date_saisie` : réservée à un superutilisateur (reprise de données, réparation ;
+    H58) ; absente, la base pose l'heure de l'insertion.
 
     Erreurs : `RefusMetier` (droit absent : `details["droit"]` ; saisie refusée :
     `details["lignes"]` pour les lignes), `SiteNonAutorise` (403),
@@ -174,6 +181,10 @@ def creer_commande(
         raise RefusMetier("La clé d'un geste est un UUID.")
 
     site = exiger_site(utilisateur, magasin)
+    if date_saisie is not None:
+        controler_date_saisie(
+            date_saisie, maintenant or timezone.now(), superutilisateur=utilisateur.is_superuser
+        )
     controler_date_reelle(
         date_reelle,
         maintenant or timezone.now(),
@@ -185,7 +196,7 @@ def creer_commande(
 
     try:
         with transaction.atomic():
-            return _creer(utilisateur, client_id, site.pk, date_reelle, cle, lues)
+            return _creer(utilisateur, client_id, site.pk, date_reelle, cle, lues, date_saisie)
     except _DejaEnregistree as trouvee:
         return trouvee.creation
 
@@ -227,6 +238,7 @@ def _creer(
     date_reelle: datetime,
     cle: UUID,
     lues: list[tuple[int, int, Decimal]],
+    date_saisie: datetime | None,
 ) -> Creation:
     clients = _verrouiller(Client, {client_id})
     if client_id not in clients:
@@ -261,6 +273,7 @@ def _creer(
                 auteur=utilisateur,
                 date_reelle=date_reelle,
                 cle=cle,
+                **({} if date_saisie is None else {"date_saisie": date_saisie}),
             )
     except IntegrityError as erreur:
         if _contrainte(erreur) != CONTRAINTE_CLE:

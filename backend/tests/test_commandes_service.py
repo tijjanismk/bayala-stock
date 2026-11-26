@@ -316,6 +316,63 @@ def test_la_date_suit_h35_futur_et_antidatage_sans_droit_refuses(
         )
 
 
+# Date de saisie donnée au service (M-13 ; H58, T172, T173)
+
+
+def commander_date_saisie(utilisateur, client, site, date_saisie, riz):
+    return creer_commande(
+        utilisateur,
+        client=client,
+        magasin=site,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=riz.pk, quantite=D("1"))],
+        date_saisie=date_saisie,
+    )
+
+
+def test_un_superutilisateur_donne_la_date_de_saisie(chef, client_awa, magasin, riz):
+    hier = timezone.now() - timedelta(days=1)
+
+    commande = commander_date_saisie(chef, client_awa, magasin, hier, riz).commande
+
+    assert commande.date_saisie == hier
+
+
+def test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte(
+    gestionnaire, client_awa, magasin, riz
+):
+    with pytest.raises(RefusMetier, match="Seul un superutilisateur"):
+        commander_date_saisie(
+            gestionnaire, client_awa, magasin, timezone.now() - timedelta(days=1), riz
+        )
+    assert not Commande.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("date_saisie", "motif"),
+    [
+        ("2026-01-15T08:00:00+00:00", "date et une heure"),
+        (timezone.now().replace(tzinfo=None), "fuseau"),
+        (timezone.now() + timedelta(hours=1), "futur"),
+    ],
+)
+def test_une_date_de_saisie_mal_formee_est_refusee_meme_au_chef(
+    chef, client_awa, magasin, riz, date_saisie, motif
+):
+    with pytest.raises(RefusMetier, match=motif):
+        commander_date_saisie(chef, client_awa, magasin, date_saisie, riz)
+    assert not Commande.objects.exists()
+
+
+def test_sans_date_de_saisie_la_base_pose_l_heure_meme_pour_le_chef(chef, client_awa, magasin, riz):
+    avant = timezone.now()
+
+    commande = commander(chef, client_awa, magasin, (riz, "1")).commande
+
+    assert commande.date_saisie >= avant - timedelta(seconds=5)
+
+
 # Clé d'idempotence (ADR 0007, B6)
 
 

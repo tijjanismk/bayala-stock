@@ -319,7 +319,7 @@ pas une opération : elle ne bouge aucun stock. 300 à 500 par jour.
 | magasin | → Site | de nature `magasin` (service) | H2 |
 | auteur | → Utilisateur | | |
 | date_reelle | timestamptz | mêmes règles que pour une opération | H21, H35 |
-| date_saisie | timestamptz | posée par la base | H21 |
+| date_saisie | timestamptz | posée par la base (`statement_timestamp()`), sauf auteur superutilisateur (déclencheur, M-13) | H21, H58, T170 |
 | soldee_le | timestamptz | nul tant qu'une ligne a un reste à livrer ; redevient nul si une reprise pour erreur rouvre un reste (B12) | T28, T33 |
 | figee_le | timestamptz | nul à la création ; posée par la première livraison ou annulation ; ne change plus ensuite (B10) | ADR 0008 |
 | cle | uuid | unique, obligatoire ; créée par l'écran (B6) | ADR 0007 |
@@ -328,7 +328,9 @@ Index : `(magasin, date_reelle)` ; `(client, date_reelle)` (rapport
 client) ; partiel `(magasin, date_reelle) WHERE soldee_le IS NULL`
 (commandes et reste à livrer). Déclencheur : dès que `figee_le` est posée,
 la base refuse toute modification de la commande (sauf `soldee_le`) et de
-ses lignes (B10, ADR 0008). Tout geste qui lit ou change un reste
+ses lignes (B10, ADR 0008). La base refuse d'effacer une commande, figée ou
+non, et impose l'heure de l'insertion à sa date de saisie sauf pour un
+superutilisateur (M-13, H58). Tout geste qui lit ou change un reste
 verrouille d'abord la commande, puis les soldes.
 
 ### 12. `commandes.LigneCommande` — un article et sa quantité
@@ -515,6 +517,8 @@ ceux de la base.
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
+| date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
+| refus de DELETE, figée ou non | Commande | M-13, H51 |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |
