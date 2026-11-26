@@ -443,3 +443,21 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - A-6 : trois rapports écrits, 28 tests verts selon la session ; la mesure du rapport
   client attend une base de volume (environ 2 h de génération). Le défaut U+FFFE du
   mécanisme d'export lui est confié.
+
+## 2026-11-26 — ménage de l'API, maquettes fusionnées
+
+- CI verte sur `main` avec A-7 (bae046b, 1 min 56). T209 validé par le porteur dans la
+  session A-5, reporté dans `main`.
+- Ménage (porteur : « Ménage des sessions finies ») : sessions M-12, M-13, A-1 à A-5 et
+  A-7 archivées, leurs huit worktrees retirés, leurs huit branches `tache/*` supprimées
+  (toutes dans `origin/main`), leurs huit bases `bayala_stock_*` supprimées. Restent les
+  worktrees et bases de A-6 (`bayala_stock_a6`, `_a6_mesure`) et des maquettes (`_e0`).
+- Maquettes (porteur : « Fusionner les maquettes ») : clôture d'E-0 commitée par le parent
+  dans le worktree (ff00640), branche renommée `tache/e0-maquettes`, fusionnée. Conflits
+  de documents seulement ; `CONTEXT.md` reste à 120 lignes. Pages ouvertes dans le
+  navigateur après fusion (sommaire, accueil) : servies, sans erreur de console.
+- Un premier `verifier` a échoué : 908 erreurs, toutes « remaining connection slots are
+  reserved », pendant que A-6 lançait le sien. Relancé une fois les tests de A-6 finis :
+  « Tout est vert », 1194 tests, aucun refus de connexion.
+- A-6 : base de volume encore en génération à 23 h ; le porteur lui fait demander où elle
+  en est.
