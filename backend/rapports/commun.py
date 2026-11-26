@@ -1,0 +1,104 @@
+"""Aides communes à tous les rapports (A-5 ; réutilisées par A-6 et A-7, T205, T209).
+
+Un rapport nouveau écrit sa requête (un `QuerySet` de dictionnaires typés) et ses
+`Colonne` (`rapports/export.py`), puis deux routes qui l'appellent avec les mêmes
+filtres : `GET /rapports/<nom>` (page JSON, `en_json`) et `GET /rapports/<nom>.xlsx`
+(`telecharger`, `openapi_extra=FICHIER_XLSX`, `nom_de_fichier`). Ici :
+- `sites_lus` : le périmètre en lecture, et le site demandé (403 s'il n'est pas lisible) ;
+- `Periode`, `periode`, `debut`, `fin` : jours `AAAA-MM-JJ` stricts, compris, à Bamako ;
+  sans borne, les `JOURS_PAR_DEFAUT` derniers jours (T208) ;
+- `Id` : un identifiant en filtre, borné à la colonne `bigint` (422 hors des bornes, jamais 500).
+"""
+
+import re
+from datetime import date, datetime, timedelta
+from typing import Annotated
+
+from django.utils import timezone
+from ninja import Field, Schema
+from pydantic import BeforeValidator
+
+from comptes.perimetre import SiteNonAutorise, sites_en_lecture
+from config.erreurs import Erreur
+from metier.dates import debut_du_jour_a_bamako, jour_a_bamako
+from metier.erreurs import RefusMetier
+
+from .export import TYPE_XLSX
+
+ERREURS = {401: Erreur, 403: Erreur, 422: Erreur}
+JOURS_PAR_DEFAUT = 90  # comme la fiche article (porteur, 2026-11-23 ; T189, T208)
+ID_MAX = 2**63 - 1  # bigint de PostgreSQL
+MESSAGE_PERIODE_INVERSEE = "La période est inversée : « depuis » doit précéder « jusqua »."
+JOUR_ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
+FICHIER_XLSX = {
+    "responses": {
+        "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {TYPE_XLSX: {"schema": {"type": "string", "format": "binary"}}},
+        }
+    }
+}
+
+
+def jour_iso(valeur):
+    """Refuse « 0 », un horodatage ou une date avec heure : `AAAA-MM-JJ` seulement (T207)."""
+    if isinstance(valeur, str) and JOUR_ISO.fullmatch(valeur):
+        return valeur
+    raise ValueError("date attendue en AAAA-MM-JJ")
+
+
+Jour = Annotated[date, BeforeValidator(jour_iso)]
+Id = Annotated[int, Field(ge=-ID_MAX - 1, le=ID_MAX)]
+
+
+class Periode(Schema):
+    depuis: Jour | None = None
+    jusqua: Jour | None = None
+
+
+def aujourdhui() -> date:
+    return jour_a_bamako(timezone.now())
+
+
+def periode(filtres: Periode) -> tuple[date | None, date | None]:
+    """La période demandée, ou les `JOURS_PAR_DEFAUT` derniers jours si aucune borne ;
+    une période inversée lève `RefusMetier` (422)."""
+    if filtres.depuis is None and filtres.jusqua is None:
+        return aujourdhui() - timedelta(days=JOURS_PAR_DEFAUT), None
+    if filtres.depuis and filtres.jusqua and filtres.depuis > filtres.jusqua:
+        raise RefusMetier(MESSAGE_PERIODE_INVERSEE)
+    return filtres.depuis, filtres.jusqua
+
+
+def nom_de_fichier(nom: str, depuis: date | None, jusqua: date | None) -> str:
+    """« mouvements_2026-08-28_au_2026-11-26 » : la période du fichier se lit dans son nom,
+    jours compris (porteur, 2026-11-26) ; sans borne basse, « debut » ; sans borne haute,
+    le jour de l'export à Bamako."""
+    return f"{nom}_{depuis or 'debut'}_au_{jusqua or aujourdhui()}"
+
+
+def debut(jour: date) -> datetime:
+    """Premier instant du jour `jour` à Bamako."""
+    return debut_du_jour_a_bamako(jour)
+
+
+def fin(jour: date) -> datetime:
+    """Premier instant qui n'appartient plus au jour `jour` (T23)."""
+    try:
+        return debut_du_jour_a_bamako(jour) + timedelta(days=1)
+    except OverflowError:
+        raise RefusMetier("Ce jour est hors du calendrier.") from None
+
+
+def sites_lus(utilisateur, site) -> list[int]:
+    """Sites lus par la requête : `site` s'il est lisible, sinon tous ceux de la lecture
+    (archivés compris, B4). Un site non lisible, inconnu ou mal formé lève
+    `SiteNonAutorise` (403, même texte, T49)."""
+    lisibles = sites_en_lecture(utilisateur)
+    if site is None:
+        return list(lisibles.values_list("pk", flat=True))
+    if isinstance(site, bool) or not isinstance(site, int) or not -ID_MAX <= site <= ID_MAX:
+        raise SiteNonAutorise()
+    if not lisibles.filter(pk=site).exists():
+        raise SiteNonAutorise()
+    return [site]

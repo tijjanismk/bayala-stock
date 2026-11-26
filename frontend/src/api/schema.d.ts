@@ -381,6 +381,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/mouvements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal des mouvements : filtres site, article, nature, auteur, période */
+        get: operations["rapport_mouvements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/mouvements.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal des mouvements en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_mouvements_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Corrections de stock : filtres site, article, auteur, période */
+        get: operations["rapport_corrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/corrections.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Corrections de stock en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_corrections_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/ruptures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ruptures : quantités annulées pour rupture, par magasin et par article */
+        get: operations["rapport_ruptures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/ruptures.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ruptures en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_ruptures_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -966,6 +1068,198 @@ export interface components {
              * @default false
              */
             toute_la_commande: boolean;
+        };
+        /** PageJournalFiltres */
+        PageJournalFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Auteur */
+            auteur?: number | null;
+            /** Nature */
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+        };
+        /** LigneJournal */
+        LigneJournal: {
+            /** Mouvement Id */
+            mouvement_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Quantite */
+            quantite: string;
+            /** En Transit */
+            en_transit: boolean;
+            /** Nature */
+            nature: string;
+            /** Nature Libelle */
+            nature_libelle: string;
+            /** Operation Id */
+            operation_id: number;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Motif */
+            motif: string;
+            /** Reference */
+            reference: string;
+        };
+        /** PageJournal */
+        PageJournal: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneJournal"][];
+        };
+        /** FiltresJournal */
+        FiltresJournal: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Auteur */
+            auteur?: number | null;
+            /** Nature */
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+        };
+        /** PageCorrectionsFiltres */
+        PageCorrectionsFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Auteur */
+            auteur?: number | null;
+        };
+        /** FiltresCorrections */
+        FiltresCorrections: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+            /** Auteur */
+            auteur?: number | null;
+        };
+        /** PageRupturesFiltres */
+        PageRupturesFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+        };
+        /** LigneRupture */
+        LigneRupture: {
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Quantite */
+            quantite: string;
+            /** Annulations */
+            annulations: number;
+        };
+        /** PageRuptures */
+        PageRuptures: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneRupture"][];
+        };
+        /** FiltresPeriode */
+        FiltresPeriode: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
         };
     };
     responses: never;
@@ -2413,6 +2707,330 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_mouvements: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageJournal"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_mouvements_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_corrections: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageJournal"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_corrections_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_ruptures: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRuptures"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_ruptures_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,148 @@
+"""Mécanisme commun des rapports (A-5, réutilisé par A-6 et A-7 ; T205).
+
+Un rapport = une requête qui rend des lignes typées (dictionnaires : `Decimal`,
+dates munies de leur fuseau, textes, entiers, booléens) et une liste de `Colonne`.
+Les deux routes du rapport appellent la même requête :
+- l'écran : `GET /rapports/<nom>`, page JSON (`config/pagination.py`) dont chaque
+  élément passe par `en_json()` (quantités en chaînes décimales, dates à Bamako) ;
+- le fichier : `GET /rapports/<nom>.xlsx`, `telecharger()` sur toutes les lignes.
+
+Le classeur (openpyxl, ADR 0001) : une feuille, en-têtes en français en gras,
+première ligne figée, filtre automatique ; quantités en nombres à trois décimales,
+dates à l'heure de Bamako, à la seconde, sans fuseau (Excel n'en a pas). Un texte
+reste un texte : jamais lu comme une formule (« =… »), caractères de contrôle retirés,
+coupé à 32 767 caractères. Aides des routes : `rapports/commun.py`.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from io import BytesIO
+from typing import Literal
+
+from django.db.models import QuerySet
+from django.http import HttpResponse
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
+
+from metier.dates import FUSEAU
+from metier.erreurs import RefusMetier
+
+TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+MAX_CARACTERES = 32_767  # par cellule, au-delà Excel répare le fichier
+MAX_LIGNES = 50_000  # plafond d'un export (porteur, 2026-11-26 ; T208)
+MESSAGE_TROP_DE_LIGNES = (
+    f"L'export dépasse {MAX_LIGNES} lignes : réduisez la période ou ajoutez un filtre."
+)
+
+Genre = Literal["texte", "entier", "quantite", "date_heure", "jour", "oui_non"]
+FORMATS = {
+    "entier": "0",
+    "quantite": "0.000",
+    "date_heure": "dd/mm/yyyy hh:mm",
+    "jour": "dd/mm/yyyy",
+}
+LARGEURS = {"texte": 24, "entier": 10, "quantite": 14, "date_heure": 17, "jour": 12}
+INTERDITS_DANS_UN_TITRE = str.maketrans({c: " " for c in "[]:*?/\\"})
+
+
+@dataclass(frozen=True)
+class Colonne:
+    """Une colonne du fichier : la clé de la ligne, l'en-tête, le genre de la valeur."""
+
+    cle: str
+    titre: str
+    genre: Genre = "texte"
+    largeur: int | None = None
+
+
+def a_bamako(moment: datetime) -> datetime:
+    """L'instant à l'heure de Bamako, fuseau gardé (pour le JSON)."""
+    return moment.astimezone(FUSEAU)
+
+
+def en_json(ligne: Mapping, quantites: Iterable[str], dates: Iterable[str]) -> dict:
+    """Une ligne de requête prête pour l'écran : quantités en chaînes, dates à Bamako."""
+    sortie = dict(ligne)
+    for cle in quantites:
+        if sortie.get(cle) is not None:
+            sortie[cle] = str(sortie[cle])
+    for cle in dates:
+        if sortie.get(cle) is not None:
+            sortie[cle] = a_bamako(sortie[cle])
+    return sortie
+
+
+def texte(valeur) -> str:
+    """Sans caractère de contrôle, coupé à la limite d'une cellule d'Excel (T209)."""
+    return ILLEGAL_CHARACTERS_RE.sub("", str(valeur))[:MAX_CARACTERES]
+
+
+def cellule(feuille, colonne: Colonne, valeur) -> WriteOnlyCell:
+    if valeur is None:
+        return WriteOnlyCell(feuille, value=None)
+    genre = colonne.genre
+    if genre == "quantite":
+        valeur = Decimal(valeur)
+    elif genre == "entier":
+        valeur = int(valeur)
+    elif genre == "date_heure":
+        # Excel n'a ni fuseau ni microseconde exacte (il arrondit à la milliseconde) : à la seconde.
+        valeur = a_bamako(valeur).replace(tzinfo=None, microsecond=0)
+    elif genre == "jour":
+        valeur = valeur if isinstance(valeur, date) else date.fromisoformat(valeur)
+    elif genre == "oui_non":
+        valeur = "oui" if valeur else "non"
+    else:
+        valeur = texte(valeur)
+    c = WriteOnlyCell(feuille, value=valeur)
+    if isinstance(valeur, str):
+        c.data_type = "s"  # « =SOMME(…) » saisi en motif reste un texte, jamais une formule
+    if genre in FORMATS:
+        c.number_format = FORMATS[genre]
+    return c
+
+
+def classeur(titre: str, colonnes: Sequence[Colonne], lignes: Iterable[Mapping]) -> bytes:
+    """Le fichier `.xlsx` des lignes ; refuse au-delà de `MAX_LIGNES` (`RefusMetier`)."""
+    # Une requête se compte avant d'être lue : rien n'est chargé au-delà du plafond.
+    if isinstance(lignes, QuerySet):
+        nombre = lignes.count()
+    else:
+        lignes = list(lignes)
+        nombre = len(lignes)
+    if nombre > MAX_LIGNES:
+        raise RefusMetier(MESSAGE_TROP_DE_LIGNES)
+    livre = Workbook(write_only=True)
+    feuille = livre.create_sheet(texte(titre).translate(INTERDITS_DANS_UN_TITRE)[:31] or "Rapport")
+    for rang, colonne in enumerate(colonnes, start=1):
+        largeur = colonne.largeur or LARGEURS.get(colonne.genre, 12)
+        feuille.column_dimensions[get_column_letter(rang)].width = largeur
+    feuille.freeze_panes = "A2"
+    derniere = get_column_letter(len(colonnes))
+    feuille.auto_filter.ref = f"A1:{derniere}{nombre + 1}"
+    gras = Font(bold=True)
+    en_tetes = []
+    for colonne in colonnes:
+        c = WriteOnlyCell(feuille, value=colonne.titre)
+        c.font = gras
+        en_tetes.append(c)
+    feuille.append(en_tetes)
+    for ligne in lignes.iterator(chunk_size=2000) if isinstance(lignes, QuerySet) else lignes:
+        feuille.append([cellule(feuille, colonne, ligne.get(colonne.cle)) for colonne in colonnes])
+    tampon = BytesIO()
+    livre.save(tampon)
+    return tampon.getvalue()
+
+
+def telecharger(
+    nom: str, titre: str, colonnes: Sequence[Colonne], lignes: Iterable[Mapping]
+) -> HttpResponse:
+    """Réponse 200 qui porte le fichier `<nom>.xlsx` en pièce jointe."""
+    reponse = HttpResponse(classeur(titre, colonnes, lignes), content_type=TYPE_XLSX)
+    reponse["Content-Disposition"] = f'attachment; filename="{nom}.xlsx"'
+    return reponse
