@@ -5,7 +5,6 @@ sont dans `test_commandes.py`. Les tests de concurrence tiennent une transaction
 dans le fil principal et vérifient que la seconde, dans un autre fil, attend.
 """
 
-import threading
 import uuid
 from datetime import timedelta
 from decimal import Decimal as D
@@ -15,6 +14,7 @@ from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
+from fils import Fil
 
 from audit.middleware import poser_auteur
 from audit.models import JournalAudit
@@ -550,37 +550,6 @@ def test_clean_laisse_archiver_un_client_dont_les_commandes_sont_soldees(command
 
 
 # Concurrence (ADR 0008, B6, B10, B3)
-
-
-class Fil(threading.Thread):
-    """Appelle une fonction dans une seconde connexion Django ; garde le résultat ou l'erreur."""
-
-    def __init__(self, fonction):
-        super().__init__(daemon=True)
-        self.fonction = fonction
-        self.resultat = None
-        self.erreur = None
-
-    def run(self):
-        try:
-            with connection.cursor() as curseur:
-                curseur.execute("SET lock_timeout = '10s'")  # bloqué : échoue au lieu de pendre
-            self.resultat = self.fonction()
-        except Exception as erreur:  # rendue au test principal
-            self.erreur = erreur
-        finally:
-            connection.close()
-
-    def bloque(self):
-        """Démarre et vérifie que le fil attend un verrou."""
-        self.start()
-        self.join(timeout=0.5)
-        return self.is_alive()
-
-    def fin(self):
-        self.join(timeout=15)
-        assert not self.is_alive()
-        return self
 
 
 concurrence = pytest.mark.django_db(transaction=True)

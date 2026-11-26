@@ -5,7 +5,6 @@ vérifient que la seconde, dans un autre fil, attend le verrou de la commande.
 """
 
 import io
-import threading
 import uuid
 from datetime import timedelta
 from decimal import Decimal as D
@@ -15,6 +14,7 @@ from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
+from fils import Fil
 
 from audit.models import JournalAudit
 from commandes.annulations import annuler_non_livre
@@ -580,37 +580,6 @@ def test_un_auteur_retire_du_site_relit_encore_son_annulation(gestionnaire, comm
 
 
 # Concurrence (ADR 0008, B10)
-
-
-class Fil(threading.Thread):
-    """Appelle une fonction dans une seconde connexion Django ; garde le résultat ou l'erreur."""
-
-    def __init__(self, fonction):
-        super().__init__(daemon=True)
-        self.fonction = fonction
-        self.resultat = None
-        self.erreur = None
-
-    def run(self):
-        try:
-            with connection.cursor() as curseur:
-                curseur.execute("SET lock_timeout = '10s'")  # bloqué : échoue au lieu de pendre
-            self.resultat = self.fonction()
-        except Exception as erreur:  # rendue au test principal
-            self.erreur = erreur
-        finally:
-            connection.close()
-
-    def bloque(self):
-        """Démarre et vérifie que le fil attend un verrou."""
-        self.start()
-        self.join(timeout=0.5)
-        return self.is_alive()
-
-    def fin(self):
-        self.join(timeout=15)
-        assert not self.is_alive()
-        return self
 
 
 concurrence = pytest.mark.django_db(transaction=True)

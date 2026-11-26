@@ -1,15 +1,15 @@
 """M-5 : stock initial d'un site, une fois, avant tout autre geste (H10, H34, H53, T90 à T93)."""
 
 import io
-import threading
 import uuid
 from decimal import Decimal as D
 
 import pytest
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils import timezone
+from fils import Fil
 
 from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
@@ -382,36 +382,6 @@ def test_cle_d_un_autre_geste_refusee(chef, magasin, depot, riz):
 
 
 # Concurrence (deux connexions)
-
-
-class Fil(threading.Thread):
-    """Appelle le geste dans une seconde connexion Django ; garde le résultat ou l'erreur."""
-
-    def __init__(self, fonction):
-        super().__init__(daemon=True)
-        self.fonction = fonction
-        self.resultat = None
-        self.erreur = None
-
-    def run(self):
-        try:
-            with connection.cursor() as curseur:
-                curseur.execute("SET lock_timeout = '10s'")  # bloqué : échoue au lieu de pendre
-            self.resultat = self.fonction()
-        except Exception as erreur:  # rendue au test principal
-            self.erreur = erreur
-        finally:
-            connection.close()
-
-    def bloque(self):
-        self.start()
-        self.join(timeout=0.5)
-        return self.is_alive()
-
-    def fin(self):
-        self.join(timeout=15)
-        assert not self.is_alive()
-        return self
 
 
 concurrence = pytest.mark.django_db(transaction=True)

@@ -271,3 +271,33 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Ménage : sessions finies archivées (phases 2 et 3, S-1, S-2, M-1, S-3, M-2,
   orchestration de nuit, séance de décisions, tests accélérés) ; bases des tâches
   supprimées ; il ne reste que `main` et la base `bayala_stock`.
+
+## 2026-11-25 — S-10 : un fil est bloqué quand PostgreSQL le dit
+
+- Plan accepté (porteur : « Oui, vas-y ») avec T125 à T127, écrits tout de suite dans
+  `choix-techniques.md` comme validés (le plan disait `hypotheses.md`).
+- Essai préalable : dans une transaction, `pg_stat_activity` garde la liste des
+  connexions et leur état du premier coup d'œil ; d'où `pg_stat_clear_snapshot()`.
+- `backend/tests/fils.py` : `Fil`, `EnTransaction` (ex-`EnAttente` de `test_stock.py`,
+  `bloquee()` devenu `bloque()`), `connexion()` déplacée ; huit copies retirées (275
+  lignes) ; `test_fils.py`, 8 tests (fil lent de 1 s non pris pour bloqué, verrou
+  consultatif vu, délai dépassé, contrôle du code des tests).
+- Vérifié : suite complète `-n 2` 834 tests en 1 min 55 (pic 5 connexions), `-n auto`
+  834 en 1 min 13 (pic 12) ; `verifier` vert, dont une fois sous la charge d'une autre
+  suite de concurrence sur une base à part.
+- Incident : deux pytest à 8 processus en même temps, d'abord sur les mêmes bases de
+  test (4 erreurs de mise en place, texte non gardé), puis sur une base à part
+  (« remaining connection slots are reserved… ») ; base `test_bayala_stock_s10_gw4`
+  laissée, supprimée.
+- Relevé des verrous attendus (greffon pytest jetable, hors dépôt) : 36 des 37 attentes ;
+  29 nomment la table de la ligne (commande, client, article, site, transfert), comme
+  le disent les commentaires ; 7 n'en nomment aucune. L'outil vérifie « un verrou »,
+  pas lequel : tâche S-11 (porteur : « Oui, ajoute-la »).
+- Décision du porteur : S-6 ignorée, « on fait avec la version qu'on a » (Django 6.1).
+- Dernier `verifier` en 11 min (pytest 81 s) au lieu de 2 à 5 ; étape non identifiée.
+- Passation, 2026-11-26 à 00 h 03 : `verifier` rouge, 8 échecs et 33 erreurs, tous dans
+  `test_transferts.py` (« Dater un jour précédent demande le droit « antidater » ») : les
+  aides `stocker` et `envoyer` datent à maintenant − 10 et − 5 min, la veille avant
+  00 h 10 à Bamako. Défaut d'avant S-10 ; le fichier repasse (52 tests) après 00 h 10.
+- `verifier` relancé à 00 h 10 : « Tout est vert », 834 tests, 2 min 15 en tout ; les
+  11 min de la veille ne se reproduisent pas.
