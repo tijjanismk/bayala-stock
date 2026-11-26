@@ -417,7 +417,7 @@ table sans colonne par champ (ADR 0005).
 | objet_id | bigint | | |
 | action | varchar(12) | `creation`, `modification`, `suppression` (CHECK) | |
 | avant | jsonb | nul pour une création ; jamais de mot de passe | |
-| apres | jsonb | nul pour une suppression ; jamais de mot de passe | |
+| apres | jsonb | nul pour une suppression ; jamais de mot de passe ; `mot_de_passe_modifie` si le hachage a changé | T135 |
 
 Index : `(table_suivie, objet_id, quand)`, `(auteur, quand)`, `(quand)`.
 
@@ -491,7 +491,7 @@ ceux de la base.
 |---|---|---|
 | refus de UPDATE et de DELETE | Operation, Mouvement, Transfert, Reception, Livraison, LigneLivraison, Annulation, LigneAnnulation, Retour, LigneRetour, JournalAudit | ADR 0003, 0005 |
 | solde tenu à chaque insertion | Mouvement → Solde | ADR 0004 |
-| journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits), Group (et ses droits), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005 |
+| journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
 | unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
