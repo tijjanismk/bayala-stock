@@ -1,8 +1,8 @@
 # En cours — 2026-11-26
-Tâche : orchestration de l'API en sessions enfants ; A-1 à A-5, M-12, M-13 dans main ; vague 4 : A-6 et A-7 en parallèle   Branche : main (voir git log)
-Fait : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-5. Détail : `journal.md`. T réservés jusqu'à T225 (A-6 : T212 à T218 ; A-7 : T219 à T225) ; ADR jusqu'à 0012.
-Vérifié : verifier vert sur main avec A-4 et A-5 fusionnées, 1155 tests (2026-11-26, 19 h 32) ; CI à lancer par l'envoi de main.
-Relectures : `docs/revues/2026-11-26-api-a2-a3.md` et `…-api-a4-a5.md` (corrigé, à trancher par le porteur, à reprendre) ; à lire avant A-6, A-7 et E.
+Tâche : orchestration de l'API en sessions enfants ; A-1 à A-5 et A-7, M-12, M-13 dans main ; A-6 écrite, attend sa mesure sur la base de volume   Branche : main (voir git log)
+Fait : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-5, A-7. Détail : `journal.md`. T réservés jusqu'à T225 (A-6 : T212 à T218 ; libres : T224, T225) ; ADR jusqu'à 0012.
+Vérifié : verifier vert sur le contenu de main avec A-7, 1194 tests (2026-11-26, 20 h 14) ; CI à lancer par l'envoi de main.
+Relectures : `docs/revues/2026-11-26-api-a2-a3.md`, `…-api-a4-a5.md`, `…-api-a7.md` (corrigé, à trancher par le porteur, à reprendre) ; à lire avant A-6, A-8 et E.
 API : `**dater(…)` (`config/horloge.py`), `lire_cle(request)` ; dates à la microseconde (T204) : l'écran renvoie la chaîne reçue, jamais un `Date` de JavaScript.
 Reste ensuite : ménage (sessions, branches `tache/*`, bases `bayala_stock_*` finies, `essais-excel-a5/`) ; E-1, E-1b ; I-1 à I-4 ; D-1 à D-9.
 Maquettes (E-0) : faites dans `claude/maquettes-ecrans-355f81` (7a4fa6e) ; 4 fichiers de clôture non commités ; fusion à décider (conflits probables : taches, CONTEXT).

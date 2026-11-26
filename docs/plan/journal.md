@@ -427,3 +427,19 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   des écrans sur les dates à la microseconde ; T198, T199, T201, T209 à valider ;
   `essais-excel-a5/` encore dans le worktree de A-5 (fichier ouvert dans Excel).
 - Serveur de développement lancé à la demande du porteur (ports 8000 et 5173).
+
+## 2026-11-26 — partie API, vague 4 : A-7 fusionnée, A-6 en attente de sa mesure
+
+- CI verte sur `main` avec A-4 et A-5 (b71b3cd, 1 min 47).
+- A-6 et A-7 lancées depuis b71b3cd ; plans et questions validés par le porteur dans
+  chaque session (données personnelles : téléphone des clients, contenu du journal).
+- A-7 commitée par sa session (4aa9ea8), relue par un sous-agent : « fusionnable avec
+  réserves », aucun bloquant, aucune fuite de mot de passe ni de périmètre. Compte
+  rendu : `docs/revues/2026-11-26-api-a7.md`. `verifier` relancé par le parent dans le
+  worktree : 1194 tests. Branche renommée `tache/a7-rapports-audit`, fusionnée (c98342d)
+  sans conflit ; le contenu fusionné est exactement celui qui a été vérifié.
+- À trancher par le porteur : filtrage du journal par liste d'interdits (une seule clé,
+  `password`) ; la clé d'idempotence d'une commande sort dans le journal ; T223.
+- A-6 : trois rapports écrits, 28 tests verts selon la session ; la mesure du rapport
+  client attend une base de volume (environ 2 h de génération). Le défaut U+FFFE du
+  mécanisme d'export lui est confié.
