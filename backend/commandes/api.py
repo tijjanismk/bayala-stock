@@ -23,12 +23,12 @@ from typing import Literal
 
 from django.db.models import F
 from django.http import Http404
-from django.utils import timezone
 from ninja import Field, Query, Router, Schema, Status
 
 from comptes.perimetre import sites_en_lecture
 from comptes.portes import OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
+from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination, paginer
 from metier.commandes import reste_a_livrer
@@ -67,10 +67,6 @@ class LigneSaisie(Saisie):
 
 def paires(lignes: list[LigneSaisie]) -> list[tuple[int, str]]:
     return [(ligne.article, ligne.quantite) for ligne in lignes]
-
-
-def maintenant_si_absente(date_reelle: datetime | None) -> datetime:
-    return date_reelle if date_reelle is not None else timezone.now()
 
 
 # Sorties
@@ -255,7 +251,7 @@ def creer(request, saisie: CommandeCreation):
         request.user,
         client=saisie.client,
         magasin=saisie.magasin,
-        date_reelle=maintenant_si_absente(saisie.date_reelle),
+        **dater(saisie.date_reelle),
         cle=cle,
         lignes=[LigneDemandee(article=a, quantite=q) for a, q in paires(saisie.lignes)],
     )
@@ -339,7 +335,7 @@ def livrer_commande(request, commande_id: int, saisie: LivraisonSaisie):
         request.user,
         commande.pk,
         site=saisie.site,
-        date_reelle=maintenant_si_absente(saisie.date_reelle),
+        **dater(saisie.date_reelle),
         cle=cle,
         lignes=paires(saisie.lignes),
     )
@@ -371,7 +367,7 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
     faite = annuler_non_livre(
         request.user,
         commande.pk,
-        date_reelle=maintenant_si_absente(saisie.date_reelle),
+        **dater(saisie.date_reelle),
         cle=cle,
         cause=saisie.cause,
         motif=saisie.motif,

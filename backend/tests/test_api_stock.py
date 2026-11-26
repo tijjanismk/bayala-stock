@@ -3,8 +3,9 @@ d'une opération (T184 à T190)."""
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal as D
+from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth.models import Permission
@@ -251,6 +252,44 @@ def test_sans_date_reelle_une_ecriture_prend_l_heure_du_serveur(magasin, riz):
     apres = timezone.now()
     assert reponse.status_code == 201
     assert avant <= Operation.objects.get().date_reelle <= apres
+
+
+def test_sans_date_reelle_l_horloge_n_est_lue_qu_une_fois(magasin, riz, monkeypatch):
+    # Une fraction de seconde avant minuit à Bamako : lue une seconde fois par le service,
+    # l'horloge daterait le contrôle du lendemain, et l'entrée serait refusée sans « antidater ».
+    veille = datetime.combine(
+        jour_a_bamako(timezone.now()) - timedelta(days=1), time(23, 59, 59, 999999), FUSEAU
+    )
+    # Seule l'horloge des routes est figée : celle du service, s'il la lisait, dirait aujourd'hui.
+    monkeypatch.setattr("config.horloge.timezone", SimpleNamespace(now=lambda: veille))
+    navigateur = connecte(compte(magasin, droits=[ENTREE]))
+
+    reponse = poster(
+        navigateur,
+        "/stock/entrees",
+        {"site": magasin.pk, "lignes": [{"article": riz.pk, "quantite": "1"}]},
+    )
+
+    assert reponse.status_code == 201, reponse.content
+    assert Operation.objects.get().date_reelle == veille
+
+
+def test_une_date_reelle_hors_du_calendrier_est_refusee_en_422(magasin, riz):
+    navigateur = connecte(compte(magasin, droits=[ENTREE, "stock.antidater"]))
+
+    reponse = poster(
+        navigateur,
+        "/stock/entrees",
+        {
+            "site": magasin.pk,
+            "date_reelle": "0001-01-01T00:00:00+14:00",
+            "lignes": [{"article": riz.pk, "quantite": "1"}],
+        },
+    )
+
+    assert reponse.status_code == 422, reponse.content
+    assert "hors du calendrier" in reponse.json()["detail"]
+    assert not Operation.objects.exists()
 
 
 def test_une_date_reelle_donnee_est_gardee(magasin, riz):

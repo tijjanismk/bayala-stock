@@ -191,3 +191,12 @@ def test_une_date_de_saisie_avant_la_date_reelle_est_refusee():
 def test_une_date_de_saisie_sans_fuseau_ou_qui_n_est_pas_une_date_est_refusee(valeur):
     with pytest.raises(RefusMetier):
         controler_date_saisie(valeur, MAINTENANT - timedelta(days=1), MAINTENANT)
+
+
+def test_une_date_hors_du_calendrier_est_un_refus_pas_une_erreur():
+    # À Bamako, « 0001-01-01T00:00+14:00 » serait la veille du premier jour du calendrier.
+    extreme = datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=14)))
+    with pytest.raises(RefusMetier, match="hors du calendrier"):
+        jour_a_bamako(extreme)
+    with pytest.raises(RefusMetier, match="hors du calendrier"):
+        controler_date_reelle(extreme, MAINTENANT, antidater=True, antidater_long=True)

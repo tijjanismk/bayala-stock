@@ -22,7 +22,10 @@ def _exiger_fuseau(moment: datetime, nom: str) -> None:
 def jour_a_bamako(moment: datetime) -> date:
     """Le jour du calendrier à Bamako d'un instant muni de son fuseau."""
     _exiger_fuseau(moment, "instant")
-    return moment.astimezone(FUSEAU).date()
+    try:
+        return moment.astimezone(FUSEAU).date()
+    except OverflowError:  # « 0001-01-01T00:00+14:00 » : la veille n'existe pas
+        raise RefusMetier("Cette date est hors du calendrier.") from None
 
 
 def controler_date_reelle(

@@ -23,6 +23,7 @@ from pydantic import StrictInt, StrictStr
 from comptes.perimetre import sites_en_lecture
 from comptes.portes import OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
+from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from metier.dates import jour_a_bamako
@@ -192,7 +193,7 @@ def creer_entree(request, saisie: EntreeSaisie):
     enregistrement = saisir_entree(
         request.user,
         site=saisie.site,
-        date_reelle=saisie.date_reelle or timezone.now(),
+        **dater(saisie.date_reelle),
         cle=cle,
         lignes=paires(saisie.lignes),
         reference=saisie.reference,
@@ -212,7 +213,7 @@ def creer_correction(request, saisie: CorrectionSaisie):
     enregistrement = corriger_stock(
         request.user,
         site=saisie.site,
-        date_reelle=saisie.date_reelle or timezone.now(),
+        **dater(saisie.date_reelle),
         cle=cle,
         lignes=paires(saisie.lignes),
         motif=saisie.motif,
