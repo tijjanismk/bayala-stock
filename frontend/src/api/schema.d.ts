@@ -553,6 +553,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/transit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marchandise en transit : envois sans réception, filtres site, article, période */
+        get: operations["rapport_transit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/transit.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_transit_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/ecarts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Écarts à la réception des transferts : filtres site, article, période */
+        get: operations["rapport_ecarts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/ecarts.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_ecarts_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal d'audit : filtres table, objet, auteur, période ; récents d'abord */
+        get: operations["rapport_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/audit.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal d'audit en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_audit_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -925,30 +1027,14 @@ export interface components {
         };
         /** FiltresTransferts */
         FiltresTransferts: {
-            /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Par Page
-             * @default 50
-             */
-            par_page: number;
-            /**
-             * Sens
-             * @default tous
-             * @enum {string}
-             */
-            sens: "envois" | "arrivees" | "tous";
-            /**
-             * Etat
-             * @default en_cours
-             * @enum {string}
-             */
-            etat: "en_cours" | "recus" | "tous";
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
             /** Site */
             site?: number | null;
+            /** Article */
+            article?: number | null;
         };
         /** PageTransferts */
         PageTransferts: {
@@ -1602,6 +1688,215 @@ export interface components {
             site?: number | null;
             /** Article */
             article?: number | null;
+        };
+        /** PageTransfertsFiltres */
+        PageTransfertsFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+        };
+        /** LigneTransit */
+        LigneTransit: {
+            /** Transfert Id */
+            transfert_id: number;
+            /**
+             * Date Envoi
+             * Format: date-time
+             */
+            date_envoi: string;
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Envoye */
+            envoye: string;
+            /** Auteur Envoi */
+            auteur_envoi: string;
+            /** Reference */
+            reference: string;
+        };
+        /** PageTransit */
+        PageTransit: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneTransit"][];
+        };
+        /** LigneEcart */
+        LigneEcart: {
+            /** Transfert Id */
+            transfert_id: number;
+            /**
+             * Date Envoi
+             * Format: date-time
+             */
+            date_envoi: string;
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Envoye */
+            envoye: string;
+            /** Auteur Envoi */
+            auteur_envoi: string;
+            /** Reference */
+            reference: string;
+            /** Recu */
+            recu: string;
+            /** Ecart */
+            ecart: string;
+            /** Reception Id */
+            reception_id: number;
+            /**
+             * Date Reception
+             * Format: date-time
+             */
+            date_reception: string;
+            /** Site Reception Code */
+            site_reception_code: string;
+            /** Retour Expediteur */
+            retour_expediteur: boolean;
+            /** Auteur Reception */
+            auteur_reception: string;
+            /** Motif Reception */
+            motif_reception: string;
+        };
+        /** PageEcarts */
+        PageEcarts: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneEcart"][];
+        };
+        /** PageAuditFiltres */
+        PageAuditFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Table */
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            /** Objet */
+            objet?: number | null;
+            /** Auteur */
+            auteur?: number | null;
+        };
+        /** LigneAudit */
+        LigneAudit: {
+            /** Id */
+            id: number;
+            /**
+             * Quand
+             * Format: date-time
+             */
+            quand: string;
+            /** Table Suivie */
+            table_suivie: string;
+            /** Table Libelle */
+            table_libelle: string;
+            /** Objet Id */
+            objet_id: number;
+            /** Action */
+            action: string;
+            /** Action Libelle */
+            action_libelle: string;
+            /** Auteur Id */
+            auteur_id: number | null;
+            /** Auteur Nom */
+            auteur_nom: string;
+            /** Avant Lisible */
+            avant_lisible: {
+                [key: string]: unknown;
+            } | null;
+            /** Apres Lisible */
+            apres_lisible: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** PageAudit */
+        PageAudit: {
+            /** Total */
+            total: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneAudit"][];
+        };
+        /** FiltresAudit */
+        FiltresAudit: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Table */
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            /** Objet */
+            objet?: number | null;
+            /** Auteur */
+            auteur?: number | null;
         };
     };
     responses: never;
@@ -3747,6 +4042,326 @@ export interface operations {
                 jusqua?: string | null;
                 site?: number | null;
                 article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_transit: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTransit"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_transit_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_ecarts: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEcarts"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_ecarts_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_audit: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                objet?: number | null;
+                auteur?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAudit"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_audit_xlsx: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                objet?: number | null;
+                auteur?: number | null;
             };
             header?: never;
             path?: never;
