@@ -339,3 +339,27 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   worktree retiré, branche `tache/s9-connexion` et base `bayala_stock_s9` supprimées.
 - T156, T161 et T162 validés par le porteur (« valide T156, T161 et T162 ») : passés de
   `hypotheses.md` à `choix-techniques.md`.
+
+## 2026-11-26 — partie API, vague 1 : M-12, M-13, A-1
+
+- Le porteur demande d'orchestrer la partie API et choisit de lancer A-1 avec M-12 et
+  M-13 (le plan écrit A-1 après) : trois sessions enfants depuis 61a3562, chacune avec
+  son worktree, sa base et sa plage de T. Plans validés par le porteur dans chaque session.
+- M-12 (b6d5b60) : `stock/0005`, date de saisie posée par la base sauf superutilisateur
+  actif, mouvement à la date réelle de son opération, empreinte unique d'un stock
+  initial, retour à l'expéditeur avec motif, admin du stock aux superutilisateurs.
+  917 tests dans son worktree. Non vérifié : deux imports simultanés du même fichier.
+- M-13 (0aa2215) : `commandes/0005`, date de saisie posée par la base, aucune commande
+  ne s'efface, annulation proposée à qui a le droit seulement. 905 tests.
+- A-1 (54076ce) : portes (`comptes/portes.py`), balayage (`tests/balayage.py`), erreurs
+  (`config/erreurs.py`), pagination, routes des articles, clients et sites. 924 tests.
+  Signalé pour A-2 : l'ADR 0007 veut 400 pour une clé absente, un `RefusMetier` donne 422.
+- Relu par le parent : portes, traduction des erreurs, les deux migrations. Branches
+  renommées `tache/a1-referentiels`, `tache/m12-stock`, `tache/m13-commandes`, fusionnées
+  dans cet ordre ; conflits de documents seulement.
+- À la fusion (ff4e278) : une seule `controler_date_saisie`, celle de `metier/dates`
+  (T164 ; T172 le prévoyait) ; les commandes refusent donc aussi une date de saisie
+  antérieure à la date réelle. Le déclencheur des commandes exige un superutilisateur
+  actif, comme celui du stock (T163) ; `commandes/0005` retouchée avant toute base partagée.
+- `verifier` sur l'ensemble : « Tout est vert », 966 tests en 59 s.
+- Maquettes (E-0) : la session les dit faites (7a4fa6e), clôture non commitée, non fusionnées.
