@@ -20,8 +20,9 @@ de la tâche E-1 :
 ## Couleurs
 
 Bleu en couleur principale (porteur, 2026-11-26). Les valeurs ci-dessous
-sont celles de `maquettes/maquettes.css` ; elles restent à confirmer (T153)
-avant d'être reprises dans le thème à E-1 :
+sont celles de `maquettes/maquettes.css`, confirmées par le porteur le
+même jour (T153) ; E-1 les reprend dans le thème. Police du système,
+sans fichier de police :
 
 | Jeton | Valeur | Sert à |
 |---|---|---|
@@ -106,7 +107,8 @@ un autre (retour à l'expéditeur), ou le tiroir du menu sur téléphone
 ## État des maquettes
 
 Premier lot accepté par le porteur le 2026-11-26 (« Oui, second lot »).
-Second lot dessiné le même jour, en attente de son retour. Les rapports
+Second lot dessiné le même jour ; T153 à T155 confirmés (« Oui, je
+confirme ») : E-0 est faite. Les rapports
 qui n'ont pas leur maquette suivent le modèle des deux rapports dessinés.
 
 ## Vérifié sur les deux lots (2026-11-26)
@@ -148,9 +150,10 @@ qui n'ont pas leur maquette suivent le modèle des deux rapports dessinés.
 - Comptes, groupes, droits et sites : administration de Django (H38).
 - La validation des brouillons du MCP (E-11, après la V1).
 
-## Ce que les maquettes proposent sans que ce soit demandé
+## Ce que les maquettes proposent en plus de la demande
 
-À confirmer ou à retirer par le porteur (T154) :
+Proposé par l'assistant, confirmé par le porteur le 2026-11-26 (T154) ;
+chaque point demande une donnée de plus à l'API, à prévoir dans sa tâche :
 
 - le « disponible » affiché sous chaque article à la saisie d'une commande ;
 - les compteurs sur les tuiles (« 37 commandes à livrer ») ;
