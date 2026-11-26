@@ -12,8 +12,9 @@ Enchaînement (jours de novembre 2026, heures de Bamako ; chaque geste est daté
 d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure réelle) :
 - J1 : stocks initiaux des trois sites (chef), entrée sur M1 (awa), commande sur
   M1 puis changement de quantité (awa), première livraison partielle (awa) ;
-- J2 : seconde livraison partielle (awa) ; annulation du mil restant (rupture), la
-  commande reste ouverte sur 10 riz ; seconde commande annulée en entier, soldée ;
+- J2 : seconde livraison partielle (awa) ; annulation du mil restant (rupture, par le
+  chef, seul à annuler : H59), la commande reste ouverte sur 10 riz ; seconde commande
+  annulée en entier par le chef, soldée ;
 - J2 encore : livraison des 10 riz restants (commande soldée) ; reprise pour erreur de
   3 riz sur cette livraison, datée du même jour (T117 : le reste rouvre, la commande
   n'est plus soldée) ; relivraison des 3 riz (soldée de nouveau) ; retour client de
@@ -269,16 +270,16 @@ def jouer_scenario(w):
         livraison(w.awa, w.commande, w.m1, a(J1, 17), (w.riz, "10"), (w.mil, "2")),
         livraison(w.awa, w.commande, w.m1, a(J2, 8), (w.riz, "5")),
     ]
-    # Annulation du non-livré (M-8), aucun mouvement : awa annule les 3 mil restants
-    # (rupture) ; le reste de 10 riz demeure, la commande reste ouverte.
+    # Annulation du non-livré (M-8), aucun mouvement : le chef, seul à avoir le droit
+    # (H59), annule les 3 mil restants (rupture) ; le reste de 10 riz demeure ouvert.
     w.annulations = [
-        annuler(w.awa, w.commande, a(J2, 8, 30), "rupture", "plus de mil chez le grossiste",
+        annuler(w.chef, w.commande, a(J2, 8, 30), "rupture", "plus de mil chez le grossiste",
                 lignes=lignes((w.mil, "3"))),
     ]  # fmt: skip
     # Une seconde commande, sans livraison, annulée en entier par le client : soldée.
     w.commande_annulee = commander(w.awa, w.client, w.m1, a(J2, 8, 40), (w.riz, "8"), (w.mil, "4"))
     w.annulations.append(
-        annuler(w.awa, w.commande_annulee, a(J2, 8, 45), "client", "le client renonce",
+        annuler(w.chef, w.commande_annulee, a(J2, 8, 45), "client", "le client renonce",
                 toute_la_commande=True)
     )  # fmt: skip
     # Retours (M-9), chacun rattaché à une livraison et remis en stock de M1. L'état de la
@@ -567,7 +568,7 @@ def test_la_commande_annulee_en_entier_est_soldee(scenario):
     assert commande.figee_le == a(J2, 8, 45)
     assert commande.soldee_le == a(J2, 8, 45)
     # Plus rien à annuler : refusé, rien d'écrit.
-    refus = refuse(RefusMetier, annuler, w.awa, commande, a(J4, 11), "client", "encore",
+    refus = refuse(RefusMetier, annuler, w.chef, commande, a(J4, 11), "client", "encore",
                    toute_la_commande=True)  # fmt: skip
     assert refus.message == "Rien à annuler : la commande n'a plus de reste à livrer."
 
@@ -648,8 +649,6 @@ def test_un_gestionnaire_n_ecrit_pas_sur_l_autre_magasin(scenario):
     # de livraison, montre que le refus vient du site et non du reste nul.
     refus = refuse(RefusMetier, livraison, w.chef, w.commande, w.m2, moment, (w.riz, "1"))
     assert refus.details["magasin_id"] == w.m1.pk
-    refuse(SiteNonAutorise, annuler, w.binta, w.commande, moment, "client", "essai",
-           lignes=lignes((w.riz, "1")))  # fmt: skip
     refuse(SiteNonAutorise, retour, w.binta, w.livraisons[0], w.m2, moment, "client",
            "essai", (w.riz, "1"))  # fmt: skip
 
@@ -665,9 +664,11 @@ def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
     assert refus.details["droit"] == "commandes.saisir_commande"
     refus = refuse(RefusMetier, livraison, w.dia, w.commande, w.d1, moment, (w.riz, "1"))
     assert refus.details["droit"] == "commandes.livrer"
-    refus = refuse(RefusMetier, annuler, w.dia, w.commande, moment, "rupture", "essai",
-                   lignes=lignes((w.riz, "1")))  # fmt: skip
-    assert refus.details["droit"] == "commandes.annuler_non_livre"
+    # Annuler le non-livré est au chef seul (H59) : ni le dépôt ni le magasin.
+    for gestionnaire in (w.dia, w.awa):
+        refus = refuse(RefusMetier, annuler, gestionnaire, w.commande, moment, "rupture",
+                       "essai", lignes=lignes((w.riz, "1")))  # fmt: skip
+        assert refus.details["droit"] == "commandes.annuler_non_livre"
     refus = refuse(RefusMetier, retour, w.dia, w.livraisons[0], w.d1, moment, "client",
                    "essai", (w.riz, "1"))  # fmt: skip
     assert refus.details["droit"] == "commandes.recevoir_retour"

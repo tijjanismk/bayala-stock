@@ -1,4 +1,4 @@
-"""S-5 : commande `initialiser_groupes` (T65, T66)."""
+"""S-5, S-7 : commande `initialiser_groupes` (T65, T66, T131, ADR 0010)."""
 
 from io import StringIO
 
@@ -13,7 +13,6 @@ pytestmark = pytest.mark.django_db
 
 ATTENDU = {
     "Gestionnaire de magasin": {
-        "commandes.annuler_non_livre",
         "commandes.livrer",
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
@@ -48,13 +47,6 @@ ATTENDU = {
         "stock.recevoir_transfert",
         "stock.saisir_entree",
     },
-    "Administrateur": {
-        "audit.voir_journal_audit",
-        "referentiels.gerer_articles",
-        "referentiels.gerer_sites",
-        "referentiels.importer_referentiels",
-        "stock.importer_stock_initial",
-    },
 }
 
 
@@ -76,7 +68,7 @@ def droit(nom: str) -> Permission:
     return Permission.objects.get(content_type__app_label=app_label, codename=codename)
 
 
-def test_les_quatre_groupes_recoivent_exactement_les_droits_declares():
+def test_les_trois_groupes_recoivent_exactement_les_droits_declares():
     lancer()
 
     assert etat() == ATTENDU
@@ -88,7 +80,7 @@ def test_lancee_deux_fois_la_commande_donne_le_meme_resultat():
     lancer()
 
     assert etat() == premier == ATTENDU
-    assert Group.objects.count() == 4
+    assert Group.objects.count() == 3
 
 
 def test_un_droit_retire_a_la_main_revient():
@@ -133,7 +125,28 @@ def test_tout_droit_declare_dans_un_modele_est_dans_la_proposition():
         if not p.codename.startswith(("add_", "change_", "delete_", "view_"))
     }
 
-    assert declares == proposes
+    assert declares == proposes | set(commande.HORS_GROUPES)
+    assert not proposes & set(commande.HORS_GROUPES)
+
+
+def test_trois_groupes_sans_administrateur_et_annuler_au_chef_seul():
+    lancer()
+
+    assert set(etat()) == {"Gestionnaire de magasin", "Gestionnaire de dépôt", "Chef"}
+    avec_annulation = {
+        nom for nom, droits in etat().items() if "commandes.annuler_non_livre" in droits
+    }
+    assert avec_annulation == {"Chef"}
+
+
+def test_un_groupe_administrateur_deja_cree_n_est_ni_retire_ni_modifie():
+    ancien = Group.objects.create(name="Administrateur")
+    ancien.permissions.add(droit("referentiels.gerer_sites"))
+
+    lancer()
+
+    assert etat()["Administrateur"] == {"referentiels.gerer_sites"}
+    assert {nom: d for nom, d in etat().items() if nom != "Administrateur"} == ATTENDU
 
 
 def test_un_droit_introuvable_fait_echouer_la_commande_sans_rien_ecrire(monkeypatch):

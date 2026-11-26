@@ -39,7 +39,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from audit.middleware import REGLAGE as REGLAGE_AUTEUR
-from comptes.perimetre import SiteNonAutorise, exiger_site
+from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
 from metier.commandes import (
     controler_article_une_fois,
     controler_au_moins_une_ligne,
@@ -233,8 +233,10 @@ def _creer(
         raise RefusMetier("Client inconnu.")
     client = clients[client_id]
     site = _verrouiller(Site, {site_id}).get(site_id)
-    if site is None or site.archive:  # archivé entre le contrôle et le verrou
+    if site is None:
         raise SiteNonAutorise()
+    if site.archive:  # archivé entre le contrôle et le verrou (T130)
+        raise SiteArchive()
     articles = _verrouiller(Article, {article for _, article, _ in lues})
     controler_utilisable(client.archive, str(client))
     controler_magasin(site.nature == Site.Nature.MAGASIN, str(site))

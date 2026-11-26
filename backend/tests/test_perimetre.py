@@ -1,6 +1,7 @@
 """S-3 : sites autorisés et filtre central (ADR 0002, 0009, B4, T48 à T52)."""
 
 import json
+import uuid
 
 import pytest
 from django.contrib import admin
@@ -8,17 +9,21 @@ from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.db import IntegrityError, transaction
 from django.forms import CheckboxInput, MultiWidget
 from django.test import RequestFactory
+from django.utils import timezone
 
 from comptes.admin import SiteAutoriseEnLigne
 from comptes.models import SiteAutorise, Utilisateur
 from comptes.perimetre import (
+    SiteArchive,
     SiteNonAutorise,
     exiger_site,
     sites_en_ecriture,
     sites_en_lecture,
 )
 from config.api import api
-from referentiels.models import Site
+from referentiels.models import Article, Site
+from stock.entrees import saisir_entree
+from stock.models import Operation
 
 pytestmark = pytest.mark.django_db
 
@@ -113,7 +118,7 @@ def test_un_site_archive_reste_lisible_et_est_refuse_en_ecriture():
 
     assert list(sites_en_lecture(u)) == [m1]
     assert not sites_en_ecriture(u).exists()
-    with pytest.raises(SiteNonAutorise):
+    with pytest.raises(SiteArchive, match="Ce site est archivé : il ne reçoit plus d'écriture."):
         exiger_site(u, m1)
 
 
@@ -122,8 +127,18 @@ def test_pour_le_chef_un_site_archive_reste_lisible_et_est_refuse_en_ecriture():
     chef = donner(utilisateur("chef"), "acces_tous_sites")
 
     assert list(sites_en_lecture(chef)) == [archive]
-    with pytest.raises(SiteNonAutorise):
-        exiger_site(chef, archive)
+    with pytest.raises(SiteArchive, match="Ce site est archivé : il ne reçoit plus d'écriture."):
+        exiger_site(chef, archive.pk)
+
+
+def test_un_site_archive_non_rattache_garde_le_message_commun():
+    archive = magasin("M2", archive=True)
+    u = utilisateur("awa", magasin("M1"))
+
+    with pytest.raises(SiteNonAutorise) as erreur:
+        exiger_site(u, archive)
+    assert not isinstance(erreur.value, SiteArchive)
+    assert str(erreur.value) == "Ce site ne vous est pas autorisé."
 
 
 # exiger_site et le 403
@@ -177,6 +192,26 @@ def test_site_non_autorise_est_rendu_en_403_avec_le_message_en_francais():
 
     assert reponse.status_code == 403
     assert json.loads(reponse.content) == {"detail": "Ce site ne vous est pas autorisé."}
+
+
+def test_un_geste_sur_un_site_archive_rattache_recoit_le_message_lisible_en_403():
+    m1 = magasin("M1", archive=True)
+    u = utilisateur("awa", m1)
+    u.user_permissions.add(Permission.objects.get(codename="saisir_entree"))
+    u = Utilisateur.objects.get(pk=u.pk)
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+
+    with pytest.raises(SiteArchive) as erreur:
+        saisir_entree(
+            u, site=m1.pk, date_reelle=timezone.now(), cle=uuid.uuid4(), lignes=[(riz.pk, "1")]
+        )
+    reponse = api.on_exception(RequestFactory().post("/api/"), erreur.value)
+
+    assert reponse.status_code == 403
+    assert json.loads(reponse.content) == {
+        "detail": "Ce site est archivé : il ne reçoit plus d'écriture."
+    }
+    assert not Operation.objects.exists()
 
 
 # Rattachement en double
@@ -274,23 +309,11 @@ def _donnees_du_formulaire(form):
     return donnees
 
 
-def test_un_equipier_rattache_un_site_par_la_fiche_utilisateur_de_l_admin(client):
+def test_un_superutilisateur_rattache_un_site_par_la_fiche_utilisateur_de_l_admin(client):
+    # Un équipier qui n'est pas superutilisateur n'entre plus (ADR 0010) : test_comptes.py.
     m1 = magasin("M1")
     u = utilisateur("awa")
-    equipier = utilisateur("moussa", is_staff=True)
-    equipier.user_permissions.add(
-        *Permission.objects.filter(
-            content_type__app_label="comptes",
-            codename__in=[
-                "view_utilisateur",
-                "change_utilisateur",
-                "view_siteautorise",
-                "add_siteautorise",
-                "change_siteautorise",
-            ],
-        )
-    )
-    client.force_login(equipier)
+    client.force_login(Utilisateur.objects.create_superuser(username="moussa", password="essai-s3"))
     adresse = f"/admin/comptes/utilisateur/{u.pk}/change/"
 
     page = client.get(adresse)

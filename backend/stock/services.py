@@ -44,7 +44,7 @@ from uuid import UUID
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
-from comptes.perimetre import SiteNonAutorise, exiger_site
+from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
 from metier.dates import controler_date_reelle, controler_ordre
 from metier.disponibilite import controler_retrait
 from metier.erreurs import RefusMetier
@@ -212,8 +212,8 @@ def _enregistrer(
     reference: str,
 ) -> Enregistrement:
     sites = _verrouiller(Site, {site_operation} | {ligne.site for ligne in lignes}, "Site inconnu.")
-    if sites[site_operation].archive:  # archivé entre le contrôle et le verrou
-        raise SiteNonAutorise()
+    if sites[site_operation].archive:  # archivé entre le contrôle et le verrou (T130)
+        raise SiteArchive()
 
     articles = _verrouiller(Article, {ligne.article for ligne in lignes}, "Article inconnu.")
     _controler_stock_initial(nature, site_operation, date_reelle)

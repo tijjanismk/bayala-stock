@@ -5,7 +5,7 @@ import uuid
 from decimal import Decimal as D
 
 import pytest
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.db import transaction
 from django.utils import timezone
@@ -75,10 +75,14 @@ def awa(django_user_model, magasin):
 
 @pytest.fixture
 def moussa(django_user_model):
-    """Membre du groupe Administrateur proposé par `initialiser_groupes`, sans site."""
-    call_command("initialiser_groupes", stdout=io.StringIO())
+    """Compte qui a le droit d'importer le stock initial, sans site ni « tous les sites ».
+
+    Avant S-7, membre du groupe Administrateur, retiré (ADR 0010).
+    """
     utilisateur = django_user_model.objects.create_user("moussa", password="essai-local")
-    utilisateur.groups.add(Group.objects.get(name="Administrateur"))
+    utilisateur.user_permissions.add(
+        Permission.objects.get(content_type__app_label="stock", codename="importer_stock_initial")
+    )
     return relu(utilisateur)
 
 
