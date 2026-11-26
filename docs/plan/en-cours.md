@@ -16,5 +16,5 @@ Pièges récents : un worktree neuf n'a ni `frontend/node_modules` (`npm ci`) ni
 Décisions de la session :
 - fusions sans revue vierge (S-7 à S-11, M-12, M-13, A-1) ; A-1 lancée avec M-12 et M-13 malgré l'ordre du plan — porteur, 2026-11-26 ;
 - sessions enfants : maquettes sur Fable 5.2, tâches E sur Opus 5.5, le reste sur Opus en effort moyen — porteur, 2026-11-26 ;
-- à trancher par le porteur : rejeu avant le contrôle du site ; T195, T196, T198, T199, T201, T209 ; S-6 abandonnée ou reportée (fin de support : fin 2027).
+- à trancher par le porteur : rejeu avant le contrôle du site ; T195, T196, T198, T199, T201, T223 ; journal par liste d.interdits ; S-6 abandonnée ou reportée (fin de support : fin 2027).
 Consignes : `docs/plan/consignes.md` ; historique : `journal.md` ; hypothèses à confirmer : `docs/hypotheses.md` (liste des T et H dans le journal du 2026-11-26).
