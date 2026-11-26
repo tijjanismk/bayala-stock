@@ -15,8 +15,9 @@ from decimal import Decimal as D
 import pytest
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
+from fils import Fil
 
 from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
@@ -516,37 +517,6 @@ def test_la_meme_cle_par_un_autre_auteur_est_refusee(chef, awa, magasin, riz):
 # Concurrence (deux connexions)
 
 
-class Fil(threading.Thread):
-    """Appelle le service dans une seconde connexion Django ; garde le résultat ou l'erreur."""
-
-    def __init__(self, fonction):
-        super().__init__(daemon=True)
-        self.fonction = fonction
-        self.resultat = None
-        self.erreur = None
-
-    def run(self):
-        try:
-            with connection.cursor() as curseur:
-                curseur.execute("SET lock_timeout = '10s'")  # bloqué : échoue au lieu de pendre
-            self.resultat = self.fonction()
-        except Exception as erreur:  # rendue au test principal
-            self.erreur = erreur
-        finally:
-            connection.close()
-
-    def bloque(self):
-        """Démarre et vérifie que le fil attend un verrou."""
-        self.start()
-        self.join(timeout=0.5)
-        return self.is_alive()
-
-    def fin(self):
-        self.join(timeout=15)
-        assert not self.is_alive()
-        return self
-
-
 concurrence = pytest.mark.django_db(transaction=True)
 
 
@@ -676,7 +646,8 @@ def test_deux_operations_sur_le_meme_site_et_des_articles_differents_ne_s_attend
 
     with transaction.atomic():
         geste(chef, magasin, (riz, "-1"))
-        assert not autre.bloque()  # l'attente est par solde, pas par site (T70)
+        # Le fil finit sans attendre de verrou, si lent soit-il : l'attente est par solde (T70).
+        assert not autre.bloque()
         assert autre.fin().erreur is None
 
     assert solde(magasin, riz) == D("4") and solde(magasin, mil) == D("4")

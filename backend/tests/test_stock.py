@@ -6,7 +6,6 @@ Le service d'enregistrement vient en M-3 : ici, on écrit directement en base.
 """
 
 import io
-import threading
 import uuid
 from decimal import Decimal as D
 
@@ -16,6 +15,7 @@ from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
+from fils import EnTransaction, connexion
 
 from referentiels.models import Article, Site
 from stock.models import Mouvement, Operation, Reception, Solde, Transfert
@@ -607,21 +607,6 @@ def test_un_changement_d_article_attend_un_mouvement_en_cours(changement, refus,
         autre.close()
 
 
-def connexion():
-    """Une seconde connexion à la base de test, hors de Django, avec un délai de garde."""
-    reglages = connection.settings_dict
-    autre = psycopg.connect(
-        dbname=reglages["NAME"],
-        user=reglages["USER"],
-        password=reglages["PASSWORD"],
-        host=reglages["HOST"],
-        port=reglages["PORT"],
-    )
-    autre.execute("SET lock_timeout = '10s'")  # un test bloqué échoue au lieu de pendre
-    autre.commit()
-    return autre
-
-
 def inserer_mouvement(curseur, site_id, auteur_id, article_id, quantite, en_transit=False):
     nature, motif = ("entree", "") if quantite > 0 and not en_transit else ("correction", "essai")
     curseur.execute(
@@ -635,33 +620,6 @@ def inserer_mouvement(curseur, site_id, auteur_id, article_id, quantite, en_tran
         "date_reelle) VALUES (%s, %s, %s, %s, %s, now())",
         (operation_id, site_id, article_id, quantite, en_transit),
     )
-
-
-class EnAttente(threading.Thread):
-    """Exécute une transaction dans une seconde connexion ; garde l'erreur levée."""
-
-    def __init__(self, fonction):
-        super().__init__(daemon=True)
-        self.fonction = fonction
-        self.erreur = None
-
-    def run(self):
-        conn = connexion()
-        try:
-            with conn.cursor() as curseur:
-                self.fonction(curseur)
-            conn.commit()
-        except Exception as erreur:  # rendue au test principal
-            self.erreur = erreur
-            conn.rollback()
-        finally:
-            conn.close()
-
-    def bloquee(self):
-        """Démarre et vérifie que la transaction attend un verrou."""
-        self.start()
-        self.join(timeout=0.5)
-        return self.is_alive()
 
 
 def deux_sites_et_un_article():
@@ -682,15 +640,15 @@ def test_un_changement_en_attente_reprend_et_voit_le_mouvement_valide(changement
     try:
         with premier.cursor() as curseur:  # premier mouvement, pas encore validé
             inserer_mouvement(curseur, magasin.id, auteur.id, riz.id, 5)
-        changer = EnAttente(
+        changer = EnTransaction(
             lambda c: c.execute(
                 f"UPDATE referentiels_article SET {changement} WHERE id = %s", (riz.id,)
             )
         )
-        assert changer.bloquee()
+        assert changer.bloque()
 
         premier.commit()
-        changer.join(timeout=10)
+        changer.fin()
     finally:
         premier.close()
 
@@ -715,13 +673,13 @@ def test_un_mouvement_en_attente_d_un_archivage_valide_est_refuse(cible, auteur)
             )
             curseur.execute(f"UPDATE {table} SET archive = true WHERE id = %s", (ident,))
         # (a) un mouvement de l'article ; (b) du transit vers le dépôt
-        envoi = EnAttente(
+        envoi = EnTransaction(
             lambda c: inserer_mouvement(c, depot.id, auteur.id, riz.id, 5, en_transit=True)
         )
-        assert envoi.bloquee()
+        assert envoi.bloque()
 
         archiveur.commit()
-        envoi.join(timeout=10)
+        envoi.fin()
     finally:
         archiveur.close()
 
@@ -737,11 +695,11 @@ def test_deux_premiers_mouvements_simultanes_d_un_couple_neuf(auteur):
     try:
         with premier.cursor() as curseur:  # +5, crée la ligne de solde, pas encore validé
             inserer_mouvement(curseur, magasin.id, auteur.id, riz.id, 5)
-        retrait = EnAttente(lambda c: inserer_mouvement(c, magasin.id, auteur.id, riz.id, -3))
-        assert retrait.bloquee()  # attend la ligne de solde du premier
+        retrait = EnTransaction(lambda c: inserer_mouvement(c, magasin.id, auteur.id, riz.id, -3))
+        assert retrait.bloque()  # attend la ligne de solde du premier
 
         premier.commit()
-        retrait.join(timeout=10)
+        retrait.fin()
     finally:
         premier.close()
 
