@@ -10,39 +10,15 @@ from typing import Literal
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from ninja import Router, Schema, Status
-from ninja.errors import HttpError
-from ninja.security import SessionAuth
-from ninja.utils import check_csrf
 
 from comptes.connexion import identifiant_bloque, saisie_acceptable
 from comptes.perimetre import sites_en_ecriture, sites_en_lecture
+from comptes.portes import GLOBALE, exiger_csrf, porte, porte_publique
+from config.erreurs import Erreur
 
-MESSAGE_CSRF = "Jeton CSRF absent ou invalide."
 MESSAGE_IDENTIFIANTS = "Identifiant ou mot de passe incorrect."
 MESSAGE_NON_CONNECTE = "Vous n'êtes pas connecté."
 MESSAGE_TROP_D_ESSAIS = "Trop d'essais. Réessayez dans quelques minutes."
-
-
-def exiger_csrf(request) -> None:
-    """Refuse en 403, message en français, une requête sans jeton CSRF valide."""
-    if check_csrf(request) is not None:
-        raise HttpError(403, MESSAGE_CSRF)
-
-
-class SessionRequise(SessionAuth):
-    """Session de Django exigée ; le refus CSRF dit son motif en français.
-
-    `SessionAuth` de ninja contrôle déjà le CSRF des méthodes qui écrivent,
-    mais répond « CSRF check Failed » ; seul le message change ici.
-    """
-
-    def _get_key(self, request):
-        if self.csrf and not getattr(request, "_ninja_csrf_exempt", False):
-            exiger_csrf(request)
-        return request.COOKIES.get(self.param_name)
-
-
-session_requise = SessionRequise()
 
 router = Router()
 
@@ -68,18 +44,14 @@ class Moi(Schema):
     sites: list[SiteDuPerimetre]
 
 
-class Erreur(Schema):
-    detail: str
-
-
-def decrire(utilisateur) -> dict:
-    """Nom, droits (`app.codename`, triés) et sites du périmètre (T69).
+def sites_du_perimetre(utilisateur) -> list[dict]:
+    """Sites que l'utilisateur lit, par code, chacun avec `ecriture` (T69).
 
     Les sites viennent de `comptes.perimetre`, jamais de `rattachements` :
     le chef n'a aucun rattachement, et un site archivé se lit sans s'écrire.
     """
     ecriture = set(sites_en_ecriture(utilisateur).values_list("pk", flat=True))
-    sites = [
+    return [
         {
             "id": site.pk,
             "code": site.code,
@@ -90,17 +62,21 @@ def decrire(utilisateur) -> dict:
         }
         for site in sites_en_lecture(utilisateur).order_by("code")
     ]
+
+
+def decrire(utilisateur) -> dict:
+    """Nom, droits (`app.codename`, triés) et sites du périmètre (T69)."""
     return {
         "identifiant": utilisateur.get_username(),
         "nom": utilisateur.get_full_name() or utilisateur.get_username(),
         "droits": sorted(utilisateur.get_all_permissions()),
-        "sites": sites,
+        "sites": sites_du_perimetre(utilisateur),
     }
 
 
 @router.post(
     "/connexion",
-    auth=None,  # route publique (T67) : contrôle CSRF fait à la main
+    auth=porte_publique(),  # T67 : contrôle CSRF fait à la main
     response={200: Moi, 401: Erreur, 403: Erreur, 429: Erreur},
     operation_id="connexion",
     summary="Ouvre une session",
@@ -125,7 +101,8 @@ def connexion(request, identifiants: Identifiants):
 
 
 @router.post(
-    "/deconnexion",  # session et jeton CSRF : auth par défaut de l'API
+    "/deconnexion",
+    auth=porte(site=GLOBALE),
     response={204: None, 401: Erreur, 403: Erreur},
     operation_id="deconnexion",
     summary="Ferme la session",
@@ -137,7 +114,7 @@ def deconnexion(request):
 
 @router.get(
     "/moi",
-    auth=None,  # route publique (T67) : doit répondre 401 en posant le cookie CSRF
+    auth=porte_publique(),  # T67 : doit répondre 401 en posant le cookie CSRF
     response={200: Moi, 401: Erreur},
     operation_id="moi",
     summary="Utilisateur connecté : nom, droits, sites autorisés",

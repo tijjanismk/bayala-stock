@@ -126,7 +126,7 @@
         },
         "security": [
           {
-            "SessionRequise": []
+            "Porte": []
           }
         ]
       }
@@ -158,6 +158,563 @@
             }
           }
         }
+      }
+    },
+    "/api/articles": {
+      "get": {
+        "operationId": "lister_articles",
+        "summary": "Articles, par code ; recherche dans le code ou le nom",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "archives",
+            "schema": {
+              "default": "exclus",
+              "enum": [
+                "exclus",
+                "inclus"
+              ],
+              "title": "Archives",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageArticles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "creer_article",
+        "summary": "Crée un article",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSortie"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleCreation"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/articles/{article_id}": {
+      "patch": {
+        "operationId": "modifier_article",
+        "summary": "Modifie le nom ou l'unité d'un article, l'archive ou le désarchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "article_id",
+            "schema": {
+              "title": "Article Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleModification"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/clients": {
+      "get": {
+        "operationId": "lister_clients",
+        "summary": "Clients, par nom ; recherche dans le nom ou le téléphone",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "archives",
+            "schema": {
+              "default": "exclus",
+              "enum": [
+                "exclus",
+                "inclus"
+              ],
+              "title": "Archives",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageClients"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "creer_client",
+        "summary": "Crée un client",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSortie"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientCreation"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/clients/{client_id}": {
+      "patch": {
+        "operationId": "modifier_client",
+        "summary": "Modifie un client, l'archive ou le désarchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientModification"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/sites": {
+      "get": {
+        "operationId": "lister_sites",
+        "summary": "Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteDuPerimetre"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
       }
     }
   },
@@ -257,10 +814,51 @@
         "type": "object"
       },
       "Erreur": {
+        "description": "Corps d'une erreur ; les champs facultatifs absents ne sont pas écrits.",
         "properties": {
           "detail": {
             "title": "Detail",
             "type": "string"
+          },
+          "champs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Champs"
+          },
+          "lignes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lignes"
+          },
+          "droit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Droit"
           }
         },
         "required": [
@@ -286,10 +884,309 @@
         ],
         "title": "Identifiants",
         "type": "object"
+      },
+      "FiltresDeListe": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "recherche": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Recherche",
+            "type": "string"
+          },
+          "archives": {
+            "default": "exclus",
+            "enum": [
+              "exclus",
+              "inclus"
+            ],
+            "title": "Archives",
+            "type": "string"
+          }
+        },
+        "title": "FiltresDeListe",
+        "type": "object"
+      },
+      "ArticleSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "unite",
+          "archive"
+        ],
+        "title": "ArticleSortie",
+        "type": "object"
+      },
+      "PageArticles": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleSortie"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageArticles",
+        "type": "object"
+      },
+      "ArticleCreation": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "default": "pièce",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Unite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "nom"
+        ],
+        "title": "ArticleCreation",
+        "type": "object"
+      },
+      "ArticleModification": {
+        "additionalProperties": false,
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "unite": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unite"
+          },
+          "archive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive"
+          }
+        },
+        "title": "ArticleModification",
+        "type": "object"
+      },
+      "ClientSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "telephone": {
+            "title": "Telephone",
+            "type": "string"
+          },
+          "quartier": {
+            "title": "Quartier",
+            "type": "string"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nom",
+          "telephone",
+          "quartier",
+          "archive"
+        ],
+        "title": "ClientSortie",
+        "type": "object"
+      },
+      "PageClients": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/ClientSortie"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageClients",
+        "type": "object"
+      },
+      "ClientCreation": {
+        "additionalProperties": false,
+        "properties": {
+          "nom": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "telephone": {
+            "default": "",
+            "maxLength": 30,
+            "title": "Telephone",
+            "type": "string"
+          },
+          "quartier": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Quartier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom"
+        ],
+        "title": "ClientCreation",
+        "type": "object"
+      },
+      "ClientModification": {
+        "additionalProperties": false,
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone"
+          },
+          "quartier": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quartier"
+          },
+          "archive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive"
+          }
+        },
+        "title": "ClientModification",
+        "type": "object"
       }
     },
     "securitySchemes": {
-      "SessionRequise": {
+      "Porte": {
         "type": "apiKey",
         "in": "cookie",
         "name": "sessionid"

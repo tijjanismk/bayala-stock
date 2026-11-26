@@ -6,31 +6,33 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 
 ## Architecture
 
-- Stack (ADR 0001) : Python 3.14, Django 6.1, django-ninja 1.7, PostgreSQL
-  18 ; React 19, TypeScript 5.9, Vite 8, Tailwind 4, shadcn/ui, TanStack
-  Query 5. Node 26 sert à construire, jamais en production. Un seul domaine
-  derrière Caddy : `/api` et `/admin` vont à Django, le reste sert
+- Stack (ADR 0001) : Python 3.14, Django 6.1, django-ninja 1.7, PostgreSQL 18 ; React 19,
+  TypeScript 5.9, Vite 8, Tailwind 4, shadcn/ui, TanStack Query 5. Node 26 construit, jamais
+  en production. Un domaine derrière Caddy : `/api` et `/admin` vont à Django, le reste sert
   l'application construite. Pas de Docker (décision du porteur).
-- Arborescence :
-  - `backend/config/` : réglages, routes, API racine (`api.py`), wsgi ; pas de métier ;
-  - `backend/metier/` : règles pures (calcul du reste à livrer, états d'un
-    transfert, contrôles de quantité…), sans import de Django ni horloge, testées sans
-    base ; créé avec la première règle ;
-  - `backend/<domaine>/` : `referentiels`, `stock`, `commandes`, `audit` (et
-    `assistant` après la V1) : modèles, schémas et routes d'API, admin, migrations ;
-  - `backend/comptes/` : `Utilisateur`, `SiteAutorise`, `perimetre.py` ; `backend/tests/` : tests ;
-  - `frontend/src/` : écrans ; `src/api/` : client et types générés ;
-    `src/components/ui/` : composants shadcn copiés ; `src/lib/` : utilitaires ;
-  - `docs/`, `scripts/`, `.github/`.
-- Le serveur seul juge : il valide toute saisie, applique les droits et
-  écrit le stock. L'écran masque ce qui n'est pas permis mais ne protège
-  rien ; aucune règle métier dans le navigateur.
+- Arborescence : `backend/config/` (réglages, routes, API racine `api.py`, erreurs,
+  pagination ; pas de métier) ; `backend/metier/` (règles pures, sans Django ni horloge,
+  testées sans base) ; `backend/<domaine>/` : `referentiels`, `stock`, `commandes`,
+  `audit` (et `assistant` après la V1) : modèles, schémas et routes, admin, migrations ;
+  `backend/comptes/` : `Utilisateur`, `SiteAutorise`, `perimetre.py`, `portes.py` ;
+  `backend/tests/` ; `frontend/src/` : écrans, `api/` (client, types générés),
+  `components/ui/` (shadcn copiés), `lib/` ; `docs/`, `scripts/`, `.github/`.
+- Le serveur seul juge : il valide toute saisie, applique les droits et écrit le stock.
+  L'écran masque ce qui n'est pas permis mais ne protège rien ; aucune règle métier.
 - Contrat d'API : types du navigateur générés par `npm run api` depuis le
   schéma OpenAPI, jamais à la main ; `verifier` échoue s'ils sont périmés.
+- Routes (A-1) : chaque route déclare `auth=porte("app.droit", site=...)` ou
+  `porte_publique()` (`comptes/portes.py`) et un exemple dans `tests/balayage.py`, que le
+  balayage essaie : 401 sans session, 403 sans le droit ou hors du site. Ni DELETE, ni
+  PUT ou PATCH sur une table à insertion seule. Listes : `?page=&par_page=` (200 au plus),
+  `{"elements", "total"}` ; archivés exclus sauf `archives=inclus` (T178, T180).
+- Erreurs (T177, `config/erreurs.py`) : la route lève, la réponse se construit seule :
+  `{"detail" en français, "champs": {nom: message}, "lignes", "droit"}` ; 422 saisie
+  (`RefusMetier`, `ValidationError`), 403 sans le droit ou `SiteNonAutorise`, 404 objet
+  inconnu ou d'un autre site, même message (T183), 409 `CleDejaUtilisee`.
 - Créer une opération ou une commande exige une clé d'idempotence, créée par l'écran (ADR 0007).
-- Qui agit vient de la session (cookie protégé par CSRF), jamais d'un
-  paramètre de la requête. Comptes créés par l'administrateur, sans
-  inscription libre ; mots de passe en Argon2.
+- Qui agit vient de la session (cookie protégé par CSRF), jamais d'un paramètre de la
+  requête. Comptes créés par l'administrateur, sans inscription libre ; Argon2.
 - Droits : un droit par geste (permissions Django), regroupés en groupes ;
   liste dans `docs/schema-donnees.md` ; le chef a le droit « tous les sites ».
 - Isolation (ADR 0002, 0009) : opérations et mouvements portent leur site ;
@@ -54,12 +56,10 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 
 ## Interface
 
-- Allure de TailPanel (tailpanel.dashboardpack.com) : barre latérale,
-  cartes de chiffres, tableaux. Composants shadcn/ui ; aucun code de
-  TailPanel sans licence (H31).
-- Responsive dès 320 px, sur téléphone comme sur le portable des sites ; la
-  mise en page part de l'écran étroit (décision du porteur, 2026-11-22).
-- Lisibilité : niveau d'accessibilité fixé au premier écran (skill `lisibilite`).
+- Allure de TailPanel (tailpanel.dashboardpack.com) : barre latérale, cartes de
+  chiffres, tableaux ; composants shadcn/ui, aucun code de TailPanel sans licence (H31).
+- Responsive dès 320 px, téléphone comme portable ; la mise en page part de l'écran
+  étroit (porteur, 2026-11-22). Lisibilité : niveau fixé au premier écran (`lisibilite`).
 - Impression : feuille de style d'impression du navigateur. Export Excel :
   produit par le serveur, depuis la même requête que l'écran.
 

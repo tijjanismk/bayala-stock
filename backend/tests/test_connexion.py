@@ -332,12 +332,13 @@ def test_seules_la_sonde_moi_et_la_connexion_sont_publiques():
     assert publiques == {"sante", "moi", "connexion"}
 
 
-def test_une_route_sans_auth_declaree_exige_la_session_et_le_jeton(navigateur):
+def test_la_deconnexion_exige_la_session_et_le_jeton(navigateur):
+    """Une route sans porte est refusée par le balayage (A-1, `test_api_balayage.py`)."""
     compte("awa")
     connecter(navigateur)
     route = api.get_openapi_schema()["paths"]["/api/deconnexion"]["post"]
 
-    assert route["security"] == [{"SessionRequise": []}]
+    assert route["security"] == [{"Porte": []}]
     reponse = poster(navigateur, "/api/deconnexion", avec_jeton=False)
     assert reponse.status_code == 403
 
