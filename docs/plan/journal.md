@@ -393,3 +393,19 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   T71, T74, T78, T81, T84 à T87, T89, T120 ; détails de T166, T177, T182.
 - Non fait : ménage de la vague 1 (sessions M-12, M-13, A-1 ; branches `tache/m12-stock`,
   `tache/m13-commandes`, `tache/a1-referentiels` ; bases `bayala_stock_m12`, `_m13`, `_a1`).
+
+## 2026-11-26 — partie API, vague 2 fusionnée : A-2 et A-3
+
+- Le porteur poursuit l'orchestration dans la même conversation (« les restes des taches
+  A »). Deux sous-agents relisent A-2 et A-3 en lecture seule avant fusion : « fusionnable
+  avec réserves » pour les deux, aucun bloquant. Compte rendu :
+  `docs/revues/2026-11-26-api-a2-a3.md`.
+- Branches renommées `tache/a2-stock` (f89d65e) et `tache/a3-commandes` (db6b82d),
+  fusionnées dans cet ordre. Conflits réglés en gardant les deux côtés ; le
+  `config/idempotence.py` de A-2 est gardé ; types régénérés par `npm run api`.
+- Corrigé à la fusion (034389b), sur deux défauts que le parent a reproduits ou relus :
+  l'horloge lue deux fois par écriture (`config/horloge.dater()`), et une date réelle
+  hors du calendrier qui aurait répondu 500 (`metier.dates.jour_a_bamako`).
+- `verifier` sur l'ensemble : « Tout est vert », 1017 tests en 48 s.
+- Vague 3 lancée depuis ce `main` : A-4 (retours et transferts) et A-5 (export Excel et
+  rapports des mouvements).
