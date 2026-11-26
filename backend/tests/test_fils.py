@@ -1,7 +1,9 @@
-"""L'outil commun des tests à plusieurs connexions (S-10, T125 à T127).
+"""L'outil commun des tests à plusieurs connexions (S-10, T125 à T127 ; S-11, T142 à T146).
 
 Bloqué veut dire en attente d'un verrou dans PostgreSQL, pas lent : un fil qui
 dort deux fois l'ancienne attente fixe de 0,5 s n'est pas pris pour bloqué.
+Et bloqué là où le test le déclare : une ligne d'une table, ou une insertion
+dans une table ; deux tables (site et article) montrent qu'ailleurs, il échoue.
 """
 
 import re
@@ -9,13 +11,15 @@ from pathlib import Path
 
 import fils
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from fils import EnTransaction, Fil
+
+from referentiels.models import Article, Site
 
 DOSSIER_TESTS = Path(__file__).resolve().parent
 LENT = "SELECT pg_sleep(1)"
-VERROU = 4242  # verrou consultatif ; propre à la base, donc à chaque processus de xdist
-PRENDRE = f"SELECT pg_advisory_xact_lock({VERROU})"
+CODE = "RIZ50"
+INSERER = f"INSERT INTO referentiels_article (code, nom) VALUES ('{CODE}', 'Riz')"
 
 # Hors de `fils.py` (et de ce fichier, qui en cite des exemples) : ni fil maison,
 # ni fil jugé vivant ou mort au chronomètre.
@@ -46,6 +50,8 @@ def fil(sorte, sql):
 
 
 sortes = pytest.mark.parametrize("sorte", ["django", "psycopg"])
+# Les lignes attendues doivent être validées pour que le fil les voie (T146).
+concurrence = pytest.mark.django_db(transaction=True)
 
 
 @sortes
@@ -53,23 +59,82 @@ sortes = pytest.mark.parametrize("sorte", ["django", "psycopg"])
 def test_un_fil_lent_mais_libre_n_est_pas_pris_pour_bloque(sorte):
     autre = fil(sorte, LENT)
 
-    assert not autre.bloque()  # attend la fin du fil, pas un temps fixe
+    # Attend la fin du fil, pas un temps fixe ; la table déclarée est indifférente ici.
+    assert not autre.bloque(ligne="referentiels_site")
+    assert autre.fin().erreur is None
+
+
+def verrouiller_site():
+    """Crée et valide un site ; rend le site et l'instruction qui verrouille sa ligne."""
+    site = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
+    return site, f"SELECT id FROM referentiels_site WHERE id = {site.pk} FOR UPDATE"
+
+
+@sortes
+@concurrence
+def test_un_fil_qui_attend_une_ligne_est_vu_bloque_sur_sa_table(sorte):
+    site, prendre = verrouiller_site()
+    autre = fil(sorte, prendre)
+
+    with transaction.atomic():
+        Site.objects.select_for_update().get(pk=site.pk)
+        assert autre.bloque(ligne="referentiels_site")
+
     assert autre.fin().erreur is None
 
 
 @sortes
-@pytest.mark.django_db
-def test_un_fil_qui_attend_un_verrou_est_vu_bloque(sorte):
-    autre = fil(sorte, PRENDRE)
+@concurrence
+@pytest.mark.parametrize(
+    "declaree", [{"ligne": "referentiels_article"}, {"insertion": "referentiels_site"}]
+)
+def test_un_fil_qui_attend_une_ligne_ailleurs_que_declare_fait_echouer(sorte, declaree):
+    site, prendre = verrouiller_site()
+    autre = fil(sorte, prendre)
 
-    # Verrou de session : la transaction du test, annulée à sa fin, ne le garderait pas.
-    executer(f"SELECT pg_advisory_lock({VERROU})")
-    try:
-        assert autre.bloque()
-    finally:
-        executer(f"SELECT pg_advisory_unlock({VERROU})")
+    with transaction.atomic():
+        Site.objects.select_for_update().get(pk=site.pk)
+        with pytest.raises(AssertionError, match="une ligne de referentiels_site, pas "):
+            autre.bloque(**declaree)
 
     assert autre.fin().erreur is None
+
+
+@sortes
+@concurrence
+def test_un_fil_qui_insere_une_cle_en_attente_est_vu_bloque_sur_sa_table(sorte):
+    autre = fil(sorte, INSERER)
+
+    with transaction.atomic():
+        Article.objects.create(code=CODE, nom="Riz")  # même code, pas encore validé
+        assert autre.bloque(insertion="referentiels_article")
+        transaction.set_rollback(True)  # le premier renonce : le fil insère
+
+    assert autre.fin().erreur is None
+    assert Article.objects.filter(code=CODE).count() == 1
+
+
+@sortes
+@concurrence
+@pytest.mark.parametrize(
+    "declaree", [{"insertion": "referentiels_site"}, {"ligne": "referentiels_article"}]
+)
+def test_un_fil_qui_insere_ailleurs_que_declare_fait_echouer(sorte, declaree):
+    autre = fil(sorte, INSERER)
+
+    with transaction.atomic():
+        Article.objects.create(code=CODE, nom="Riz")
+        with pytest.raises(AssertionError, match="sans ligne nommée, pendant « INSERT INTO"):
+            autre.bloque(**declaree)
+        transaction.set_rollback(True)
+
+    assert autre.fin().erreur is None
+
+
+def test_une_attente_se_declare_sur_une_ligne_ou_une_insertion_pas_les_deux():
+    for declaree in ({}, {"ligne": "a", "insertion": "b"}):
+        with pytest.raises(AssertionError, match="Déclarer ligne= ou insertion="):
+            Fil(lambda: None).bloque(**declaree)
 
 
 @pytest.mark.django_db
@@ -78,7 +143,7 @@ def test_un_fil_ni_bloque_ni_fini_dans_le_delai_fait_echouer_le_test(monkeypatch
     autre = Fil(lambda: executer(LENT))
 
     with pytest.raises(AssertionError, match="n'attend aucun verrou et n'a pas fini"):
-        autre.bloque()
+        autre.bloque(ligne="referentiels_site")
 
     monkeypatch.undo()
     assert autre.fin().erreur is None

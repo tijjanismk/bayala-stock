@@ -730,7 +730,7 @@ def test_deux_receptions_simultanees_d_un_envoi_une_seule_passe(
 
     with transaction.atomic():
         recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"))
-        assert retour.bloque()  # attend le verrou du transfert
+        assert retour.bloque(ligne="stock_transfert")  # attend le verrou du transfert
 
     erreur = retour.fin().erreur
     assert isinstance(erreur, RefusMetier) and "déjà sa réception" in erreur.message
@@ -750,7 +750,7 @@ def test_la_meme_reception_envoyee_deux_fois_en_meme_temps_est_rendue_une_fois(
 
     with transaction.atomic():
         premiere = recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"), cle=cle)
-        assert double.bloque()
+        assert double.bloque(ligne="stock_transfert")
 
     seconde = double.fin().resultat
     assert seconde.deja_enregistree and seconde.operation.pk == premiere.operation.pk

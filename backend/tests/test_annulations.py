@@ -597,7 +597,8 @@ def test_deux_annulations_simultanees_de_la_meme_ligne_ne_depassent_pas_le_reste
 
     with transaction.atomic():
         annulation(gestionnaire, commande, (riz, "6"))
-        assert autre.bloque()  # le verrou de la commande fait attendre la seconde
+        # le verrou de la commande fait attendre la seconde
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)
@@ -614,7 +615,7 @@ def test_une_livraison_et_une_annulation_simultanees_ne_depassent_pas_le_reste(
 
     with transaction.atomic():
         livraison(gestionnaire, commande, (riz, "7"))
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)
@@ -630,7 +631,7 @@ def test_deux_envois_simultanes_de_la_meme_cle_annulent_une_seule_fois(gestionna
 
     with transaction.atomic():
         annulation(gestionnaire, commande, (riz, "3"), cle=cle)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     assert autre.fin().resultat.deja_enregistree
     assert annule_sur(commande, riz) == D("3")
@@ -706,7 +707,7 @@ def test_une_modification_de_10_a_4_puis_une_annulation_de_10_simultanee(
 
     with transaction.atomic():
         changer_quantite(gestionnaire, commande, article=riz.pk, quantite="4")
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur  # le reste relu sous le verrou vaut 4
     assert isinstance(erreur, RefusMetier)
@@ -723,7 +724,7 @@ def test_deux_annulations_de_toute_la_commande_simultanees_une_seule_passe(
 
     with transaction.atomic():
         annulation(gestionnaire, commande, toute=True)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)

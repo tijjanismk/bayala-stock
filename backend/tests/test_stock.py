@@ -645,7 +645,7 @@ def test_un_changement_en_attente_reprend_et_voit_le_mouvement_valide(changement
                 f"UPDATE referentiels_article SET {changement} WHERE id = %s", (riz.id,)
             )
         )
-        assert changer.bloque()
+        assert changer.bloque(ligne="referentiels_article")
 
         premier.commit()
         changer.fin()
@@ -676,7 +676,7 @@ def test_un_mouvement_en_attente_d_un_archivage_valide_est_refuse(cible, auteur)
         envoi = EnTransaction(
             lambda c: inserer_mouvement(c, depot.id, auteur.id, riz.id, 5, en_transit=True)
         )
-        assert envoi.bloque()
+        assert envoi.bloque(ligne=table)
 
         archiveur.commit()
         envoi.fin()
@@ -696,7 +696,12 @@ def test_deux_premiers_mouvements_simultanes_d_un_couple_neuf(auteur):
         with premier.cursor() as curseur:  # +5, crée la ligne de solde, pas encore validé
             inserer_mouvement(curseur, magasin.id, auteur.id, riz.id, 5)
         retrait = EnTransaction(lambda c: inserer_mouvement(c, magasin.id, auteur.id, riz.id, -3))
-        assert retrait.bloque()  # attend la ligne de solde du premier
+        # Exception écrite (S-11, T145) : il attend la ligne de solde du premier, dans le
+        # déclencheur `t_stock_mouvement_solde` (`INSERT INTO stock_solde … ON CONFLICT`),
+        # que PostgreSQL montre sous l'instruction du plus haut niveau, l'insertion du
+        # mouvement. Ses propres clés uniques (identifiant, `stock_mouvement_article_une_fois`
+        # qui commence par l'opération) ne se disputent pas entre deux opérations.
+        assert retrait.bloque(insertion="stock_mouvement")
 
         premier.commit()
         retrait.fin()

@@ -529,7 +529,7 @@ def test_deux_retraits_simultanes_du_dernier_carton_l_un_passe_l_autre_est_refus
 
     with transaction.atomic():
         geste(chef, magasin, (riz, "-1"))
-        assert autre.bloque()
+        assert autre.bloque(insertion="stock_solde")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier)
@@ -560,7 +560,7 @@ def test_deux_operations_croisees_sur_les_deux_memes_articles_ne_s_interbloquent
     autre = Fil(lambda: croisee(mil, riz))
     with transaction.atomic():
         croisee(riz, mil)
-        assert autre.bloque()
+        assert autre.bloque(insertion="stock_solde")
 
     assert autre.fin().erreur is None
     assert solde(magasin, riz) == D("3") and solde(magasin, mil) == D("3")
@@ -573,7 +573,7 @@ def test_la_meme_cle_envoyee_deux_fois_en_meme_temps_donne_une_seule_operation(c
 
     with transaction.atomic():
         premier = geste(chef, magasin, (riz, "40"), cle=cle)
-        assert autre.bloque()
+        assert autre.bloque(insertion="stock_solde")
 
     second = autre.fin().resultat
     assert second.deja_enregistree and second.operation.pk == premier.operation.pk
@@ -590,7 +590,7 @@ def test_la_meme_cle_en_meme_temps_sur_deux_sites_passe_par_l_index_unique(
 
     with transaction.atomic():
         premier = geste(chef, magasin, (riz, "40"), cle=cle)
-        assert autre.bloque()
+        assert autre.bloque(insertion="stock_operation")
 
     second = autre.fin().resultat
     assert second.deja_enregistree and second.operation.pk == premier.operation.pk
@@ -647,7 +647,7 @@ def test_deux_operations_sur_le_meme_site_et_des_articles_differents_ne_s_attend
     with transaction.atomic():
         geste(chef, magasin, (riz, "-1"))
         # Le fil finit sans attendre de verrou, si lent soit-il : l'attente est par solde (T70).
-        assert not autre.bloque()
+        assert not autre.bloque(insertion="stock_solde")
         assert autre.fin().erreur is None
 
     assert solde(magasin, riz) == D("4") and solde(magasin, mil) == D("4")
@@ -664,7 +664,7 @@ def test_un_archivage_du_site_attend_la_fin_de_l_operation_puis_est_refuse(chef,
     with transaction.atomic():
         # Sans mouvement, seul le verrou du service (T70) tient le site, pas celui de T56.
         geste(chef, magasin, nature=Nature.ANNULATION)
-        assert autre.bloque()
+        assert autre.bloque(ligne="referentiels_site")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, IntegrityError) and "encore du stock" in str(erreur)

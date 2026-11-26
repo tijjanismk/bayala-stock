@@ -581,7 +581,7 @@ def test_une_modification_attend_la_transaction_qui_tient_le_verrou_de_la_comman
 
     with transaction.atomic():
         Commande.objects.select_for_update().get(pk=commande.pk)  # comme une livraison (ADR 0008)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
         assert lignes_de(commande) == avant
 
     assert autre.fin().erreur is None
@@ -596,7 +596,7 @@ def test_une_modification_attend_puis_voit_la_commande_figee(gestionnaire, comma
 
     with transaction.atomic():
         verrouillee = Commande.objects.select_for_update().get(pk=commande.pk)
-        assert autre.bloque()
+        assert autre.bloque(ligne="commandes_commande")
         verrouillee.figee_le = timezone.now()  # première livraison (M-7)
         verrouillee.save(update_fields=["figee_le"])
 
@@ -613,7 +613,8 @@ def test_deux_envois_simultanes_de_la_meme_cle_creent_une_seule_commande(
 
     with transaction.atomic():
         premier = commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
-        assert autre.bloque()  # l'index unique fait attendre le second envoi
+        # l'index unique fait attendre le second envoi
+        assert autre.bloque(insertion="commandes_commande")
 
     second = autre.fin()
     assert second.erreur is None
@@ -631,7 +632,8 @@ def test_la_meme_cle_envoyee_en_meme_temps_par_un_autre_auteur_est_refusee(
 
     with transaction.atomic():
         commander(gestionnaire, client_awa, magasin, (riz, "10"), cle=cle)
-        assert autre.bloque()  # l'index unique fait attendre le second envoi
+        # l'index unique fait attendre le second envoi
+        assert autre.bloque(insertion="commandes_commande")
 
     assert isinstance(autre.fin().erreur, CleDejaUtilisee)
     assert Commande.objects.get().auteur == gestionnaire
@@ -646,7 +648,8 @@ def test_un_archivage_du_client_attend_la_creation_puis_est_refuse(
 
     with transaction.atomic():
         commander(gestionnaire, client_awa, magasin, (riz, "10"))
-        assert autre.bloque()  # le client est tenu FOR SHARE par la création
+        # le client est tenu FOR SHARE par la création
+        assert autre.bloque(ligne="referentiels_client")
 
     assert isinstance(autre.fin().erreur, IntegrityError)
     assert not Client.objects.get(pk=client_awa.pk).archive

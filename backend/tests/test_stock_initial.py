@@ -394,7 +394,7 @@ def test_deux_stocks_initiaux_simultanes_l_un_passe_l_autre_est_refuse(chef, mag
 
     with transaction.atomic():
         initial(chef, magasin, (riz, "10"), date=date)
-        assert autre.bloque()
+        assert autre.bloque(ligne="referentiels_site")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier) and "déjà son stock initial" in erreur.message
@@ -408,7 +408,7 @@ def test_meme_cle_envoyee_deux_fois_en_meme_temps_rend_la_meme_operation(chef, m
 
     with transaction.atomic():
         premier = initial(chef, magasin, (riz, "10"), cle=cle, date=date)
-        assert autre.bloque()
+        assert autre.bloque(ligne="referentiels_site")
 
     fil = autre.fin()
     assert fil.erreur is None and fil.resultat.deja_enregistree
@@ -427,7 +427,8 @@ def test_entree_simultanee_attend_l_import_puis_passe_apres_lui(chef, magasin, r
 
     with transaction.atomic():
         initial(chef, magasin, (riz, "10"), date=date)
-        assert entree.bloque()  # le verrou exclusif du site la fait attendre
+        # le verrou exclusif du site la fait attendre
+        assert entree.bloque(ligne="referentiels_site")
 
     fil = entree.fin()
     assert fil.erreur is None  # même date que le stock initial : permise (B7)
@@ -443,7 +444,8 @@ def test_import_simultane_attend_l_entree_puis_est_refuse(chef, magasin, riz, mi
         saisir_entree(
             chef, site=magasin, date_reelle=date, cle=uuid.uuid4(), lignes=[(mil.pk, "2")]
         )
-        assert autre.bloque()  # le partage pris par l'entrée bloque le verrou exclusif
+        # le partage pris par l'entrée bloque le verrou exclusif
+        assert autre.bloque(ligne="referentiels_site")
 
     erreur = autre.fin().erreur
     assert isinstance(erreur, RefusMetier) and "déjà des opérations" in erreur.message
