@@ -21,6 +21,7 @@ from comptes.api import router as router_comptes
 from comptes.portes import porte_publique, session_requise
 from config import erreurs
 from referentiels.api import router as router_referentiels
+from stock.api import router as router_stock
 
 # Défaut sûr (T67) : ninja exempte ses vues du CSRF de Django ; une route sans
 # porte exige quand même la session et le jeton CSRF, et le balayage la refuse.
@@ -42,6 +43,7 @@ def non_connecte(request, exc: AuthenticationError):
 
 api.add_router("", router_comptes)
 api.add_router("", router_referentiels)
+api.add_router("", router_stock)
 
 
 class Sante(Schema):
