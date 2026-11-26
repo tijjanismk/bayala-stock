@@ -363,3 +363,33 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   actif, comme celui du stock (T163) ; `commandes/0005` retouchée avant toute base partagée.
 - `verifier` sur l'ensemble : « Tout est vert », 966 tests en 59 s.
 - Maquettes (E-0) : la session les dit faites (7a4fa6e), clôture non commitée, non fusionnées.
+
+## 2026-11-26 — passation de l'orchestration (conversation trop longue)
+
+- CI verte sur `main` avec la vague 1 (80bb85c, 1 min 48).
+- Vague 2 lancée depuis 80bb85c : A-2 (routes du stock, T184 à T190) et A-3 (routes des
+  commandes, T191 à T197), plans validés par le porteur dans chaque session. Contrat fixé
+  par le parent : A-2 possède `config/idempotence.py` (`lire_cle(request)`, en-tête
+  `Idempotency-Key`, 400 si absente ou mal formée, ADR 0007) ; A-3 en a une copie au même
+  contrat, à écarter à la fusion.
+- Les deux sont commitées dans leurs branches (A-2 : f89d65e, 9 fichiers ; A-3 : db6b82d,
+  13 fichiers), non poussées, non relues par le parent, non fusionnées. Fichiers communs
+  aux deux : `config/api.py`, `config/idempotence.py`, `tests/balayage.py`, les types
+  générés, `choix-techniques.md`, `taches.md`. A-3 touche aussi `commandes/services.py`,
+  `config/erreurs.py` et `tests/test_api_balayage.py`.
+- À trancher par le porteur : T195 (A-3 : la même clé rejouée rend 201 et le même corps ;
+  une création rend le détail présent de la commande, écart à la lettre de l'ADR 0007) et
+  T196 (A-3 : lire les commandes demande la session et le périmètre, sans droit).
+- Mesure du contexte : tout dans les limites (~34 000 tokens) ; `CONTEXT.md` 120/120,
+  `en-cours.md` 20/20. `schema-donnees.md` (601 lignes) et `taches.md` ne sont pas mesurés.
+- Préférence du porteur : maquettes sur Fable 5.2, tâches E sur Opus 5.5.
+- Pièges sortis de `en-cours.md` faute de place, toujours vrais : 5 échecs de connexion
+  sur un identifiant en 15 minutes donnent 429 pendant 15 minutes, aussi dans un test
+  (ADR 0012) ; `comptes/0003` échoue si deux identifiants ne diffèrent que par la casse ;
+  un groupe Administrateur existant se retire à la main ; `pg_stat_activity` est figé dans
+  une transaction (`pg_stat_clear_snapshot()`) ; un retour à l'expéditeur exige un motif ;
+  un fichier de stock initial ne sert qu'à un site.
+- Hypothèses à confirmer (`docs/hypotheses.md`) : H1 à H31 sauf H6 et H14 ; T65, T66, T68,
+  T71, T74, T78, T81, T84 à T87, T89, T120 ; détails de T166, T177, T182.
+- Non fait : ménage de la vague 1 (sessions M-12, M-13, A-1 ; branches `tache/m12-stock`,
+  `tache/m13-commandes`, `tache/a1-referentiels` ; bases `bayala_stock_m12`, `_m13`, `_a1`).
