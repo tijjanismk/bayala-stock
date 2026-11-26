@@ -324,3 +324,14 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   règles d'interface à fixer avec le porteur ; T149 à T155.
 - `verifier` sur l'ensemble fusionné : « Tout est vert », 863 tests en 59 s (834 + 13 de
   S-7, 5 de S-8, 11 de S-11).
+- S-9 (00dbd26, session enfant, branche renommée `tache/s9-connexion`) : session de 24 h
+  non glissantes ; 5 échecs en 15 minutes bloquent 15 minutes (429), API et `/admin` ;
+  table `comptes.EchecConnexion` et ADR 0012 décidés par le porteur (« Table + ADR
+  0012 ») ; empreinte HMAC de l'identifiant, jamais le texte tapé. 888 tests dans son
+  worktree, relu et vérifié par le parent. T156, T161, T162 à valider ; non testé : deux
+  échecs simultanés. Consigne D-6 ajoutée (blocage et déblocage à la main).
+- Ménage : sessions S-7, S-8, S-11 archivées, leurs worktrees retirés, branches fusionnées
+  supprimées (S-10 aussi sur GitHub), bases `bayala_stock_s7`, `_s8`, `_s11` supprimées.
+- Maquettes (E-0) : commitées par leur session dans `claude/maquettes-ecrans-355f81`
+  (982c4f1), non poussées, non fusionnées ; T153 à T155 attendent le porteur.
+- `verifier` sur `main` avec S-9 fusionnée : « Tout est vert », 888 tests en 55 s.

@@ -134,3 +134,9 @@ DELETE au rôle applicatif ; pas de pgbouncer en mode transaction.
 `generer_volume` est reproductible pour une graine et atteint le volume
 demandé ; régénérer toute base de volume faite avant M-9 ; la fiche tous
 sites sur tout l'historique dépassait 200 ms à 200 000 mouvements.
+
+## D-6
+
+- le guide de l'administrateur explique le blocage de connexion (5 échecs en 15 minutes,
+  429 pendant 15 minutes, ADR 0012) et le déblocage à la main : effacer la ligne
+  `EchecConnexion` ; n'importe qui peut tenir un identifiant bloqué, superutilisateurs compris.
