@@ -461,3 +461,26 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   « Tout est vert », 1194 tests, aucun refus de connexion.
 - A-6 : base de volume encore en génération à 23 h ; le porteur lui fait demander où elle
   en est.
+
+## 2026-11-26 — passation avant d'effacer la conversation du parent
+
+- CI verte sur `main` avec les maquettes et le ménage (f36b16d, 1 min 39).
+- A-6 : finie selon sa session (1187 tests, mesure sur une base partielle de 122 411
+  mouvements : JSON 399 à 743 ms, Excel 1,3 à 1,8 s). `verifier` relancé par le parent
+  dans le worktree : vert, 1187 tests. Relue par un sous-agent : « fusionnable avec
+  réserves », aucun bloquant, pas de téléphone ni de fuite de périmètre
+  (`docs/revues/2026-11-26-api-a6.md`). Le porteur fait corriger d'abord (« Oui, corrige
+  d'abord ») : corrections envoyées à la session, non revenues à la passation.
+- E-1 lancée par le porteur (carte), sur Opus 5.5. Son worktree est parti de bae046b,
+  trois commits avant les maquettes : la carte avait été ouverte avant l'envoi de `main`.
+  La session s'en est aperçue et s'est arrêtée ; le parent lui a fait avancer sa branche
+  jusqu'à f36b16d. Plan accepté par le porteur (« Oui, tout ») ; ADR 0013 réservé par le
+  parent pour radix-ui et class-variance-authority.
+- Le porteur demande un login : la base `bayala_stock` n'a ni compte ni groupe. Le parent
+  ne choisit pas de mot de passe : `createsuperuser` et `initialiser_groupes` lui sont
+  donnés. Pas d'écran de connexion avant E-1b ; l'admin répond sur `/admin/`.
+- Récapitulatif donné au porteur : S et M faits (S-6 mise de côté), A-1 à A-5 et A-7
+  dans `main`, A-6 en corrections, E-0 fait, E-1 en cours, I et D à faire.
+- Hypothèses à confirmer (`docs/hypotheses.md`) : H1 à H31 sauf H6 et H14 ; T65, T66, T68,
+  T71, T74, T78, T81, T84 à T87, T89, T120 ; détails de T166, T177, T182 ; T216, T219 à
+  T223 selon ce que le porteur a validé dans les sessions.
