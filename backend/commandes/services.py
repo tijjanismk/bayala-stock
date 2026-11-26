@@ -45,13 +45,12 @@ from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
 from metier.commandes import (
     controler_article_une_fois,
     controler_au_moins_une_ligne,
-    controler_date_saisie,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
     reste_a_livrer,
 )
-from metier.dates import controler_date_reelle
+from metier.dates import controler_date_reelle, controler_date_saisie
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
 from metier.referentiels import controler_utilisable
@@ -181,16 +180,19 @@ def creer_commande(
         raise RefusMetier("La clé d'un geste est un UUID.")
 
     site = exiger_site(utilisateur, magasin)
-    if date_saisie is not None:
-        controler_date_saisie(
-            date_saisie, maintenant or timezone.now(), superutilisateur=utilisateur.is_superuser
-        )
+    instant = maintenant or timezone.now()
     controler_date_reelle(
         date_reelle,
-        maintenant or timezone.now(),
+        instant,
         antidater=utilisateur.has_perm("stock.antidater"),
         antidater_long=utilisateur.has_perm("stock.antidater_long"),
     )
+    if date_saisie is not None:
+        if not utilisateur.is_superuser:  # inactif : refusé plus haut
+            raise RefusMetier(
+                "Seul un superutilisateur donne la date de saisie d'une commande (H58)."
+            )
+        controler_date_saisie(date_saisie, date_reelle, instant)
     client_id = _identifiant(client.pk if isinstance(client, Client) else client, "Client inconnu.")
     lues = _lire_lignes(list(lignes), site.pk)
 

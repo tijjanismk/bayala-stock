@@ -1,6 +1,5 @@
 """Reste à livrer, reprise pour erreur et bornes des gestes (ADR 0008, H42, B12, T44)."""
 
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal as D
 
 import pytest
@@ -14,7 +13,6 @@ from metier.commandes import (
     controler_cause_annulation,
     controler_cause_retour,
     controler_client_pour_reprise,
-    controler_date_saisie,
     controler_livraison,
     controler_magasin,
     controler_retour,
@@ -262,27 +260,3 @@ def test_un_retour_jusqu_au_livre_passe_au_dela_est_refuse():
     controler_retour(D("10"), D("6"), D("4"))
     with pytest.raises(RefusMetier, match=r"reste à rendre \(4\)"):
         controler_retour(D("10"), D("6"), D("4.001"))
-
-
-# Date de saisie donnée au service (M-13 ; H58, T172, T173)
-
-MAINTENANT = datetime(2026, 11, 26, 12, 0, tzinfo=UTC)
-
-
-def test_date_de_saisie_d_un_superutilisateur_acceptee():
-    controler_date_saisie(MAINTENANT - timedelta(days=30), MAINTENANT, superutilisateur=True)
-    controler_date_saisie(MAINTENANT, MAINTENANT, superutilisateur=True)
-
-
-@pytest.mark.parametrize(
-    ("date_saisie", "superutilisateur", "motif"),
-    [
-        (MAINTENANT - timedelta(days=1), False, "Seul un superutilisateur"),
-        ("2026-11-25T08:00:00+00:00", True, "date et une heure"),
-        (datetime(2026, 11, 25, 8, 0), True, "fuseau"),
-        (MAINTENANT + timedelta(seconds=1), True, "futur"),
-    ],
-)
-def test_date_de_saisie_refusee(date_saisie, superutilisateur, motif):
-    with pytest.raises(RefusMetier, match=motif):
-        controler_date_saisie(date_saisie, MAINTENANT, superutilisateur=superutilisateur)

@@ -319,12 +319,12 @@ def test_la_date_suit_h35_futur_et_antidatage_sans_droit_refuses(
 # Date de saisie donnée au service (M-13 ; H58, T172, T173)
 
 
-def commander_date_saisie(utilisateur, client, site, date_saisie, riz):
+def commander_date_saisie(utilisateur, client, site, date_saisie, riz, date_reelle=None):
     return creer_commande(
         utilisateur,
         client=client,
         magasin=site,
-        date_reelle=timezone.now(),
+        date_reelle=date_reelle or timezone.now(),
         cle=uuid.uuid4(),
         lignes=[LigneDemandee(article=riz.pk, quantite=D("1"))],
         date_saisie=date_saisie,
@@ -334,9 +334,18 @@ def commander_date_saisie(utilisateur, client, site, date_saisie, riz):
 def test_un_superutilisateur_donne_la_date_de_saisie(chef, client_awa, magasin, riz):
     hier = timezone.now() - timedelta(days=1)
 
-    commande = commander_date_saisie(chef, client_awa, magasin, hier, riz).commande
+    # Une reprise : le geste a eu lieu hier et a été saisi hier (T164).
+    commande = commander_date_saisie(
+        chef, client_awa, magasin, hier, riz, date_reelle=hier
+    ).commande
 
     assert commande.date_saisie == hier
+
+
+def test_une_date_de_saisie_avant_la_date_reelle_est_refusee(chef, client_awa, magasin, riz):
+    with pytest.raises(RefusMetier, match="ne peut pas précéder la date réelle"):
+        commander_date_saisie(chef, client_awa, magasin, timezone.now() - timedelta(days=1), riz)
+    assert not Commande.objects.exists()
 
 
 def test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte(

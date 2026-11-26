@@ -6,14 +6,16 @@ Deux fonctions nouvelles ; `commandes_commande_figee()` (0001) ne se réécrit p
 from django.db import migrations
 
 # Date de saisie (H58, ADR 0010, T170) : l'heure de l'insertion, `statement_timestamp()`
-# comme le `db_default` de la colonne, sauf si l'auteur est superutilisateur (reprise de
-# données, réparation) ; un auteur introuvable n'est pas superutilisateur.
+# comme le `db_default` de la colonne, sauf si l'auteur est superutilisateur actif (reprise
+# de données, réparation ; même règle que `stock/0005`, T163) ; un auteur introuvable ou
+# désactivé n'est pas superutilisateur.
 DATE_SAISIE = """
 CREATE FUNCTION commandes_commande_date_saisie() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM comptes_utilisateur WHERE id = NEW.auteur_id AND is_superuser
+        SELECT 1 FROM comptes_utilisateur
+        WHERE id = NEW.auteur_id AND is_superuser AND is_active
     ) THEN
         NEW.date_saisie := statement_timestamp();
     END IF;
