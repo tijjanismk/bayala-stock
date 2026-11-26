@@ -72,6 +72,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Articles, par code ; recherche dans le code ou le nom */
+        get: operations["lister_articles"];
+        put?: never;
+        /** Crée un article */
+        post: operations["creer_article"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie le nom ou l'unité d'un article, l'archive ou le désarchive */
+        patch: operations["modifier_article"];
+        trace?: never;
+    };
+    "/api/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clients, par nom ; recherche dans le nom ou le téléphone */
+        get: operations["lister_clients"];
+        put?: never;
+        /** Crée un client */
+        post: operations["creer_client"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie un client, l'archive ou le désarchive */
+        patch: operations["modifier_client"];
+        trace?: never;
+    };
+    "/api/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir */
+        get: operations["lister_sites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -113,10 +200,23 @@ export interface components {
             /** Ecriture */
             ecriture: boolean;
         };
-        /** Erreur */
+        /**
+         * Erreur
+         * @description Corps d'une erreur ; les champs facultatifs absents ne sont pas écrits.
+         */
         Erreur: {
             /** Detail */
             detail: string;
+            /** Champs */
+            champs?: {
+                [key: string]: string;
+            } | null;
+            /** Lignes */
+            lignes?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Droit */
+            droit?: string | null;
         };
         /** Identifiants */
         Identifiants: {
@@ -124,6 +224,117 @@ export interface components {
             identifiant: string;
             /** Mot De Passe */
             mot_de_passe: string;
+        };
+        /** FiltresDeListe */
+        FiltresDeListe: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /**
+             * Recherche
+             * @default
+             */
+            recherche: string;
+            /**
+             * Archives
+             * @default exclus
+             * @enum {string}
+             */
+            archives: "exclus" | "inclus";
+        };
+        /** ArticleSortie */
+        ArticleSortie: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Unite */
+            unite: string;
+            /** Archive */
+            archive: boolean;
+        };
+        /** PageArticles */
+        PageArticles: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["ArticleSortie"][];
+        };
+        /** ArticleCreation */
+        ArticleCreation: {
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Unite
+             * @default pièce
+             */
+            unite: string;
+        };
+        /** ArticleModification */
+        ArticleModification: {
+            /** Nom */
+            nom?: string | null;
+            /** Unite */
+            unite?: string | null;
+            /** Archive */
+            archive?: boolean | null;
+        };
+        /** ClientSortie */
+        ClientSortie: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Telephone */
+            telephone: string;
+            /** Quartier */
+            quartier: string;
+            /** Archive */
+            archive: boolean;
+        };
+        /** PageClients */
+        PageClients: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["ClientSortie"][];
+        };
+        /** ClientCreation */
+        ClientCreation: {
+            /** Nom */
+            nom: string;
+            /**
+             * Telephone
+             * @default
+             */
+            telephone: string;
+            /**
+             * Quartier
+             * @default
+             */
+            quartier: string;
+        };
+        /** ClientModification */
+        ClientModification: {
+            /** Nom */
+            nom?: string | null;
+            /** Telephone */
+            telephone?: string | null;
+            /** Quartier */
+            quartier?: string | null;
+            /** Archive */
+            archive?: boolean | null;
         };
     };
     responses: never;
@@ -266,6 +477,365 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moi"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_articles: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                recherche?: string;
+                archives?: "exclus" | "inclus";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageArticles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    creer_article: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleCreation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    modifier_article: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleModification"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_clients: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                recherche?: string;
+                archives?: "exclus" | "inclus";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageClients"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    creer_client: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientCreation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    modifier_client: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientModification"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_sites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDuPerimetre"][];
                 };
             };
             /** @description Unauthorized */

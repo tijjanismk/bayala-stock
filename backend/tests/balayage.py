@@ -1,0 +1,183 @@
+"""Balayage des routes de l'API (A-1, ADR 0002) : réutilisé tel quel par A-2 à A-7.
+
+Une route nouvelle doit :
+1. déclarer sa porte (`auth=porte(...)` ou `porte_publique()`, `comptes/portes.py`) ;
+2. avoir un exemple d'appel dans `EXEMPLES` ci-dessous : une fonction qui reçoit le
+   `Monde` et rend un `Appel` valide ; quand la porte déclare un site, l'appel vise
+   `monde.site_interdit` (ou un objet de ce site, pour `OBJET`).
+
+`balayer()` rend la liste des défauts ; le test exige qu'elle soit vide. Il refuse :
+une route sans porte ou sans exemple ; une porte publique hors de `PUBLIQUES` ;
+toute route DELETE ; un PUT ou un PATCH hors de `MODIFIABLES` (les tables à
+insertion seule n'ont ni l'un ni l'autre) ; une route fermée qui ne répond pas 401
+sans session, 403 sans le droit, 403 sur un site non autorisé (403 ou 404 pour
+`OBJET`, T183), puis passe pour un utilisateur rattaché à ce site (contrôle positif :
+un exemple faux ne prouve rien).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from django.contrib.auth.models import Permission
+from ninja.testing import TestClient
+
+from comptes.models import SiteAutorise, Utilisateur
+from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
+from referentiels.models import Article, Client, Site
+
+
+@dataclass(frozen=True)
+class Appel:
+    chemin: str
+    corps: dict | None = None
+    entetes: dict | None = None  # « Idempotency-Key » d'une écriture (ADR 0007)
+
+
+@dataclass
+class Monde:
+    """Données communes aux exemples : deux magasins, un article, un client."""
+
+    site_permis: Site
+    site_interdit: Site
+    article: Article
+    client: Client
+
+
+@dataclass(frozen=True)
+class Route:
+    methode: str
+    chemin: str  # gabarit, préfixe de l'API exclu : « /articles/{article_id} »
+    porte: object
+
+
+# Routes publiques permises (consigne A-1, T67) : toutes les autres exigent la session.
+PUBLIQUES = {("GET", "/sante"), ("GET", "/moi"), ("POST", "/connexion")}
+
+# Seules routes de modification permises : tables modifiables du schéma des données.
+# Opérations, mouvements, transferts, réceptions, livraisons, annulations, retours,
+# journal d'audit : insertion seule, jamais de PUT ni de PATCH (critère « Intégrité »).
+MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_id}")}
+
+EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
+    ("GET", "/sante"): lambda m: Appel("/sante"),
+    ("GET", "/moi"): lambda m: Appel("/moi"),
+    ("POST", "/connexion"): lambda m: Appel("/connexion", {"identifiant": "x"}),
+    ("POST", "/deconnexion"): lambda m: Appel("/deconnexion"),
+    ("GET", "/articles"): lambda m: Appel("/articles"),
+    ("POST", "/articles"): lambda m: Appel("/articles", {"code": "BAL1", "nom": "Balayage"}),
+    ("PATCH", "/articles/{article_id}"): lambda m: Appel(
+        f"/articles/{m.article.pk}", {"nom": "Balayage"}
+    ),
+    ("GET", "/clients"): lambda m: Appel("/clients"),
+    ("POST", "/clients"): lambda m: Appel("/clients", {"nom": "Balayage"}),
+    ("PATCH", "/clients/{client_id}"): lambda m: Appel(
+        f"/clients/{m.client.pk}", {"nom": "Balayage"}
+    ),
+    ("GET", "/sites"): lambda m: Appel("/sites"),
+}
+
+
+def creer_monde() -> Monde:
+    return Monde(
+        site_permis=Site.objects.create(code="BALA", nom="Balayage A", nature="magasin"),
+        site_interdit=Site.objects.create(code="BALB", nom="Balayage B", nature="magasin"),
+        article=Article.objects.create(code="BALART", nom="Article du balayage"),
+        client=Client.objects.create(nom="Client du balayage"),
+    )
+
+
+def routes(api) -> list[Route]:
+    """Toutes les routes enregistrées, lues dans les routeurs (pas dans le schéma OpenAPI :
+    une route `include_in_schema=False` n'y échappe pas)."""
+    trouvees = []
+    for routeur in api._get_bound_routers():
+        for chemin, vue in routeur.path_operations.items():
+            complet = "/" + "/".join(p.strip("/") for p in (routeur.prefix, chemin) if p.strip("/"))
+            for operation in vue.operations:
+                portes = list(operation.auth_callbacks)
+                porte = portes[0] if len(portes) == 1 else None
+                for methode in operation.methods:
+                    trouvees.append(Route(methode.upper(), complet, porte))
+    return trouvees
+
+
+@dataclass
+class Balayage:
+    api: object
+    monde: Monde
+    exemples: dict = field(default_factory=lambda: EXEMPLES)
+    publiques: set = field(default_factory=lambda: PUBLIQUES)
+    modifiables: set = field(default_factory=lambda: MODIFIABLES)
+    _comptes: dict = field(default_factory=dict)
+
+    def appeler(self, route: Route, appel: Appel, utilisateur) -> tuple[int, dict]:
+        client = TestClient(self.api)
+        options = {"user": utilisateur} if utilisateur is not None else {}
+        if appel.corps is not None:
+            options["json"] = appel.corps
+        if appel.entetes:
+            options["headers"] = appel.entetes
+        reponse = client.request(route.methode, appel.chemin, **options)
+        try:
+            corps = reponse.json()
+        except ValueError:
+            corps = {}
+        return reponse.status_code, corps if isinstance(corps, dict) else {}
+
+    def compte(self, droit: str | None, sites: tuple[Site, ...]) -> Utilisateur:
+        """Utilisateur rattaché à `sites`, avec `droit` seul (ou aucun)."""
+        cle = (droit, tuple(s.pk for s in sites))
+        if cle not in self._comptes:
+            u = Utilisateur.objects.create_user(username=f"balayage{len(self._comptes)}")
+            for site in sites:
+                SiteAutorise.objects.create(utilisateur=u, site=site)
+            if droit:
+                app_label, _, codename = droit.partition(".")
+                u.user_permissions.add(
+                    Permission.objects.get(content_type__app_label=app_label, codename=codename)
+                )
+            self._comptes[cle] = Utilisateur.objects.get(pk=u.pk)  # sans cache de droits
+        return self._comptes[cle]
+
+    def defauts(self) -> list[str]:
+        defauts = []
+        for route in routes(self.api):
+            defauts += [f"{route.methode} {route.chemin} : {d}" for d in self.defauts_de(route)]
+        return defauts
+
+    def defauts_de(self, route: Route) -> list[str]:
+        cle = (route.methode, route.chemin)
+        if route.methode == "DELETE":
+            return ["route DELETE : rien ne s'efface (CONTEXT.md, critère « Intégrité »)"]
+        if route.methode in ("PUT", "PATCH") and cle not in self.modifiables:
+            return ["PUT ou PATCH hors de MODIFIABLES (table à insertion seule ?)"]
+        if not isinstance(route.porte, Porte | PortePublique):
+            return ["aucune porte déclarée (auth=porte(...), comptes/portes.py)"]
+        if route.porte.publique:
+            return [] if cle in self.publiques else ["porte publique hors de PUBLIQUES"]
+        if cle not in self.exemples:
+            return ["aucun exemple d'appel dans tests/balayage.py"]
+        appel = self.exemples[cle](self.monde)
+        m = self.monde
+        statut, _ = self.appeler(route, appel, None)
+        if statut != 401:
+            return [f"sans session : {statut} au lieu de 401"]
+        defauts = []
+        if route.porte.droit:
+            sans_droit = self.compte(None, (m.site_permis, m.site_interdit))
+            statut, corps = self.appeler(route, appel, sans_droit)
+            if statut != 403 or corps.get("droit") != route.porte.droit:
+                defauts.append(f"sans le droit : {statut} {corps} au lieu de 403")
+        if route.porte.site not in (GLOBALE, PERIMETRE):
+            autre_site = self.compte(route.porte.droit, (m.site_permis,))
+            statut, corps = self.appeler(route, appel, autre_site)
+            permis = (403, 404) if route.porte.site == OBJET else (403,)
+            if statut not in permis:
+                defauts.append(f"site non autorisé : {statut} {corps} au lieu de {permis}")
+            # Contrôle positif : rattaché au site visé, le même appel passe ; sinon le refus
+            # ci-dessus pouvait venir d'un exemple faux (id inconnu, autre droit manquant).
+            rattache = self.compte(route.porte.droit, (m.site_permis, m.site_interdit))
+            statut, corps = self.appeler(route, appel, rattache)
+            if statut in (401, 403, 404):
+                defauts.append(f"exemple refusé même sur un site autorisé : {statut} {corps}")
+        return defauts
