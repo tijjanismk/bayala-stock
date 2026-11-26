@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accueil du dépôt, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="accueil" data-role="depot">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li aria-current="page">Accueil</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Que voulez-vous faire ?</h1>
+          <p>Dépôt Médine 1, jeudi 26 novembre 2026</p>
+        </div>
+        
+      </div>
+      <nav aria-label="Gestes">
+        <ul class="tuiles">
+          <li class="tuiles__large">
+            <a class="tuile tuile--principale" href="entree.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-entree"></use></svg>
+              <span><span class="tuile__nom">Entrée</span><br /><span class="tuile__etat">Marchandise qui arrive au dépôt</span></span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="transfert-envoi.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-envoyer"></use></svg>
+              <span class="tuile__nom">Envoyer un transfert</span>
+              <span class="tuile__etat">1 envoi en transit</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="transferts-arrivees.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-recevoir"></use></svg>
+              <span class="tuile__nom">Recevoir un transfert</span>
+              <span class="tuile__etat">Aucune arrivée attendue</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="stock.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-stock"></use></svg>
+              <span class="tuile__nom">Stock</span>
+              <span class="tuile__etat">2&nbsp;140 articles en stock</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="rapports.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-rapport"></use></svg>
+              <span class="tuile__nom">Rapports</span>
+              <span class="tuile__etat">Imprimer, exporter en Excel</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+      <p class="note-maquette"><strong>Note de maquette.</strong> Accueil d'un gestionnaire de dépôt : un dépôt ne prend pas de commande, ne livre pas et ne reçoit pas de retour de client. Ces gestes n'existent ni ici ni dans son menu. Les autres pages de la maquette gardent le décor du magasin.</p>
+
+    </main>
+  </body>
+</html>

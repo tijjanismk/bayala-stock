@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accueil, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="accueil" data-role="magasin">
+    <main id="contenu" class="page">
+      <div class="titre-page">
+        <div>
+          <h1>Que voulez-vous faire ?</h1>
+          <p>Magasin Médine, jeudi 26 novembre 2026</p>
+        </div>
+      </div>
+
+      <nav aria-label="Gestes">
+        <ul class="tuiles">
+          <li class="tuiles__large">
+            <a class="tuile tuile--principale" href="commande-nouvelle.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-commande"></use></svg>
+              <span>
+                <span class="tuile__nom">Nouvelle commande</span><br />
+                <span class="tuile__etat">Un client, ses articles, ses quantités</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="livrer.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-livrer"></use></svg>
+              <span class="tuile__nom">Livrer</span>
+              <span class="tuile__etat">37 commandes à livrer</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="transferts-arrivees.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-recevoir"></use></svg>
+              <span class="tuile__nom">Recevoir un transfert</span>
+              <span class="tuile__etat">2 arrivées attendues</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="transfert-envoi.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-envoyer"></use></svg>
+              <span class="tuile__nom">Envoyer un transfert</span>
+              <span class="tuile__etat">1 envoi en transit</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="entree.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-entree"></use></svg>
+              <span class="tuile__nom">Entrée</span>
+              <span class="tuile__etat">Marchandise qui arrive</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="retours.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-retour"></use></svg>
+              <span class="tuile__nom">Retour</span>
+              <span class="tuile__etat">Marchandise rendue par un client</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="stock.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-stock"></use></svg>
+              <span class="tuile__nom">Stock</span>
+              <span class="tuile__etat">1&nbsp;284 articles en stock</span>
+            </a>
+          </li>
+          <li>
+            <a class="tuile" href="rapports.html">
+              <svg class="icone" aria-hidden="true"><use href="#i-rapport"></use></svg>
+              <span class="tuile__nom">Rapports</span>
+              <span class="tuile__etat">Imprimer, exporter en Excel</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <p class="note-maquette">
+        <strong>Note de maquette.</strong> L'accueil ne montre que les gestes permis à la personne connectée. Ici :
+        une gestionnaire de magasin. Voir <a href="accueil-depot.html">l'accueil d'un dépôt</a> et
+        <a href="accueil-chef.html">l'accueil du chef</a>. Articles et clients restent dans le menu.
+      </p>
+    </main>
+  </body>
+</html>

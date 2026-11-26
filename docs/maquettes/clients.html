@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clients, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="clients" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li aria-current="page">Clients</li></ol>
+      </nav>
+      <div class="message message--succes cible" id="enregistre" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Client Boutique Sidibé enregistré.</strong>
+          <p>Niaréla, 76&nbsp;12&nbsp;34&nbsp;56.</p>
+        </div>
+      </div>      <div class="message message--succes cible" id="archive" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Client Boutique Sidibé archivé.</strong>
+          <p>Il n'est plus proposé à la saisie et reste dans les rapports.</p>
+        </div>
+      </div>      <div class="titre-page">
+        <div>
+          <h1>Clients</h1>
+          <p>Communs à tous les magasins : 1&nbsp;930</p>
+        </div>
+        <div class="actions"><a class="bouton bouton--principal" href="client.html">Nouveau client</a></div>
+      </div>
+      <div class="champ">
+        <label for="recherche">Chercher un client</label>
+        <input type="search" id="recherche" value="bou" aria-describedby="aide-recherche" />
+        <span class="aide" id="aide-recherche">Nom, dès deux lettres.</span>
+      </div>
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-clients" tabindex="0">
+        <table>
+          <caption id="titre-clients">3 clients trouvés pour « bou »</caption>
+          <thead><tr><th scope="col">Client</th><th scope="col">Téléphone</th><th scope="col">Quartier</th></tr></thead>
+          <tbody><tr><th scope="row"><a href="client.html">Boutique Maïga</a></th><td>66&nbsp;45&nbsp;10&nbsp;22</td><td>Badalabougou</td></tr><tr><th scope="row"><a href="client.html">Boutique Sidibé</a></th><td>76&nbsp;12&nbsp;34&nbsp;56</td><td>Niaréla</td></tr><tr><th scope="row"><a href="client.html">Boubacar Sissoko</a></th><td></td><td>Hamdallaye</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

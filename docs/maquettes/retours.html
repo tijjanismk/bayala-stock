@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retour d'un client, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="retours" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li aria-current="page">Retour d'un client</li></ol>
+      </nav>
+      <div class="message message--succes cible" id="retour" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Retour RT&#8209;90275 enregistré.</strong>
+          <p>Livraison LI&#8209;90211 de Kiosque Coulibaly : 2 sacs de riz rentrés dans le stock du magasin Médine.</p>
+        </div>
+      </div>      <div class="titre-page">
+        <div>
+          <h1>Retour d'un client</h1>
+          <p>Choisissez la livraison d'où vient la marchandise rendue.</p>
+        </div>
+        
+      </div>
+      <div class="champ">
+        <label for="recherche">Chercher une livraison</label>
+        <input type="search" id="recherche" placeholder="Nom du client, numéro de livraison ou de commande" />
+      </div>
+      <ul class="liste" aria-label="Livraisons du magasin Médine, la plus récente d'abord">
+        <li>
+          <a href="retour.html">
+            <span class="liste__titre">Kiosque Coulibaly</span>
+            <span class="liste__detail">LI&#8209;90211, livrée aujourd'hui à 09 h 50, commande CO&#8209;18350, 3 articles</span>
+            
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="retour.html">
+            <span class="liste__titre">Établissements Traoré et Frères</span>
+            <span class="liste__detail">LI&#8209;90102, livrée hier à 11 h 05, commande CO&#8209;18377, 5 articles</span>
+            
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="retour.html">
+            <span class="liste__titre">Boutique Maïga</span>
+            <span class="liste__detail">LI&#8209;90064, livrée le 24 novembre à 16 h 30, commande CO&#8209;18291, 2 articles</span>
+            <span class="etat ">Retour déjà fait : 1 article</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+      </ul>
+      <p class="discret">3 livraisons affichées sur 412. <a href="retours.html">Afficher les suivantes</a></p>
+
+    </main>
+  </body>
+</html>

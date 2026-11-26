@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retour sur la livraison LI-90211, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="retours" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="retours.html">Retour d'un client</a></li><li aria-current="page">Livraison LI&#8209;90211</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Retour sur la livraison LI&#8209;90211</h1>
+          <p>Kiosque Coulibaly, Hamdallaye. Commande CO&#8209;18350, livrée le 26 novembre 2026 à 09 h 50.</p>
+        </div>
+        
+      </div>
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-lignes">
+          <h2 id="titre-lignes">Quantités rendues</h2>
+          <fieldset class="choix">
+            <legend class="etiquette">Cause</legend>
+            <label><input type="radio" name="cause" checked /> Le client rend la marchandise</label>
+            <label><input type="radio" name="cause" /> Erreur de saisie de la livraison</label>
+          </fieldset>
+          <details class="date-geste">
+            <summary>
+              <span>Date du retour : <strong>aujourd'hui, 26 novembre 2026</strong></span>
+              <u>Changer la date</u>
+            </summary>
+            <div class="champ">
+              <label for="date">Date du retour</label>
+              <input type="date" id="date" value="2026-11-26" min="2026-11-24" max="2026-11-26" />
+              <span class="aide">Aujourd'hui, hier ou avant-hier.</span>
+            </div>
+          </details>
+          <ol class="lignes">
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Riz brisé 50 kg</span>
+                <span class="discret">RIZ-050</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Livré </dt><dd>12 sacs</dd></div>
+                <div><dt>Déjà rendu </dt><dd>0</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="r1">Rendu</label>
+                <input type="text" inputmode="decimal" id="r1" value="2" />
+                <span>sacs</span>
+              </div>
+              
+              
+            </li>
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Sucre en poudre 50 kg</span>
+                <span class="discret">SUC-050</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Livré </dt><dd>5 sacs</dd></div>
+                <div><dt>Déjà rendu </dt><dd>0</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="r2">Rendu</label>
+                <input type="text" inputmode="decimal" id="r2" value="0" />
+                <span>sacs</span>
+              </div>
+              
+              
+            </li>
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Huile végétale 20 L</span>
+                <span class="discret">HUI-020</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Livré </dt><dd>8 bidons</dd></div>
+                <div><dt>Déjà rendu </dt><dd>0</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="r3">Rendu</label>
+                <input type="text" inputmode="decimal" id="r3" value="0" />
+                <span>bidons</span>
+              </div>
+              
+              
+            </li>
+          </ol>
+          <div class="champ">
+            <label for="motif">Motif</label>
+            <textarea id="motif" required aria-describedby="aide-motif">Deux sacs humides, repris au client.</textarea>
+            <span class="aide" id="aide-motif">Obligatoire.</span>
+          </div>
+          <p class="note-maquette"><strong>Note de maquette.</strong> Ici rien n'est proposé d'avance : un retour est presque toujours partiel. Avec la cause « erreur de saisie », la date proposée devient celle de la livraison et le reste à livrer de la commande se rouvre. Une quantité au-delà du livré est refusée par le serveur, sous sa ligne.</p>
+        </section>
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl><dt>Client</dt><dd>Kiosque Coulibaly</dd><dt>Rentre dans le stock de</dt><dd>Magasin Médine</dd><dt>Cause</dt><dd>Retour du client</dd><dt>Date</dt><dd>26 novembre 2026</dd></dl>
+          <ol><li><span>Riz brisé 50 kg</span><span class="nombre">2 sacs</span></li></ol>
+          <p class="discret">Un retour enregistré ne se modifie plus.</p>
+        </aside>
+      </div>
+      <div class="validation">
+        <p class="validation__resume"><strong>1 article</strong> rendu par Kiosque Coulibaly</p>
+        <a class="bouton bouton--principal" href="retours.html#retour">Enregistrer le retour</a>
+      </div>
+    </main>
+  </body>
+</html>

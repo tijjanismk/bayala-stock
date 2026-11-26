@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Livraison refusée, vue du chef, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="livrer" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li><a href="livrer.html">Livrer</a></li>
+          <li aria-current="page">Commande CO&#8209;18432</li>
+        </ol>
+      </nav>
+
+      <div class="message message--refus" role="alert">
+        <svg class="icone" aria-hidden="true"><use href="#i-alerte"></use></svg>
+        <div>
+          <strong>Livraison refusée : le stock manque pour 2 articles.</strong>
+          <p>
+            Rien n'a été livré ni annulé. Corrigez les quantités pour livrer le disponible, ou annulez le non-livré de
+            ces articles.
+          </p>
+        </div>
+      </div>
+
+      <div class="titre-page">
+        <div>
+          <h1>Livrer la commande CO&#8209;18432</h1>
+          <p>Boutique Sidibé, Niaréla. Commande du 26 novembre 2026, magasin Médine.</p>
+        </div>
+        <span class="etat">Jamais livrée</span>
+      </div>
+
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-lignes">
+          <h2 id="titre-lignes">Quantités remises au client</h2>
+
+          <ol class="lignes">
+            <li class="ligne ligne--fautive">
+              <div class="ligne__article">
+                <span class="ligne__nom">Riz brisé 50 kg</span>
+                <span class="discret">RIZ-050</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>20</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>20 sacs</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l1">À livrer</label>
+                <input type="text" inputmode="decimal" id="l1" value="20" aria-invalid="true" aria-describedby="e1" />
+                <span>sacs</span>
+              </div>
+              <p class="ligne__erreur" id="e1">
+                <svg class="icone" aria-hidden="true"><use href="#i-alerte"></use></svg>
+                Disponible : 8 sacs. Il en manque 12.
+              </p>
+            </li>
+            <li class="ligne">
+              <div class="ligne__article">
+                <span class="ligne__nom">Huile végétale 20 L</span>
+                <span class="discret">HUI-020</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>10</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>10 bidons</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l2">À livrer</label>
+                <input type="text" inputmode="decimal" id="l2" value="10" />
+                <span>bidons</span>
+              </div>
+            </li>
+            <li class="ligne ligne--fautive">
+              <div class="ligne__article">
+                <span class="ligne__nom">Thé vert, carton de 20 boîtes</span>
+                <span class="discret">THE-020</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>6,5</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>6,5 cartons</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l3">À livrer</label>
+                <input type="text" inputmode="decimal" id="l3" value="6,5" aria-invalid="true" aria-describedby="e3" />
+                <span>cartons</span>
+              </div>
+              <p class="ligne__erreur" id="e3">
+                <svg class="icone" aria-hidden="true"><use href="#i-alerte"></use></svg>
+                Disponible : 4 cartons. Il en manque 2,5.
+              </p>
+            </li>
+          </ol>
+
+          <div class="actions">
+            <button type="button" class="bouton" data-ouvre="dialogue-annulation">Annuler le non-livré…</button>
+          </div>
+
+          <p class="note-maquette">
+            <strong>Note de maquette.</strong> Le bouton « Annuler le non-livré » n'existe que pour qui a ce droit : le
+            chef. Rien ne s'annule sans la confirmation de la fenêtre. Ce cas a ses propres chiffres : le magasin n'y a plus que 8 sacs de riz et 4 cartons de thé.
+            <a href="livraison-refus.html">Revenir à la vue de la gestionnaire</a>.
+          </p>
+        </section>
+
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl>
+            <dt>Client</dt>
+            <dd>Boutique Sidibé</dd>
+            <dt>Sort du stock de</dt>
+            <dd>Magasin Médine</dd>
+            <dt>Date</dt>
+            <dd>26 novembre 2026</dd>
+          </dl>
+          <p class="discret">Une annulation est définitive : une quantité annulée à tort se ressaisit dans une nouvelle commande.</p>
+        </aside>
+      </div>
+
+      <div class="validation">
+        <p class="validation__resume"><strong>2 quantités à corriger</strong> avant d'enregistrer</p>
+        <a class="bouton bouton--principal" href="livrer.html#livree">Enregistrer la livraison</a>
+      </div>
+    </main>
+
+    <dialog id="dialogue-annulation" aria-labelledby="titre-annulation">
+      <h2 id="titre-annulation">Annuler le non-livré</h2>
+      <p>Commande CO&#8209;18432 de Boutique Sidibé. Ces quantités ne seront jamais livrées.</p>
+
+      <fieldset class="choix">
+        <legend class="etiquette">Quoi annuler</legend>
+        <label><input type="radio" name="quoi"  /> Tout le reste de la commande</label>
+        <label><input type="radio" name="quoi" checked /> Seulement les quantités ci-dessous</label>
+      </fieldset>
+
+      <ol class="lignes">
+        <li class="ligne">
+          <div class="ligne__article">
+            <span class="ligne__nom">Riz brisé 50 kg</span>
+            <span class="discret">Reste 20 sacs, disponible 8</span>
+          </div>
+          <div class="ligne__quantite">
+            <label for="a1">À annuler</label>
+            <input type="text" inputmode="decimal" id="a1" value="12" />
+            <span>sacs</span>
+          </div>
+        </li>
+        <li class="ligne">
+          <div class="ligne__article">
+            <span class="ligne__nom">Thé vert, carton de 20 boîtes</span>
+            <span class="discret">Reste 6,5 cartons, disponible 4</span>
+          </div>
+          <div class="ligne__quantite">
+            <label for="a3">À annuler</label>
+            <input type="text" inputmode="decimal" id="a3" value="2,5" />
+            <span>cartons</span>
+          </div>
+        </li>
+      </ol>
+
+      <fieldset class="choix">
+        <legend class="etiquette">Cause</legend>
+        <label><input type="radio" name="cause" checked /> Rupture de stock</label>
+        <label><input type="radio" name="cause" /> Demande du client</label>
+        <label><input type="radio" name="cause" /> Erreur de saisie</label>
+      </fieldset>
+
+      <div class="champ">
+        <label for="motif">Motif</label>
+        <textarea id="motif" required aria-describedby="aide-motif"></textarea>
+        <span class="aide" id="aide-motif">Obligatoire. Exemple : « Arrivage de riz attendu le 2 décembre. »</span>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="bouton" data-ferme>Ne rien annuler</button>
+        <a class="bouton bouton--danger" href="livrer.html#annulee">Confirmer l'annulation</a>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sommaire des maquettes, Bayala Stock</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body>
+    <main class="page sommaire">
+      <h1>Maquettes de Bayala Stock</h1>
+      <p>
+        Pages statiques, à ouvrir dans un navigateur, sur téléphone comme sur portable. Les données sont inventées.
+        Rien n'est enregistré : un bouton mène à l'écran suivant. Un cadre en pointillé est une remarque pour le
+        porteur, pas un morceau de l'écran. Règles retenues et compte des clics :
+        <code>docs/interface.md</code>.
+      </p>
+
+      <section class="carte" aria-labelledby="titre-lot1">
+        <h2 id="titre-lot1">Premier lot</h2>
+        <ul>
+          <li><a href="connexion.html">Connexion</a></li>
+          <li>
+            <a href="accueil.html">Accueil : les gestes en tuiles</a> ;
+            <a href="accueil-depot.html">celui d'un dépôt</a> ; <a href="accueil-chef.html">celui du chef</a>
+          </li>
+          <li><a href="commande-nouvelle.html">Nouvelle commande</a>, puis <a href="commande.html#enregistree">commande enregistrée</a></li>
+          <li>
+            <a href="livrer.html">Livrer : commandes à livrer</a>, puis <a href="livraison.html">livraison</a> ;
+            <a href="livraison-chef.html">la même pour le chef, qui peut annuler le non-livré</a>
+          </li>
+          <li>
+            <a href="livraison-refus.html">Livraison refusée, stock insuffisant</a> ;
+            <a href="livraison-refus-chef.html">la même pour le chef, avec l'annulation du non-livré</a>
+          </li>
+          <li>
+            <a href="transferts-arrivees.html">Recevoir un transfert : arrivées attendues</a>, puis
+            <a href="transfert-reception.html">réception</a> et
+            <a href="transfert-reception-ecart.html">réception avec écart</a>
+          </li>
+          <li>
+            <a href="stock.html">Stock</a>, <a href="article.html">fiche article</a>,
+            <a href="operation.html">détail d'une opération</a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-lot2">
+        <h2 id="titre-lot2">Second lot</h2>
+        <ul>
+          <li><a href="entree.html">Entrée</a></li>
+          <li><a href="correction.html">Correction de stock, pour le chef</a></li>
+          <li>
+            <a href="transfert-envoi.html">Envoyer un transfert</a>,
+            <a href="transferts-envois.html">mes envois en transit</a>,
+            <a href="transfert-retour.html">retour à l'expéditeur</a>
+          </li>
+          <li><a href="retours.html">Retour d'un client : choisir la livraison</a>, puis <a href="retour.html">retour</a></li>
+          <li><a href="articles.html">Articles</a>, <a href="article-nouveau.html">nouvel article, avec un refus du serveur</a></li>
+          <li><a href="clients.html">Clients</a>, <a href="client.html">fiche d'un client, avec l'archivage</a></li>
+          <li>
+            <a href="rapports.html">Rapports</a>, <a href="rapport-client.html">rapport d'un client</a>,
+            <a href="rapport-mouvements.html">journal des mouvements</a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-clics">
+        <h2 id="titre-clics">Clics par geste, depuis l'accueil</h2>
+        <p class="discret">
+          Trois clics sont un objectif, pas une obligation (porteur, 2026-11-26). Seuls comptent les clics pour
+          arriver au formulaire et pour valider, confirmation comprise ; remplir le formulaire ne compte pas.
+        </p>
+        <div class="cadre-defilant" role="region" aria-labelledby="titre-clics" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Geste</th>
+                <th scope="col" class="nombre">Clics</th>
+                <th scope="col">Lesquels</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Saisir une commande</th>
+                <td class="nombre">2</td>
+                <td>Tuile « Nouvelle commande », « Enregistrer la commande »</td>
+              </tr>
+              <tr>
+                <th scope="row">Livrer une commande, toute ou en partie</th>
+                <td class="nombre">3</td>
+                <td>Tuile « Livrer », la commande, « Enregistrer la livraison »</td>
+              </tr>
+              <tr>
+                <th scope="row">Livrer la commande qu'on vient de saisir</th>
+                <td class="nombre">2</td>
+                <td>« Livrer cette commande », « Enregistrer la livraison »</td>
+              </tr>
+              <tr>
+                <th scope="row">Annuler le non-livré, en partie ou toute la commande (chef)</th>
+                <td class="nombre">4</td>
+                <td>Tuile « Livrer », la commande, « Annuler le non-livré », « Confirmer l'annulation »</td>
+              </tr>
+              <tr>
+                <th scope="row">Annuler le non-livré après un refus pour manque (chef)</th>
+                <td class="nombre">2 de plus</td>
+                <td>« Annuler le non-livré », « Confirmer l'annulation »</td>
+              </tr>
+              <tr>
+                <th scope="row">Recevoir un transfert</th>
+                <td class="nombre">3</td>
+                <td>Tuile « Recevoir un transfert », l'envoi, « Enregistrer la réception »</td>
+              </tr>
+              <tr>
+                <th scope="row">Recevoir un transfert avec un écart</th>
+                <td class="nombre">4</td>
+                <td>Les trois mêmes, puis « Confirmer la réception avec écart »</td>
+              </tr>
+              <tr>
+                <th scope="row">Voir le stock du site</th>
+                <td class="nombre">1</td>
+                <td>Tuile « Stock »</td>
+              </tr>
+              <tr>
+                <th scope="row">Savoir qui a sorti un article, quand et pourquoi</th>
+                <td class="nombre">3</td>
+                <td>Tuile « Stock », l'article, le mouvement</td>
+              </tr>
+              <tr>
+                <th scope="row">Enregistrer une entrée</th>
+                <td class="nombre">2</td>
+                <td>tuile « Entrée », « Enregistrer l'entrée »</td>
+              </tr>
+              <tr>
+                <th scope="row">Envoyer un transfert</th>
+                <td class="nombre">2</td>
+                <td>tuile « Envoyer un transfert », « Enregistrer l'envoi »</td>
+              </tr>
+              <tr>
+                <th scope="row">Reprendre un envoi (retour à l'expéditeur)</th>
+                <td class="nombre">4</td>
+                <td>tuile « Envoyer un transfert », « Mes envois en transit », l'envoi, « Enregistrer le retour à l'expéditeur » ; geste rare, laissé derrière l'envoi</td>
+              </tr>
+              <tr>
+                <th scope="row">Enregistrer le retour d'un client</th>
+                <td class="nombre">3</td>
+                <td>tuile « Retour », la livraison, « Enregistrer le retour »</td>
+              </tr>
+              <tr>
+                <th scope="row">Corriger le stock (chef)</th>
+                <td class="nombre">3</td>
+                <td>tuile « Correction », « Enregistrer la correction », « Confirmer la correction »</td>
+              </tr>
+              <tr>
+                <th scope="row">Créer un article (chef) ou un client</th>
+                <td class="nombre">3, 4 sur téléphone</td>
+                <td>« Articles » ou « Clients » dans le menu, « Nouvel article » ou « Nouveau client », « Enregistrer » ; le tiroir du téléphone coûte un clic</td>
+              </tr>
+              <tr>
+                <th scope="row">Archiver un client</th>
+                <td class="nombre">4, 5 sur téléphone</td>
+                <td>« Clients », le client, « Archiver ce client », « Archiver le client » : confirmation voulue</td>
+              </tr>
+              <tr>
+                <th scope="row">Afficher un rapport</th>
+                <td class="nombre">3</td>
+                <td>tuile « Rapports », le rapport, « Afficher » ; l'export Excel est un clic de plus</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connexion, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body>
+    <main class="connexion">
+      <form class="carte" action="accueil.html">
+        <p class="connexion__marque">
+          <svg class="marque" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="var(--bleu)"></rect>
+            <path d="M8 21h16M8 16h16M12 11h8" stroke="var(--blanc)" stroke-width="2.6" stroke-linecap="round"></path>
+            <circle cx="24" cy="9" r="3" fill="var(--ocre)"></circle>
+          </svg>
+          Bayala Stock
+        </p>
+        <h1>Connexion</h1>
+        <div class="champ">
+          <label for="identifiant">Identifiant</label>
+          <input
+            type="text"
+            id="identifiant"
+            name="identifiant"
+            autocomplete="username"
+            autocapitalize="none"
+            value="awa.diarra"
+          />
+        </div>
+        <div class="champ">
+          <label for="mot-de-passe">Mot de passe</label>
+          <input type="password" id="mot-de-passe" name="mot-de-passe" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="bouton bouton--principal">Se connecter</button>
+        <p class="discret">Mot de passe oublié ? L'administrateur vous en donne un nouveau.</p>
+        <p class="note-maquette">
+          <strong>Note de maquette.</strong> Un identifiant ou un mot de passe refusé s'affiche ici, au-dessus du
+          bouton, en toutes lettres : « Identifiant ou mot de passe incorrect. »
+        </p>
+      </form>
+    </main>
+  </body>
+</html>

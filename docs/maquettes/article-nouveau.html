@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouvel article, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="articles" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="articles.html">Articles</a></li><li aria-current="page">Nouvel article</li></ol>
+      </nav>
+      <div class="message message--refus" role="alert">
+        <svg class="icone" aria-hidden="true"><use href="#i-alerte"></use></svg>
+        <div>
+          <strong>L'article n'est pas enregistré : le code existe déjà.</strong>
+          <p>Changez le code, puis enregistrez.</p>
+        </div>
+      </div>
+      <div class="titre-page">
+        <div>
+          <h1>Nouvel article</h1>
+          <p>Il sera proposé dans tous les sites.</p>
+        </div>
+        
+      </div>
+      <section class="carte" aria-labelledby="titre-saisie" style="max-width: 36rem">
+        <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+        <div class="champ">
+          <label for="code">Code</label>
+          <input type="text" id="code" value="SUC-050" autocapitalize="characters" aria-invalid="true" aria-describedby="erreur-code aide-code" />
+          <span class="champ__erreur" id="erreur-code"><svg class="icone" aria-hidden="true"><use href="#i-alerte"></use></svg> Ce code est déjà celui de « Sucre en poudre 50 kg ».</span>
+          <span class="aide" id="aide-code">Court, unique. Il ne se modifie plus après l'enregistrement.</span>
+        </div>
+        <div class="champ">
+          <label for="nom">Nom</label>
+          <input type="text" id="nom" value="Sel fin 25 kg" />
+        </div>
+        <div class="champ">
+          <label for="unite">Unité</label>
+          <input type="text" id="unite" value="sac" aria-describedby="aide-unite" />
+          <span class="aide" id="aide-unite">Une seule unité par article. Elle se fige au premier mouvement.</span>
+        </div>
+        <p class="note-maquette"><strong>Note de maquette.</strong> Le serveur seul juge la saisie : son refus s'affiche sous le champ fautif, en toutes lettres, et dit comment corriger. La modification d'un article reprend ce formulaire, avec le code en lecture seule et un bouton « Archiver l'article… » qui demande confirmation.</p>
+      </section>
+      <div class="validation">
+        <p class="validation__resume"><strong>Sel fin 25 kg</strong>, compté en sacs</p>
+        <a class="bouton bouton--principal" href="articles.html#enregistre">Enregistrer l'article</a>
+      </div>
+    </main>
+  </body>
+</html>

@@ -59,7 +59,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   TailPanel sans licence (H31).
 - Responsive dès 320 px, sur téléphone comme sur le portable des sites ; la
   mise en page part de l'écran étroit (décision du porteur, 2026-11-22).
-- Lisibilité : niveau d'accessibilité fixé au premier écran (skill `lisibilite`).
+- Lisibilité (porteur, 2026-11-26) : AA partout, texte à 7:1, cibles de 44 px ; bleu principal ; règles et clics : `docs/interface.md`.
 - Impression : feuille de style d'impression du navigateur. Export Excel :
   produit par le serveur, depuis la même requête que l'écran.
 

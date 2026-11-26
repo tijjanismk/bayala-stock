@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Envoyer un transfert, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="envoyer" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li aria-current="page">Envoyer un transfert</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Envoyer un transfert</h1>
+          <p>Depuis le magasin Médine</p>
+        </div>
+        <a class="bouton" href="transferts-envois.html">Mes envois en transit : 1</a>
+      </div>
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-saisie">
+          <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+          <div class="champ">
+            <label for="destination">Destination</label>
+            <select id="destination">
+              <option>Dépôt Médine 1</option>
+              <option selected>Magasin Sogoniko</option>
+              <option>Dépôt Sogoniko 1</option>
+              <option>Magasin Badalabougou</option>
+            </select>
+          </div>
+          <details class="date-geste">
+            <summary>
+              <span>Date de l'envoi : <strong>aujourd'hui, 26 novembre 2026</strong></span>
+              <u>Changer la date</u>
+            </summary>
+            <div class="champ">
+              <label for="date">Date de l'envoi</label>
+              <input type="date" id="date" value="2026-11-26" min="2026-11-24" max="2026-11-26" />
+              <span class="aide">Aujourd'hui, hier ou avant-hier.</span>
+            </div>
+          </details>
+          <div>
+            <h3 id="titre-lignes">Articles envoyés</h3>
+            <ol class="lignes" aria-labelledby="titre-lignes" style="margin-top: 0.5rem">
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Huile végétale 20 L</span>
+                <span class="discret">HUI-020, disponible : 64 bidons</span>
+              </div>
+              
+              <div class="ligne__quantite">
+                <label for="q1" class="visuellement-cache">Quantité de Huile végétale 20 L, en bidons</label>
+                <input type="text" inputmode="decimal" id="q1" value="20" />
+                <span>bidons</span>
+              </div>
+              <button type="button" class="bouton bouton--icone" aria-label="Retirer Huile végétale 20 L"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+              
+            </li>
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Concentré de tomate, carton de 24</span>
+                <span class="discret">TOM-024, disponible : 112 cartons</span>
+              </div>
+              
+              <div class="ligne__quantite">
+                <label for="q2" class="visuellement-cache">Quantité de Concentré de tomate, carton de 24, en cartons</label>
+                <input type="text" inputmode="decimal" id="q2" value="40" />
+                <span>cartons</span>
+              </div>
+              <button type="button" class="bouton bouton--icone" aria-label="Retirer Concentré de tomate, carton de 24"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+              
+            </li>
+            <li class="ligne ligne--nouvelle" style="display: block">
+                <div class="champ">
+                  <label for="article">Ajouter un article</label>
+                  <input type="search" id="article" role="combobox" aria-expanded="false" aria-controls="propositions-article" aria-autocomplete="list" autocomplete="off" />
+                  <span class="aide">Code ou nom, dès deux lettres. Entrée choisit, puis la quantité.</span>
+                  <ul class="propositions" id="propositions-article" role="listbox" aria-label="Articles trouvés" hidden></ul>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </section>
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl><dt>Part de</dt><dd>Magasin Médine</dd><dt>Va à</dt><dd>Magasin Sogoniko</dd><dt>Date</dt><dd>26 novembre 2026</dd></dl>
+          <ol><li><span>Huile végétale 20 L</span><span class="nombre">20 bidons</span></li><li><span>Concentré de tomate, carton de 24</span><span class="nombre">40 cartons</span></li></ol>
+          <p class="discret">La marchandise sort du disponible dès l'envoi et reste « en transit » jusqu'à la réception. Un envoi enregistré ne s'annule pas.</p>
+        </aside>
+      </div>
+      <div class="validation">
+        <p class="validation__resume"><strong>2 articles</strong> vers le magasin Sogoniko</p>
+        <a class="bouton bouton--principal" href="transferts-envois.html#envoye">Enregistrer l'envoi</a>
+      </div>
+    </main>
+  </body>
+</html>

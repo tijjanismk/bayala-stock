@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouvelle commande, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="commande-nouvelle" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li aria-current="page">Nouvelle commande</li>
+        </ol>
+      </nav>
+
+      <div class="titre-page">
+        <div>
+          <h1>Nouvelle commande</h1>
+          <p>Magasin Médine</p>
+        </div>
+      </div>
+
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-saisie">
+          <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+
+          <div>
+            <p class="etiquette" id="etiquette-client">Client</p>
+            <div class="choisi" aria-labelledby="etiquette-client">
+              <svg class="icone" aria-hidden="true"><use href="#i-client"></use></svg>
+              <div>
+                <strong>Boutique Sidibé</strong>
+                <span class="discret">Niaréla, 76&nbsp;12&nbsp;34&nbsp;56</span>
+              </div>
+              <button type="button" class="bouton">Changer</button>
+            </div>
+          </div>
+
+          <details class="date-geste">
+            <summary>
+              <span>Date de la commande : <strong>aujourd'hui, 26 novembre 2026</strong></span>
+              <u>Changer la date</u>
+            </summary>
+            <div class="champ">
+              <label for="date">Date de la commande</label>
+              <input type="date" id="date" value="2026-11-26" min="2026-11-24" max="2026-11-26" />
+              <span class="aide">Aujourd'hui, hier ou avant-hier.</span>
+            </div>
+          </details>
+
+          <div>
+            <h3 id="titre-lignes">Articles commandés</h3>
+            <ol class="lignes" aria-labelledby="titre-lignes" style="margin-top: 0.5rem">
+              <li class="ligne">
+                <div class="ligne__article">
+                  <span class="ligne__nom">Riz brisé 50 kg</span>
+                  <span class="discret">RIZ-050, disponible : 240 sacs</span>
+                </div>
+                <div class="ligne__quantite">
+                  <label for="q1" class="visuellement-cache">Quantité de Riz brisé 50 kg, en sacs</label>
+                  <input type="text" inputmode="decimal" id="q1" value="20" />
+                  <span>sacs</span>
+                </div>
+                <button type="button" class="bouton bouton--icone" aria-label="Retirer Riz brisé 50 kg">
+                  <svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg>
+                </button>
+              </li>
+              <li class="ligne">
+                <div class="ligne__article">
+                  <span class="ligne__nom">Huile végétale 20 L</span>
+                  <span class="discret">HUI-020, disponible : 64 bidons</span>
+                </div>
+                <div class="ligne__quantite">
+                  <label for="q2" class="visuellement-cache">Quantité de Huile végétale 20 L, en bidons</label>
+                  <input type="text" inputmode="decimal" id="q2" value="10" />
+                  <span>bidons</span>
+                </div>
+                <button type="button" class="bouton bouton--icone" aria-label="Retirer Huile végétale 20 L">
+                  <svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg>
+                </button>
+              </li>
+              <li class="ligne">
+                <div class="ligne__article">
+                  <span class="ligne__nom">Thé vert, carton de 20 boîtes</span>
+                  <span class="discret">THE-020, disponible : 12 cartons</span>
+                </div>
+                <div class="ligne__quantite">
+                  <label for="q3" class="visuellement-cache">Quantité de Thé vert, en cartons</label>
+                  <input type="text" inputmode="decimal" id="q3" value="6,5" />
+                  <span>cartons</span>
+                </div>
+                <button type="button" class="bouton bouton--icone" aria-label="Retirer Thé vert">
+                  <svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg>
+                </button>
+              </li>
+              <li class="ligne ligne--nouvelle" style="display: block">
+                <div class="champ recherche">
+                  <label for="article">Ajouter un article</label>
+                  <input
+                    type="search"
+                    id="article"
+                    role="combobox"
+                    aria-expanded="true"
+                    aria-controls="propositions-article"
+                    aria-autocomplete="list"
+                    autocomplete="off"
+                    value="suc"
+                  />
+                  <span class="aide">Code ou nom, dès deux lettres. Entrée choisit, puis la quantité.</span>
+                  <ul class="propositions" id="propositions-article" role="listbox" aria-label="Articles trouvés">
+                    <li role="option" aria-selected="true">
+                      <span><mark>Suc</mark>re en poudre 50 kg</span>
+                      <span class="discret">SUC-050, disponible : 85 sacs</span>
+                    </li>
+                    <li role="option" aria-selected="false">
+                      <span><mark>Suc</mark>re en morceaux, carton de 10 kg</span>
+                      <span class="discret">SUC-010, disponible : 0 carton</span>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <p class="note-maquette">
+            <strong>Note de maquette.</strong> Au clavier : le nom, Entrée, la quantité, Entrée, et le curseur revient
+            sur « Ajouter un article ». Le « disponible » affiché sous chaque article est une proposition : il aide à
+            ne pas promettre ce que le magasin n'a pas, sans rien bloquer.
+          </p>
+        </section>
+
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl>
+            <dt>Client</dt>
+            <dd>Boutique Sidibé</dd>
+            <dt>Magasin</dt>
+            <dd>Médine</dd>
+            <dt>Date</dt>
+            <dd>26 novembre 2026</dd>
+          </dl>
+          <ol>
+            <li><span>Riz brisé 50 kg</span><span class="nombre">20 sacs</span></li>
+            <li><span>Huile végétale 20 L</span><span class="nombre">10 bidons</span></li>
+            <li><span>Thé vert, carton de 20 boîtes</span><span class="nombre">6,5 cartons</span></li>
+          </ol>
+          <p class="discret">La commande se modifie tant que rien n'est livré.</p>
+        </aside>
+      </div>
+
+      <div class="validation">
+        <p class="validation__resume"><strong>3 articles</strong> pour Boutique Sidibé</p>
+        <a class="bouton bouton--principal" href="commande.html#enregistree">Enregistrer la commande</a>
+      </div>
+    </main>
+  </body>
+</html>

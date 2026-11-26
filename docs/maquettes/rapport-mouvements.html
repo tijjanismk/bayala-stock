@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Journal des mouvements, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="rapports" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="rapports.html">Rapports</a></li><li aria-current="page">Journal des mouvements</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Journal des mouvements</h1>
+          <p>Magasin Médine, le 26 novembre 2026</p>
+        </div>
+        <div class="actions"><button type="button" class="bouton">Imprimer</button><button type="button" class="bouton">Exporter en Excel</button></div>
+      </div>
+      <form class="carte" action="rapport-mouvements.html">
+        <div class="grille-champs grille-champs--2">
+          <div class="champ">
+            <label for="site">Site</label>
+            <select id="site"><option>Tous les sites</option><option selected>Magasin Médine</option><option>Dépôt Médine 1</option></select>
+          </div>
+          <div class="champ">
+            <label for="geste">Geste</label>
+            <select id="geste"><option selected>Tous les gestes</option><option>Entrée</option><option>Livraison</option><option>Retour</option><option>Envoi</option><option>Réception</option><option>Correction</option><option>Stock initial</option></select>
+          </div>
+          <div class="champ">
+            <label for="du">Du</label>
+            <input type="date" id="du" value="2026-11-26" />
+          </div>
+          <div class="champ">
+            <label for="au">Au</label>
+            <input type="date" id="au" value="2026-11-26" />
+          </div>
+          <div class="champ">
+            <label for="article">Article</label>
+            <input type="search" id="article" placeholder="Tous les articles" />
+          </div>
+          <div class="champ">
+            <label for="auteur">Auteur</label>
+            <select id="auteur"><option selected>Tout le monde</option><option>Awa Diarra</option><option>Moussa Keïta</option></select>
+          </div>
+        </div>
+        <button type="submit" class="bouton bouton--principal">Afficher</button>
+      </form>
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-journal" tabindex="0">
+        <table>
+          <caption id="titre-journal">38 mouvements, du plus récent au plus ancien</caption>
+          <thead><tr><th scope="col">Geste</th><th scope="col">Date du geste</th><th scope="col">Site</th><th scope="col">Article</th><th scope="col" class="nombre">Quantité</th><th scope="col">Par</th></tr></thead>
+          <tbody><tr><th scope="row"><a href="operation.html">Envoi EN&#8209;90262</a></th><td>26/11/2026 11 h 20</td><td>Magasin Médine</td><td>Huile végétale 20 L</td><td class="nombre sort">sort 20</td><td>Awa Diarra</td></tr><tr><th scope="row"><a href="operation.html">Envoi EN&#8209;90262</a></th><td>26/11/2026 11 h 20</td><td>Magasin Médine</td><td>Concentré de tomate, carton de 24</td><td class="nombre sort">sort 40</td><td>Awa Diarra</td></tr><tr><th scope="row"><a href="operation.html">Livraison LI&#8209;90211</a></th><td>26/11/2026 09 h 50</td><td>Magasin Médine</td><td>Riz brisé 50 kg</td><td class="nombre sort">sort 12</td><td>Awa Diarra</td></tr><tr><th scope="row"><a href="operation.html">Livraison LI&#8209;90211</a></th><td>26/11/2026 09 h 50</td><td>Magasin Médine</td><td>Sucre en poudre 50 kg</td><td class="nombre sort">sort 5</td><td>Awa Diarra</td></tr><tr><th scope="row"><a href="operation.html">Livraison LI&#8209;90211</a></th><td>26/11/2026 09 h 50</td><td>Magasin Médine</td><td>Huile végétale 20 L</td><td class="nombre sort">sort 8</td><td>Awa Diarra</td></tr><tr><th scope="row"><a href="operation.html">Entrée ET&#8209;90204</a></th><td>26/11/2026 08 h 05</td><td>Magasin Médine</td><td>Lait en poudre 25 kg</td><td class="nombre entre">entre 18,5</td><td>Awa Diarra</td></tr></tbody>
+        </table>
+      </div>
+      <p class="discret">6 mouvements affichés sur 38. <a href="rapport-mouvements.html">Afficher les suivants</a></p>
+      <p class="note-maquette"><strong>Note de maquette.</strong> Les filtres sont appliqués par le serveur au clic sur « Afficher », jamais au changement d'une liste. L'export Excel sort de la même requête que l'écran.</p>
+    </main>
+  </body>
+</html>
