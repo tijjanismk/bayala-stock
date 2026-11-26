@@ -205,6 +205,21 @@ l'utilisateur (H38). Le chef n'y figure pas : il a le droit
 Unique (utilisateur, site). Retirer un rattachement efface la ligne ; le
 journal garde l'avant.
 
+### 5 bis. `comptes.EchecConnexion` — échecs récents de connexion (S-9, ADR 0012)
+
+Compteur technique, hors vocabulaire métier : une ligne par identifiant,
+existant ou non, qui a échoué depuis moins de 15 minutes ou qui est bloqué.
+Elle se modifie, et s'efface au succès ou une fois périmée ; ni déclencheur ni
+journal d'audit. Règle : `metier/connexion.py` (T157).
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| id | bigint | clé primaire | conventions |
+| empreinte | varchar(64) | unique | HMAC de l'identifiant sans la casse, jamais le texte tapé (T156) |
+| echecs | jsonb | liste de 5 heures au plus | heures ISO 8601 des échecs récents : fenêtre glissante de 15 minutes, seuil de 5 (T157) |
+| dernier_echec | timestamptz | | purge des lignes périmées |
+| bloque_jusqu_a | timestamptz | nul hors blocage | durée de 15 minutes |
+
 ### 6. `stock.Operation` — geste validé et tracé
 
 L'en-tête commun à tous les gestes (ADR 0003) : qui, où, quand (deux dates),
@@ -565,12 +580,13 @@ sites, pour la veille et l'avant-veille ; le chef garde sept jours.
 | Commande | 110 000 à 180 000 par an |
 | JournalAudit | quelques dizaines de milliers par an |
 | Site, Article, Client, SiteAutorise, Solde | moins de 130 000 lignes en tout |
+| EchecConnexion | quelques lignes ; purgée à chaque échec noté |
 
 Une migration par tâche (`docs/plan/taches.md`) : S-2 Site, Article,
 Client ; S-3 SiteAutorise ; S-4 JournalAudit et ses déclencheurs ; M-2
 Operation, Mouvement, Solde ; M-6 Commande, LigneCommande ; M-7 Livraison,
 LigneLivraison ; M-8 Annulation, LigneAnnulation ; M-9 Retour, LigneRetour ;
-M-10 Transfert, Reception. Les déclencheurs d'audit des tables qui
+M-10 Transfert, Reception ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
 existent avant S-4 sont posés par la migration de S-4 ; Commande et
 LigneCommande posent le leur en M-6. Après la V1 : A-8 JetonMCP ; A-10
 BrouillonCommande et LigneBrouillonCommande.

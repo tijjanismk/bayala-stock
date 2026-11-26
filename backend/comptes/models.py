@@ -40,6 +40,29 @@ class Utilisateur(AbstractUser):
         ]
 
 
+class EchecConnexion(models.Model):
+    """Échecs récents de connexion d'un identifiant, existant ou non (ADR 0012, S-9).
+
+    Compteur technique, pas un geste validé : la ligne se modifie, et s'efface
+    au succès ou une fois périmée. Elle ne garde jamais le texte tapé, seulement
+    son empreinte (T156). La règle vit dans `metier.connexion` ; on y accède par
+    `comptes.connexion`.
+    """
+
+    empreinte = models.CharField("empreinte de l'identifiant", max_length=64, unique=True)
+    # Heures des échecs récents (cinq au plus), ISO 8601, du plus ancien au plus récent (T157).
+    echecs = models.JSONField("échecs récents", default=list)
+    dernier_echec = models.DateTimeField("dernier échec")  # sert à la purge
+    bloque_jusqu_a = models.DateTimeField("bloqué jusqu'à", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "échec de connexion"
+        verbose_name_plural = "échecs de connexion"
+
+    def __str__(self) -> str:
+        return f"{len(self.echecs)} échec(s), empreinte {self.empreinte[:8]}…"
+
+
 class SiteAutorise(models.Model):
     """Site sur lequel un utilisateur agit (H17, ADR 0002).
 

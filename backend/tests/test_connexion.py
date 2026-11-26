@@ -1,6 +1,7 @@
 """S-5 : connexion, déconnexion et `/api/moi` (ADR 0001, T67 à T69)."""
 
 import json
+from datetime import timedelta
 from io import StringIO
 
 import pytest
@@ -9,8 +10,9 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import override_settings
+from django.utils import timezone
 
-from comptes.models import SiteAutorise, Utilisateur
+from comptes.models import EchecConnexion, SiteAutorise, Utilisateur
 from config import settings as reglages_du_projet
 from config.api import api
 from referentiels.models import Site
@@ -359,3 +361,171 @@ def test_une_connexion_reelle_hache_et_verifie_en_argon2(navigateur):
         assert u.password.startswith("argon2$")
         assert u.check_password(MOT_DE_PASSE)
         assert connecter(navigateur).status_code == 200
+
+
+# S-9 : durée de session et limite d'essais (ADR 0010, ADR 0012)
+
+TROP_D_ESSAIS = {"detail": "Trop d'essais. Réessayez dans quelques minutes."}
+
+
+@pytest.fixture
+def horloge(monkeypatch):
+    """Heure de Django avancée à la main : sessions, compteur d'échecs, tout ce qui lit `now()`."""
+
+    class Horloge:
+        maintenant = timezone.now()
+
+        def avancer(self, **duree):
+            self.maintenant += timedelta(**duree)
+
+    h = Horloge()
+    monkeypatch.setattr("django.utils.timezone.now", lambda: h.maintenant)
+    return h
+
+
+def echouer(client, fois, identifiant="awa"):
+    """`fois` mauvais mots de passe ; rend les codes de réponse."""
+    return [connecter(client, identifiant, "pas-le-bon").status_code for _ in range(fois)]
+
+
+def test_la_session_dure_24_heures_depuis_la_connexion_sans_se_prolonger(navigateur, horloge):
+    compte("awa")
+    connecter(navigateur)
+    assert navigateur.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == 24 * 60 * 60
+
+    horloge.avancer(hours=23, minutes=59)
+    assert navigateur.get("/api/moi").status_code == 200  # cette requête ne prolonge rien
+
+    horloge.avancer(minutes=1, seconds=1)
+    assert navigateur.get("/api/moi").status_code == 401
+
+
+def test_apres_cinq_echecs_meme_le_bon_mot_de_passe_est_refuse_quinze_minutes(navigateur, horloge):
+    compte("awa")
+
+    assert echouer(navigateur, 5) == [401, 401, 401, 401, 429]
+    horloge.avancer(minutes=14, seconds=59)
+    reponse = connecter(navigateur)
+    assert reponse.status_code == 429
+    assert reponse.json() == TROP_D_ESSAIS
+    assert navigateur.get("/api/moi").status_code == 401
+
+    horloge.avancer(seconds=1)
+    assert connecter(navigateur).status_code == 200
+    assert not EchecConnexion.objects.exists()  # le succès efface le compteur
+
+
+def test_les_essais_pendant_le_blocage_ne_le_prolongent_pas(navigateur, horloge):
+    compte("awa")
+    echouer(navigateur, 5)
+
+    horloge.avancer(minutes=10)
+    assert echouer(navigateur, 3) == [429, 429, 429]
+    horloge.avancer(minutes=5)
+
+    assert connecter(navigateur).status_code == 200
+
+
+def test_la_fenetre_de_quinze_minutes_glisse(navigateur, horloge):
+    compte("awa")
+    echouer(navigateur, 1)
+    horloge.avancer(minutes=12)
+    echouer(navigateur, 3)
+    horloge.avancer(minutes=3)  # le premier échec a 15 minutes : il ne compte plus
+
+    assert echouer(navigateur, 1) == [401]
+    horloge.avancer(minutes=1)
+    assert echouer(navigateur, 1) == [429]  # cinq échecs entre 12 et 16 minutes
+
+
+def test_un_succes_remet_le_compteur_a_zero(navigateur):
+    compte("awa")
+    echouer(navigateur, 4)
+    assert connecter(navigateur).status_code == 200
+
+    assert echouer(navigateur, 4) == [401] * 4
+    assert connecter(navigateur).status_code == 200
+
+
+def test_deux_identifiants_ne_se_bloquent_pas_l_un_l_autre(navigateur):
+    compte("awa")
+    compte("binta")
+    echouer(navigateur, 5, "awa")
+
+    assert connecter(navigateur, "binta").status_code == 200
+    assert connecter(Client(enforce_csrf_checks=True), "awa").status_code == 429
+
+
+def test_awa_et_AWA_partagent_le_meme_compteur(navigateur):
+    compte("Awa")
+    echouer(navigateur, 2, "awa")
+    echouer(navigateur, 2, "AWA")
+    assert echouer(navigateur, 1, "aWa") == [429]
+
+    assert connecter(navigateur, "AWA").status_code == 429
+    assert EchecConnexion.objects.count() == 1
+
+
+@pytest.mark.parametrize("cas", ["inconnu", "inactif"])
+def test_un_identifiant_inconnu_ou_inactif_est_bloque_comme_un_vrai(navigateur, cas):
+    compte("awa")
+    compte("ancien", is_active=False)
+    identifiant = {"inconnu": "fantome", "inactif": "ancien"}[cas]
+    echouer(navigateur, 5, "awa")
+
+    codes = [connecter(navigateur, identifiant, MOT_DE_PASSE) for _ in range(5)]
+    vrai = connecter(navigateur, "awa")
+
+    assert [r.status_code for r in codes] == [401, 401, 401, 401, 429]
+    assert codes[-1].json() == vrai.json() == TROP_D_ESSAIS
+
+
+def test_le_compteur_ne_garde_pas_le_texte_tape(navigateur):
+    compte("awa")
+    tape = "MotDePasseTapeParErreur"
+    echouer(navigateur, 1, tape)
+    echouer(navigateur, 1, "x" * 10_000)
+
+    lignes = list(EchecConnexion.objects.values_list("empreinte", flat=True))
+    assert len(lignes) == 2
+    for empreinte in lignes:
+        assert len(empreinte) == 64
+        assert tape.upper() not in empreinte.upper()
+
+
+def test_un_identifiant_de_dix_mille_caracteres_donne_401(navigateur):
+    reponse = connecter(navigateur, "a" * 10_000)
+
+    assert reponse.status_code == 401
+    assert reponse.json() == IDENTIFIANTS_INCORRECTS
+
+
+def test_une_saisie_illisible_n_ecrit_aucun_compteur(navigateur):
+    echouer(navigateur, 5, "awa\x00")
+
+    assert not EchecConnexion.objects.exists()
+
+
+def connecter_admin(client, identifiant, mot_de_passe):
+    return client.post(
+        "/admin/login/", {"username": identifiant, "password": mot_de_passe, "next": "/admin/"}
+    )
+
+
+def test_la_connexion_de_l_admin_compte_les_echecs_et_bloque_aussi(navigateur):
+    compte("chef", is_staff=True, is_superuser=True)
+    admin = Client()
+    for _ in range(4):
+        assert connecter_admin(admin, "CHEF", "pas-le-bon").status_code == 200
+    assert echouer(navigateur, 1, "chef") == [429]  # les échecs de l'admin comptent pour l'API
+
+    assert connecter_admin(admin, "chef", MOT_DE_PASSE).status_code == 200  # formulaire, refusé
+    assert admin.get("/admin/").status_code == 302  # toujours pas connecté
+
+
+def test_la_connexion_de_l_admin_marche_hors_blocage():
+    compte("chef", is_staff=True, is_superuser=True)
+    admin = Client()
+
+    assert connecter_admin(admin, "chef", MOT_DE_PASSE).status_code == 302
+    assert admin.get("/admin/").status_code == 200

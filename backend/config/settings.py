@@ -85,6 +85,11 @@ DATABASES = {
 
 # Comptes (T3) et mots de passe en Argon2 (T6, ADR 0001).
 AUTH_USER_MODEL = "comptes.Utilisateur"
+# Limite d'essais de connexion, pour l'API et /admin (ADR 0012).
+AUTHENTICATION_BACKENDS = ["comptes.connexion.AuthentificationLimitee"]
+# Une session dure 24 h depuis la connexion, sans se prolonger à chaque requête (ADR 0010, T158).
+SESSION_COOKIE_AGE = 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = False
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
