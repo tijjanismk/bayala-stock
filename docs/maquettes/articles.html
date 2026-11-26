@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Articles, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="articles" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li aria-current="page">Articles</li></ol>
+      </nav>
+      <div class="message message--succes cible" id="enregistre" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Article SEL-025 enregistré.</strong>
+          <p>Sel fin 25 kg, compté en sacs.</p>
+        </div>
+      </div>      <div class="titre-page">
+        <div>
+          <h1>Articles</h1>
+          <p>4 812 articles</p>
+        </div>
+        <div class="actions"><a class="bouton bouton--principal" href="article-nouveau.html">Nouvel article</a></div>
+      </div>
+      <div class="champ">
+        <label for="recherche">Chercher un article</label>
+        <input type="search" id="recherche" value="suc" aria-describedby="aide-recherche" />
+        <span class="aide" id="aide-recherche">Code ou nom, dès deux lettres.</span>
+      </div>
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-articles" tabindex="0">
+        <table>
+          <caption id="titre-articles">2 articles trouvés pour « suc »</caption>
+          <thead><tr><th scope="col">Article</th><th scope="col">Code</th><th scope="col">Unité</th><th scope="col">État</th></tr></thead>
+          <tbody><tr><th scope="row"><a href="article.html">Sucre en morceaux, carton de 10 kg</a></th><td>SUC-010</td><td>carton</td><td><span class="etat etat--succes">Actif</span></td></tr><tr><th scope="row"><a href="article.html">Sucre en poudre 50 kg</a></th><td>SUC-050</td><td>sac</td><td><span class="etat etat--succes">Actif</span></td></tr></tbody>
+        </table>
+      </div>
+      <p class="note-maquette"><strong>Note de maquette.</strong> Tout le monde cherche et ouvre un article. « Nouvel article », la modification et l'archivage n'apparaissent qu'à qui gère les articles : le chef et l'administrateur. Un article archivé garde sa ligne, avec l'état « Archivé ». Cette page est montrée avec le compte du chef, quel que soit l'accueil d'où l'on vient.</p>
+    </main>
+  </body>
+</html>

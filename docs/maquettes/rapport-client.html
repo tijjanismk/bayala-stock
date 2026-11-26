@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rapport d'un client, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="rapports" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="rapports.html">Rapports</a></li><li aria-current="page">Rapport d'un client</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Rapport d'un client</h1>
+          <p>Boutique Sidibé, du 1er au 26 novembre 2026, tous les magasins</p>
+        </div>
+        <div class="actions"><button type="button" class="bouton">Imprimer</button><button type="button" class="bouton">Exporter en Excel</button></div>
+      </div>
+      <form class="carte" action="rapport-client.html">
+        <div>
+          <p class="etiquette" id="etiquette-client">Client</p>
+          <div class="choisi" aria-labelledby="etiquette-client">
+            <svg class="icone" aria-hidden="true"><use href="#i-client"></use></svg>
+            <div><strong>Boutique Sidibé</strong><span class="discret">Niaréla, 76&nbsp;12&nbsp;34&nbsp;56</span></div>
+            <button type="button" class="bouton">Changer</button>
+          </div>
+        </div>
+        <div class="grille-champs grille-champs--2">
+          <div class="champ">
+            <label for="du">Du</label>
+            <input type="date" id="du" value="2026-11-01" />
+          </div>
+          <div class="champ">
+            <label for="au">Au</label>
+            <input type="date" id="au" value="2026-11-26" />
+          </div>
+        </div>
+        <div class="champ">
+          <label for="magasin">Magasin</label>
+          <select id="magasin"><option selected>Tous les magasins</option><option>Magasin Médine</option><option>Magasin Sogoniko</option></select>
+        </div>
+        <button type="submit" class="bouton bouton--principal">Afficher</button>
+      </form>
+
+      <dl class="chiffres">
+        <div class="chiffre"><dt>Commandes</dt><dd>14</dd></div>
+        <div class="chiffre"><dt>Magasins</dt><dd>2 <small>Médine, Sogoniko</small></dd></div>
+        <div class="chiffre"><dt>Articles avec un reste</dt><dd>3</dd></div>
+      </dl>
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-rapport" tabindex="0">
+        <table>
+          <caption id="titre-rapport">Boutique Sidibé, par article</caption>
+          <thead><tr><th scope="col">Article</th><th scope="col">Unité</th><th scope="col" class="nombre">Commandé</th><th scope="col" class="nombre">Livré</th><th scope="col" class="nombre">Annulé</th><th scope="col" class="nombre">Retourné</th><th scope="col" class="nombre">Reste à livrer</th></tr></thead>
+          <tbody><tr><th scope="row">Huile végétale 20 L</th><td>bidon</td><td class="nombre">60</td><td class="nombre">50</td><td class="nombre">0</td><td class="nombre">0</td><td class="nombre">10</td></tr><tr><th scope="row">Riz brisé 50 kg</th><td>sac</td><td class="nombre">220</td><td class="nombre">188</td><td class="nombre">12</td><td class="nombre">2</td><td class="nombre">20</td></tr><tr><th scope="row">Sucre en poudre 50 kg</th><td>sac</td><td class="nombre">45</td><td class="nombre">45</td><td class="nombre">0</td><td class="nombre">0</td><td class="nombre">0</td></tr><tr><th scope="row">Thé vert, carton de 20 boîtes</th><td>carton</td><td class="nombre">26,5</td><td class="nombre">17,5</td><td class="nombre">2,5</td><td class="nombre">0</td><td class="nombre">6,5</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

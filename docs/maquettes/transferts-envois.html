@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mes envois en transit, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="envoyer" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="transfert-envoi.html">Envoyer un transfert</a></li><li aria-current="page">Mes envois en transit</li></ol>
+      </nav>
+      <div class="message message--succes cible" id="envoye" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Envoi EN&#8209;90262 enregistré.</strong>
+          <p>2 articles en transit vers le magasin Sogoniko.</p>
+        </div>
+      </div>      <div class="message message--succes cible" id="repris" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Retour à l'expéditeur RE&#8209;90270 enregistré.</strong>
+          <p>Envoi EN&#8209;90105 : 1 article revenu dans le stock du magasin Médine.</p>
+        </div>
+      </div>      <div class="titre-page">
+        <div>
+          <h1>Mes envois en transit</h1>
+          <p>Partis du magasin Médine et pas encore reçus : 2</p>
+        </div>
+        
+      </div>
+      <ul class="liste" aria-label="Envois en transit partis du magasin Médine">
+        <li>
+          <a href="transfert-retour.html">
+            <span class="liste__titre">Vers Magasin Sogoniko</span>
+            <span class="liste__detail">EN&#8209;90262, envoyé aujourd'hui à 11 h 20 par Awa Diarra, 2 articles</span>
+            <span class="etat etat--attention">En transit</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="transfert-retour.html">
+            <span class="liste__titre">Vers Dépôt Médine 1</span>
+            <span class="liste__detail">EN&#8209;90105, envoyé hier à 15 h 10 par Awa Diarra, 1 article</span>
+            <span class="etat etat--attention">En transit</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+      </ul>
+      <p class="note-maquette"><strong>Note de maquette.</strong> Un envoi enregistré ne s'annule pas. S'il est faux ou refusé à l'arrivée, le site d'origine le reprend : c'est le retour à l'expéditeur. Choisir un envoi ouvre cette reprise.</p>
+
+    </main>
+  </body>
+</html>

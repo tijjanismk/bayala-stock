@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reprendre l'envoi EN-90105, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="envoyer" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="transfert-envoi.html">Envoyer un transfert</a></li><li><a href="transferts-envois.html">Mes envois en transit</a></li><li aria-current="page">Envoi EN&#8209;90105</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Reprendre l'envoi EN&#8209;90105</h1>
+          <p>Retour à l'expéditeur : la marchandise revient au magasin Médine au lieu d'entrer au dépôt Médine 1.</p>
+        </div>
+        <span class="etat etat--attention">En transit</span>
+      </div>
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-lignes">
+          <h2 id="titre-lignes">Quantités revenues</h2>
+          <p class="discret">Les quantités envoyées sont proposées.</p>
+          <ol class="lignes">
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Lait en poudre 25 kg</span>
+                <span class="discret">LAI-025, envoyé : 10 sacs</span>
+              </div>
+              
+              <div class="ligne__quantite">
+                <label for="r1">Revenu</label>
+                <input type="text" inputmode="decimal" id="r1" value="10" />
+                <span>sacs</span>
+              </div>
+              
+              
+            </li>
+          </ol>
+          <div class="champ">
+            <label for="motif">Motif du retour à l'expéditeur</label>
+            <textarea id="motif" required aria-describedby="aide-motif">Envoi fait par erreur : le dépôt n'avait pas demandé de lait.</textarea>
+            <span class="aide" id="aide-motif">Toujours obligatoire.</span>
+          </div>
+          <p class="note-maquette"><strong>Note de maquette.</strong> Si une quantité revenue est plus petite que l'envoi, l'écart sort du stock : seul le chef peut l'enregistrer. Le serveur le refuse aux autres et le dit.</p>
+        </section>
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl><dt>Parti de</dt><dd>Magasin Médine</dd><dt>Revient à</dt><dd>Magasin Médine</dd><dt>Date</dt><dd>26 novembre 2026</dd></dl>
+          <ol><li><span>Lait en poudre 25 kg</span><span class="nombre">10 sacs</span></li></ol>
+          <p class="discret">Le retour à l'expéditeur clôt l'envoi et ne se modifie plus.</p>
+        </aside>
+      </div>
+      <div class="validation">
+        <p class="validation__resume"><strong>1 article</strong> revient au magasin Médine</p>
+        <a class="bouton bouton--principal" href="transferts-envois.html#repris">Enregistrer le retour à l'expéditeur</a>
+      </div>
+    </main>
+  </body>
+</html>

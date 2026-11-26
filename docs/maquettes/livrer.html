@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Livrer, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="livrer" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li aria-current="page">Livrer</li>
+        </ol>
+      </nav>
+
+      <div class="message message--succes cible" id="livree" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Livraison LI&#8209;90236 enregistrée.</strong>
+          <p>Commande CO&#8209;18432 de Boutique Sidibé : 3 articles livrés, plus rien à livrer.</p>
+        </div>
+      </div>
+
+      <div class="message message--succes cible" id="annulee-tout" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Annulation AN&#8209;90241 enregistrée.</strong>
+          <p>Commande CO&#8209;18432 de Boutique Sidibé : tout le reste est annulé, la commande est soldée.</p>
+        </div>
+      </div>
+      <div class="message message--succes cible" id="annulee" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Annulation AN&#8209;90240 enregistrée.</strong>
+          <p>
+            Commande CO&#8209;18432 de Boutique Sidibé : 12 sacs de riz et 2,5 cartons de thé ne seront pas livrés. Il
+            reste à livrer 8 sacs, 10 bidons et 4 cartons.
+          </p>
+        </div>
+      </div>
+
+      <div class="titre-page">
+        <div>
+          <h1>Livrer</h1>
+          <p>Commandes à livrer du magasin Médine : 37</p>
+        </div>
+      </div>
+
+      <div class="champ">
+        <label for="recherche">Chercher une commande</label>
+        <input type="search" id="recherche" placeholder="Nom du client ou numéro de commande" />
+      </div>
+
+      <ul class="liste" aria-label="Commandes à livrer, la plus récente d'abord">
+        <li>
+          <a href="livraison.html">
+            <span class="liste__titre">Boutique Sidibé</span>
+            <span class="liste__detail">CO&#8209;18432, aujourd'hui à 10 h 42, 3 articles</span>
+            <span class="etat">Jamais livrée</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="livraison.html">
+            <span class="liste__titre">Alimentation Kanté</span>
+            <span class="liste__detail">CO&#8209;18429, aujourd'hui à 10 h 15, 11 articles</span>
+            <span class="etat">Jamais livrée</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="livraison.html">
+            <span class="liste__titre">Établissements Traoré et Frères</span>
+            <span class="liste__detail">CO&#8209;18377, hier à 16 h 05, reste 4 articles sur 9</span>
+            <span class="etat etat--attention">Livrée en partie</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="livraison.html">
+            <span class="liste__titre">Kiosque Coulibaly</span>
+            <span class="liste__detail">CO&#8209;18350, hier à 11 h 30, reste 1 article sur 5</span>
+            <span class="etat etat--attention">Livrée en partie</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="livraison.html">
+            <span class="liste__titre">Boutique Maïga</span>
+            <span class="liste__detail">CO&#8209;18291, le 24 novembre à 09 h 10, 2 articles</span>
+            <span class="etat">Jamais livrée</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+      </ul>
+
+      <p class="discret">5 commandes affichées sur 37. <a href="livrer.html">Afficher les suivantes</a></p>
+    </main>
+  </body>
+</html>

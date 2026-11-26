@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correction de stock, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="correction" data-role="chef">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li aria-current="page">Correction</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Correction de stock</h1>
+          <p>Magasin Médine. Geste réservé au chef.</p>
+        </div>
+        
+      </div>
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-saisie">
+          <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+          <details class="date-geste">
+            <summary>
+              <span>Date de la correction : <strong>aujourd'hui, 26 novembre 2026</strong></span>
+              <u>Changer la date</u>
+            </summary>
+            <div class="champ">
+              <label for="date">Date de la correction</label>
+              <input type="date" id="date" value="2026-11-26" min="2026-11-19" max="2026-11-26" />
+              <span class="aide">Jusqu'à sept jours en arrière.</span>
+            </div>
+          </details>
+          <div>
+            <h3 id="titre-lignes">Articles corrigés</h3>
+            <ol class="lignes" aria-labelledby="titre-lignes" style="margin-top: 0.5rem">
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Riz brisé 50 kg</span>
+                <span class="discret">RIZ-050, disponible : 240 sacs</span>
+              </div>
+              <fieldset class="choix ligne__large">
+                <legend class="visuellement-cache">Sens de la correction</legend>
+                <label><input type="radio" name="sens1" checked /> Retirer du stock</label>
+                <label><input type="radio" name="sens1"  /> Ajouter au stock</label>
+              </fieldset>
+              <div class="ligne__quantite">
+                <label for="q1">Quantité</label>
+                <input type="text" inputmode="decimal" id="q1" value="3" />
+                <span>sacs</span>
+              </div>
+              <button type="button" class="bouton bouton--icone" aria-label="Retirer Riz brisé 50 kg"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+              
+            </li>
+            <li class="ligne ">
+              <div class="ligne__article">
+                <span class="ligne__nom">Savon de ménage, carton de 48</span>
+                <span class="discret">SAV-048, disponible : 9 cartons</span>
+              </div>
+              <fieldset class="choix ligne__large">
+                <legend class="visuellement-cache">Sens de la correction</legend>
+                <label><input type="radio" name="sens2"  /> Retirer du stock</label>
+                <label><input type="radio" name="sens2" checked /> Ajouter au stock</label>
+              </fieldset>
+              <div class="ligne__quantite">
+                <label for="q2">Quantité</label>
+                <input type="text" inputmode="decimal" id="q2" value="1" />
+                <span>cartons</span>
+              </div>
+              <button type="button" class="bouton bouton--icone" aria-label="Retirer Savon de ménage, carton de 48"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+              
+            </li>
+            <li class="ligne ligne--nouvelle" style="display: block">
+                <div class="champ">
+                  <label for="article">Ajouter un article</label>
+                  <input type="search" id="article" role="combobox" aria-expanded="false" aria-controls="propositions-article" aria-autocomplete="list" autocomplete="off" />
+                  <span class="aide">Code ou nom, dès deux lettres. Entrée choisit, puis la quantité.</span>
+                  <ul class="propositions" id="propositions-article" role="listbox" aria-label="Articles trouvés" hidden></ul>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div class="champ">
+            <label for="motif">Motif</label>
+            <textarea id="motif" required aria-describedby="aide-motif">Comptage du matin : 3 sacs de riz percés, 1 carton de savon retrouvé derrière les palettes.</textarea>
+            <span class="aide" id="aide-motif">Obligatoire. Il paraît au rapport des corrections.</span>
+          </div>
+          <p class="note-maquette"><strong>Note de maquette.</strong> L'écran est absent du menu et de l'accueil sans le droit de corriger. Si une correction ferait passer un stock sous zéro, le serveur refuse et l'erreur s'affiche sous la ligne, comme pour une livraison.</p>
+        </section>
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl><dt>Site</dt><dd>Magasin Médine</dd><dt>Date</dt><dd>26 novembre 2026</dd></dl>
+          <ol><li><span>Riz brisé 50 kg</span><span class="nombre">retirer 3 sacs</span></li><li><span>Savon de ménage, carton de 48</span><span class="nombre">ajouter 1 carton</span></li></ol>
+          <p class="discret">Une correction enregistrée ne se modifie plus.</p>
+        </aside>
+      </div>
+      <div class="validation">
+        <p class="validation__resume"><strong>2 articles</strong> corrigés au magasin Médine</p>
+        <button type="button" class="bouton bouton--principal" data-ouvre="dialogue-correction">Enregistrer la correction</button>
+      </div>
+    </main>
+    <dialog id="dialogue-correction" aria-labelledby="titre-confirmation">
+      <h2 id="titre-confirmation">Confirmer la correction</h2>
+      <p>Magasin Médine, 26 novembre 2026. Ce geste est définitif.</p>
+      <ul class="liste">
+        <li style="padding: 0.75rem"><strong>Riz brisé 50 kg</strong> : retirer 3 sacs</li>
+        <li style="padding: 0.75rem"><strong>Savon de ménage, carton de 48</strong> : ajouter 1 carton</li>
+      </ul>
+      <p><span class="discret">Motif</span><br />Comptage du matin : 3 sacs de riz percés, 1 carton de savon retrouvé derrière les palettes.</p>
+      <div class="actions">
+        <button type="button" class="bouton" data-ferme>Revenir à la saisie</button>
+        <a class="bouton bouton--principal" href="stock.html#correction">Confirmer la correction</a>
+      </div>
+    </dialog>
+  </body>
+</html>

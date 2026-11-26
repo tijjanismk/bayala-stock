@@ -1,0 +1,166 @@
+# Bayala Stock — règles d'interface
+
+Décidées avec le porteur le 2026-11-26 (tâche E-0), avant le premier écran.
+Les maquettes qui les montrent sont dans [maquettes/](maquettes/index.html) ;
+`CONTEXT.md` (section « Interface ») renvoie ici. Une règle qui change se
+change ici, avec sa date.
+
+## Niveau de lisibilité
+
+Décision du porteur, 2026-11-26 (« Tes avis me vont »), sur la proposition
+de la tâche E-1 :
+
+- WCAG 2.2 niveau AA partout, sans exception ;
+- contraste de 7:1 pour le texte (1.4.6), 3:1 pour les bords, les icônes
+  utiles et le focus (1.4.11) : les téléphones servent au soleil ;
+- cibles tactiles de 44 px pour les actions (2.5.5) ;
+- animations coupées par `prefers-reduced-motion` (2.3.3) ;
+- les couleurs passent par des jetons ; aucune couleur écrite en dur.
+
+## Couleurs
+
+Bleu en couleur principale (porteur, 2026-11-26). Les valeurs ci-dessous
+sont celles de `maquettes/maquettes.css`, confirmées par le porteur le
+même jour (T153) ; E-1 les reprend dans le thème. Police du système,
+sans fichier de police :
+
+| Jeton | Valeur | Sert à |
+|---|---|---|
+| `bleu` | `#1a3fa8` | bouton principal, liens, focus ; blanc dessus : 9,05:1 |
+| `bleu-fonce` | `#16378f` | survol du bouton principal, texte sur bleu pâle |
+| `bleu-nuit` | `#0e1e4a` | barre latérale, en-tête du téléphone |
+| `bleu-pale` | `#e3eafa` | fond d'un choix retenu ou survolé |
+| `ocre` | `#f5b301` | repère de la page courante, marque ; jamais du texte sur blanc |
+| `encre`, `encre-douce` | `#111a2e`, `#3f4a63` | texte, texte secondaire (8,11:1 au moins) |
+| `succes`, `attention`, `refus` | `#0b4f2f`, `#6a3a00`, `#8a1c1c` | états, toujours avec leur mot |
+
+`node docs/maquettes/contrastes.mjs` calcule chaque paire texte/fond et
+refuse une couleur écrite hors des jetons. Résultat du 2026-11-26 : toutes
+les paires au niveau ; la plus basse pour un texte : 7,35:1.
+
+## Les huit règles
+
+Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
+
+1. **Accueil en tuiles de gestes**, filtrées par les droits. Le menu reste
+   (barre latérale sur portable, tiroir sur téléphone) mais n'est pas le
+   chemin court.
+2. **Un geste = un écran** : les lignes s'ajoutent sur place, le
+   récapitulatif reste visible (à droite sur portable, sous la saisie sur
+   téléphone).
+3. **Un seul bouton principal par écran**, bleu, dans la barre de
+   validation en bas, nommé par son action (« Enregistrer la livraison »).
+   Le message de succès reprend le même mot (« Livraison enregistrée »).
+4. **Valeurs déjà remplies** : site courant, date du jour (repliée, un clic
+   pour antidater), tout le reste à livrer, toutes les quantités envoyées.
+5. **Relecture avant un geste définitif** : le récapitulatif suffit pour
+   une commande, une entrée, une livraison, une réception sans écart. Une
+   confirmation de plus pour l'annulation du non-livré, la correction et
+   la réception avec écart.
+6. **Recherche plutôt que liste déroulante** pour le client et l'article,
+   dès deux caractères.
+7. **L'état se dit en mots** (« Livrée en partie », « En transit »,
+   « sort 12 ») ; la couleur le redouble. L'erreur s'affiche sous la ligne
+   fautive et dit comment corriger.
+8. **Même menu, mêmes mots, mêmes places partout**, avec le vocabulaire de
+   `CONTEXT.md`.
+
+Tirées de la vidéo de référence du porteur (une saisie de facture) : un
+seul écran, le formulaire et son aperçu, les lignes ajoutées sur place, un
+message de fin. Non reprises : le vert, les prix et totaux (H3),
+« enregistrer en brouillon », les deux colonnes sur téléphone.
+
+## Le compte des clics
+
+« 3 clic c'est pas forcé » (porteur, 2026-11-26) : trois clics sont un
+objectif, pas une obligation. On compte depuis l'accueil, après la
+connexion. Seuls comptent les clics pour arriver au formulaire et pour
+valider, confirmation comprise ; remplir le formulaire (frappe, proposition
+de recherche, liste, case à cocher) ne compte pas (T149).
+
+| Geste | Clics | Lesquels | Maquette |
+|---|---|---|---|
+| Saisir une commande | 2 | tuile « Nouvelle commande », « Enregistrer la commande » | `commande-nouvelle.html` |
+| Livrer une commande, toute ou en partie | 3 | tuile « Livrer », la commande, « Enregistrer la livraison » | `livrer.html`, `livraison.html` |
+| Livrer la commande qu'on vient de saisir | 2 | « Livrer cette commande », « Enregistrer la livraison » | `commande.html` |
+| Annuler le non-livré, en partie ou toute la commande (chef) | 4 | tuile « Livrer », la commande, « Annuler le non-livré », « Confirmer l'annulation » : confirmation voulue | `livraison-chef.html` |
+| Annuler le non-livré après un refus pour manque (chef) | 2 de plus | « Annuler le non-livré », « Confirmer l'annulation » | `livraison-refus-chef.html` |
+| Recevoir un transfert | 3 | tuile « Recevoir un transfert », l'envoi, « Enregistrer la réception » | `transfert-reception.html` |
+| Recevoir un transfert avec un écart | 4 | les trois mêmes, puis « Confirmer la réception avec écart » | `transfert-reception-ecart.html` |
+| Voir le stock du site | 1 | tuile « Stock » | `stock.html` |
+| Savoir qui a sorti un article, quand et pourquoi | 3 | tuile « Stock », l'article, le mouvement | `article.html`, `operation.html` |
+| Enregistrer une entrée | 2 | tuile « Entrée », « Enregistrer l'entrée » | `entree.html` |
+| Envoyer un transfert | 2 | tuile « Envoyer un transfert », « Enregistrer l'envoi » | `transfert-envoi.html` |
+| Reprendre un envoi (retour à l'expéditeur) | 4 | tuile « Envoyer un transfert », « Mes envois en transit », l'envoi, « Enregistrer le retour à l'expéditeur » ; geste rare, laissé derrière l'envoi | `transfert-retour.html` |
+| Enregistrer le retour d'un client | 3 | tuile « Retour », la livraison, « Enregistrer le retour » | `retour.html` |
+| Corriger le stock (chef) | 3 | tuile « Correction », « Enregistrer la correction », « Confirmer la correction » | `correction.html` |
+| Créer un article (chef) ou un client | 3, 4 sur téléphone | « Articles » ou « Clients » dans le menu, « Nouvel article » ou « Nouveau client », « Enregistrer » ; le tiroir du téléphone coûte un clic | `article-nouveau.html`, `client.html` |
+| Archiver un client | 4, 5 sur téléphone | « Clients », le client, « Archiver ce client », « Archiver le client » : confirmation voulue | `client.html` |
+| Afficher un rapport | 3 | tuile « Rapports », le rapport, « Afficher » ; l'export Excel est un clic de plus | `rapport-client.html` |
+
+Cinq gestes dépassent trois clics, chacun pour une raison écrite dans sa
+ligne : une confirmation voulue avant un geste définitif (annulation du
+non-livré, réception avec écart, archivage), un geste rare rangé derrière
+un autre (retour à l'expéditeur), ou le tiroir du menu sur téléphone
+(articles, clients).
+
+## État des maquettes
+
+Premier lot accepté par le porteur le 2026-11-26 (« Oui, second lot »).
+Second lot dessiné le même jour ; T153 à T155 confirmés (« Oui, je
+confirme ») : E-0 est faite. Les rapports
+qui n'ont pas leur maquette suivent le modèle des deux rapports dessinés.
+
+## Vérifié sur les deux lots (2026-11-26)
+
+- 320 et 375 px : aucune des 33 pages ne défile à l'horizontale
+  (`scrollWidth` = largeur de la fenêtre) ; les tableaux défilent dans
+  leur cadre ; rien ne dépasse de sa ligne ni de sa carte ; un `h1` par
+  page ; chaque champ a son libellé ; boutons, champs, tuiles et lignes de
+  liste font 44 px au moins ; aucun lien cassé entre les pages.
+- Clavier, touche Tab sur `commande-nouvelle.html` et `retour.html` à
+  320 px : le premier arrêt est le lien « Aller au contenu », visible ; le
+  contour bleu du focus se voit sur chaque arrêt ; le champ en cours ne
+  passe pas sous la barre de validation ; le dernier arrêt est le bouton
+  principal.
+- Clavier, sur `livraison-refus-chef.html` : Échap ferme le tiroir et la
+  fenêtre de confirmation ; le focus entre dans le tiroir à l'ouverture et
+  revient sur le bouton du menu.
+- Sur les 33 pages, par programme : 441 arrêts de focus, dans l'ordre de
+  lecture, aucun `tabindex` positif ; aucun champ ne se pose sous la barre
+  de validation. Ce n'est pas un passage à la touche Tab.
+- Zoom à 200 % : les 33 pages à 640 × 400 px (un portable de 1280 × 800
+  agrandi deux fois) ne défilent pas à l'horizontale et la barre de
+  validation y fait moins de 200 px de haut.
+- Impression : stock, fiche article, rapport d'un client et journal des
+  mouvements imprimés en PDF par le navigateur. Le menu, le fil d'Ariane
+  et les boutons ne s'impriment pas ; le tableau tient en entier dans la
+  page (corrigé : il était coupé à droite avec sa barre de défilement).
+- Non vérifié : lecteur d'écran.
+- `scripts/verifier.sh`, dans ce worktree, sur la base `bayala_stock_e0` :
+  « Tout est vert », 834 tests du serveur et 3 du navigateur. Les maquettes
+  ne touchent ni au serveur ni à `frontend/`.
+
+## Ce qui n'est pas dessiné
+
+- Modifier une commande tant que rien n'est livré : c'est l'écran de
+  saisie, rouvert avec ses lignes.
+- Les autres rapports : ils suivent le modèle des deux rapports dessinés.
+- Les imports (articles, clients, stock initial : tâches I-1 à I-3).
+- Comptes, groupes, droits et sites : administration de Django (H38).
+- La validation des brouillons du MCP (E-11, après la V1).
+
+## Ce que les maquettes proposent en plus de la demande
+
+Proposé par l'assistant, confirmé par le porteur le 2026-11-26 (T154) ;
+chaque point demande une donnée de plus à l'API, à prévoir dans sa tâche :
+
+- le « disponible » affiché sous chaque article à la saisie d'une commande ;
+- les compteurs sur les tuiles (« 37 commandes à livrer ») ;
+- une page « commande enregistrée » entre la saisie et la livraison, pour
+  qu'un double clic ne livre jamais par accident ;
+- la carte « Articles à zéro » du stock ;
+- le changement de site courant par une fenêtre de l'en-tête ;
+- des valeurs cochées d'avance sur des gestes définitifs : cause « rupture »
+  après un refus pour manque, cause « le client rend » pour un retour,
+  sens « retirer » pour une correction.

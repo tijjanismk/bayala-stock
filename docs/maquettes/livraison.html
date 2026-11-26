@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Livrer la commande CO-18432, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="livrer" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li><a href="livrer.html">Livrer</a></li>
+          <li aria-current="page">Commande CO&#8209;18432</li>
+        </ol>
+      </nav>
+
+      <div class="titre-page">
+        <div>
+          <h1>Livrer la commande CO&#8209;18432</h1>
+          <p>Boutique Sidibé, Niaréla. Commande du 26 novembre 2026, magasin Médine.</p>
+        </div>
+        <span class="etat">Jamais livrée</span>
+      </div>
+
+      <div class="geste">
+        <section class="carte" aria-labelledby="titre-lignes">
+          <h2 id="titre-lignes">Quantités remises au client</h2>
+          <p class="discret">Tout le reste à livrer est proposé. Changez une quantité pour livrer en partie.</p>
+
+          <details class="date-geste">
+            <summary>
+              <span>Date de la livraison : <strong>aujourd'hui, 26 novembre 2026</strong></span>
+              <u>Changer la date</u>
+            </summary>
+            <div class="champ">
+              <label for="date">Date de la livraison</label>
+              <input type="date" id="date" value="2026-11-26" min="2026-11-24" max="2026-11-26" />
+              <span class="aide">Aujourd'hui, hier ou avant-hier.</span>
+            </div>
+          </details>
+
+          <ol class="lignes">
+            <li class="ligne">
+              <div class="ligne__article">
+                <span class="ligne__nom">Riz brisé 50 kg</span>
+                <span class="discret">RIZ-050</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>20</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>20 sacs</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l1">À livrer</label>
+                <input type="text" inputmode="decimal" id="l1" value="20" aria-describedby="u1" />
+                <span id="u1">sacs</span>
+              </div>
+            </li>
+            <li class="ligne">
+              <div class="ligne__article">
+                <span class="ligne__nom">Huile végétale 20 L</span>
+                <span class="discret">HUI-020</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>10</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>10 bidons</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l2">À livrer</label>
+                <input type="text" inputmode="decimal" id="l2" value="10" aria-describedby="u2" />
+                <span id="u2">bidons</span>
+              </div>
+            </li>
+            <li class="ligne">
+              <div class="ligne__article">
+                <span class="ligne__nom">Thé vert, carton de 20 boîtes</span>
+                <span class="discret">THE-020</span>
+              </div>
+              <dl class="ligne__suivi">
+                <div><dt>Commandé </dt><dd>6,5</dd></div>
+                <div><dt>Déjà livré </dt><dd>0</dd></div>
+                <div><dt>Reste </dt><dd>6,5 cartons</dd></div>
+              </dl>
+              <div class="ligne__quantite">
+                <label for="l3">À livrer</label>
+                <input type="text" inputmode="decimal" id="l3" value="6,5" aria-describedby="u3" />
+                <span id="u3">cartons</span>
+              </div>
+            </li>
+          </ol>
+
+          <p class="note-maquette">
+            <strong>Note de maquette.</strong> Le bouton mène au cas heureux.
+            <a href="livraison-refus.html">Voir le cas où le stock manque</a>.
+            <a href="livraison-chef.html">Voir cette page pour le chef</a>.
+          </p>
+        </section>
+
+        <aside class="carte recap" aria-labelledby="titre-recap">
+          <h2 id="titre-recap">Récapitulatif</h2>
+          <dl>
+            <dt>Client</dt>
+            <dd>Boutique Sidibé</dd>
+            <dt>Sort du stock de</dt>
+            <dd>Magasin Médine</dd>
+            <dt>Date</dt>
+            <dd>26 novembre 2026</dd>
+          </dl>
+          <ol>
+            <li><span>Riz brisé 50 kg</span><span class="nombre">20 sacs</span></li>
+            <li><span>Huile végétale 20 L</span><span class="nombre">10 bidons</span></li>
+            <li><span>Thé vert, carton de 20 boîtes</span><span class="nombre">6,5 cartons</span></li>
+          </ol>
+          <p class="discret">Une livraison enregistrée ne se modifie plus. Une erreur se répare par un retour.</p>
+        </aside>
+      </div>
+
+      <div class="validation">
+        <p class="validation__resume"><strong>3 articles</strong> à livrer, la commande sera soldée</p>
+        <a class="bouton bouton--principal" href="livrer.html#livree">Enregistrer la livraison</a>
+      </div>
+    </main>
+  </body>
+</html>

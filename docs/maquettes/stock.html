@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stock, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="stock" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li aria-current="page">Stock</li>
+        </ol>
+      </nav>
+
+      <div class="message message--succes cible" id="entree" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Entrée ET&#8209;90268 enregistrée.</strong>
+          <p>2 articles entrés dans le stock du magasin Médine : 150 sacs de riz, 80 sacs de sucre.</p>
+        </div>
+      </div>
+      <div class="message message--succes cible" id="correction" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Correction CR&#8209;90269 enregistrée.</strong>
+          <p>Magasin Médine : 3 sacs de riz retirés, 1 carton de savon ajouté.</p>
+        </div>
+      </div>
+
+      <div class="titre-page">
+        <div>
+          <h1>Stock</h1>
+          <p>Magasin Médine, au 26 novembre 2026</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="bouton">Imprimer</button>
+          <button type="button" class="bouton">Exporter en Excel</button>
+        </div>
+      </div>
+
+      <dl class="chiffres">
+        <div class="chiffre">
+          <dt>Articles en stock</dt>
+          <dd>1&nbsp;284</dd>
+        </div>
+        <div class="chiffre">
+          <dt>Articles en transit vers ce site</dt>
+          <dd>5 <small>dans 2 envois</small></dd>
+        </div>
+        <div class="chiffre">
+          <dt>Articles à zéro</dt>
+          <dd>37</dd>
+        </div>
+      </dl>
+
+      <form class="carte" action="stock.html">
+        <div class="grille-champs grille-champs--2">
+          <div class="champ">
+            <label for="site">Site</label>
+            <select id="site">
+              <option selected>Magasin Médine</option>
+              <option>Dépôt Médine 1</option>
+              <option>Tous mes sites</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="date">Stock à la date du</label>
+            <input type="date" id="date" value="2026-11-26" max="2026-11-26" />
+          </div>
+        </div>
+        <div class="champ">
+          <label for="article">Chercher un article</label>
+          <input type="search" id="article" placeholder="Code ou nom" />
+        </div>
+        <button type="submit" class="bouton bouton--principal">Afficher</button>
+      </form>
+
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-tableau" tabindex="0">
+        <table>
+          <caption id="titre-tableau">
+            Stock du magasin Médine, 1&nbsp;284 articles
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Article</th>
+              <th scope="col">Code</th>
+              <th scope="col" class="nombre">Disponible</th>
+              <th scope="col" class="nombre">En transit</th>
+              <th scope="col" class="nombre">Total</th>
+              <th scope="col">Unité</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><a href="article.html">Concentré de tomate, carton de 24</a></th>
+              <td>TOM-024</td>
+              <td class="nombre">112</td>
+              <td class="nombre">30</td>
+              <td class="nombre">142</td>
+              <td>carton</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Huile végétale 20 L</a></th>
+              <td>HUI-020</td>
+              <td class="nombre">64</td>
+              <td class="nombre">0</td>
+              <td class="nombre">64</td>
+              <td>bidon</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Lait en poudre 25 kg</a></th>
+              <td>LAI-025</td>
+              <td class="nombre">18,5</td>
+              <td class="nombre">0</td>
+              <td class="nombre">18,5</td>
+              <td>sac</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Riz brisé 50 kg</a></th>
+              <td>RIZ-050</td>
+              <td class="nombre">240</td>
+              <td class="nombre">60</td>
+              <td class="nombre">300</td>
+              <td>sac</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Savon de ménage, carton de 48</a></th>
+              <td>SAV-048</td>
+              <td class="nombre">9</td>
+              <td class="nombre">15</td>
+              <td class="nombre">24</td>
+              <td>carton</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Sucre en morceaux, carton de 10 kg</a></th>
+              <td>SUC-010</td>
+              <td class="nombre">0</td>
+              <td class="nombre">0</td>
+              <td class="nombre">0</td>
+              <td>carton</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Sucre en poudre 50 kg</a></th>
+              <td>SUC-050</td>
+              <td class="nombre">85</td>
+              <td class="nombre">0</td>
+              <td class="nombre">85</td>
+              <td>sac</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="article.html">Thé vert, carton de 20 boîtes</a></th>
+              <td>THE-020</td>
+              <td class="nombre">12</td>
+              <td class="nombre">50</td>
+              <td class="nombre">62</td>
+              <td>carton</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="discret">8 articles affichés sur 1&nbsp;284. <a href="stock.html">Afficher les suivants</a></p>
+    </main>
+  </body>
+</html>

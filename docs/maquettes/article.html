@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Riz brisé 50 kg, fiche article, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="stock" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li><a href="stock.html">Stock</a></li>
+          <li aria-current="page">Riz brisé 50 kg</li>
+        </ol>
+      </nav>
+
+      <div class="titre-page">
+        <div>
+          <h1>Riz brisé 50 kg</h1>
+          <p>RIZ-050, compté en sacs</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="bouton">Imprimer</button>
+          <button type="button" class="bouton">Exporter en Excel</button>
+        </div>
+      </div>
+
+      <dl class="chiffres">
+        <div class="chiffre">
+          <dt>Disponible au magasin Médine</dt>
+          <dd>240 <small>sacs</small></dd>
+        </div>
+        <div class="chiffre">
+          <dt>En transit vers ce site</dt>
+          <dd>60 <small>sacs</small></dd>
+        </div>
+        <div class="chiffre">
+          <dt>Total, transit compris</dt>
+          <dd>300 <small>sacs</small></dd>
+        </div>
+      </dl>
+
+      <form class="carte" action="article.html">
+        <div class="grille-champs grille-champs--2">
+          <div class="champ">
+            <label for="site">Site</label>
+            <select id="site">
+              <option selected>Magasin Médine</option>
+              <option>Dépôt Médine 1</option>
+              <option>Tous mes sites</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="periode">Période</label>
+            <select id="periode">
+              <option>Aujourd'hui</option>
+              <option>7 derniers jours</option>
+              <option selected>3 derniers mois</option>
+              <option>Choisir deux dates</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="bouton bouton--principal">Afficher</button>
+      </form>
+
+      <div class="cadre-defilant" role="region" aria-labelledby="titre-mouvements" tabindex="0">
+        <table>
+          <caption id="titre-mouvements">
+            Mouvements au magasin Médine, du plus récent au plus ancien
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Date du geste</th>
+              <th scope="col">Geste</th>
+              <th scope="col" class="nombre">Quantité</th>
+              <th scope="col" class="nombre">Stock après</th>
+              <th scope="col">Par</th>
+              <th scope="col">Pour ou depuis</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>26/11/2026 09 h 50</td>
+              <th scope="row"><a href="operation.html">Livraison LI&#8209;90211</a></th>
+              <td class="nombre sort">sort 12</td>
+              <td class="nombre">240</td>
+              <td>Awa Diarra</td>
+              <td>Kiosque Coulibaly</td>
+            </tr>
+            <tr>
+              <td>25/11/2026 17 h 20</td>
+              <th scope="row"><a href="operation.html">Retour RT&#8209;90174</a></th>
+              <td class="nombre entre">entre 2</td>
+              <td class="nombre">252</td>
+              <td>Awa Diarra</td>
+              <td>Boutique Maïga</td>
+            </tr>
+            <tr>
+              <td>25/11/2026 11 h 05</td>
+              <th scope="row"><a href="operation.html">Livraison LI&#8209;90102</a></th>
+              <td class="nombre sort">sort 40</td>
+              <td class="nombre">250</td>
+              <td>Awa Diarra</td>
+              <td>Établissements Traoré et Frères</td>
+            </tr>
+            <tr>
+              <td>24/11/2026 15 h 30</td>
+              <th scope="row"><a href="operation.html">Réception RE&#8209;90031</a></th>
+              <td class="nombre entre">entre 100</td>
+              <td class="nombre">290</td>
+              <td>Awa Diarra</td>
+              <td>Dépôt Médine 1</td>
+            </tr>
+            <tr>
+              <td>24/11/2026 10 h 00</td>
+              <th scope="row"><a href="operation.html">Correction CR&#8209;90007</a></th>
+              <td class="nombre sort">sort 3</td>
+              <td class="nombre">190</td>
+              <td>Moussa Keïta</td>
+              <td>Sacs percés, comptage du matin</td>
+            </tr>
+            <tr>
+              <td>23/11/2026 08 h 40</td>
+              <th scope="row"><a href="operation.html">Entrée ET&#8209;89950</a></th>
+              <td class="nombre entre">entre 150</td>
+              <td class="nombre">193</td>
+              <td>Awa Diarra</td>
+              <td>Conteneur MSKU 448 201</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="discret">6 mouvements affichés sur 214. <a href="article.html">Afficher les suivants</a></p>
+    </main>
+  </body>
+</html>

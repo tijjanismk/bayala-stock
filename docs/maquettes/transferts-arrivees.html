@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recevoir un transfert, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="recevoir" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li aria-current="page">Recevoir un transfert</li>
+        </ol>
+      </nav>
+
+      <div class="message message--succes cible" id="recue" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Réception RE&#8209;90251 enregistrée.</strong>
+          <p>Envoi EN&#8209;90198 du dépôt Médine 1 : 4 articles entrés dans le stock du magasin Médine.</p>
+        </div>
+      </div>
+
+      <div class="titre-page">
+        <div>
+          <h1>Recevoir un transfert</h1>
+          <p>Arrivées attendues au magasin Médine : 2</p>
+        </div>
+      </div>
+
+      <ul class="liste" aria-label="Envois en transit vers le magasin Médine">
+        <li>
+          <a href="transfert-reception.html">
+            <span class="liste__titre">Depuis Dépôt Médine 1</span>
+            <span class="liste__detail">EN&#8209;90198, envoyé aujourd'hui à 08 h 15 par Ibrahim Coulibaly, 4 articles</span>
+            <span class="etat etat--attention">En transit</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+        <li>
+          <a href="transfert-reception.html">
+            <span class="liste__titre">Depuis Magasin Sogoniko</span>
+            <span class="liste__detail">EN&#8209;90122, envoyé hier à 17 h 40 par Fatoumata Sangaré, 1 article</span>
+            <span class="etat etat--attention">En transit</span>
+            <svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </a>
+        </li>
+      </ul>
+
+      <p class="discret">
+        Les envois partis de ce magasin sont dans <a href="transferts-envois.html">Mes envois en transit</a>.
+      </p>
+    </main>
+  </body>
+</html>

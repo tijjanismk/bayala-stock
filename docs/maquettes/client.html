@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boutique Sidibé, client, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="clients" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil"><li><a href="accueil.html">Accueil</a></li><li><a href="clients.html">Clients</a></li><li aria-current="page">Boutique Sidibé</li></ol>
+      </nav>
+      <div class="titre-page">
+        <div>
+          <h1>Boutique Sidibé</h1>
+          <p>Client de tous les magasins</p>
+        </div>
+        <div class="actions"><a class="bouton" href="rapport-client.html">Rapport de ce client</a></div>
+      </div>
+      <section class="carte" aria-labelledby="titre-saisie" style="max-width: 36rem">
+        <h2 id="titre-saisie" class="visuellement-cache">Fiche du client</h2>
+        <div class="champ">
+          <label for="nom">Nom</label>
+          <input type="text" id="nom" value="Boutique Sidibé" />
+        </div>
+        <div class="champ">
+          <label for="telephone">Téléphone</label>
+          <input type="text" inputmode="tel" id="telephone" value="76 12 34 56" autocomplete="off" />
+        </div>
+        <div class="champ">
+          <label for="quartier">Quartier</label>
+          <input type="text" id="quartier" value="Niaréla" autocomplete="off" />
+        </div>
+        <div class="actions">
+          <button type="button" class="bouton" data-ouvre="dialogue-archive">Archiver ce client…</button>
+        </div>
+        <p class="note-maquette"><strong>Note de maquette.</strong> « Nouveau client » ouvre ce même formulaire, vide. Depuis une commande, il s'ouvre dans une fenêtre, sans quitter la commande. On ne garde que le nom, le téléphone et le quartier.</p>
+      </section>
+      <div class="validation">
+        <p class="validation__resume"><strong>Boutique Sidibé</strong>, Niaréla</p>
+        <a class="bouton bouton--principal" href="clients.html#enregistre">Enregistrer le client</a>
+      </div>
+    </main>
+    <dialog id="dialogue-archive" aria-labelledby="titre-archive">
+      <h2 id="titre-archive">Archiver Boutique Sidibé ?</h2>
+      <p>Le client ne sera plus proposé à la saisie d'une commande. Ses commandes et ses rapports restent.</p>
+      <div class="actions">
+        <button type="button" class="bouton" data-ferme>Garder le client</button>
+        <a class="bouton bouton--danger" href="clients.html#archive">Archiver le client</a>
+      </div>
+    </dialog>
+  </body>
+</html>

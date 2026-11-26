@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Commande CO-18432, Bayala Stock (maquette)</title>
+    <link rel="stylesheet" href="maquettes.css" />
+    <script defer src="maquettes.js"></script>
+  </head>
+  <body class="coque" data-page="commande-nouvelle" data-role="magasin">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="accueil.html">Accueil</a></li>
+          <li aria-current="page">Commande CO&#8209;18432</li>
+        </ol>
+      </nav>
+
+      <div class="message message--succes cible" id="enregistree" role="status">
+        <svg class="icone" aria-hidden="true"><use href="#i-coche"></use></svg>
+        <div>
+          <strong>Commande CO&#8209;18432 enregistrée.</strong>
+          <p>Rien n'est encore livré : elle se modifie tant que c'est le cas.</p>
+        </div>
+      </div>
+
+      <div class="titre-page">
+        <div>
+          <h1>Commande CO&#8209;18432</h1>
+          <p>Boutique Sidibé, Niaréla. Magasin Médine, 26 novembre 2026, saisie par Awa Diarra.</p>
+        </div>
+        <span class="etat">À livrer : 3 articles</span>
+      </div>
+
+      <section aria-labelledby="titre-lignes">
+        <h2 id="titre-lignes" class="visuellement-cache">Articles commandés</h2>
+        <div class="cadre-defilant" role="region" aria-labelledby="titre-lignes" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Article</th>
+                <th scope="col" class="nombre">Commandé</th>
+                <th scope="col" class="nombre">Livré</th>
+                <th scope="col" class="nombre">Reste à livrer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Riz brisé 50 kg</th>
+                <td class="nombre">20 sacs</td>
+                <td class="nombre">0</td>
+                <td class="nombre">20 sacs</td>
+              </tr>
+              <tr>
+                <th scope="row">Huile végétale 20 L</th>
+                <td class="nombre">10 bidons</td>
+                <td class="nombre">0</td>
+                <td class="nombre">10 bidons</td>
+              </tr>
+              <tr>
+                <th scope="row">Thé vert, carton de 20 boîtes</th>
+                <td class="nombre">6,5 cartons</td>
+                <td class="nombre">0</td>
+                <td class="nombre">6,5 cartons</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="actions">
+        <a class="bouton" href="commande-nouvelle.html">Modifier la commande</a>
+        <a class="bouton" href="commande-nouvelle.html">Nouvelle commande</a>
+      </div>
+
+      <div class="validation">
+        <p class="validation__resume"><strong>3 articles</strong> à livrer à Boutique Sidibé</p>
+        <a class="bouton bouton--principal" href="livraison.html">Livrer cette commande</a>
+      </div>
+    </main>
+  </body>
+</html>
