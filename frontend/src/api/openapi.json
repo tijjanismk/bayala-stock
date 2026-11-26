@@ -716,6 +716,612 @@
           }
         ]
       }
+    },
+    "/api/operations/{operation_id}": {
+      "get": {
+        "operationId": "lire_operation",
+        "summary": "Détail d'une opération : nature, site, auteur, dates, motif, lignes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/entrees": {
+      "post": {
+        "operationId": "saisir_entree",
+        "summary": "Enregistre une entrée ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntreeSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/corrections": {
+      "post": {
+        "operationId": "corriger_stock",
+        "summary": "Enregistre une correction (quantités signées, motif) ; Idempotency-Key obligatoire",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/sites/{site_id}": {
+      "get": {
+        "operationId": "stock_du_site",
+        "summary": "Stock d'un site par article : présent, ou à la fin du jour « jour »",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jour"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageStock"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/total": {
+      "get": {
+        "operationId": "stock_total",
+        "summary": "Stock de chaque article, sites lisibles réunis, transit compris, à la fin d'un jour",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jour"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageStock"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/articles/{article_id}": {
+      "get": {
+        "operationId": "fiche_article",
+        "summary": "Fiche article : chaque mouvement, son opération et le stock après lui",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "article_id",
+            "schema": {
+              "title": "Article Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFiche"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1182,6 +1788,510 @@
           }
         },
         "title": "ClientModification",
+        "type": "object"
+      },
+      "LigneOperation": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "en_transit": {
+            "title": "En Transit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "article_id",
+          "code",
+          "nom",
+          "site_id",
+          "quantite",
+          "en_transit"
+        ],
+        "title": "LigneOperation",
+        "type": "object"
+      },
+      "OperationSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nature": {
+            "title": "Nature",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneOperation"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "nature",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "date_reelle",
+          "date_saisie",
+          "motif",
+          "reference",
+          "lignes"
+        ],
+        "title": "OperationSortie",
+        "type": "object"
+      },
+      "EntreeSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "reference": {
+            "default": "",
+            "title": "Reference",
+            "type": "string"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          }
+        },
+        "required": [
+          "site",
+          "lignes"
+        ],
+        "title": "EntreeSaisie",
+        "type": "object"
+      },
+      "LigneSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "LigneSaisie",
+        "type": "object"
+      },
+      "CorrectionSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          }
+        },
+        "required": [
+          "site",
+          "lignes",
+          "motif"
+        ],
+        "title": "CorrectionSaisie",
+        "type": "object"
+      },
+      "FiltresStock": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "jour": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jour"
+          }
+        },
+        "title": "FiltresStock",
+        "type": "object"
+      },
+      "LigneStock": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "disponible": {
+            "title": "Disponible",
+            "type": "string"
+          },
+          "transit": {
+            "title": "Transit",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "code",
+          "nom",
+          "disponible",
+          "transit",
+          "total"
+        ],
+        "title": "LigneStock",
+        "type": "object"
+      },
+      "PageStock": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "jour": {
+            "format": "date",
+            "title": "Jour",
+            "type": "string"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneStock"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "jour",
+          "elements"
+        ],
+        "title": "PageStock",
+        "type": "object"
+      },
+      "FiltresFiche": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          }
+        },
+        "title": "FiltresFiche",
+        "type": "object"
+      },
+      "LigneDeFiche": {
+        "properties": {
+          "mouvement_id": {
+            "title": "Mouvement Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "en_transit": {
+            "title": "En Transit",
+            "type": "boolean"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "nature": {
+            "title": "Nature",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "stock_apres": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Apres"
+          }
+        },
+        "required": [
+          "mouvement_id",
+          "site_id",
+          "quantite",
+          "en_transit",
+          "date_reelle",
+          "operation_id",
+          "nature",
+          "auteur",
+          "date_saisie",
+          "motif",
+          "reference",
+          "stock_apres"
+        ],
+        "title": "LigneDeFiche",
+        "type": "object"
+      },
+      "PageFiche": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeFiche"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "article_id",
+          "code",
+          "nom",
+          "site_id",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageFiche",
         "type": "object"
       }
     },

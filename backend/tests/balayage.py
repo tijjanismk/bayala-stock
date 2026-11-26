@@ -15,15 +15,18 @@ sans session, 403 sans le droit, 403 sur un site non autorisé (403 ou 404 pour
 un exemple faux ne prouve rien).
 """
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from django.contrib.auth.models import Permission
+from django.utils import timezone
 from ninja.testing import TestClient
 
 from comptes.models import SiteAutorise, Utilisateur
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
 from referentiels.models import Article, Client, Site
+from stock.models import Nature, Operation
 
 
 @dataclass(frozen=True)
@@ -74,7 +77,43 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
         f"/clients/{m.client.pk}", {"nom": "Balayage"}
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
+    # A-2 : stock
+    ("POST", "/stock/entrees"): lambda m: Appel(
+        "/stock/entrees",
+        {"site": m.site_interdit.pk, "lignes": [{"article": m.article.pk, "quantite": "1"}]},
+        {"Idempotency-Key": str(uuid.uuid4())},
+    ),
+    ("POST", "/stock/corrections"): lambda m: Appel(
+        "/stock/corrections",
+        {
+            "site": m.site_interdit.pk,
+            "lignes": [{"article": m.article.pk, "quantite": "1"}],
+            "motif": "Balayage",
+        },
+        {"Idempotency-Key": str(uuid.uuid4())},
+    ),
+    ("GET", "/stock/sites/{site_id}"): lambda m: Appel(f"/stock/sites/{m.site_interdit.pk}"),
+    ("GET", "/stock/total"): lambda m: Appel("/stock/total"),
+    ("GET", "/stock/articles/{article_id}"): lambda m: Appel(
+        f"/stock/articles/{m.article.pk}?site={m.site_interdit.pk}"
+    ),
+    ("GET", "/operations/{operation_id}"): lambda m: Appel(
+        f"/operations/{operation_du_site_interdit(m).pk}"
+    ),
 }
+
+
+def operation_du_site_interdit(monde: Monde) -> Operation:
+    """Une opération sans ligne sur `site_interdit`, pour les routes dont le site vient
+    d'une opération (A-2)."""
+    auteur, _ = Utilisateur.objects.get_or_create(username="balayage_auteur")
+    return Operation.objects.create(
+        nature=Nature.ENTREE,
+        site=monde.site_interdit,
+        auteur=auteur,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+    )
 
 
 def creer_monde() -> Monde:
