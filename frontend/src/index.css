@@ -1,15 +1,53 @@
 @import "tailwindcss";
 
-/* Variables de thème de shadcn/ui (couleur de base « neutral »), interface
-   claire seulement. Les contrastes seront vérifiés au premier écran (skill
-   lisibilite). Un composant shadcn ajouté plus tard peut demander d'autres
-   variables : la commande « npx shadcn add » les ajoute ici. */
+/* Thème de Bayala Stock (E-1). Les couleurs sont celles des maquettes
+   (docs/interface.md, T153) : chaque jeton de :root est un hexadécimal, les
+   variables de shadcn/ui n'en sont que des alias. contrastes.test.ts calcule
+   chaque paire texte/fond (7:1 pour le texte, 3:1 pour bords et focus) et
+   refuse toute couleur écrite ailleurs, ici comme dans les composants (T231).
+   La palette par défaut de Tailwind est retirée : seules nos couleurs existent. */
+
+@theme {
+  --color-*: initial;
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", system-ui,
+    sans-serif;
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --spacing-cible: var(--cible);
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Jetons des maquettes */
+  --color-encre: var(--encre);
+  --color-encre-douce: var(--encre-douce);
+  --color-fond: var(--fond);
+  --color-carte: var(--carte);
+  --color-blanc: var(--blanc);
+  --color-bleu: var(--bleu);
+  --color-bleu-fonce: var(--bleu-fonce);
+  --color-bleu-nuit: var(--bleu-nuit);
+  --color-bleu-pale: var(--bleu-pale);
+  --color-bleu-ciel: var(--bleu-ciel);
+  --color-ocre: var(--ocre);
+  --color-bord: var(--bord);
+  --color-trait: var(--trait);
+  --color-succes: var(--succes);
+  --color-succes-fond: var(--succes-fond);
+  --color-attention: var(--attention);
+  --color-attention-fond: var(--attention-fond);
+  --color-refus: var(--refus);
+  --color-refus-fond: var(--refus-fond);
+  --color-danger: var(--danger);
+  --color-voile: var(--voile);
+
+  /* Variables attendues par les composants de shadcn/ui */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -25,38 +63,119 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --encre: #111a2e;
+  --encre-douce: #3f4a63;
+  --fond: #f2f5fb;
+  --carte: #ffffff;
+  --blanc: #ffffff;
+  --bleu: #1a3fa8;
+  --bleu-fonce: #16378f;
+  --bleu-nuit: #0e1e4a;
+  --bleu-pale: #e3eafa;
+  --bleu-ciel: #c9d6f7;
+  --ocre: #f5b301;
+  --bord: #6b7791;
+  --trait: #d0d7e6;
+  --succes: #0b4f2f;
+  --succes-fond: #e2f3e9;
+  --attention: #6a3a00;
+  --attention-fond: #fdf0d3;
+  --refus: #8a1c1c;
+  --refus-fond: #fdeaea;
+  --danger: #a32020;
+  --voile: #0e1e4a8c; /* bleu nuit à 55 % derrière le tiroir et les dialogues */
+
+  --background: var(--fond);
+  --foreground: var(--encre);
+  --card: var(--carte);
+  --card-foreground: var(--encre);
+  --popover: var(--carte);
+  --popover-foreground: var(--encre);
+  --primary: var(--bleu);
+  --primary-foreground: var(--blanc);
+  --secondary: var(--bleu-pale);
+  --secondary-foreground: var(--bleu-fonce);
+  --muted: var(--fond);
+  --muted-foreground: var(--encre-douce);
+  --accent: var(--bleu-pale);
+  --accent-foreground: var(--encre);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--blanc);
+  --border: var(--trait); /* trait décoratif : cartes, séparateurs */
+  --input: var(--bord); /* bord d'un champ ou d'un bouton : 3:1 */
+  --ring: var(--bleu);
+
+  --radius: 0.75rem;
+  --cible: 2.75rem; /* 44 px : cible tactile des actions (2.5.5) */
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
+
+  html {
+    /* le focus ne passe pas sous une barre collée en bas (2.4.11) */
+    scroll-padding-bottom: 8rem;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Sur le bleu nuit (menu, en-tête du téléphone), le focus est blanc. */
+  .sur-sombre :focus-visible {
+    outline-color: var(--blanc);
+  }
+
+  @media (width < 64rem) {
+    .entete :focus-visible {
+      outline-color: var(--blanc);
+    }
+  }
+}
+
+/* Le tiroir du menu glisse depuis la gauche à l'ouverture. */
+@keyframes entree-tiroir {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.tiroir[data-state="open"] {
+  animation: entree-tiroir 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .pas-a-l-impression {
+    display: none !important;
+  }
+
+  body {
+    background: var(--blanc);
   }
 }

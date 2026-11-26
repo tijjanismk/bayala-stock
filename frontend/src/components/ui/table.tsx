@@ -1,0 +1,106 @@
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+// Tableau de shadcn/ui, adapté (E-1) : il défile dans son cadre, jamais la
+// page (1.4.10) ; le cadre se nomme par la légende et se parcourt au clavier.
+function Table({
+  className,
+  "aria-labelledby": nommePar,
+  ...props
+}: React.ComponentProps<"table">) {
+  return (
+    <div
+      data-slot="table-container"
+      role="region"
+      aria-labelledby={nommePar}
+      tabIndex={0}
+      className="relative w-full overflow-x-auto rounded-xl border bg-card"
+    >
+      <table
+        data-slot="table"
+        className={cn(
+          "w-full caption-top border-collapse text-base",
+          className,
+        )}
+        {...props}
+      />
+    </div>
+  );
+}
+
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn("[&_tr]:border-b", className)}
+      {...props}
+    />
+  );
+}
+
+function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+  return (
+    <tbody
+      data-slot="table-body"
+      className={cn("[&_tr:last-child]:border-0", className)}
+      {...props}
+    />
+  );
+}
+
+function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+  return (
+    <tr
+      data-slot="table-row"
+      className={cn("border-b hover:bg-accent", className)}
+      {...props}
+    />
+  );
+}
+
+function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  return (
+    <th
+      data-slot="table-head"
+      scope="col"
+      className={cn(
+        "px-3 py-2 text-left align-bottom font-semibold whitespace-nowrap text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  return (
+    <td
+      data-slot="table-cell"
+      className={cn("px-3 py-2 align-top", className)}
+      {...props}
+    />
+  );
+}
+
+function TableCaption({
+  className,
+  ...props
+}: React.ComponentProps<"caption">) {
+  return (
+    <caption
+      data-slot="table-caption"
+      className={cn("px-3 py-2 text-left font-semibold", className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+};
