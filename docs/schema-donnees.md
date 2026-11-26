@@ -102,7 +102,7 @@ avoir.
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
 | Stock | calculé ; le stock présent est tenu dans `stock.Solde` | ADR 0004 |
-| Utilisateur | `comptes.Utilisateur` (existe) | T3 |
+| Utilisateur | `comptes.Utilisateur` (existe) ; identifiant unique sans la casse (`upper(username)`) ; jamais supprimé, désactivé ; `SiteAutorise.utilisateur` en PROTECT | T3, ADR 0010, T129 |
 | Groupe, Droit | `auth.Group`, `auth.Permission` | ADR 0001 |
 | Site autorisé | `comptes.SiteAutorise` | ADR 0002 |
 | Journal d'audit | `audit.JournalAudit` | ADR 0005 |
@@ -120,7 +120,7 @@ avoir.
 | Livraison, Annulation, Retour | leur opération | comme l'opération |
 | Reception | son transfert | comme le transfert : origine ou destination (B5) |
 | Lignes de commande, de livraison, d'annulation, de retour | leur parent | comme le parent |
-| SiteAutorise | `site` | gérée par l'administrateur (H38) |
+| SiteAutorise | `site` | gérée par les superutilisateurs (H38, ADR 0010) |
 | BrouillonCommande (après la V1) | `magasin` | site autorisé, à la création comme à la validation |
 | LigneBrouillonCommande (après la V1) | son brouillon | comme le brouillon |
 
@@ -507,34 +507,36 @@ ceux de la base.
 ## Droits par geste
 
 Chaque droit se déclare dans le modèle de son application. La répartition
-par groupe est une proposition : l'administrateur l'ajuste dans l'admin.
+par groupe est une proposition : un superutilisateur l'ajuste dans l'admin.
 Les rapports suivent le périmètre des sites, sans droit à part, sauf le
-journal d'audit. L'accès à l'admin est le statut « équipe » de Django.
+journal d'audit. Trois groupes : l'administrateur de H38 est un
+superutilisateur, sans groupe (ADR 0010) ; l'admin des comptes et des
+groupes n'est ouverte qu'aux superutilisateurs (T128).
 
-| Droit | Geste | Magasin | Dépôt | Chef | Administrateur |
-|---|---|---|---|---|---|
-| `referentiels.gerer_sites` | créer, modifier, archiver un site | | | | oui |
-| `referentiels.gerer_articles` | créer, modifier, archiver un article | | | oui | oui |
-| `referentiels.gerer_clients` | créer, modifier, archiver un client | oui | | oui | |
-| `referentiels.importer_referentiels` | importer articles et clients (H23) | | | oui | oui |
-| `comptes.acces_tous_sites` | agir sur tous les sites, présents et futurs (ADR 0002) | | | oui | |
-| `commandes.saisir_commande` | créer et modifier une commande (H6) | oui | | oui | |
-| `commandes.livrer` | livrer (H2) | oui | | oui | |
-| `commandes.annuler_non_livre` | annuler le non-livré (H5) | oui | | oui | |
-| `commandes.recevoir_retour` | enregistrer un retour (H13) | oui | | oui | |
-| `stock.saisir_entree` | enregistrer une entrée (H8) | oui | oui | oui | |
-| `stock.envoyer_transfert` | envoyer (H11) | oui | oui | oui | |
-| `stock.recevoir_transfert` | recevoir (H11) | oui | oui | oui | |
-| `stock.corriger_stock` | corriger le stock (H9) | | | oui | |
-| `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui | oui |
-| `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée) | oui | oui | oui | |
-| `stock.antidater_long` | saisir jusqu'à sept jours en arrière (H35 révisée, T34) | | | oui | |
-| `comptes.voir_stock_tous_sites` | lire le stock de tous les sites (H18) | | | compris dans « tous les sites » | |
-| `audit.voir_journal_audit` | lire le journal d'audit | | | oui | oui |
-| `assistant.utiliser_mcp` (après la V1) | avoir un jeton et passer par le MCP (ADR 0006) | | | | |
-| `assistant.valider_brouillon` (après la V1) | valider ou rejeter un brouillon à l'écran (décision du porteur) | | | oui | |
+| Droit | Geste | Magasin | Dépôt | Chef |
+|---|---|---|---|---|
+| `referentiels.gerer_sites` | créer, modifier, archiver un site | | | superutilisateurs seuls (T131) |
+| `referentiels.gerer_articles` | créer, modifier, archiver un article | | | oui |
+| `referentiels.gerer_clients` | créer, modifier, archiver un client | oui | | oui |
+| `referentiels.importer_referentiels` | importer articles et clients (H23) | | | oui |
+| `comptes.acces_tous_sites` | agir sur tous les sites, présents et futurs (ADR 0002) | | | oui |
+| `commandes.saisir_commande` | créer et modifier une commande (H6) | oui | | oui |
+| `commandes.livrer` | livrer (H2) | oui | | oui |
+| `commandes.annuler_non_livre` | annuler le non-livré (H5), au chef seul (H59) | | | oui |
+| `commandes.recevoir_retour` | enregistrer un retour (H13) | oui | | oui |
+| `stock.saisir_entree` | enregistrer une entrée (H8) | oui | oui | oui |
+| `stock.envoyer_transfert` | envoyer (H11) | oui | oui | oui |
+| `stock.recevoir_transfert` | recevoir (H11) | oui | oui | oui |
+| `stock.corriger_stock` | corriger le stock (H9) | | | oui |
+| `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui |
+| `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée) | oui | oui | oui |
+| `stock.antidater_long` | saisir jusqu'à sept jours en arrière (H35 révisée, T34) | | | oui |
+| `comptes.voir_stock_tous_sites` | lire le stock de tous les sites (H18) | | | compris dans « tous les sites » |
+| `audit.voir_journal_audit` | lire le journal d'audit | | | oui |
+| `assistant.utiliser_mcp` (après la V1) | avoir un jeton et passer par le MCP (ADR 0006) | | | |
+| `assistant.valider_brouillon` (après la V1) | valider ou rejeter un brouillon à l'écran (décision du porteur) | | | oui |
 
-`utiliser_mcp` n'est donné à personne par défaut ; l'administrateur
+`utiliser_mcp` n'est donné à personne par défaut ; un superutilisateur
 l'attribue quand le MCP est allumé.
 
 Décidé par le porteur le 2026-11-22 : les gestionnaires antidatent sur leurs

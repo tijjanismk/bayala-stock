@@ -1,14 +1,16 @@
-"""Crée les quatre groupes et leur donne les droits proposés (S-5, T65, T66).
+"""Crée les trois groupes et leur donne les droits proposés (S-5, S-7, T65, T66).
 
 La proposition suit la table « Droits par geste » de `docs/schema-donnees.md`,
 limitée aux droits déjà déclarés dans les modèles : chaque tâche qui déclare
 un droit l'ajoute ici. La commande ajoute ce qui manque et ne retire rien :
-l'administrateur ajuste les groupes dans l'admin (T65). Elle écrit ce qui
+le superutilisateur ajuste les groupes dans l'admin (T65). Elle écrit ce qui
 dépasse la proposition. Lancée deux fois, elle donne le même résultat.
 Les groupes sont repérés par leur nom : un groupe renommé dans l'admin est
 recréé sous son nom d'origine au passage suivant.
-Aucun droit sur les comptes (Utilisateur, Group, SiteAutorise) : qui gère
-les comptes reste une décision du porteur.
+Pas de groupe Administrateur : l'administrateur est un superutilisateur
+(ADR 0010). Un groupe Administrateur créé avant S-7 n'est ni retiré ni
+modifié : il se retire à la main dans l'admin. Aucun droit sur les comptes
+(Utilisateur, Group, SiteAutorise) : ils sont aux seuls superutilisateurs.
 """
 
 from django.contrib.auth.models import Group, Permission
@@ -17,7 +19,6 @@ from django.db import transaction
 
 PROPOSITION: dict[str, list[str]] = {
     "Gestionnaire de magasin": [
-        "commandes.annuler_non_livre",
         "commandes.livrer",
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
@@ -35,7 +36,7 @@ PROPOSITION: dict[str, list[str]] = {
     ],
     "Chef": [
         "audit.voir_journal_audit",
-        "commandes.annuler_non_livre",
+        "commandes.annuler_non_livre",  # au chef seul (H59)
         "commandes.livrer",
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
@@ -52,13 +53,12 @@ PROPOSITION: dict[str, list[str]] = {
         "stock.recevoir_transfert",
         "stock.saisir_entree",
     ],
-    "Administrateur": [
-        "audit.voir_journal_audit",
-        "referentiels.gerer_articles",
-        "referentiels.gerer_sites",
-        "referentiels.importer_referentiels",
-        "stock.importer_stock_initial",
-    ],
+}
+
+# Droits déclarés qu'aucun groupe ne reçoit : ils restent aux superutilisateurs
+# (ADR 0010). Le porteur peut donner `gerer_sites` au chef plus tard (T131).
+HORS_GROUPES: dict[str, str] = {
+    "referentiels.gerer_sites": "créer et archiver un site : superutilisateurs seuls (ADR 0010)",
 }
 
 
