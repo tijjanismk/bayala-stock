@@ -1,16 +1,18 @@
-"""S-4 : journal d'audit tenu par la base, auteur posé par le middleware (ADR 0005, T60 à T64)."""
+"""S-4 et S-8 : journal d'audit tenu par la base (ADR 0005, T60 à T63, T135 à T138)."""
 
 import json
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.hashers import PBKDF2PasswordHasher
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, InterfaceError, connection, transaction
 from django.http import HttpResponse
 from django.test import Client as DjangoClient
 from django.test import RequestFactory
 from django.urls import path
-from test_connexion import compte, connecter
+from test_connexion import MOT_DE_PASSE, compte, connecter
 from test_perimetre import _donnees_du_formulaire as donnees_du_formulaire
 
 from audit import middleware
@@ -39,6 +41,7 @@ TABLES_SUIVIES = {
     "auth_group": APRES_TOUT_GESTE,
     "auth_group_permissions": APRES_TOUT_GESTE,
     "comptes_siteautorise": APRES_TOUT_GESTE,
+    "auth_permission": APRES_TOUT_GESTE,  # S-8
     "commandes_commande": APRES_TOUT_GESTE,
     "commandes_lignecommande": APRES_TOUT_GESTE,
     "assistant_jetonmcp": APRES_TOUT_GESTE,
@@ -169,7 +172,7 @@ def test_rattachement_retire_dans_l_admin_journalise(admin_client, admin_user, m
     assert (ligne.avant["utilisateur_id"], ligne.avant["site_id"]) == (awa.id, magasin.id)
 
 
-# Ce qui ne l'est pas (T60, T64)
+# Ce qui ne l'est pas (T60, T136)
 
 
 def test_le_mot_de_passe_n_apparait_dans_aucun_instantane(awa):
@@ -187,13 +190,128 @@ def test_le_mot_de_passe_n_apparait_dans_aucun_instantane(awa):
     assert awa.password not in texte
 
 
-def test_un_changement_de_mot_de_passe_seul_n_ecrit_rien(awa):
+def test_un_changement_de_mot_de_passe_hors_requete_n_ecrit_rien(awa):
+    """Sans auteur, un changement du seul hachage n'écrit rien (T136) : c'est le
+    cas du rehachage à la connexion, mais aussi de `changepassword` en console."""
     avant = JournalAudit.objects.count()
 
     awa.set_password("autre mot de passe solide")
     awa.save()
 
     assert JournalAudit.objects.count() == avant
+
+
+# Mot de passe (S-8, T135, T136)
+
+
+def test_changer_le_mot_de_passe_dans_l_admin_ecrit_auteur_compte_et_date_sans_hachage(
+    admin_client, admin_user, awa
+):
+    empreinte_initiale = awa.password
+    adresse = f"/admin/comptes/utilisateur/{awa.pk}/password/"
+    formulaire = admin_client.get(adresse).context["form"]
+    assert {"password1", "password2"} <= set(formulaire.fields)
+    donnees = {"password1": "nouveau mot de passe 2026", "password2": "nouveau mot de passe 2026"}
+    if "usable_password" in formulaire.fields:
+        donnees["usable_password"] = "true"
+
+    reponse = admin_client.post(adresse, donnees)
+
+    assert reponse.status_code == 302, reponse.context and reponse.context["form"].errors
+    awa.refresh_from_db()
+    assert awa.password != empreinte_initiale
+    [ligne] = JournalAudit.objects.filter(
+        table_suivie="comptes_utilisateur", objet_id=awa.id, action=JournalAudit.Action.MODIFICATION
+    )
+    assert ligne.auteur == admin_user
+    assert ligne.quand is not None
+    assert ligne.apres["mot_de_passe_modifie"] is True
+    assert "mot_de_passe_modifie" not in ligne.avant
+    texte = json.dumps([ligne.avant, ligne.apres])
+    assert "password" not in texte
+    assert empreinte_initiale not in texte
+    assert awa.password not in texte
+
+
+def test_un_changement_sans_le_mot_de_passe_ne_porte_pas_la_cle(awa):
+    awa.first_name = "Awa"
+    awa.save()
+
+    [_, modification] = lignes("comptes_utilisateur")
+    assert "mot_de_passe_modifie" not in modification.apres
+
+
+MD5_PUIS_PBKDF2 = [
+    "django.contrib.auth.hashers.MD5PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
+
+def hacher_en_pbkdf2(utilisateur, mot_de_passe):
+    """Hachage d'un hacheur qui n'est pas le premier : la connexion le refera.
+    Une itération seulement, pour la vitesse ; hors requête, rien n'est écrit."""
+    utilisateur.password = PBKDF2PasswordHasher().encode(mot_de_passe, "selfixe", iterations=1)
+    utilisateur.save(update_fields=["password"])
+    return utilisateur.password
+
+
+def test_une_connexion_avec_rehachage_n_ecrit_rien(client, settings):
+    settings.PASSWORD_HASHERS = MD5_PUIS_PBKDF2
+    awa = compte("awa", is_staff=True)
+    empreinte = hacher_en_pbkdf2(awa, MOT_DE_PASSE)
+    avant = JournalAudit.objects.count()
+
+    reponse_admin = client.post("/admin/login/", {"username": "awa", "password": MOT_DE_PASSE})
+    awa.refresh_from_db()
+    rehache_par_l_admin = awa.password != empreinte
+    client.logout()
+    empreinte = hacher_en_pbkdf2(awa, MOT_DE_PASSE)
+    reponse_api = connecter(DjangoClient(enforce_csrf_checks=True))
+    awa.refresh_from_db()
+
+    assert (reponse_admin.status_code, reponse_api.status_code) == (302, 200)
+    assert rehache_par_l_admin
+    assert awa.password != empreinte and awa.password.startswith("md5$")
+    assert JournalAudit.objects.count() == avant
+
+
+def test_une_reconnexion_avec_rehachage_d_un_compte_connecte_s_ecrit_a_son_nom(client, settings):
+    """Cas rare accepté (T136) : l'auteur est posé, le rehachage s'écrit."""
+    settings.PASSWORD_HASHERS = MD5_PUIS_PBKDF2
+    awa = compte("awa", is_staff=True)
+    hacher_en_pbkdf2(awa, MOT_DE_PASSE)  # avant la session, qui retient le hachage
+    client.force_login(awa)
+
+    reponse = client.post("/admin/login/", {"username": "awa", "password": MOT_DE_PASSE})
+
+    assert reponse.status_code == 302
+    [ligne] = JournalAudit.objects.filter(
+        table_suivie="comptes_utilisateur", action=JournalAudit.Action.MODIFICATION
+    )
+    assert (ligne.auteur, ligne.objet_id) == (awa, awa.id)
+    assert ligne.apres["mot_de_passe_modifie"] is True
+
+
+# Liste des droits (S-8, T138)
+
+
+def test_creer_et_renommer_un_droit_est_journalise():
+    type_de_contenu = ContentType.objects.get_for_model(Article)
+
+    droit = Permission.objects.create(
+        codename="essai_s8", name="Essai", content_type=type_de_contenu
+    )
+    droit.name = "Essai renommé"
+    droit.save()
+
+    # `migrate` a déjà écrit les droits du projet (T138) : on ne lit que celui-ci.
+    creation, modification = JournalAudit.objects.filter(
+        table_suivie="auth_permission", objet_id=droit.id
+    ).order_by("id")
+    assert (creation.action, creation.objet_id) == (JournalAudit.Action.CREATION, droit.id)
+    assert creation.apres["codename"] == "essai_s8"
+    assert modification.action == JournalAudit.Action.MODIFICATION
+    assert (modification.avant["name"], modification.apres["name"]) == ("Essai", "Essai renommé")
 
 
 def test_une_connexion_qui_ne_change_que_last_login_n_ecrit_rien(client, awa):
