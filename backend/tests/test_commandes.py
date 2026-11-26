@@ -121,6 +121,75 @@ def test_seule_soldee_le_change_sur_une_commande_figee(figee):
     assert Commande.objects.get(pk=figee.pk).soldee_le is None
 
 
+# Date de saisie tenue par la base (M-13 ; H58, ADR 0010, T170)
+
+AUTREFOIS = "2026-01-15 08:00:00+00"
+
+
+def inserer(client, magasin, auteur_id, *, date_saisie=AUTREFOIS):
+    """Commande en SQL brut, avec une date de saisie explicite ; rend sa date relue."""
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "INSERT INTO commandes_commande"
+            " (client_id, magasin_id, auteur_id, date_reelle, date_saisie, cle)"
+            " VALUES (%s, %s, %s, now(), %s, gen_random_uuid()) RETURNING date_saisie",
+            (client.pk, magasin.pk, auteur_id, date_saisie),
+        )
+        return curseur.fetchone()[0]
+
+
+def test_la_date_de_saisie_d_un_auteur_ordinaire_est_remplacee_par_la_base(
+    client_awa, magasin, auteur
+):
+    avant = timezone.now()
+
+    assert inserer(client_awa, magasin, auteur.pk) >= avant - timezone.timedelta(seconds=5)
+
+
+def test_la_date_de_saisie_d_un_superutilisateur_est_gardee(django_user_model, client_awa, magasin):
+    chef = django_user_model.objects.create_superuser("chef", password="essai-local")
+
+    assert inserer(client_awa, magasin, chef.pk).isoformat() == "2026-01-15T08:00:00+00:00"
+
+
+def test_un_auteur_redevenu_ordinaire_n_impose_plus_sa_date(client_awa, magasin, auteur):
+    auteur.is_superuser = True
+    auteur.save()
+    assert inserer(client_awa, magasin, auteur.pk).year == 2026
+    auteur.is_superuser = False
+    auteur.save()
+
+    assert inserer(client_awa, magasin, auteur.pk) > timezone.now() - timezone.timedelta(minutes=1)
+
+
+def test_un_auteur_introuvable_n_impose_pas_sa_date(client_awa, magasin):
+    with transaction.atomic():
+        sql("SET CONSTRAINTS ALL DEFERRED")  # la clé étrangère de l'auteur se juge au COMMIT
+        recue = inserer(client_awa, magasin, 999999)
+        transaction.set_rollback(True)
+
+    assert recue > timezone.now() - timezone.timedelta(minutes=1)
+
+
+# Aucune commande ne s'efface, figée ou non (M-13)
+
+
+def test_une_commande_non_figee_ne_s_efface_pas(client_awa, magasin, auteur, riz, mil):
+    commande = creer(client_awa, magasin, auteur, (riz, 10), (mil, 2))
+    sql(
+        "DELETE FROM commandes_lignecommande WHERE commande_id = %s AND article_id = %s",
+        commande.pk,
+        mil.pk,
+    )  # retirer une ligne avant livraison reste permis
+
+    refuse("DELETE FROM commandes_commande WHERE id = %s", commande.pk, motif="ne s'efface pas")
+    with pytest.raises(IntegrityError, match="ne s'efface pas"), transaction.atomic():
+        commande.lignes.all().delete()
+        Commande.objects.filter(pk=commande.pk).delete()
+    assert Commande.objects.filter(pk=commande.pk).exists()
+    assert list(commande.lignes.values_list("article", flat=True)) == [riz.pk]
+
+
 def test_une_commande_non_figee_se_modifie(client_awa, magasin, auteur, riz):
     commande = creer(client_awa, magasin, auteur, (riz, 10))
     sql("UPDATE commandes_lignecommande SET quantite = 4 WHERE commande_id = %s", commande.pk)
@@ -229,7 +298,12 @@ def test_les_masques_de_s4_sont_gardes(auteur):
 # Inventaire des déclencheurs (« un oubli ne se verrait pas »)
 
 DECLENCHEURS_ATTENDUS = {
-    "commandes_commande": {"t_commandes_commande_figee", "t_commandes_commande_audit"},
+    "commandes_commande": {
+        "t_commandes_commande_figee",
+        "t_commandes_commande_audit",
+        "t_commandes_commande_date_saisie",  # M-13 (H58)
+        "t_commandes_commande_sans_suppression",  # M-13
+    },
     "commandes_lignecommande": {
         "t_commandes_lignecommande_figee",
         "t_commandes_lignecommande_audit",

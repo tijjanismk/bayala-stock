@@ -8,6 +8,7 @@ Toutes les quantités sont des `Decimal` déjà lus par le serveur ; un flottant
 un zéro ou un négatif là où un geste porte une quantité est refusé.
 """
 
+from datetime import datetime
 from decimal import Decimal
 
 from .erreurs import RefusMetier
@@ -148,6 +149,22 @@ def controler_article_une_fois(article: object, deja_vus: set) -> None:
             "augmentez la quantité de sa ligne (H36).",
             article=article,
         )
+
+
+def controler_date_saisie(
+    date_saisie: object, maintenant: datetime, *, superutilisateur: bool
+) -> None:
+    """Une date de saisie donnée au service vient d'un superutilisateur seul (H58,
+    ADR 0010), munie de son fuseau et pas dans le futur (T173) ; sinon la base pose
+    l'heure de l'insertion."""
+    if not superutilisateur:
+        raise RefusMetier("Seul un superutilisateur donne la date de saisie d'une commande (H58).")
+    if not isinstance(date_saisie, datetime):
+        raise RefusMetier("La date de saisie est une date et une heure.")
+    if date_saisie.tzinfo is None or date_saisie.utcoffset() is None:
+        raise RefusMetier("La date « date de saisie » doit porter son fuseau horaire.")
+    if date_saisie > maintenant:
+        raise RefusMetier("La date de saisie n'est pas dans le futur.")
 
 
 def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:

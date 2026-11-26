@@ -19,8 +19,9 @@ Ordre (T100) :
    - un seul appel à `enregistrer_operation` (site = magasin, −q par ligne), qui juge
      date, archivage et stock ; stock insuffisant : son refus est relevé avec le
      manque de chaque ligne et, pour un manque réel (le stock d'aujourd'hui ne suffit
-     pas non plus), dit que l'annulation du non-livré est possible, sans rien annuler
-     ni figer (H5, H43, T104) ;
+     pas non plus), dit à qui a `commandes.annuler_non_livre` (le chef, H59) que
+     l'annulation du non-livré est possible, sans rien annuler ni figer (H5, H43,
+     T104, T171) ;
    - détail `Livraison` et `LigneLivraison`, puis un seul UPDATE de la commande :
      `figee_le` à la première livraison (heure du serveur, T101), `soldee_le` quand
      tout reste est nul (date réelle la plus tardive des livraisons, T101 ; T28), par
@@ -47,6 +48,7 @@ from .models import Commande, LigneLivraison, Livraison
 from .services import figer_et_solder, lignes_dans_le_reste, verrouiller_commande
 
 DROIT = "commandes.livrer"
+DROIT_ANNULER = "commandes.annuler_non_livre"
 GESTE = "de livrer une commande"
 ANNULATION_POSSIBLE = (
     "Stock insuffisant : l'annulation du non-livré de ces lignes est possible (H5) ; "
@@ -77,7 +79,8 @@ def livrer(
 
     Erreurs : `RefusMetier` (droit absent : `details["droit"]` ; lignes refusées :
     `details["lignes"]`, avec disponible et manque pour le stock, et
-    `details["annulation_possible"]`), `SiteNonAutorise` (403), `CleDejaUtilisee` (409).
+    `details["annulation_possible"]` pour qui peut annuler), `SiteNonAutorise` (403),
+    `CleDejaUtilisee` (409).
     """
     deja = rejeu(utilisateur, cle, Nature.LIVRAISON)
     if deja is not None:
@@ -110,8 +113,11 @@ def livrer(
         except RefusMetier as refus:
             refusees = refus.details.get("lignes") or []
             # Un manque réel seulement : si le stock d'aujourd'hui suffit, la date choisie
-            # est en cause, pas une rupture (H43, T104).
-            if any(x.get("manque") and not x.get("present_suffit") for x in refusees):
+            # est en cause, pas une rupture (H43, T104). Proposée à qui peut annuler, le
+            # chef (H59, M-13) ; aux autres, le refus tel quel (T171).
+            if utilisateur.has_perm(DROIT_ANNULER) and any(
+                x.get("manque") and not x.get("present_suffit") for x in refusees
+            ):
                 raise RefusMetier(
                     f"{refus.message} {ANNULATION_POSSIBLE}",
                     lignes=refusees,

@@ -10,7 +10,7 @@ from datetime import timedelta
 from decimal import Decimal as D
 
 import pytest
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
@@ -298,18 +298,36 @@ def test_une_livraison_hors_du_perimetre_est_refusee(
     assert comptes() == (0, 0, 0)
 
 
-def test_stock_insuffisant_donne_le_manque_et_propose_l_annulation_sans_rien_annuler(
-    gestionnaire, chef, client_awa, magasin, riz, mil
+def membre(django_user_model, identifiant, groupe, *sites):
+    """Compte ordinaire (pas superutilisateur) d'un groupe proposé par
+    `initialiser_groupes`, sans droit ajouté à la main."""
+    call_command("initialiser_groupes", stdout=io.StringIO())
+    utilisateur = django_user_model.objects.create_user(identifiant, password="essai-local")
+    utilisateur.groups.add(Group.objects.get(name=groupe))
+    for site in sites:
+        SiteAutorise.objects.create(utilisateur=utilisateur, site=site)
+    return type(utilisateur).objects.get(pk=utilisateur.pk)
+
+
+@pytest.mark.parametrize(
+    ("groupe", "proposee"), [("Chef", True), ("Gestionnaire de magasin", False)]
+)
+def test_stock_insuffisant_donne_le_manque_et_propose_l_annulation_au_chef_seul(
+    django_user_model, chef, client_awa, magasin, riz, mil, groupe, proposee
 ):
+    livreur = membre(django_user_model, "livreur", groupe, magasin)
+    assert not livreur.is_superuser
     entree(chef, magasin, (riz, "3"), (mil, "10"))
-    commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "4"))
+    commande = commander(livreur, client_awa, magasin, (riz, "10"), (mil, "4"))
 
     with pytest.raises(RefusMetier) as refus:
-        livraison(gestionnaire, commande, (mil, "4"), (riz, "5"))
+        livraison(livreur, commande, (mil, "4"), (riz, "5"))
 
     erreur = refus.value
-    assert "l'annulation du non-livré de ces lignes est possible" in erreur.message
-    assert erreur.details["annulation_possible"] is True
+    assert "Stock insuffisant : disponible 3, manque 2." in erreur.message
+    # Proposée à qui a le droit d'annuler (H59, T104) ; aux autres, le refus tel quel (T171).
+    assert ("l'annulation du non-livré de ces lignes est possible" in erreur.message) is proposee
+    assert erreur.details.get("annulation_possible") is (True if proposee else None)
     (ligne,) = erreur.details["lignes"]
     assert (ligne["rang"], ligne["article_id"], ligne["disponible"], ligne["manque"]) == (
         2,
