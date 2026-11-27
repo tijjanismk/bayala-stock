@@ -1,15 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { App } from "@/App";
+import { routes } from "@/App";
 
+// La sonde du squelette, désormais en bas de l'accueil (T230).
 function afficher() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
-      <App />
+      <RouterProvider router={createMemoryRouter(routes)} />
     </QueryClientProvider>,
   );
 }

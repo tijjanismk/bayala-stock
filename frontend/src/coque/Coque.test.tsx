@@ -1,0 +1,200 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { StrictMode } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { routes } from "@/App";
+import { Coque } from "@/coque/Coque";
+import { MENU } from "@/coque/menu";
+
+// Critères de E-1 que jsdom sait vérifier : lien d'évitement, ordre de focus,
+// Échap qui ferme le tiroir, page courante, un h1 et un titre par écran.
+// Largeurs, zoom et focus visible se vérifient dans le navigateur.
+
+function afficher(chemin = "/") {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const routeur = createMemoryRouter(routes, { initialEntries: [chemin] });
+  // Mode strict, comme main.tsx : il lance deux fois les effets au montage.
+  render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={routeur} />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  return routeur;
+}
+
+const FOCALISABLES =
+  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+beforeEach(() => {
+  // jsdom ne fait pas défiler la page : on vérifie seulement l'appel.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response('{"etat":"ok"}', { status: 200 })),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+test("le premier arrêt du clavier est le lien d'évitement, qui mène au contenu", () => {
+  afficher();
+
+  const premier = document.body.querySelector<HTMLElement>(FOCALISABLES);
+  expect(premier?.textContent).toBe("Aller au contenu");
+  expect(premier?.getAttribute("href")).toBe("#contenu");
+
+  fireEvent.click(premier!);
+  expect(document.activeElement).toBe(document.getElementById("contenu"));
+  expect(document.activeElement?.tagName).toBe("MAIN");
+});
+
+test("au chargement, le focus reste en haut de la page", () => {
+  afficher();
+
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("aucun tabindex positif : l'ordre du focus suit l'ordre de lecture", () => {
+  afficher();
+
+  const positifs = [...document.querySelectorAll("[tabindex]")].filter(
+    (element) => Number(element.getAttribute("tabindex")) > 0,
+  );
+  expect(positifs).toEqual([]);
+});
+
+test("le tiroir s'ouvre, Échap le ferme et rend le focus au bouton du menu", async () => {
+  afficher();
+  const bouton = screen.getByRole("button", { name: "Menu" });
+
+  fireEvent.click(bouton);
+  const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+  expect(
+    within(tiroir).getByRole("navigation", { name: "Menu principal" }),
+  ).toBeDefined();
+  expect(tiroir.contains(document.activeElement)).toBe(true);
+
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(bouton);
+});
+
+test("choisir un écran dans le tiroir le ferme et met le focus sur le contenu", async () => {
+  const routeur = afficher();
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+  fireEvent.click(within(tiroir).getByRole("link", { name: "Stock" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(routeur.state.location.pathname).toBe("/stock");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(document.getElementById("contenu")),
+  );
+  // Le nouvel écran repart du haut : l'en-tête reste en vue.
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+});
+
+test("la coque affiche l'utilisateur, le site et le menu qu'on lui donne (T228)", async () => {
+  const menu = [
+    { titre: null, entrees: [MENU[0].entrees[0]] },
+    { titre: "Marchandise", entrees: [MENU[2].entrees[0]] },
+  ];
+  const routeur = createMemoryRouter([
+    {
+      element: (
+        <Coque
+          utilisateur={{
+            nom: "Awa Diarra",
+            fonction: "Gestionnaire de magasin",
+          }}
+          site="Magasin Médine"
+          menu={menu}
+        />
+      ),
+      children: [{ index: true, element: <p>contenu</p> }],
+    },
+  ]);
+  render(<RouterProvider router={routeur} />);
+
+  const entete = screen.getByRole("banner");
+  expect(within(entete).getByText("Magasin Médine")).toBeDefined();
+  expect(within(entete).getByText("Site courant :")).toBeDefined();
+  expect(within(entete).getByText("Awa Diarra")).toBeDefined();
+
+  const barre = screen.getByRole("navigation", { name: "Menu principal" });
+  expect(
+    within(barre)
+      .getAllByRole("link")
+      .map((lien) => lien.textContent),
+  ).toEqual(["Accueil", "Stock"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+  expect(within(tiroir).getByText("Gestionnaire de magasin")).toBeDefined();
+});
+
+test("le menu marque la page courante, et elle seule", () => {
+  afficher("/stock");
+
+  const barre = screen.getByRole("navigation", { name: "Menu principal" });
+  const courants = within(barre)
+    .getAllByRole("link")
+    .filter((lien) => lien.getAttribute("aria-current") === "page");
+  expect(courants.map((lien) => lien.textContent)).toEqual(["Stock"]);
+});
+
+test("la coque n'appelle que la sonde : ni /api/moi ni autre route (T228)", async () => {
+  afficher();
+
+  await screen.findByText("Serveur et base en ligne");
+  const appels = vi
+    .mocked(fetch)
+    .mock.calls.map(([requete]) => new URL((requete as Request).url).pathname);
+  expect(new Set(appels)).toEqual(new Set(["/api/sante"]));
+});
+
+const ECRANS = [
+  ["/", "Que voulez-vous faire ?"],
+  ...MENU.flatMap((groupe) => groupe.entrees)
+    .filter((entree) => entree.chemin !== "/")
+    .map((entree) => [entree.chemin, entree.texte]),
+  ["/nulle-part", "Page introuvable"],
+];
+
+describe("un h1 et un titre de page par écran", () => {
+  test.each(ECRANS)("%s", async (chemin, titre) => {
+    afficher(chemin);
+
+    const titres = screen.getAllByRole("heading", { level: 1 });
+    expect(titres.map((h1) => h1.textContent)).toEqual([titre]);
+    await waitFor(() => expect(document.title).toBe(`${titre}, Bayala Stock`));
+  });
+});
+
+test("la page est en français", () => {
+  // index.html porte la langue ; jsdom ne le charge pas, on le lit.
+  const html = readFileSync(
+    path.resolve(import.meta.dirname, "../../index.html"),
+    "utf8",
+  );
+  expect(html).toMatch(/<html lang="fr">/);
+});
