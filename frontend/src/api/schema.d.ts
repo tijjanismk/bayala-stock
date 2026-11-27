@@ -97,7 +97,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Un article, archivé compris */
+        get: operations["lire_article"];
         put?: never;
         post?: never;
         delete?: never;
@@ -132,7 +133,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Un client, archivé compris */
+        get: operations["lire_client"];
         put?: never;
         post?: never;
         delete?: never;
@@ -210,6 +212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock/sites/{site_id}.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock d'un site en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["stock_du_site_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock/sites/{site_id}": {
         parameters: {
             query?: never;
@@ -219,6 +238,23 @@ export interface paths {
         };
         /** Stock d'un site par article : présent, ou à la fin du jour « jour » */
         get: operations["stock_du_site"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/total.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock total en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["stock_total_xlsx"];
         put?: never;
         post?: never;
         delete?: never;
@@ -244,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock/articles/{article_id}.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche article en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["fiche_article_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock/articles/{article_id}": {
         parameters: {
             query?: never;
@@ -251,7 +304,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fiche article : chaque mouvement, son opération et le stock après lui */
+        /** Fiche article : chaque mouvement, récent d'abord, son opération, le stock après lui */
         get: operations["fiche_article"];
         put?: never;
         post?: never;
@@ -948,6 +1001,8 @@ export interface components {
             code: string;
             /** Nom */
             nom: string;
+            /** Unite */
+            unite: string;
             /** Site Id */
             site_id: number;
             /** Quantite */
@@ -983,6 +1038,14 @@ export interface components {
             motif: string;
             /** Reference */
             reference: string;
+            /** Commande Id */
+            commande_id: number | null;
+            /** Client Id */
+            client_id: number | null;
+            /** Client Nom */
+            client_nom: string | null;
+            /** Client Quartier */
+            client_quartier: string | null;
             /** Lignes */
             lignes: components["schemas"]["LigneOperation"][];
         };
@@ -1018,6 +1081,16 @@ export interface components {
             /** Date Reelle */
             date_reelle?: string | null;
         };
+        /** FiltresStockXlsx */
+        FiltresStockXlsx: {
+            /** Jour */
+            jour?: string | null;
+            /**
+             * Recherche
+             * @default
+             */
+            recherche: string;
+        };
         /** FiltresStock */
         FiltresStock: {
             /**
@@ -1032,6 +1105,11 @@ export interface components {
             par_page: number;
             /** Jour */
             jour?: string | null;
+            /**
+             * Recherche
+             * @default
+             */
+            recherche: string;
         };
         /** LigneStock */
         LigneStock: {
@@ -1041,6 +1119,8 @@ export interface components {
             code: string;
             /** Nom */
             nom: string;
+            /** Unite */
+            unite: string;
             /** Disponible */
             disponible: string;
             /** Transit */
@@ -1057,8 +1137,25 @@ export interface components {
              * Format: date
              */
             jour: string;
+            /** En Stock */
+            en_stock: number;
+            /** En Transit */
+            en_transit: number;
+            /** Envois */
+            envois: number;
+            /** A Zero */
+            a_zero: number;
             /** Elements */
             elements: components["schemas"]["LigneStock"][];
+        };
+        /** FiltresFicheXlsx */
+        FiltresFicheXlsx: {
+            /** Site */
+            site?: number | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
         };
         /** FiltresFiche */
         FiltresFiche: {
@@ -1085,6 +1182,10 @@ export interface components {
             mouvement_id: number;
             /** Site Id */
             site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
             /** Quantite */
             quantite: string;
             /** En Transit */
@@ -1111,6 +1212,18 @@ export interface components {
             reference: string;
             /** Stock Apres */
             stock_apres: string | null;
+            /** Client Id */
+            client_id: number | null;
+            /** Client Nom */
+            client_nom: string | null;
+            /** Client Quartier */
+            client_quartier: string | null;
+            /** Autre Site Id */
+            autre_site_id: number | null;
+            /** Autre Site Code */
+            autre_site_code: string | null;
+            /** Autre Site Nom */
+            autre_site_nom: string | null;
         };
         /** PageFiche */
         PageFiche: {
@@ -1122,6 +1235,8 @@ export interface components {
             code: string;
             /** Nom */
             nom: string;
+            /** Unite */
+            unite: string;
             /** Site Id */
             site_id: number | null;
             /** Depuis */
@@ -2499,6 +2614,64 @@ export interface operations {
             };
         };
     };
+    lire_article: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     modifier_article: {
         parameters: {
             query?: never;
@@ -2646,6 +2819,64 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_client: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2951,12 +3182,65 @@ export interface operations {
             };
         };
     };
+    stock_du_site_xlsx: {
+        parameters: {
+            query?: {
+                jour?: string | null;
+                recherche?: string;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     stock_du_site: {
         parameters: {
             query?: {
                 page?: number;
                 par_page?: number;
                 jour?: string | null;
+                recherche?: string;
             };
             header?: never;
             path: {
@@ -3004,12 +3288,63 @@ export interface operations {
             };
         };
     };
+    stock_total_xlsx: {
+        parameters: {
+            query?: {
+                jour?: string | null;
+                recherche?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     stock_total: {
         parameters: {
             query?: {
                 page?: number;
                 par_page?: number;
                 jour?: string | null;
+                recherche?: string;
             };
             header?: never;
             path?: never;
@@ -3037,6 +3372,68 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    fiche_article_xlsx: {
+        parameters: {
+            query?: {
+                site?: number | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+            };
+            header?: never;
+            path: {
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

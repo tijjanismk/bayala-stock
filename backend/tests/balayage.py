@@ -73,7 +73,9 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("PATCH", "/articles/{article_id}"): lambda m: Appel(
         f"/articles/{m.article.pk}", {"nom": "Balayage"}
     ),
+    ("GET", "/articles/{article_id}"): lambda m: Appel(f"/articles/{m.article.pk}"),  # A-11
     ("GET", "/clients"): lambda m: Appel("/clients"),
+    ("GET", "/clients/{client_id}"): lambda m: Appel(f"/clients/{m.client.pk}"),  # A-11
     ("POST", "/clients"): lambda m: Appel("/clients", {"nom": "Balayage"}),
     ("PATCH", "/clients/{client_id}"): lambda m: Appel(
         f"/clients/{m.client.pk}", {"nom": "Balayage"}
@@ -96,6 +98,14 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ),
     ("GET", "/stock/sites/{site_id}"): lambda m: Appel(f"/stock/sites/{m.site_interdit.pk}"),
     ("GET", "/stock/total"): lambda m: Appel("/stock/total"),
+    # A-11 : les fichiers Excel du stock et de la fiche
+    ("GET", "/stock/sites/{site_id}.xlsx"): lambda m: Appel(
+        f"/stock/sites/{m.site_interdit.pk}.xlsx"
+    ),
+    ("GET", "/stock/total.xlsx"): lambda m: Appel("/stock/total.xlsx"),
+    ("GET", "/stock/articles/{article_id}.xlsx"): lambda m: Appel(
+        f"/stock/articles/{m.article.pk}.xlsx?site={m.site_interdit.pk}"
+    ),
     ("GET", "/stock/articles/{article_id}"): lambda m: Appel(
         f"/stock/articles/{m.article.pk}?site={m.site_interdit.pk}"
     ),

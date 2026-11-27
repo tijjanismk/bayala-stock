@@ -28,6 +28,7 @@ from decimal import Decimal
 
 from django.db import connection
 from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 
 from comptes.perimetre import SiteNonAutorise, sites_en_lecture
 from metier.dates import debut_du_jour_a_bamako
@@ -79,6 +80,16 @@ class LigneFiche:
     # Disponible du site après ce mouvement ; le transit n'y entre pas (T85). Vide (`None`)
     # pour une ligne lue par l'origine d'un envoi sur un autre site (ADR 0009, M-10).
     stock_apres: Decimal | None
+    site_code: str
+    site_nom: str
+    # « Pour ou depuis » (A-11, T259) : le client d'une livraison ou d'un retour (nom et
+    # quartier, jamais le téléphone : T215), l'autre site d'un transfert ; vides sinon.
+    client_id: int | None
+    client_nom: str | None
+    client_quartier: str | None
+    autre_site_id: int | None
+    autre_site_code: str | None
+    autre_site_nom: str | None
 
 
 def _borne(jour: date) -> datetime:
@@ -244,16 +255,34 @@ def transit(
     ]
 
 
+def envois_en_transit(
+    utilisateur, jour: date | None = None, *, sites: Iterable[int] | None = None
+) -> int:
+    """Nombre d'envois encore en transit vers les sites lus, à la fin du jour `jour`
+    (aujourd'hui si `None`) : ceux dont les mouvements en transit ne s'annulent pas
+    encore (A-11, T258). Même périmètre que `transit()` : une quantité, sans auteur."""
+    mouvements = _mouvements_lisibles(utilisateur, sites).filter(en_transit=True)
+    if jour is not None:
+        mouvements = mouvements.filter(date_reelle__lt=_borne(jour))
+    # L'envoi porte l'id du transfert ; la réception le retrouve par son transfert.
+    envoi = Coalesce("operation__reception__transfert_id", "operation_id")
+    return (
+        mouvements.values(transfert=envoi).annotate(reste=Sum("quantite")).exclude(reste=0).count()
+    )
+
+
 # La somme glissante court sur tout l'historique du site, puis la période est
 # bornée à l'extérieur : le « stock après » de la première ligne montrée est juste
 # (ADR 0004 : jamais enregistré).
 FICHE = """
 SELECT f.id, f.site_id, f.quantite, f.en_transit, f.date_reelle, o.id, o.nature,
-       u.username, o.date_saisie, o.motif, o.reference, f.stock_apres
+       u.username, o.date_saisie, o.motif, o.reference, f.stock_apres,
+       s.code, s.nom, cl.id, cl.nom, cl.quartier, sa.id, sa.code, sa.nom
 FROM (
     SELECT m.id, m.site_id, m.quantite, m.en_transit, m.date_reelle, m.operation_id,
+           -- 0.000 et non 0 : un site dont tous les mouvements sont en transit rendait « 0 ».
            CASE WHEN m.site_id = ANY(%(sites)s) THEN
-               SUM(CASE WHEN m.en_transit THEN 0 ELSE m.quantite END)
+               SUM(CASE WHEN m.en_transit THEN 0.000 ELSE m.quantite END)
                    OVER (PARTITION BY m.site_id ORDER BY m.date_reelle, m.id)
            END AS stock_apres
     FROM stock_mouvement m
@@ -271,8 +300,22 @@ FROM (
 ) f
 JOIN stock_operation o ON o.id = f.operation_id
 JOIN comptes_utilisateur u ON u.id = o.auteur_id
+JOIN referentiels_site s ON s.id = f.site_id
+-- Pour ou depuis (A-11, T259) : client d'une livraison ou d'un retour.
+LEFT JOIN commandes_retour rt ON rt.operation_id = o.id
+LEFT JOIN commandes_livraison l ON l.operation_id = COALESCE(rt.livraison_id, o.id)
+LEFT JOIN commandes_commande c ON c.id = l.commande_id
+LEFT JOIN referentiels_client cl ON cl.id = c.client_id
+-- L'autre site d'un transfert : l'origine pour une ligne de la destination, sinon la
+-- destination (retour à l'expéditeur compris).
+LEFT JOIN stock_reception r ON r.operation_id = o.id
+LEFT JOIN stock_transfert t ON t.operation_id = COALESCE(r.transfert_id, o.id)
+LEFT JOIN stock_operation ot ON ot.id = t.operation_id
+LEFT JOIN referentiels_site sa ON sa.id = CASE
+    WHEN f.site_id = t.site_destination_id THEN ot.site_id ELSE t.site_destination_id END
 WHERE {periode}
 ORDER BY f.date_reelle, f.id
+LIMIT %(limite)s
 """
 
 
@@ -283,6 +326,7 @@ def fiche_article(
     *,
     depuis: date | None = None,
     jusqua: date | None = None,
+    limite: int | None = None,
 ) -> list[LigneFiche]:
     """Chaque mouvement de l'article, avec son opération, son auteur, ses deux dates,
     son motif, et le stock disponible du site après lui.
@@ -290,7 +334,8 @@ def fiche_article(
     `site=None` : tous les sites de `sites_en_lecture` ; la dernière ligne de chaque
     site lisible égale son solde. Les envois de ces sites et leurs réceptions se
     lisent aussi sur l'autre site, sans `stock_apres` (ADR 0009, M-10). `depuis` et
-    `jusqua` bornent la période, jours compris.
+    `jusqua` bornent la période, jours compris ; `limite` borne le nombre de lignes lues
+    (les plus anciennes), pour qu'un fichier trop long se refuse sans tout charger (A-11).
     """
     article_id = _id(article, RefusMetier("Article inconnu."))
     lisibles = sites_en_lecture(utilisateur)
@@ -301,7 +346,7 @@ def fiche_article(
         if not lisibles.filter(pk=site_id).exists():
             raise SiteNonAutorise()
         sites = [site_id]
-    periode, parametres = ["TRUE"], {"article": article_id, "sites": sites}
+    periode, parametres = ["TRUE"], {"article": article_id, "sites": sites, "limite": limite}
     if depuis is not None:
         periode.append("f.date_reelle >= %(depuis)s")
         parametres["depuis"] = debut_du_jour_a_bamako(depuis)

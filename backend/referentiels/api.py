@@ -3,8 +3,9 @@
 Articles et clients sont globaux (ADR 0002) : les lire demande la session, les
 créer ou les modifier le droit `gerer_articles` ou `gerer_clients` (T179). Les
 listes sont celles de la saisie : sans les archivés, sauf `archives=inclus`
-(rapports, écrans de gestion ; T180). Les sites se lisent selon le périmètre,
-sans route d'écriture (`gerer_sites` reste à l'admin, T131).
+(rapports, écrans de gestion ; T180) ; lus un par un, archivés compris (A-11,
+T260). Les sites se lisent selon le périmètre, sans route d'écriture (`gerer_sites`
+reste à l'admin, T131).
 
 Toute écriture passe par `full_clean()` : les refus de `clean()` (archivage
 avec du stock, unité figée…) rendent 422 au lieu d'une erreur de la base (T182).
@@ -29,6 +30,8 @@ router = Router(tags=["référentiels"])
 
 ERREURS = {401: Erreur, 403: Erreur, 422: Erreur}
 MESSAGE_CODE_PRIS = "Ce code existe déjà."
+MESSAGE_ARTICLE_INCONNU = "Article inconnu."
+MESSAGE_CLIENT_INCONNU = "Client inconnu."
 
 
 class Saisie(Schema):
@@ -99,6 +102,17 @@ def creer_article(request, saisie: ArticleCreation):
     return Status(201, article)
 
 
+@router.get(
+    "/articles/{article_id}",
+    auth=porte(site=GLOBALE),
+    response={200: ArticleSortie, 404: Erreur, **ERREURS},
+    operation_id="lire_article",
+    summary="Un article, archivé compris",
+)
+def lire_article(request, article_id: int):
+    return lire(Article, article_id, MESSAGE_ARTICLE_INCONNU)
+
+
 @router.patch(
     "/articles/{article_id}",
     auth=porte("referentiels.gerer_articles", site=GLOBALE),
@@ -107,7 +121,7 @@ def creer_article(request, saisie: ArticleCreation):
     summary="Modifie le nom ou l'unité d'un article, l'archive ou le désarchive",
 )
 def modifier_article(request, article_id: int, saisie: ArticleModification):
-    return modifier(Article, article_id, saisie, "Article inconnu.")
+    return modifier(Article, article_id, saisie, MESSAGE_ARTICLE_INCONNU)
 
 
 # Clients
@@ -168,6 +182,17 @@ def creer_client(request, saisie: ClientCreation):
     return Status(201, client)
 
 
+@router.get(
+    "/clients/{client_id}",
+    auth=porte(site=GLOBALE),
+    response={200: ClientSortie, 404: Erreur, **ERREURS},
+    operation_id="lire_client",
+    summary="Un client, archivé compris",
+)
+def lire_client(request, client_id: int):
+    return lire(Client, client_id, MESSAGE_CLIENT_INCONNU)
+
+
 @router.patch(
     "/clients/{client_id}",
     auth=porte("referentiels.gerer_clients", site=GLOBALE),
@@ -176,7 +201,7 @@ def creer_client(request, saisie: ClientCreation):
     summary="Modifie un client, l'archive ou le désarchive",
 )
 def modifier_client(request, client_id: int, saisie: ClientModification):
-    return modifier(Client, client_id, saisie, "Client inconnu.")
+    return modifier(Client, client_id, saisie, MESSAGE_CLIENT_INCONNU)
 
 
 # Sites
@@ -206,6 +231,15 @@ def enregistrer(objet, champ_unique: str | None = None) -> None:
         if champ_unique is None:
             raise
         raise ValidationError({champ_unique: MESSAGE_CODE_PRIS}) from None
+
+
+def lire(modele, pk: int, inconnu: str):
+    """L'objet, archivé compris (la fiche d'un archivé s'ouvre, A-11) ; sinon 404, même
+    pour un identifiant hors des bornes de la colonne `bigint` (jamais 500)."""
+    objet = modele.objects.filter(pk=pk).first() if -(2**63) <= pk < 2**63 else None
+    if objet is None:
+        raise Http404(inconnu)
+    return objet
 
 
 def modifier(modele, pk: int, saisie: Schema, inconnu: str):
