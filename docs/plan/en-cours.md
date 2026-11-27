@@ -17,5 +17,4 @@ Bloqué : `test_transferts.py` échoue de 00 h 00 à 00 h 10 à Bamako (41 tests
 Pièges : `CONTEXT.md` à 120 lignes sur 120 ; ninja écrase sans erreur deux schémas de même nom ; `RefusMetier` n'écrit pas `champs` (motif, référence, date arrivent sans champ).
 API : `**dater(…)`, `lire_cle(request)` ; dates à la microseconde (T204) : l'écran renvoie la chaîne reçue. Écrans : `docs/interface.md`, `docs/maquettes/`.
 Décisions de la session (porteur, 2026-11-27) : E-1 « Fusionner, corriger ensuite » puis « Oui, fusionne » ; écrans « Trois : E-2, E-6, E-8 » ; clé d'E-6 « Figer la saisie ».
-À trancher : E-1 (`radix-ui`, T232, fil d'Ariane) ; E-2 (téléphone dans l'adresse, doublon de client après coupure, unité « pièce ») ; E-6 (T248, « 1.000 ») ; E-8 (`@page` A4, carte) ; Excel d'A-6 ; T257.
-Relectures : `docs/revues/` ; consignes : `docs/plan/consignes.md` ; historique et hypothèses à confirmer : `docs/plan/journal.md`.
+À trancher : E-1 (`radix-ui`, T232) ; E-2 (téléphone dans l'adresse, doublon de client après coupure) ; E-6 (T248, « 1.000 ») ; E-8 (`@page` A4) ; Excel d'A-6 ; T257. Suite : `docs/plan/journal.md`.
