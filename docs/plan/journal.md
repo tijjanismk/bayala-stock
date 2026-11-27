@@ -484,3 +484,22 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Hypothèses à confirmer (`docs/hypotheses.md`) : H1 à H31 sauf H6 et H14 ; T65, T66, T68,
   T71, T74, T78, T81, T84 à T87, T89, T120 ; détails de T166, T177, T182 ; T216, T219 à
   T223 selon ce que le porteur a validé dans les sessions.
+
+## 2026-11-27 — A-6 et E-1 dans main, écrans lancés en parallèle
+
+- A-6 fusionnée (6998303) : six conflits avec A-7, résolus en gardant les deux côtés ;
+  schéma et types régénérés, comparés à `main` : 6 routes et 13 schémas ajoutés, rien de
+  perdu ni de modifié. Corrections de relecture retrouvées dans 26a24e1.
+- Le premier `verifier` (lancé à 10 h 34, après une nuit de veille du poste) a rendu 107
+  erreurs de mise en place sur 1232 tests ; la cause n'est pas établie. Relancé deux
+  fois : vert, 1232 tests.
+- E-1 commitée par sa session (022f41f), relue par un sous-agent : « fusionnable avec
+  réserves » (`docs/revues/2026-11-27-ecrans-e1.md`). Le porteur : « Fusionner, corriger
+  ensuite ». Fusionnée (94df294) ; `verifier` vert sur l'ensemble, 1232 et 99 tests.
+- `npm ci` lancé avec le serveur de développement en marche : refus (fichier verrouillé)
+  après un effacement partiel de `node_modules`. Serveur arrêté, `npm ci` rejoué, serveur
+  relancé.
+- PostgreSQL : les connexions d'une autre base vues par A-6 sont celles de `demlog`, un
+  autre projet du poste (10 connexions constatées le 2026-11-26).
+- Écrans : le porteur demande « tous les écrans », « en parallèle » ; il choisit trois
+  sessions à la fois, E-2, E-6 et E-8, sur Opus 5.5.
