@@ -55,7 +55,7 @@ export function FicheArticleContenu({ article }: { article: Article }) {
         <DialogueArchivage
           nom={article.nom}
           ouvrir="Archiver l'article…"
-          explication="L'article ne sera plus proposé à la saisie. Ses mouvements et ses rapports restent. Le serveur refuse tant qu'il en reste en stock ou en transit."
+          explication="L'article ne sera plus proposé à la saisie. Ses mouvements et ses rapports restent."
           garder="Garder l'article"
           confirmer="Archiver l'article"
           archiver={() =>

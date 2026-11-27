@@ -1,17 +1,15 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  enRefus,
-  exiger,
-  focaliserLeRefus,
-} from "@/pages/referentiels/erreurs";
+import { useEnvoi } from "@/pages/referentiels/envoi";
+import { exiger } from "@/pages/referentiels/erreurs";
 import {
   BarreValidation,
   ChampTexte,
+  MessageInchange,
   MessageRefus,
 } from "@/pages/referentiels/Formulaire";
 
@@ -22,7 +20,8 @@ const CHAMPS = ["code", "nom", "unite"];
 /**
  * Saisie d'un article (E-2, `article-nouveau.html`) : vide pour un nouvel
  * article, rempli pour le modifier, le code alors en lecture seule. La
- * modification n'envoie que les champs changés, jamais le code.
+ * modification n'envoie que les champs changés, jamais le code ; si rien
+ * n'a changé, rien n'est envoyé et l'écran le dit.
  */
 export function FormulaireArticle({
   article,
@@ -34,38 +33,37 @@ export function FormulaireArticle({
   const [code, setCode] = useState(article?.code ?? "");
   const [nom, setNom] = useState(article?.nom ?? "");
   const [unite, setUnite] = useState(article?.unite ?? "pièce");
+  const [inchange, setInchange] = useState(false);
   const requetes = useQueryClient();
+  const changes = article && {
+    ...(nom !== article.nom && { nom }),
+    ...(unite !== article.unite && { unite }),
+  };
 
-  const envoi = useMutation({
-    mutationFn: async (): Promise<Article> => {
-      if (!article) {
-        return exiger(
-          api.POST("/api/articles", { body: { code, nom, unite } }),
-        );
-      }
-      const changes = {
-        ...(nom !== article.nom && { nom }),
-        ...(unite !== article.unite && { unite }),
-      };
-      if (Object.keys(changes).length === 0) return article;
-      return exiger(
-        api.PATCH("/api/articles/{article_id}", {
-          params: { path: { article_id: article.id } },
-          body: changes,
-        }),
-      );
-    },
-    onSuccess: async (enregistre) => {
+  const { refus, enCours, envoyer } = useEnvoi({
+    cle: ["articles", "envoi"],
+    prefixe: "article",
+    champs: CHAMPS,
+    envoyer: (): Promise<Article> =>
+      article
+        ? exiger(
+            api.PATCH("/api/articles/{article_id}", {
+              params: { path: { article_id: article.id } },
+              body: changes ?? {},
+            }),
+          )
+        : exiger(api.POST("/api/articles", { body: { code, nom, unite } })),
+    apres: async (enregistre: Article) => {
       await requetes.invalidateQueries({ queryKey: ["articles"] });
       onEnregistre(enregistre);
     },
-    onError: (erreur) => focaliserLeRefus(enRefus(erreur), CHAMPS, "article"),
   });
-  const refus = envoi.error ? enRefus(envoi.error) : null;
 
   function soumettre(evenement: FormEvent) {
     evenement.preventDefault();
-    if (!envoi.isPending) envoi.mutate();
+    const rien = changes !== undefined && Object.keys(changes).length === 0;
+    setInchange(rien);
+    if (!rien) envoyer();
   }
 
   return (
@@ -80,6 +78,7 @@ export function FormulaireArticle({
         refus={refus}
         champsAffiches={CHAMPS}
       />
+      <MessageInchange visible={inchange} />
       <Card className="max-w-xl">
         <ChampTexte
           id="article-code"
@@ -124,7 +123,7 @@ export function FormulaireArticle({
           </>
         }
       >
-        <Button type="submit" disabled={envoi.isPending}>
+        <Button type="submit" disabled={enCours}>
           Enregistrer l'article
         </Button>
       </BarreValidation>

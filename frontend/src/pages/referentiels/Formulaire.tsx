@@ -56,8 +56,9 @@ export function ChampTexte({
 }
 
 /**
- * Le refus en tête du formulaire : ce qui n'est pas enregistré, le message du
- * serveur, et les refus des champs que l'écran ne montre pas.
+ * Le refus en tête du formulaire : ce qui n'est pas enregistré, puis le
+ * message du serveur, sauf s'il est déjà dit sous un champ affiché, et les
+ * refus des champs que l'écran ne montre pas.
  */
 export function MessageRefus({
   prefixe,
@@ -74,13 +75,24 @@ export function MessageRefus({
   const autres = Object.entries(refus.champs).filter(
     ([nom]) => !champsAffiches.includes(nom),
   );
+  const ditSousUnChamp = champsAffiches.some((nom) => nom in refus.champs);
   return (
     <Alert variant="refus" id={`${prefixe}-refus`} tabIndex={-1}>
       <AlertTitle>{titre}</AlertTitle>
-      <p>{refus.message}</p>
+      {!ditSousUnChamp && <p>{refus.message}</p>}
       {autres.map(([nom, message]) => (
         <p key={nom}>{message}</p>
       ))}
+    </Alert>
+  );
+}
+
+/** Rien n'a changé dans une fiche : rien n'est envoyé (relecture d'E-2). */
+export function MessageInchange({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <Alert>
+      <p>Rien n'a changé : il n'y a rien à enregistrer.</p>
     </Alert>
   );
 }

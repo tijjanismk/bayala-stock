@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { enRefus } from "@/pages/referentiels/erreurs";
+import { useEnvoi } from "@/pages/referentiels/envoi";
 
 /**
  * Archivage confirmé avant d'être envoyé (E-2, `client.html`) : le premier
@@ -36,21 +35,25 @@ export function DialogueArchivage({
   onArchive: () => void;
 }) {
   const [ouverte, setOuverte] = useState(false);
-  const envoi = useMutation({
-    mutationFn: archiver,
-    onSuccess: () => {
+  const { refus, enCours, envoyer, oublier } = useEnvoi({
+    cle: ["archivage"],
+    prefixe: "archivage",
+    envoyer: archiver,
+    apres: () => {
       setOuverte(false);
       onArchive();
     },
   });
-  const refus = envoi.error ? enRefus(envoi.error) : null;
 
   return (
     <Dialog
       open={ouverte}
       onOpenChange={(valeur) => {
+        // Pendant l'envoi, la fenêtre reste ouverte : l'archivage partira
+        // de toute façon, l'écran doit le dire.
+        if (enCours) return;
         setOuverte(valeur);
-        if (!valeur) envoi.reset();
+        if (!valeur) oublier();
       }}
     >
       <DialogTrigger asChild>
@@ -64,22 +67,22 @@ export function DialogueArchivage({
           <DialogDescription>{explication}</DialogDescription>
         </DialogHeader>
         {refus && (
-          <Alert variant="refus">
+          <Alert variant="refus" id="archivage-refus" tabIndex={-1}>
             <AlertTitle>L'archivage est refusé.</AlertTitle>
             <p>{refus.message}</p>
           </Alert>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <DialogClose asChild>
-            <Button type="button" variant="outline">
+            <Button type="button" variant="outline" disabled={enCours}>
               {garder}
             </Button>
           </DialogClose>
           <Button
             type="button"
             variant="destructive"
-            disabled={envoi.isPending}
-            onClick={() => envoi.mutate()}
+            disabled={enCours}
+            onClick={envoyer}
           >
             {confirmer}
           </Button>

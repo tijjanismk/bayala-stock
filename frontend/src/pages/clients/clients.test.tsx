@@ -220,3 +220,70 @@ test("la création rapide rend le client à l'écran d'en dessous sans le soumet
   expect(soumissionDessous).not.toHaveBeenCalled();
   await waitFor(() => expect(document.activeElement).toBe(bouton));
 });
+
+// Relecture d'E-2 (parent, 2026-11-27).
+
+function afficherRapide(onCree: (client: unknown) => void) {
+  afficher(
+    [{ path: "/", element: <NouveauClientRapide onCree={onCree} /> }],
+    "/",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Nouveau client" }));
+  return screen.findByRole("dialog", { name: "Nouveau client" });
+}
+
+test("un refus dans la création rapide reste dans la fenêtre, sous son champ", async () => {
+  simulerReseau({
+    "POST /api/clients": () =>
+      reponseJson(422, {
+        detail: "« nom » : Ce champ ne peut pas être vide.",
+        champs: { nom: "Ce champ ne peut pas être vide." },
+      }),
+  });
+  const onCree = vi.fn();
+  const fenetre = await afficherRapide(onCree);
+
+  fireEvent.click(
+    within(fenetre).getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  const message = await within(fenetre).findByText(
+    "Ce champ ne peut pas être vide.",
+  );
+  expect(message.closest('[role="alert"]')?.id).toBe(
+    "erreur-client-rapide-nom",
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(fenetre).getByLabelText("Nom")),
+  );
+  expect(screen.getByRole("dialog")).toBeDefined();
+  expect(onCree).not.toHaveBeenCalled();
+});
+
+test("pendant l'envoi de la création rapide, « Annuler » est inactif", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  simulerReseau({
+    "POST /api/clients": () =>
+      new Promise<Response>((resoudre) => {
+        repondre = resoudre;
+      }),
+  });
+  const onCree = vi.fn();
+  const fenetre = await afficherRapide(onCree);
+  fireEvent.change(within(fenetre).getByLabelText("Nom"), {
+    target: { value: "Boutique Maïga" },
+  });
+
+  fireEvent.click(
+    within(fenetre).getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  const annuler = within(fenetre).getByRole("button", { name: "Annuler" });
+  await waitFor(() => expect(annuler).toHaveProperty("disabled", true));
+  fireEvent.keyDown(fenetre, { key: "Escape" });
+  expect(screen.getByRole("dialog")).toBeDefined();
+
+  repondre(reponseJson(201, MAIGA));
+  await waitFor(() => expect(onCree).toHaveBeenCalledWith(MAIGA));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

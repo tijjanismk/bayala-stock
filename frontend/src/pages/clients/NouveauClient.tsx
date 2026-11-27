@@ -18,12 +18,7 @@ export function NouveauClient() {
         onEnregistre={(client) =>
           naviguer("/clients", {
             state: {
-              succes: {
-                titre: `Client ${client.nom} enregistré.`,
-                detail: [client.quartier, client.telephone]
-                  .filter(Boolean)
-                  .join(", "),
-              },
+              succes: { titre: `Client ${client.nom} enregistré.` },
             },
           })
         }

@@ -29,7 +29,7 @@ import {
  */
 export function ListeArticles() {
   const { terme, envoye, changer } = useRecherche();
-  const { data, error } = useQuery({
+  const { data, error, isPlaceholderData } = useQuery({
     queryKey: ["articles", "liste", envoye],
     queryFn: () =>
       exiger(
@@ -46,8 +46,12 @@ export function ListeArticles() {
     placeholderData: keepPreviousData,
   });
 
-  let legende = "Recherche des articles…";
-  if (data) {
+  // Pendant qu'une nouvelle recherche charge, les anciennes lignes restent
+  // affichées, mais la légende ne donne pas leur nombre pour le nouveau terme.
+  let legende = envoye
+    ? `Recherche de « ${envoye} »…`
+    : "Recherche des articles…";
+  if (data && !isPlaceholderData) {
     const trouves = compter(data.total, "article trouvé", "articles trouvés");
     if (envoye) legende = `${trouves} pour « ${envoye} »`;
     else if (data.total > data.elements.length)
@@ -84,7 +88,7 @@ export function ListeArticles() {
         </span>
       </div>
       <p role="status" className="sr-only">
-        {data ? legende : ""}
+        {data && !isPlaceholderData ? legende : ""}
       </p>
       {error ? (
         <Alert variant="refus">
@@ -92,7 +96,10 @@ export function ListeArticles() {
           <p>{error.message}</p>
         </Alert>
       ) : (
-        <Table aria-labelledby="titre-articles">
+        <Table
+          aria-busy={isPlaceholderData || undefined}
+          aria-labelledby="titre-articles"
+        >
           <TableCaption id="titre-articles">{legende}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -125,7 +132,7 @@ export function ListeArticles() {
           </TableBody>
         </Table>
       )}
-      {data && data.total > data.elements.length && (
+      {data && !isPlaceholderData && data.total > data.elements.length && (
         <p className="text-muted-foreground">
           Seuls les {data.elements.length} premiers s'affichent : précisez la
           recherche par le code ou le nom.

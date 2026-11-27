@@ -1,3 +1,4 @@
+import { useIsMutating } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,8 +29,17 @@ export function NouveauClientRapide({
   texteBouton?: string;
 }) {
   const [ouverte, setOuverte] = useState(false);
+  // Pendant l'envoi, la fenêtre reste ouverte : le client sera créé de toute
+  // façon, et rendu par `onCree`.
+  const enCours =
+    useIsMutating({ mutationKey: ["clients", "client-rapide"] }) > 0;
   return (
-    <Dialog open={ouverte} onOpenChange={setOuverte}>
+    <Dialog
+      open={ouverte}
+      onOpenChange={(valeur) => {
+        if (!enCours) setOuverte(valeur);
+      }}
+    >
       <DialogTrigger asChild>
         <Button type="button" variant="outline">
           {texteBouton}
@@ -51,7 +61,7 @@ export function NouveauClientRapide({
           boutons={(envoiEnCours) => (
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <DialogClose asChild>
-                <Button type="button" variant="outline">
+                <Button type="button" variant="outline" disabled={envoiEnCours}>
                   Annuler
                 </Button>
               </DialogClose>

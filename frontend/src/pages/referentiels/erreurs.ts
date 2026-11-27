@@ -1,3 +1,5 @@
+import type { components } from "@/api/schema";
+
 /**
  * Lecture des refus du serveur pour les écrans des articles et des clients
  * (E-2). Le serveur seul juge la saisie : l'écran ne fait que montrer son
@@ -31,14 +33,11 @@ function messageInattendu(statut: number) {
   return `Le serveur a répondu par une erreur (${statut}). Recommencez ; si cela continue, prévenez l'administrateur.`;
 }
 
-function estErreurDuServeur(
-  corps: unknown,
-): corps is { detail: string; champs?: Record<string, string> | null } {
-  return (
-    typeof corps === "object" &&
-    corps !== null &&
-    typeof (corps as { detail?: unknown }).detail === "string"
-  );
+type Erreur = components["schemas"]["Erreur"];
+
+function estErreurDuServeur(corps: unknown): corps is Erreur {
+  const detail = (corps as Partial<Erreur> | null)?.detail;
+  return typeof detail === "string" && detail.trim() !== "";
 }
 
 /** Le refus que montre l'écran, à partir de la réponse du serveur. */
@@ -72,19 +71,4 @@ export async function exiger<T>(appel: Promise<Reponse<T>>): Promise<T> {
 /** Tout refus attrapé devient un `Refus` affichable. */
 export function enRefus(erreur: unknown): Refus {
   return erreur instanceof Refus ? erreur : new Refus(SANS_REPONSE);
-}
-
-/**
- * Après un refus, le focus va au premier champ visé, sinon au message. Les
- * champs ont pour id `<prefixe>-<nom>`, le message `<prefixe>-refus`.
- */
-export function focaliserLeRefus(
-  refus: Refus,
-  champs: string[],
-  prefixe: string,
-) {
-  const premier = champs.find((nom) => nom in refus.champs) ?? "refus";
-  queueMicrotask(() => {
-    document.getElementById(`${prefixe}-${premier}`)?.focus();
-  });
 }
