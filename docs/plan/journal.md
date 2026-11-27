@@ -536,3 +536,14 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Le test des dix lignes d'E-6 a dépassé une fois ses 5 s sous charge, puis passé trois
   fois. Au dernier `verifier`, vert (1232 et 265 tests), pytest avertit qu'il n'a pas pu
   supprimer ses bases de test (connexion refusée) : cause non établie.
+
+## 2026-11-27, après-midi — A-11 dans main, deuxième vague des écrans
+
+- A-11 relue par un sous-agent : « fusionnable avec réserves », aucune fuite de périmètre
+  (`docs/revues/2026-11-27-api-a11.md`). Le porteur : « Corriger puis fusionner » ; fiche
+  inversée : « Dédoublonner dans l'écran ». Corrections ca1150f, fusion vérifiée : 1264
+  et 265 tests.
+- Le porteur demande les écrans restants. Lancées : E-1b, E-3, E-7 ; E-3 est seule à
+  modifier les aides de saisie d'E-6. E-9 et E-10 se suivront ; E-4 et E-5 après E-3.
+- E-8 signale trois passages de tests rouges par dépassement de délai, processeur à
+  100 % : la charge du poste borne le nombre de sessions qui tournent ensemble.
