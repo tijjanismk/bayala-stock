@@ -19,7 +19,6 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --spacing-cible: var(--cible);
 
   --color-transparent: transparent;
   --color-current: currentColor;
@@ -113,17 +112,11 @@
   --ring: var(--bleu);
 
   --radius: 0.75rem;
-  --cible: 2.75rem; /* 44 px : cible tactile des actions (2.5.5) */
 }
 
 @layer base {
   * {
     @apply border-border;
-  }
-
-  html {
-    /* le focus ne passe pas sous une barre collée en bas (2.4.11) */
-    scroll-padding-bottom: 8rem;
   }
 
   body {

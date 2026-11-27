@@ -47,36 +47,113 @@ export function lireJetons(css: string): Record<string, string> {
   return jetons;
 }
 
+/**
+ * Couleurs des classes de Tailwind : chaque `--color-x` de `@theme inline`,
+ * suivi jusqu'à son hexadécimal de `:root`. `classes` : nom → `#rrggbb` ;
+ * `orphelines` : les noms qui n'aboutissent pas (alias cassé, valeur en dur) ;
+ * `translucides` : les voiles (`#rrggbbaa`), qui ne portent jamais de texte.
+ * `transparent` et `currentColor` ne sont pas des couleurs du thème.
+ */
+export function lireCouleursDesClasses(css: string): {
+  classes: Record<string, string>;
+  orphelines: string[];
+  translucides: string[];
+} {
+  const racine = lireJetons(css);
+  const theme = css.match(/@theme inline\s*\{([^}]*)\}/)?.[1] ?? "";
+  const brutes = blocRacine(css) ?? "";
+  const classes: Record<string, string> = {};
+  const orphelines: string[] = [];
+  const translucides: string[] = [];
+  for (const [, nom, brute] of theme.matchAll(
+    /--color-([a-z-]+):\s*([^;]+);/g,
+  )) {
+    const valeur = brute.trim();
+    if (valeur === "transparent" || valeur === "currentColor") continue;
+    const alias = valeur.match(/^var\(--([a-z-]+)\)$/);
+    const hex = alias ? racine[alias[1]] : undefined;
+    const voile =
+      alias !== null &&
+      new RegExp(String.raw`--${alias[1]}:\s*#[0-9a-fA-F]{8}\s*;`).test(brutes);
+    if (hex) classes[nom] = hex;
+    else if (voile) translucides.push(nom);
+    else orphelines.push(nom);
+  }
+  return { classes, orphelines, translucides };
+}
+
 const PALETTE =
   "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const UTILITAIRES =
   "text|bg|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|from|via|to|decoration|divide|placeholder|caret|accent|shadow";
+// Valeurs qui ne sont pas une couleur du thème écrite en dur.
+const PERMISES =
+  "var|transparent|currentColor|currentcolor|inherit|initial|unset|none|url";
+// Propriétés de couleur, en CSS (`color:`) comme en objet de style (`color:`).
+const PROPRIETES =
+  "color|background|background-color|backgroundColor|border-color|borderColor|outline-color|outlineColor|fill|stroke|caret-color|caretColor|accent-color|accentColor|text-decoration-color|textDecorationColor";
+// Attributs SVG ou HTML qui portent une couleur.
+const ATTRIBUTS =
+  "fill|stroke|color|stopColor|stop-color|floodColor|lightingColor";
 
 const INTERDITS: [RegExp, string][] = [
   [/(?<![\w&])#[0-9a-fA-F]{3,8}(?![\w-])/g, "hexadécimal"],
   [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\(/g, "fonction de couleur"],
-  [/-\[(?:#|rgb|hsl|oklch|oklab|color:)[^\]]*\]/g, "valeur entre crochets"],
   [
     new RegExp(
-      `\\b(?:${UTILITAIRES})-(?:(?:${PALETTE})-\\d{2,3}|white|black)\\b`,
+      String.raw`(?<![\w-])(?:${PROPRIETES})\s*:\s*["'\`]?(?!(?:${PERMISES})\b)[a-zA-Z]+\b`,
+      "g",
+    ),
+    "couleur nommée",
+  ],
+  [
+    new RegExp(
+      String.raw`\b(?:${ATTRIBUTS})=\{?\s*["'\`](?!(?:${PERMISES})\b)[a-zA-Z]+["'\`]`,
+      "g",
+    ),
+    "couleur nommée en attribut",
+  ],
+  // Une valeur entre crochets sur une classe de couleur, sauf une mesure
+  // (`stroke-[1.8]`, `text-[1.75rem]`) : `text-[gray]`, `bg-[var(--x)]`.
+  [
+    new RegExp(
+      String.raw`\b(?:${UTILITAIRES})-\[(?![\d.]|calc\(|length:)[^\]]*\]`,
+      "g",
+    ),
+    "valeur entre crochets",
+  ],
+  [
+    new RegExp(
+      String.raw`\b(?:${UTILITAIRES})-(?:(?:${PALETTE})-\d{2,3}|white|black)\b`,
       "g",
     ),
     "palette par défaut de Tailwind",
   ],
   [
-    new RegExp(`\\b(?:${UTILITAIRES})-[a-z-]+\\/\\d{1,3}\\b`, "g"),
+    new RegExp(
+      String.raw`\b(?:${UTILITAIRES})-[a-z-]+\/(?:\d{1,3}\b|\[[^\]]*\])`,
+      "g",
+    ),
     "opacité sur une couleur",
   ],
+  // L'opacité d'un élément baisse le contraste de tout son texte. Seul un
+  // contrôle désactivé y échappe (exempté par 1.4.3) : `disabled:opacity-60`.
+  [/(?<!disabled:)\bopacity-(?:\d+|\[[^\]]*\])/g, "opacité d'un élément"],
+  [/(?<![\w-])opacity\s*:\s*0?\.\d+/g, "opacité d'un élément"],
 ];
 
 /**
  * Couleurs écrites en dur dans un texte (CSS hors `:root`, ou composant) :
- * chaque trouvaille avec sa raison. Les commentaires sont ignorés.
+ * chaque trouvaille avec sa raison. Les commentaires sont ignorés : bloc
+ * entre barre-étoile et étoile-barre, ligne qui commence par `//`, ou `//`
+ * après la fin d'une instruction (`;`, `,`, `{`) ; un `//` dans un texte
+ * affiché reste lu.
  */
 export function couleursEnDur(texte: string): string[] {
   const sansCommentaires = texte
     .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/([;,{])\s*\/\/.*$/gm, "$1");
   const trouvees: string[] = [];
   for (const [motif, raison] of INTERDITS) {
     for (const [extrait] of sansCommentaires.matchAll(motif)) {

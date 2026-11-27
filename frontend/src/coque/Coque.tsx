@@ -32,7 +32,10 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
   const contenu = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const cheminPrecedent = useRef(pathname);
-  const choixDansLeTiroir = useRef(false);
+  // Où va le focus quand le tiroir se ferme : au bouton du menu (Échap,
+  // « Fermer »), en haut du nouvel écran (un écran choisi), ou au contenu sans
+  // défiler (la fenêtre élargie au-delà de 1024 px a masqué le bouton).
+  const focusApresTiroir = useRef<"bouton" | "haut" | "contenu">("bouton");
 
   // Le nouvel écran s'affiche depuis le haut, en-tête compris ; le focus va
   // au contenu sans faire défiler la page sous l'en-tête.
@@ -51,6 +54,25 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
     allerEnHaut();
   }, [pathname]);
 
+  // Tablette qui tourne ou fenêtre élargie : à partir de 1024 px, la barre
+  // latérale remplace le tiroir, qui se ferme (T233).
+  useEffect(() => {
+    const large = window.matchMedia?.("(min-width: 64rem)");
+    if (!large) return;
+    const surChangement = () => {
+      if (!large.matches) return;
+      focusApresTiroir.current = "contenu";
+      setTiroirOuvert(false);
+    };
+    large.addEventListener("change", surChangement);
+    return () => large.removeEventListener("change", surChangement);
+  }, []);
+
+  const choisirDansLeTiroir = () => {
+    focusApresTiroir.current = "haut";
+    setTiroirOuvert(false);
+  };
+
   const allerAuContenu = (evenement: MouseEvent<HTMLAnchorElement>) => {
     evenement.preventDefault();
     contenu.current?.focus();
@@ -58,10 +80,12 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      {/* Le contour du focus se dessine dans le lien, sur son fond de carte
+          (3:1), et non sur l'en-tête bleu nuit qu'il recouvre (1,78:1). */}
       <a
         href="#contenu"
         onClick={allerAuContenu}
-        className="absolute -top-16 left-2 z-50 rounded-md bg-card px-4 py-2.5 font-semibold text-bleu focus:top-2"
+        className="absolute -top-16 left-2 z-50 rounded-md bg-card px-4 py-2.5 font-semibold text-bleu focus:top-2 focus-visible:-outline-offset-4"
       >
         Aller au contenu
       </a>
@@ -77,30 +101,24 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
           <SheetContent
             aria-describedby={undefined}
             onCloseAutoFocus={(evenement) => {
-              // Un écran choisi dans le tiroir : le focus va au contenu, pas
-              // au bouton du menu (Échap ou « Fermer » le rendent au bouton).
-              if (!choixDansLeTiroir.current) return;
-              choixDansLeTiroir.current = false;
+              const cible = focusApresTiroir.current;
+              focusApresTiroir.current = "bouton";
+              if (cible === "bouton") return;
               evenement.preventDefault();
-              allerEnHaut();
+              if (cible === "haut") allerEnHaut();
+              else contenu.current?.focus({ preventScroll: true });
             }}
             className="sur-sombre bg-bleu-nuit p-3 text-blanc"
           >
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <div className="mb-2 flex items-center justify-between">
-              <LienMarque surSombre />
+              <LienMarque surSombre onClick={choisirDansLeTiroir} />
               <SheetClose className="inline-grid size-11 place-items-center rounded-md border border-bleu-ciel">
                 <Icone nom="fermer" />
                 <span className="sr-only">Fermer le menu</span>
               </SheetClose>
             </div>
-            <Menu
-              menu={menu}
-              onChoix={() => {
-                choixDansLeTiroir.current = true;
-                setTiroirOuvert(false);
-              }}
-            />
+            <Menu menu={menu} onChoix={choisirDansLeTiroir} />
             {utilisateur && (
               <div className="mt-auto border-t border-bleu px-3 pt-4 pb-1">
                 <p className="font-bold">{utilisateur.nom}</p>
@@ -158,13 +176,16 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
 function LienMarque({
   surSombre = false,
   texteRepliable = false,
+  onClick,
 }: {
   surSombre?: boolean;
   texteRepliable?: boolean;
+  onClick?: () => void;
 }) {
   return (
     <Link
       to="/"
+      onClick={onClick}
       className={`inline-flex min-h-11 items-center gap-2 font-bold no-underline ${surSombre ? "text-blanc" : "text-foreground"}`}
     >
       <Marque />

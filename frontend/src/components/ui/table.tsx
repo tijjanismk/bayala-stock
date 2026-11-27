@@ -2,18 +2,21 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 // Tableau de shadcn/ui, adapté (E-1) : il défile dans son cadre, jamais la
-// page (1.4.10) ; le cadre se nomme par la légende et se parcourt au clavier.
+// page (1.4.10). Nommé par `aria-labelledby` (sa légende ou son titre), le
+// cadre devient une région qu'on atteint au clavier pour le faire défiler ;
+// sans nom, il reste un simple cadre, hors de l'ordre du focus.
 function Table({
   className,
   "aria-labelledby": nommePar,
   ...props
 }: React.ComponentProps<"table">) {
+  const region = nommePar
+    ? { role: "region", "aria-labelledby": nommePar, tabIndex: 0 }
+    : {};
   return (
     <div
       data-slot="table-container"
-      role="region"
-      aria-labelledby={nommePar}
-      tabIndex={0}
+      {...region}
       className="relative w-full overflow-x-auto rounded-xl border bg-card"
     >
       <table

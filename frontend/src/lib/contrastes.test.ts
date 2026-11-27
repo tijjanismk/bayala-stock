@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import {
   blocRacine,
   couleursEnDur,
+  lireCouleursDesClasses,
   lireJetons,
   rapport,
 } from "@/lib/contrastes";
@@ -15,13 +16,19 @@ const TRAIT = 3;
 
 const src = path.resolve(import.meta.dirname, "..");
 
-/** Sources de l'écran : composants et feuilles de style, tests exclus. */
+/**
+ * Sources de l'écran : composants, modules et feuilles de style. Exclus : les
+ * tests (ils citent des couleurs fautives exprès) et `api/`, généré depuis le
+ * schéma du serveur.
+ */
 function sources(dossier: string): string[] {
   return readdirSync(dossier, { withFileTypes: true }).flatMap((entree) => {
     const chemin = path.join(dossier, entree.name);
-    if (entree.isDirectory()) return sources(chemin);
-    if (/\.test\.tsx?$/.test(entree.name)) return [];
-    return /\.(tsx|css)$/.test(entree.name) ? [chemin] : [];
+    if (entree.isDirectory()) {
+      return chemin === path.join(src, "api") ? [] : sources(chemin);
+    }
+    if (/\.test\.tsx?$|\.d\.ts$/.test(entree.name)) return [];
+    return /\.(tsx?|css)$/.test(entree.name) ? [chemin] : [];
   });
 }
 
@@ -32,9 +39,12 @@ const SOURCES = Object.fromEntries(
   ]),
 );
 const css = SOURCES["index.css"];
-const jetons = lireJetons(css);
+// Couleurs telles que les classes les donnent (`text-muted-foreground`) :
+// chaque `--color-x` de `@theme inline` suivi jusqu'à `:root`. Une erreur
+// d'alias dans `@theme inline` change donc la couleur mesurée.
+const { classes, orphelines, translucides } = lireCouleursDesClasses(css);
 
-// [premier plan, fond, minimum, où cela sert]
+// [classe de premier plan, classe de fond, minimum, où cela sert]
 const PAIRES: [string, string, number, string][] = [
   ["encre", "fond", TEXTE, "texte courant sur la page"],
   ["encre", "carte", TEXTE, "texte courant sur une carte"],
@@ -74,7 +84,12 @@ const PAIRES: [string, string, number, string][] = [
   ["ring", "background", TRAIT, "contour du focus sur la page"],
   ["ring", "card", TRAIT, "contour du focus sur une carte"],
   ["ring", "bleu-pale", TRAIT, "contour du focus sur un élément survolé"],
-  ["blanc", "bleu-nuit", TRAIT, "contour du focus dans le menu"],
+  [
+    "blanc",
+    "bleu-nuit",
+    TRAIT,
+    "contour du focus dans le menu et l'en-tête sombre",
+  ],
   ["ocre", "bleu-nuit", TRAIT, "repère de la page courante dans le menu"],
   ["ocre", "bleu", TRAIT, "repère de la page courante, contre le lien"],
   ["bleu-ciel", "bleu-nuit", TRAIT, "bord des boutons de l'en-tête sombre"],
@@ -82,10 +97,18 @@ const PAIRES: [string, string, number, string][] = [
 ];
 
 describe("contrastes du thème", () => {
+  test("chaque couleur des classes aboutit à un jeton hexadécimal de :root", () => {
+    expect(orphelines).toEqual([]);
+    expect(translucides).toEqual(["voile"]);
+    expect(Object.keys(classes).length).toBeGreaterThan(30);
+  });
+
   test.each(PAIRES)("%s sur %s : %d:1 au moins (%s)", (plan, fond, minimum) => {
-    expect(jetons[plan], `jeton --${plan}`).toMatch(/^#[0-9a-f]{6}$/);
-    expect(jetons[fond], `jeton --${fond}`).toMatch(/^#[0-9a-f]{6}$/);
-    expect(rapport(jetons[plan], jetons[fond])).toBeGreaterThanOrEqual(minimum);
+    expect(classes[plan], `classe ${plan}`).toMatch(/^#[0-9a-f]{6}$/);
+    expect(classes[fond], `classe ${fond}`).toMatch(/^#[0-9a-f]{6}$/);
+    expect(rapport(classes[plan], classes[fond])).toBeGreaterThanOrEqual(
+      minimum,
+    );
   });
 });
 
@@ -93,6 +116,8 @@ describe("aucune couleur écrite en dur", () => {
   test("les sources sont bien lues", () => {
     expect(Object.keys(SOURCES)).toContain("index.css");
     expect(Object.keys(SOURCES)).toContain("components/ui/button.tsx");
+    expect(Object.keys(SOURCES)).toContain("coque/menu.ts");
+    expect(Object.keys(SOURCES)).not.toContain("api/client.ts");
   });
 
   test.each(Object.entries(SOURCES))("%s", (chemin, source) => {
@@ -113,6 +138,20 @@ describe("le détecteur trouve ce qu'il doit refuser", () => {
     ['<p className="text-white">', "palette par défaut de Tailwind"],
     ['<button className="bg-primary/90">', "opacité sur une couleur"],
     ["@apply outline-ring/50;", "opacité sur une couleur"],
+    ['<p style={{ color: "gray" }}>', "couleur nommée"],
+    ["a { color: red; }", "couleur nommée"],
+    ["a { background-color: white; }", "couleur nommée"],
+    ['<path fill="white" />', "couleur nommée en attribut"],
+    ['<path stroke={"black"} />', "couleur nommée en attribut"],
+    ['<p className="text-[gray]">', "valeur entre crochets"],
+    ['<p className="text-[var(--encre)]">', "valeur entre crochets"],
+    ['<p className="text-foreground/[0.6]">', "opacité sur une couleur"],
+    ['<p className="opacity-50">', "opacité d'un élément"],
+    ["a { opacity: 0.5; }", "opacité d'un élément"],
+    [
+      "<p>Voir http://exemple // puis text-white</p>",
+      "palette par défaut de Tailwind",
+    ],
   ])("%s", (texte, raison) => {
     expect(couleursEnDur(texte).join(" ")).toContain(raison);
   });
@@ -122,8 +161,21 @@ describe("le détecteur trouve ce qu'il doit refuser", () => {
     '<div className="w-1/2 bg-primary text-primary-foreground">',
     "background: var(--blanc);",
     "// rgb(0 0 0) dans un commentaire",
+    "const a = 1; // rgb(0 0 0) en fin de ligne",
+    "a { color: var(--encre); fill: none; stroke: currentColor; }",
+    '<svg className="stroke-[1.8] lg:text-[1.75rem]" fill="none" />',
+    '<button className="disabled:opacity-60">',
   ])("laisse passer %s", (texte) => {
     expect(couleursEnDur(texte)).toEqual([]);
+  });
+
+  test("une erreur d'alias dans @theme inline change la couleur mesurée", () => {
+    const essai = lireCouleursDesClasses(`
+      @theme inline { --color-muted-foreground: var(--muted); --color-x: #123456; }
+      :root { --muted: #f2f5fb; --encre-douce: #3f4a63; }
+    `);
+    expect(essai.classes["muted-foreground"]).toBe("#f2f5fb");
+    expect(essai.orphelines).toEqual(["x"]);
   });
 
   test("résout les alias et ignore un jeton qui n'aboutit pas", () => {

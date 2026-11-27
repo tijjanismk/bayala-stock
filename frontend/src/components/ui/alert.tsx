@@ -35,16 +35,17 @@ function Alert({
   children,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  const role =
-    variant === "attention" || variant === "refus" ? "alert" : "status";
+  // `variant={null}` vaut une information, comme `variant` absent.
+  const ton = variant ?? "information";
+  const role = ton === "attention" || ton === "refus" ? "alert" : "status";
   return (
     <div
       data-slot="alert"
       role={role}
-      className={cn(alertVariants({ variant }), className)}
+      className={cn(alertVariants({ variant: ton }), className)}
       {...props}
     >
-      <Icone nom={ICONES[variant ?? "information"]} className="mt-0.5" />
+      <Icone nom={ICONES[ton]} className="mt-0.5" />
       <div className="min-w-0 space-y-1">{children}</div>
     </div>
   );
