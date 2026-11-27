@@ -518,3 +518,21 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   « Ajouter » avec « -3 » tapé retire du stock.
 - Le porteur tranche la clé d'idempotence d'E-6 après une réponse non reçue : « Figer la
   saisie ».
+
+## 2026-11-27, midi — E-2 (partie 1), E-6 et E-8 dans main
+
+- Les trois sessions corrigent leur relecture et commitent sur l'accord du porteur (« Oui,
+  qu'elles commitent ») : E-2 e7f3f70, E-8 59c1d65, E-6 7db9eb5 puis acf307d. Le parent
+  relance leurs contrôles : 134, 153 et 139 tests du navigateur, `tsc` vert.
+- Relu par le parent dans E-6 : le premier jet de la saisie figée laissait un 502 ou un
+  504 du premier envoi sans effet ; corrigé (tout 5xx fige, un 4xx non).
+- Fusion des trois (« Oui, les trois ») : 46bc391, edd1692, 4105f52. Les trois branches
+  changeaient le bloc des routes d'`App.tsx` chacune à sa façon ; retenue : la liste
+  `ECRANS` d'E-8.
+- Premier `verifier` rouge : un test de la coque écrit par les corrections d'E-1 ouvrait
+  `/stock`, devenu un vrai écran, avec un faux réseau qui rendait `{"etat":"ok"}` à toute
+  route ; l'écran du stock plantait. Le faux réseau ne répond plus qu'à la sonde et rend
+  un 404 au format de l'API ailleurs. Des morceaux verts séparément, rouges ensemble.
+- Le test des dix lignes d'E-6 a dépassé une fois ses 5 s sous charge, puis passé trois
+  fois. Au dernier `verifier`, vert (1232 et 265 tests), pytest avertit qu'il n'a pas pu
+  supprimer ses bases de test (connexion refusée) : cause non établie.
