@@ -34,15 +34,27 @@ export function useLignes<Extra extends object>(nouvelle: () => Extra) {
     ]);
   };
 
-  const changer = (id: number, valeurs: Partial<LigneSaisie<Extra>>) =>
+  /** Le refus d'une ligne s'efface dès qu'on la change ou qu'on la retire. */
+  const oublierRefus = (id: number) =>
+    setErreurs((avant) => {
+      if (!avant.has(id)) return avant;
+      const apres = new Map(avant);
+      apres.delete(id);
+      return apres;
+    });
+
+  const changer = (id: number, valeurs: Partial<LigneSaisie<Extra>>) => {
     setLignes((avant) =>
       avant.map((ligne) =>
         ligne.article.id === id ? { ...ligne, ...valeurs } : ligne,
       ),
     );
+    oublierRefus(id);
+  };
 
   const retirer = (id: number) => {
     setLignes((avant) => avant.filter((ligne) => ligne.article.id !== id));
+    oublierRefus(id);
     recherche.current?.focus();
   };
 

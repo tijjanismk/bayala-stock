@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 import { RechercheArticle } from "@/components/RechercheArticle";
 import {
   BarreValidation,
+  BoutonsFiges,
   ChoixSite,
   DateDuGeste,
   LigneArticle,
-  MessageRefus,
+  MessageEnvoi,
 } from "@/components/Saisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,27 +18,28 @@ import { Label } from "@/components/ui/label";
 import { Page } from "@/coque/Page";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
-  COUPURE,
+  avecUnite,
   dateReelle,
-  envoyerGeste,
   jourABamako,
   jourEnMots,
   nomDuSite,
-  nouvelleCle,
   quantitePourEnvoi,
+  phraseDuSite,
+  retenirEntree,
   useSitesEnEcriture,
-  type Operation,
-  type Refus,
 } from "@/pages/saisie";
+import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes } from "@/pages/useLignes";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
+type CorpsEntree = components["schemas"]["EntreeSaisie"];
+
 /**
  * Saisie d'une entrée de marchandise (E-6, H8) : référence libre, date
- * repliée, lignes ajoutées au clavier, récapitulatif, un seul bouton. La clé
- * d'idempotence naît à l'ouverture, survit aux nouveaux essais et change
- * après un succès (ADR 0007).
+ * repliée, lignes ajoutées au clavier, récapitulatif, un seul bouton. Clé
+ * d'idempotence et saisie figée après une réponse non reçue : `useGeste`
+ * (ADR 0007, T249).
  */
 export function Entree() {
   const sites = useSitesEnEcriture();
@@ -44,47 +47,43 @@ export function Entree() {
   const site =
     sites.data?.find((choix) => choix.id === siteChoisi) ?? sites.data?.[0];
   const aujourdhui = jourABamako();
-  const [jour, setJour] = useState(aujourdhui);
+  const [jour, setJour] = useState<string | null>(null);
   const [reference, setReference] = useState("");
-  const [cle, setCle] = useState(nouvelleCle);
-  const [envoi, setEnvoi] = useState(false);
-  const [refus, setRefus] = useState<Refus | null>(null);
-  const [enregistree, setEnregistree] = useState<Operation | null>(null);
   const saisie = useLignes(() => ({}));
+  const geste = useGeste((corps: CorpsEntree, cle: string) =>
+    api.POST("/api/stock/entrees", {
+      headers: { "Idempotency-Key": cle },
+      body: corps,
+    }),
+  );
+
+  const vider = () => {
+    setReference("");
+    setJour(null);
+    saisie.vider();
+    saisie.recherche.current?.focus();
+  };
+
+  const conclure = (issue: Issue) => {
+    if (!issue) return;
+    if ("operation" in issue) vider();
+    else saisie.montrerRefus(issue.refus, issue.envoyes);
+  };
 
   const enregistrer = async (evenement: FormEvent) => {
     evenement.preventDefault();
-    if (!site || envoi) return;
+    if (!site || geste.figee) return;
+    const corps: CorpsEntree = {
+      site: site.id,
+      reference,
+      date_reelle: dateReelle(jour),
+      lignes: saisie.lignes.map((ligne) => ({
+        article: ligne.article.id,
+        quantite: quantitePourEnvoi(ligne.quantite),
+      })),
+    };
     const envoyes = saisie.lignes.map((ligne) => ligne.article.id);
-    setEnvoi(true);
-    setRefus(null);
-    setEnregistree(null);
-    const resultat = await envoyerGeste(() =>
-      api.POST("/api/stock/entrees", {
-        headers: { "Idempotency-Key": cle },
-        body: {
-          site: site.id,
-          reference,
-          date_reelle: dateReelle(jour, aujourdhui),
-          lignes: saisie.lignes.map((ligne) => ({
-            article: ligne.article.id,
-            quantite: quantitePourEnvoi(ligne.quantite),
-          })),
-        },
-      }),
-    );
-    setEnvoi(false);
-    if ("refus" in resultat) {
-      setRefus(resultat.refus);
-      saisie.montrerRefus(resultat.refus, envoyes);
-      return;
-    }
-    setEnregistree(resultat.operation);
-    setCle(nouvelleCle());
-    setReference("");
-    setJour(aujourdhui);
-    saisie.vider();
-    saisie.recherche.current?.focus();
+    conclure(await geste.envoyer(corps, envoyes));
   };
 
   if (!site) {
@@ -105,20 +104,25 @@ export function Entree() {
       <form
         onSubmit={enregistrer}
         noValidate
+        onKeyDown={retenirEntree}
         aria-label="Saisie de l'entrée"
         className="space-y-5"
       >
-        {enregistree && (
+        {geste.enregistree && (
           <Alert variant="succes">
             <AlertTitle>Entrée enregistrée</AlertTitle>
             <AlertDescription>
-              Opération n° {enregistree.id}, {enregistree.lignes.length}{" "}
-              {enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
-              {enregistree.site_nom}.
+              Opération n° {geste.enregistree.id},{" "}
+              {geste.enregistree.lignes.length}{" "}
+              {geste.enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
+              {phraseDuSite(sites.data, geste.enregistree)}.
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <fieldset
+          disabled={geste.figee}
+          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+        >
           <Card>
             <h2 className="sr-only">Saisie</h2>
             <ChoixSite
@@ -132,22 +136,16 @@ export function Entree() {
                 id="reference"
                 value={reference}
                 aria-describedby="aide-reference"
-                aria-invalid={!!refus?.champs.reference}
                 onChange={(evenement) => setReference(evenement.target.value)}
-                onKeyDown={(evenement) => {
-                  if (evenement.key === "Enter") evenement.preventDefault();
-                }}
               />
               <p id="aide-reference" className="text-sm text-muted-foreground">
-                {refus?.champs.reference ??
-                  "Libre : provenance, numéro de conteneur, bon du transporteur."}
+                Libre : provenance, numéro de conteneur, bon du transporteur.
               </p>
             </div>
             <DateDuGeste
               libelle="Date de l'entrée"
               jour={jour}
               aujourdhui={aujourdhui}
-              erreur={refus?.champs.date_reelle}
               onChange={setJour}
             />
             <div>
@@ -186,7 +184,7 @@ export function Entree() {
               <dt className="text-muted-foreground">Référence</dt>
               <dd className="break-words">{reference.trim() || "aucune"}</dd>
               <dt className="text-muted-foreground">Date</dt>
-              <dd>{jourEnMots(jour)}</dd>
+              <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
             </dl>
             <ol className="space-y-1">
               {saisie.lignes.map((ligne) => (
@@ -198,7 +196,7 @@ export function Entree() {
                     {ligne.article.nom}
                   </span>
                   <span className="shrink-0 tabular-nums">
-                    {ligne.quantite.trim() || "?"} {ligne.article.unite}
+                    {avecUnite(ligne.quantite, ligne.article.unite)}
                   </span>
                 </li>
               ))}
@@ -208,15 +206,13 @@ export function Entree() {
               par une correction du chef.
             </p>
           </Card>
-        </div>
-        {refus && (
-          <MessageRefus
-            detail={refus.detail}
-            titre={
-              refus === COUPURE ? "Réponse non reçue" : "Rien n'est enregistré"
-            }
-          />
-        )}
+        </fieldset>
+        <MessageEnvoi
+          refus={geste.refus}
+          figee={geste.figee}
+          abandonnee={geste.abandonnee}
+          geste="L'entrée"
+        />
         <BarreValidation
           resume={
             <>
@@ -227,9 +223,20 @@ export function Entree() {
             </>
           }
         >
-          <Button type="submit" disabled={envoi}>
-            {envoi ? "Enregistrement…" : "Enregistrer l'entrée"}
-          </Button>
+          {geste.figee ? (
+            <BoutonsFiges
+              envoi={geste.envoi}
+              onReessayer={async () => conclure(await geste.reessayer())}
+              onAbandonner={() => {
+                geste.abandonner();
+                vider();
+              }}
+            />
+          ) : (
+            <Button type="submit" disabled={geste.envoi}>
+              {geste.envoi ? "Enregistrement…" : "Enregistrer l'entrée"}
+            </Button>
+          )}
         </BarreValidation>
       </form>
     </Page>

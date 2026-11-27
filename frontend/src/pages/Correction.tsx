@@ -1,12 +1,14 @@
 import { useId, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 import { RechercheArticle } from "@/components/RechercheArticle";
 import {
   BarreValidation,
+  BoutonsFiges,
   ChoixSite,
   DateDuGeste,
   LigneArticle,
-  MessageRefus,
+  MessageEnvoi,
 } from "@/components/Saisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,35 +27,41 @@ import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
-  COUPURE,
+  avecUnite,
   dateReelle,
-  envoyerGeste,
   jourABamako,
   jourEnMots,
   nomDuSite,
-  nouvelleCle,
+  phraseDuSite,
   quantitePourEnvoi,
+  retenirEntree,
+  sansSigne,
   useSitesEnEcriture,
-  type Operation,
-  type Refus,
 } from "@/pages/saisie";
+import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes, type LigneSaisie } from "@/pages/useLignes";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
+type CorpsCorrection = components["schemas"]["CorrectionSaisie"];
 type Sens = "retirer" | "ajouter";
 type Ligne = LigneSaisie<{ sens: Sens }>;
 
-/** Ce qu'une ligne fait au stock, en mots : « retirer 3 sac ». */
+function majuscule(texte: string) {
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
+
+/** Ce qu'une ligne fait au stock, en mots : « retirer 3 sacs ». */
 function enMots(ligne: Ligne) {
-  return `${ligne.sens} ${ligne.quantite.trim() || "?"} ${ligne.article.unite}`;
+  return `${ligne.sens} ${avecUnite(ligne.quantite, ligne.article.unite)}`;
 }
 
 /**
  * Correction du stock (E-6, H9) : droit dédié (jugé par le serveur), sens de
  * chaque ligne, motif, confirmation avant l'envoi (règle 5 de
- * docs/interface.md). « Retirer » est coché d'avance (T154) et part en
- * quantité négative. Clé d'idempotence comme l'entrée (ADR 0007).
+ * docs/interface.md). « Retirer » est coché d'avance (T154) ; le sens seul
+ * donne le signe envoyé, le champ n'en porte jamais (T248). Clé
+ * d'idempotence et saisie figée comme l'entrée (`useGeste`, ADR 0007, T249).
  */
 export function Correction() {
   const sites = useSitesEnEcriture();
@@ -61,56 +69,52 @@ export function Correction() {
   const site =
     sites.data?.find((choix) => choix.id === siteChoisi) ?? sites.data?.[0];
   const aujourdhui = jourABamako();
-  const [jour, setJour] = useState(aujourdhui);
+  const [jour, setJour] = useState<string | null>(null);
   const [motif, setMotif] = useState("");
-  const [cle, setCle] = useState(nouvelleCle);
   const [confirmer, setConfirmer] = useState(false);
-  const [envoi, setEnvoi] = useState(false);
-  const [refus, setRefus] = useState<Refus | null>(null);
-  const [enregistree, setEnregistree] = useState<Operation | null>(null);
   const saisie = useLignes((): { sens: Sens } => ({ sens: "retirer" }));
   const idMotif = useId();
+  const geste = useGeste((corps: CorpsCorrection, cle: string) =>
+    api.POST("/api/stock/corrections", {
+      headers: { "Idempotency-Key": cle },
+      body: corps,
+    }),
+  );
+
+  const vider = () => {
+    setMotif("");
+    setJour(null);
+    saisie.vider();
+    saisie.recherche.current?.focus();
+  };
+
+  const conclure = (issue: Issue) => {
+    if (!issue) return;
+    if ("operation" in issue) vider();
+    else saisie.montrerRefus(issue.refus, issue.envoyes);
+  };
 
   const demander = (evenement: FormEvent) => {
     evenement.preventDefault();
-    setConfirmer(true);
+    if (!geste.figee) setConfirmer(true);
   };
 
   const enregistrer = async () => {
-    if (!site || envoi) return;
-    const envoyes = saisie.lignes.map((ligne) => ligne.article.id);
+    if (!site) return;
     setConfirmer(false);
-    setEnvoi(true);
-    setRefus(null);
-    setEnregistree(null);
-    const resultat = await envoyerGeste(() =>
-      api.POST("/api/stock/corrections", {
-        headers: { "Idempotency-Key": cle },
-        body: {
-          site: site.id,
-          motif,
-          date_reelle: dateReelle(jour, aujourdhui),
-          lignes: saisie.lignes.map((ligne) => ({
-            article: ligne.article.id,
-            quantite:
-              (ligne.sens === "retirer" ? "-" : "") +
-              quantitePourEnvoi(ligne.quantite),
-          })),
-        },
-      }),
-    );
-    setEnvoi(false);
-    if ("refus" in resultat) {
-      setRefus(resultat.refus);
-      saisie.montrerRefus(resultat.refus, envoyes);
-      return;
-    }
-    setEnregistree(resultat.operation);
-    setCle(nouvelleCle());
-    setMotif("");
-    setJour(aujourdhui);
-    saisie.vider();
-    saisie.recherche.current?.focus();
+    const corps: CorpsCorrection = {
+      site: site.id,
+      motif,
+      date_reelle: dateReelle(jour),
+      lignes: saisie.lignes.map((ligne) => ({
+        article: ligne.article.id,
+        quantite:
+          (ligne.sens === "retirer" ? "-" : "") +
+          quantitePourEnvoi(ligne.quantite),
+      })),
+    };
+    const envoyes = saisie.lignes.map((ligne) => ligne.article.id);
+    conclure(await geste.envoyer(corps, envoyes));
   };
 
   if (!site) {
@@ -122,30 +126,34 @@ export function Correction() {
   }
 
   const nombre = saisie.lignes.length;
-  const erreurMotif = refus?.champs.motif;
   return (
     <Page
       titre="Correction"
       fil={FIL}
-      sousTitre={`${site.nom}. Geste réservé au chef.`}
+      sousTitre={`${majuscule(nomDuSite(site))}. Geste réservé au chef.`}
     >
       <form
         onSubmit={demander}
         noValidate
+        onKeyDown={retenirEntree}
         aria-label="Saisie de la correction"
         className="space-y-5"
       >
-        {enregistree && (
+        {geste.enregistree && (
           <Alert variant="succes">
             <AlertTitle>Correction enregistrée</AlertTitle>
             <AlertDescription>
-              Opération n° {enregistree.id}, {enregistree.lignes.length}{" "}
-              {enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
-              {enregistree.site_nom}.
+              Opération n° {geste.enregistree.id},{" "}
+              {geste.enregistree.lignes.length}{" "}
+              {geste.enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
+              {phraseDuSite(sites.data, geste.enregistree)}.
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <fieldset
+          disabled={geste.figee}
+          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+        >
           <Card>
             <h2 className="sr-only">Saisie</h2>
             <ChoixSite
@@ -157,7 +165,6 @@ export function Correction() {
               libelle="Date de la correction"
               jour={jour}
               aujourdhui={aujourdhui}
-              erreur={refus?.champs.date_reelle}
               onChange={setJour}
             />
             <div>
@@ -173,7 +180,9 @@ export function Correction() {
                     erreur={saisie.erreurs.get(ligne.article.id)}
                     champ={saisie.champQuantite(ligne.article.id)}
                     onQuantite={(quantite) =>
-                      saisie.changer(ligne.article.id, { quantite })
+                      saisie.changer(ligne.article.id, {
+                        quantite: sansSigne(quantite),
+                      })
                     }
                     onSuivante={() => saisie.recherche.current?.focus()}
                     onRetirer={() => saisie.retirer(ligne.article.id)}
@@ -217,20 +226,14 @@ export function Correction() {
                 id={idMotif}
                 value={motif}
                 aria-required="true"
-                aria-invalid={!!erreurMotif}
                 aria-describedby={`${idMotif}-aide`}
                 onChange={(evenement) => setMotif(evenement.target.value)}
               />
               <p
                 id={`${idMotif}-aide`}
-                className={
-                  erreurMotif
-                    ? "text-sm font-semibold text-refus"
-                    : "text-sm text-muted-foreground"
-                }
+                className="text-sm text-muted-foreground"
               >
-                {erreurMotif ??
-                  "Obligatoire. Il paraît au rapport des corrections."}
+                Obligatoire. Il paraît au rapport des corrections.
               </p>
             </div>
           </Card>
@@ -238,20 +241,22 @@ export function Correction() {
             <h2 id="titre-recap" className="text-lg font-bold">
               Récapitulatif
             </h2>
-            <Recapitulatif site={site.nom} jour={jour} lignes={saisie.lignes} />
+            <Recapitulatif
+              site={site.nom}
+              jour={jour ?? aujourdhui}
+              lignes={saisie.lignes}
+            />
             <p className="text-sm text-muted-foreground">
               Une correction enregistrée ne se modifie plus.
             </p>
           </Card>
-        </div>
-        {refus && (
-          <MessageRefus
-            detail={refus.detail}
-            titre={
-              refus === COUPURE ? "Réponse non reçue" : "Rien n'est enregistré"
-            }
-          />
-        )}
+        </fieldset>
+        <MessageEnvoi
+          refus={geste.refus}
+          figee={geste.figee}
+          abandonnee={geste.abandonnee}
+          geste="La correction"
+        />
         <BarreValidation
           resume={
             <>
@@ -262,9 +267,20 @@ export function Correction() {
             </>
           }
         >
-          <Button type="submit" disabled={envoi}>
-            {envoi ? "Enregistrement…" : "Enregistrer la correction"}
-          </Button>
+          {geste.figee ? (
+            <BoutonsFiges
+              envoi={geste.envoi}
+              onReessayer={async () => conclure(await geste.reessayer())}
+              onAbandonner={() => {
+                geste.abandonner();
+                vider();
+              }}
+            />
+          ) : (
+            <Button type="submit" disabled={geste.envoi}>
+              {geste.envoi ? "Enregistrement…" : "Enregistrer la correction"}
+            </Button>
+          )}
         </BarreValidation>
       </form>
       <Dialog open={confirmer} onOpenChange={setConfirmer}>
@@ -275,7 +291,11 @@ export function Correction() {
               Une correction enregistrée ne se modifie plus.
             </DialogDescription>
           </DialogHeader>
-          <Recapitulatif site={site.nom} jour={jour} lignes={saisie.lignes} />
+          <Recapitulatif
+            site={site.nom}
+            jour={jour ?? aujourdhui}
+            lignes={saisie.lignes}
+          />
           <p className="break-words">
             <span className="text-muted-foreground">Motif : </span>
             {motif.trim() || "aucun"}

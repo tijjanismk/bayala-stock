@@ -155,7 +155,6 @@ test("une entrée de 10 lignes se saisit au clavier seul", async () => {
     // Entrée dans la quantité ramène à la recherche, jamais à l'envoi.
     expect(actif()).toBe(champ);
   }
-  expect(envois).toHaveLength(0);
   expect(screen.getByText("10 articles")).toBeDefined();
 
   await valider();
@@ -223,14 +222,153 @@ test("la référence, la date et la virgule partent comme le serveur les attend"
     date_reelle: "2026-01-05T12:00:00+00:00",
     lignes: [{ article: 101, quantite: "12.5" }],
   });
-  expect(jourABamako()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
-test("la même clé repart après une coupure, une nouvelle après un succès", async () => {
+test("Entrée dans un champ ne valide jamais le formulaire", async () => {
+  fauxServeur([]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  // Un navigateur envoie un formulaire sur Entrée dans un champ (envoi
+  // implicite) ; jsdom ne le fait pas : on vérifie que l'écran l'empêche.
+  for (const cible of [
+    screen.getByLabelText("Référence"),
+    screen.getByLabelText("Date de l'entrée"),
+    screen.getByLabelText("Quantité de Article 01, en sac", {
+      selector: "input",
+    }),
+    champ,
+  ]) {
+    expect(fireEvent.keyDown(cible, { key: "Enter" })).toBe(false);
+  }
+});
+
+test("une date remise à aujourd'hui repart sans date, comme une date jamais touchée", async () => {
+  const envois = fauxServeur([() => json(201, operation(1))]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  const date = screen.getByLabelText("Date de l'entrée");
+  fireEvent.change(date, { target: { value: "2026-01-05" } });
+  fireEvent.change(date, { target: { value: jourABamako() } });
+  await valider();
+  await screen.findByText("Entrée enregistrée");
+  expect(envois[0].corps.date_reelle).toBeNull();
+});
+
+test("un double appui sur le bouton n'envoie qu'une fois", async () => {
+  let repondre: (reponse: Response) => void = () => {};
   const envois = fauxServeur([
-    () => {
+    () => new Promise<Response>((resolve) => (repondre = resolve)),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  const formulaire = screen
+    .getByRole("button", { name: "Enregistrer l'entrée" })
+    .closest("form")!;
+  fireEvent.submit(formulaire);
+  fireEvent.submit(formulaire);
+  await waitFor(() => expect(envois).toHaveLength(1));
+  await act(async () => repondre(json(201, operation(1))));
+  await screen.findByText("Entrée enregistrée");
+  expect(envois).toHaveLength(1);
+});
+
+test("un article choisi deux fois n'ajoute pas de ligne : le focus va à la sienne (T248)", async () => {
+  fauxServeur([]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  fireEvent.change(champ, { target: { value: "ART-01" } });
+  await screen.findByRole("option", { name: /Article 01/ });
+  fireEvent.keyDown(champ, { key: "Enter" });
+  const quantites = screen.getAllByLabelText(/^Quantité de/, {
+    selector: "input",
+  });
+  expect(quantites).toHaveLength(1);
+  expect(actif()).toBe(quantites[0]);
+  expect((quantites[0] as HTMLInputElement).value).toBe("4");
+});
+
+test("Entrée avant l'arrivée des propositions le dit, sans rien choisir", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (requete: Request) => {
+      const url = new URL(requete.url);
+      if (url.pathname === "/api/sites") return json(200, [SITE]);
+      return new Promise<Response>((resolve) => (repondre = resolve));
+    }),
+  );
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  fireEvent.change(champ, { target: { value: "ART-01" } });
+  await screen.findByText("Recherche en cours…");
+  fireEvent.keyDown(champ, { key: "Enter" });
+  expect(
+    await screen.findByText(
+      "Recherche en cours : attendez les propositions, puis Entrée.",
+    ),
+  ).toBeDefined();
+  expect(actif()).toBe(champ);
+  await act(async () =>
+    repondre(json(200, { elements: [ARTICLES[0]], total: 1 })),
+  );
+  await screen.findByRole("option", { name: /Article 01/ });
+});
+
+test("une recherche qui échoue le dit", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (requete: Request) => {
+      const url = new URL(requete.url);
+      if (url.pathname === "/api/sites") return json(200, [SITE]);
       throw new TypeError("réseau coupé");
-    },
+    }),
+  );
+  afficher();
+  const champ = await recherche();
+  fireEvent.change(champ, { target: { value: "riz" } });
+  expect(
+    await screen.findByText(
+      "La recherche ne répond pas. Vérifiez la connexion, puis retapez.",
+    ),
+  ).toBeDefined();
+});
+
+function coupure(): Response {
+  throw new TypeError("réseau coupé");
+}
+
+/** Tous les contrôles de la saisie (hors barre de validation). */
+function controlesDeSaisie() {
+  return [
+    screen.getByLabelText("Référence"),
+    screen.getByLabelText("Date de l'entrée"),
+    screen.getByRole("combobox", { name: "Ajouter un article" }),
+    ...screen.getAllByLabelText(/^Quantité de/, { selector: "input" }),
+    ...screen.getAllByRole("button", { name: /^Retirer / }),
+  ] as (HTMLInputElement | HTMLButtonElement)[];
+}
+
+async function reessayer() {
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Réessayer le même envoi" }),
+    );
+  });
+}
+
+test("après une coupure, la saisie se fige ; le nouvel essai renvoie le même corps sous la même clé", async () => {
+  const envois = fauxServeur([
+    coupure,
+    coupure,
     () => json(201, operation(1)),
     () => json(201, operation(1)),
   ]);
@@ -238,31 +376,141 @@ test("la même clé repart après une coupure, une nouvelle après un succès", 
   const champ = await recherche();
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "4");
+  fireEvent.change(screen.getByLabelText("Référence"), {
+    target: { value: "Bon 12" },
+  });
 
   await valider();
   expect(await screen.findByText("Réponse non reçue")).toBeDefined();
-  // La saisie reste : on réessaie le même geste.
+  // Figée : plus rien ne se modifie, le seul envoi possible est le même.
+  for (const controle of controlesDeSaisie()) {
+    expect(controle.matches(":disabled")).toBe(true);
+  }
   expect(
-    screen.getByLabelText("Quantité de Article 01, en sac", {
-      selector: "input",
-    }),
-  ).toBeDefined();
+    screen.queryByRole("button", { name: "Enregistrer l'entrée" }),
+  ).toBeNull();
 
-  await valider();
+  await reessayer();
+  expect(await screen.findByText("Réponse non reçue")).toBeDefined();
+  await reessayer();
   await screen.findByText("Entrée enregistrée");
 
+  expect(envois).toHaveLength(3);
+  expect(envois[1]).toEqual(envois[0]);
+  expect(envois[2]).toEqual(envois[0]);
+  expect(envois[0].cle).toMatch(/^[0-9a-f-]{36}$/);
+  expect(envois[0].corps).toMatchObject({
+    reference: "Bon 12",
+    lignes: [{ article: 101, quantite: "4" }],
+  });
+
+  // Après le succès : saisie libre et vide, nouvelle clé au geste suivant.
+  expect(screen.getByLabelText("Référence").matches(":disabled")).toBe(false);
   champ.focus();
   await saisirLigne("ART-02", "Article 02", "1");
   await valider();
-  await waitFor(() => expect(envois).toHaveLength(3));
-
-  const [premier, second, troisieme] = envois.map((envoi) => envoi.cle);
-  expect(premier).toMatch(/^[0-9a-f-]{36}$/);
-  expect(second).toBe(premier);
-  expect(troisieme).not.toBe(premier);
+  await waitFor(() => expect(envois).toHaveLength(4));
+  expect(envois[3].cle).not.toBe(envois[0].cle);
 });
 
-test("un refus d'une ligne s'affiche sous elle, le détail en alerte", async () => {
+test("un 422 au nouvel essai rend la saisie corrigeable, sous la même clé", async () => {
+  const message = "Article 01 : une quantité doit être strictement positive.";
+  const envois = fauxServeur([
+    coupure,
+    () => json(422, { detail: message, lignes: [{ rang: 1, message }] }),
+    () => json(201, operation(1)),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "0");
+  await valider();
+  await screen.findByText("Réponse non reçue");
+
+  await reessayer();
+  await screen.findByText("Rien n'est enregistré");
+  const quantiteRefusee = screen.getByLabelText(
+    "Quantité de Article 01, en sac",
+    { selector: "input" },
+  ) as HTMLInputElement;
+  expect(quantiteRefusee.matches(":disabled")).toBe(false);
+  expect(quantiteRefusee.getAttribute("aria-invalid")).toBe("true");
+
+  fireEvent.change(quantiteRefusee, { target: { value: "2" } });
+  await valider();
+  await screen.findByText("Entrée enregistrée");
+  // Rien n'était enregistré sous cette clé : elle sert encore.
+  expect(envois[2].cle).toBe(envois[0].cle);
+  expect(envois[2].corps.lignes).toEqual([{ article: 101, quantite: "2" }]);
+});
+
+test("un 409 au nouvel essai : rien à notre nom, nouvelle clé, saisie libre", async () => {
+  const envois = fauxServeur([
+    coupure,
+    () => json(409, { detail: "Cette clé est déjà utilisée." }),
+    () => json(201, operation(1)),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+  await screen.findByText("Réponse non reçue");
+
+  await reessayer();
+  const titre = await screen.findByText("Rien n'est enregistré");
+  expect(titre.closest("[role=alert]")?.textContent).toContain(
+    "Rien n'est enregistré à votre nom : vous pouvez renvoyer la saisie.",
+  );
+  await valider();
+  await screen.findByText("Entrée enregistrée");
+  expect(envois[1].cle).toBe(envois[0].cle);
+  expect(envois[2].cle).not.toBe(envois[0].cle);
+});
+
+test("un refus sans preuve (401, 500) garde la saisie figée", async () => {
+  fauxServeur([coupure, () => json(401, { detail: "Connectez-vous." })]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+  await screen.findByText("Réponse non reçue");
+
+  await reessayer();
+  expect(await screen.findByText("Envoi en suspens")).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Réessayer le même envoi" }),
+  ).toBeDefined();
+  for (const controle of controlesDeSaisie()) {
+    expect(controle.matches(":disabled")).toBe(true);
+  }
+});
+
+test("abandonner une saisie figée la vide et prend une nouvelle clé", async () => {
+  const envois = fauxServeur([coupure, () => json(201, operation(1))]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+  await screen.findByText("Réponse non reçue");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Abandonner cette saisie" }),
+  );
+  expect(await screen.findByText("Saisie abandonnée")).toBeDefined();
+  expect(
+    screen.queryByLabelText(/^Quantité de/, { selector: "input" }),
+  ).toBeNull();
+  champ.focus();
+  await saisirLigne("ART-02", "Article 02", "1");
+  await valider();
+  await screen.findByText("Entrée enregistrée");
+  expect(envois[1].cle).not.toBe(envois[0].cle);
+});
+
+test("une ligne refusée parmi d'autres : son refus sous elle, le détail en alerte", async () => {
   const message = "Article 02 : une quantité doit être strictement positive.";
   fauxServeur([
     () =>
@@ -276,24 +524,85 @@ test("un refus d'une ligne s'affiche sous elle, le détail en alerte", async () 
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "3");
   await saisirLigne("ART-02", "Article 02", "0");
+  await saisirLigne("ART-03", "Article 03", "5");
 
   await valider();
 
-  const alerte = await screen.findByRole("alert");
-  expect(alerte.textContent).toContain(message);
+  const titre = await screen.findByText("Rien n'est enregistré");
+  expect(titre.closest("[role=alert]")?.textContent).toContain(message);
   const fautive = screen.getByLabelText("Quantité de Article 02, en sac", {
     selector: "input",
   });
   expect(fautive.getAttribute("aria-invalid")).toBe("true");
-  expect(
-    document.getElementById(fautive.getAttribute("aria-describedby")!)
-      ?.textContent,
-  ).toBe(message);
+  const sousLaLigne = document.getElementById(
+    fautive.getAttribute("aria-describedby")!,
+  );
+  expect(sousLaLigne?.textContent).toBe(message);
+  expect(sousLaLigne?.getAttribute("role")).toBe("alert");
   expect(actif()).toBe(fautive);
-  const bonne = screen.getByLabelText("Quantité de Article 01, en sac", {
+  for (const nom of ["Article 01", "Article 03"]) {
+    const bonne = screen.getByLabelText(`Quantité de ${nom}, en sac`, {
+      selector: "input",
+    });
+    expect(bonne.getAttribute("aria-invalid")).toBe("false");
+    expect(bonne.getAttribute("aria-describedby")).toBeNull();
+  }
+
+  // Corriger la quantité efface le refus de la ligne.
+  fireEvent.change(fautive, { target: { value: "2" } });
+  expect(fautive.getAttribute("aria-invalid")).toBe("false");
+  expect(fautive.getAttribute("aria-describedby")).toBeNull();
+});
+
+test("une ligne laissée vide part telle quelle ; le serveur dit pourquoi, sous elle", async () => {
+  const message = "Article 01 : une quantité s'écrit avec des chiffres.";
+  const envois = fauxServeur([
+    () =>
+      json(422, {
+        detail: message,
+        lignes: [{ rang: 1, article_id: 101, message }],
+      }),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "");
+  await valider();
+
+  await screen.findByText("Rien n'est enregistré");
+  expect(envois[0].corps.lignes).toEqual([{ article: 101, quantite: "" }]);
+  const ligne = screen.getByLabelText("Quantité de Article 01, en sac", {
     selector: "input",
   });
-  expect(bonne.getAttribute("aria-invalid")).toBe("false");
+  expect(
+    document.getElementById(ligne.getAttribute("aria-describedby")!)
+      ?.textContent,
+  ).toBe(message);
+});
+
+test("une ligne retirée puis remise ne garde pas son ancien refus", async () => {
+  const message = "Article 01 : une quantité doit être strictement positive.";
+  fauxServeur([
+    () =>
+      json(422, {
+        detail: message,
+        lignes: [{ rang: 1, article_id: 101, message }],
+      }),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "0");
+  await valider();
+  await screen.findByText("Rien n'est enregistré");
+
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Article 01" }));
+  await saisirLigne("ART-01", "Article 01", "3");
+  expect(
+    screen
+      .getByLabelText("Quantité de Article 01, en sac", { selector: "input" })
+      .getAttribute("aria-invalid"),
+  ).toBe("false");
 });
 
 test("un utilisateur sans site où écrire le lit, sans formulaire", async () => {
@@ -305,7 +614,7 @@ test("un utilisateur sans site où écrire le lit, sans formulaire", async () =>
 
 test("avec plusieurs sites, on choisit celui de l'entrée", async () => {
   const envois = fauxServeur(
-    [() => json(201, operation(1))],
+    [() => json(201, { ...operation(1), site_id: 2, site_nom: "Sogoniko" })],
     [SITE, { ...SITE, id: 2, code: "SOG", nom: "Sogoniko", nature: "depot" }],
   );
   afficher();
@@ -317,6 +626,9 @@ test("avec plusieurs sites, on choisit celui de l'entrée", async () => {
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "1");
   await valider();
-  await screen.findByText("Entrée enregistrée");
+  const titre = await screen.findByText("Entrée enregistrée");
+  expect(titre.closest("[role=status]")?.textContent).toContain(
+    "au dépôt Sogoniko.",
+  );
   expect(envois[0].corps.site).toBe(2);
 });

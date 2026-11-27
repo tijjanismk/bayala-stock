@@ -1,4 +1,10 @@
-import { useId, useState, type KeyboardEvent, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -21,19 +27,37 @@ export function RechercheArticle({
   const [texte, setTexte] = useState("");
   const [actif, setActif] = useState(0);
   const [ferme, setFerme] = useState(false);
+  const [tropTot, setTropTot] = useState(false);
   const trouves = useArticlesTrouves(texte);
   const propositions = texte.trim().length >= 2 ? (trouves.data ?? []) : [];
   const ouvert = !ferme && propositions.length > 0;
-  const rien =
-    !ferme &&
-    texte.trim().length >= 2 &&
-    trouves.isSuccess &&
-    !propositions.length;
+  const cherche = texte.trim().length >= 2;
+  const rien = !ferme && cherche && trouves.isSuccess && !propositions.length;
+  const etat = !cherche
+    ? null
+    : trouves.isError
+      ? "La recherche ne répond pas. Vérifiez la connexion, puis retapez."
+      : trouves.isFetching && !propositions.length
+        ? tropTot
+          ? "Recherche en cours : attendez les propositions, puis Entrée."
+          : "Recherche en cours…"
+        : rien
+          ? `Aucun article ne correspond à « ${texte.trim()} ».`
+          : null;
+
+  // L'option active reste visible quand on la déplace aux flèches.
+  useEffect(() => {
+    if (!ouvert) return;
+    document
+      .getElementById(`${id}-${actif}`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [id, actif, ouvert]);
 
   const choisir = (article: Article) => {
     onChoisir(article);
     setTexte("");
     setActif(0);
+    setTropTot(false);
   };
 
   const touche = (evenement: KeyboardEvent<HTMLInputElement>) => {
@@ -55,6 +79,7 @@ export function RechercheArticle({
       evenement.preventDefault();
       const article = ouvert ? propositions[actif] : undefined;
       if (article) choisir(article);
+      else if (cherche && trouves.isFetching) setTropTot(true);
     }
   };
 
@@ -77,6 +102,7 @@ export function RechercheArticle({
           setTexte(evenement.target.value);
           setActif(0);
           setFerme(false);
+          setTropTot(false);
         }}
         onKeyDown={touche}
       />
@@ -110,11 +136,9 @@ export function RechercheArticle({
             </li>
           ))}
       </ul>
-      {rien && (
-        <p role="status" className="text-sm">
-          Aucun article ne correspond à « {texte.trim()} ».
-        </p>
-      )}
+      <p role="status" className="text-sm empty:hidden">
+        {etat}
+      </p>
     </div>
   );
 }

@@ -4,7 +4,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { jourEnMots, type Article, type Site } from "@/pages/saisie";
+import {
+  COUPURE,
+  jourEnMots,
+  type Article,
+  type Refus,
+  type Site,
+} from "@/pages/saisie";
 
 /**
  * Morceaux communs aux écrans de saisie d'une opération (E-6) : choix du
@@ -53,24 +59,24 @@ export function DateDuGeste({
   libelle,
   jour,
   aujourdhui,
-  erreur,
   onChange,
 }: {
   libelle: string;
-  jour: string;
+  /** `null` : aujourd'hui, la date du serveur au moment de l'envoi. */
+  jour: string | null;
   aujourdhui: string;
-  erreur?: string;
-  onChange: (jour: string) => void;
+  onChange: (jour: string | null) => void;
 }) {
   const id = useId();
+  const affiche = jour ?? aujourdhui;
   return (
-    <details className="rounded-md border border-input" open={!!erreur}>
+    <details className="rounded-md border border-input">
       <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
         <span>
           {libelle} :{" "}
           <strong>
-            {jour === aujourdhui ? "aujourd'hui, " : ""}
-            {jourEnMots(jour)}
+            {affiche === aujourdhui ? "aujourd'hui, " : ""}
+            {jourEnMots(affiche)}
           </strong>
         </span>
         <span className="text-bleu underline underline-offset-4">
@@ -82,19 +88,13 @@ export function DateDuGeste({
         <Input
           id={id}
           type="date"
-          value={jour}
+          value={affiche}
           max={aujourdhui}
-          aria-invalid={!!erreur}
-          aria-describedby={erreur ? `${id}-erreur` : undefined}
-          onChange={(evenement) =>
-            onChange(evenement.target.value || aujourdhui)
-          }
+          onChange={(evenement) => {
+            const choisi = evenement.target.value;
+            onChange(!choisi || choisi === aujourdhui ? null : choisi);
+          }}
         />
-        {erreur && (
-          <p id={`${id}-erreur`} className="text-sm font-semibold text-refus">
-            {erreur}
-          </p>
-        )}
       </div>
     </details>
   );
@@ -198,10 +198,79 @@ export function LigneArticle({
         </div>
       </div>
       {erreur && (
-        <p id={`${id}-erreur`} className="text-sm font-semibold text-refus">
+        <p
+          id={`${id}-erreur`}
+          role="alert"
+          className="text-sm font-semibold text-refus"
+        >
           {erreur}
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * Message après un envoi qui n'a pas abouti (T249) : saisie figée tant que le
+ * serveur n'a pas répondu, refus sinon ; saisie abandonnée.
+ */
+export function MessageEnvoi({
+  refus,
+  figee,
+  abandonnee,
+  geste,
+}: {
+  refus: Refus | null;
+  figee: boolean;
+  abandonnee: boolean;
+  /** « L'entrée », « La correction ». */
+  geste: string;
+}) {
+  if (abandonnee) {
+    return (
+      <Alert>
+        <AlertTitle>Saisie abandonnée</AlertTitle>
+        <AlertDescription>
+          {geste} est peut-être enregistrée. Vérifiez au stock avant de la
+          refaire.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (!refus) return null;
+  if (!figee) return <MessageRefus detail={refus.detail} />;
+  return (
+    <Alert variant="attention">
+      <AlertTitle>
+        {refus === COUPURE ? "Réponse non reçue" : "Envoi en suspens"}
+      </AlertTitle>
+      <AlertDescription>
+        {refus === COUPURE ? "" : `${refus.detail} `}
+        {geste} est peut-être déjà enregistrée. La saisie est figée : réessayez
+        le même envoi, il ne s'enregistrera qu'une fois.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Les deux seuls gestes d'une saisie figée (T249). */
+export function BoutonsFiges({
+  envoi,
+  onReessayer,
+  onAbandonner,
+}: {
+  envoi: boolean;
+  onReessayer: () => void;
+  onAbandonner: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" onClick={onAbandonner}>
+        Abandonner cette saisie
+      </Button>
+      <Button type="button" disabled={envoi} onClick={onReessayer}>
+        {envoi ? "Nouvel essai…" : "Réessayer le même envoi"}
+      </Button>
+    </div>
   );
 }

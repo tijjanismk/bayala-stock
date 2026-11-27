@@ -165,7 +165,7 @@ test("rien ne part avant la confirmation ; retirer part en négatif, avec le mot
 
   const dialogue = await demander();
   expect(envois).toHaveLength(0);
-  expect(within(dialogue).getByText("retirer 3 sac")).toBeDefined();
+  expect(within(dialogue).getByText("retirer 3 sacs")).toBeDefined();
   expect(within(dialogue).getByText("ajouter 1 carton")).toBeDefined();
 
   // « Revenir à la saisie » ferme sans rien envoyer.
@@ -208,7 +208,8 @@ test("un refus de stock négatif s'affiche sous chaque ligne fautive", async () 
   await saisirDeuxLignes();
   await confirmer(await demander());
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  const titre = await screen.findByText("Rien n'est enregistré");
+  expect(titre.closest("[role=alert]")?.textContent).toContain(
     "2 lignes refusées.",
   );
   for (const [nom, unite, message] of [
@@ -238,31 +239,103 @@ test("sans le droit de corriger, le refus du serveur le dit", async () => {
   await saisirDeuxLignes();
   await confirmer(await demander());
 
-  const alerte = await screen.findByRole("alert");
+  const alerte = (await screen.findByText("Rien n'est enregistré")).closest(
+    "[role=alert]",
+  )!;
   expect(alerte.textContent).toContain("Rien n'est enregistré");
   expect(alerte.textContent).toContain(
     "Vous n'avez pas le droit de corriger le stock.",
   );
 });
 
-test("un motif refusé s'affiche sous le motif", async () => {
-  fauxServeur([
-    () =>
-      json(422, {
-        detail: "Une correction porte un motif.",
-        champs: { motif: "Une correction porte un motif." },
-      }),
+test("un motif absent : le serveur le dit par son détail, en alerte près du bouton", async () => {
+  // Forme réelle du refus (`RefusMetier`, config/erreurs.py) : `detail` seul.
+  const envois = fauxServeur([
+    () => json(422, { detail: "Une correction porte un motif." }),
   ]);
   afficher();
   await saisirDeuxLignes();
   fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "" } });
   await confirmer(await demander());
 
-  await screen.findByRole("alert");
-  const motif = screen.getByLabelText("Motif");
-  expect(motif.getAttribute("aria-invalid")).toBe("true");
+  const titre = await screen.findByText("Rien n'est enregistré");
+  expect(titre.closest("[role=alert]")?.textContent).toContain(
+    "Une correction porte un motif.",
+  );
+  expect(envois[0].corps.motif).toBe("");
+  // La saisie reste pour qu'on ajoute le motif et qu'on renvoie.
+  expect(quantite("Riz brisé 50 kg", "sac")).toBeDefined();
+});
+
+test("le sens seul donne le signe : un « - » tapé dans la quantité est retiré", async () => {
+  const envois = fauxServeur([() => json(422, { detail: "refus simulé" })]);
+  afficher();
+  await saisirDeuxLignes();
+  const savon = quantite("Savon de ménage", "carton");
+  fireEvent.change(savon, { target: { value: "-3" } });
+  expect((savon as HTMLInputElement).value).toBe("3");
+  const riz = quantite("Riz brisé 50 kg", "sac");
+  fireEvent.change(riz, { target: { value: "-2" } });
+
+  const dialogue = await demander();
+  expect(within(dialogue).getByText("ajouter 3 cartons")).toBeDefined();
+  expect(within(dialogue).getByText("retirer 2 sacs")).toBeDefined();
+  await confirmer(dialogue);
+
+  await screen.findByText("Rien n'est enregistré");
+  expect(envois[0].corps.lignes).toEqual([
+    { article: 7, quantite: "-2" },
+    { article: 9, quantite: "3" },
+  ]);
+});
+
+test("Entrée sur un bouton radio ou la date n'ouvre pas la confirmation", async () => {
+  fauxServeur([]);
+  afficher();
+  await saisirDeuxLignes();
+  const sens = within(
+    screen.getByRole("group", {
+      name: "Sens de la correction de Savon de ménage",
+    }),
+  ).getByLabelText("Ajouter au stock");
+  expect(fireEvent.keyDown(sens, { key: "Enter" })).toBe(false);
   expect(
-    document.getElementById(motif.getAttribute("aria-describedby")!)
-      ?.textContent,
-  ).toBe("Une correction porte un motif.");
+    fireEvent.keyDown(screen.getByLabelText("Date de la correction"), {
+      key: "Enter",
+    }),
+  ).toBe(false);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("après une coupure, la correction se fige et se renvoie telle quelle, sans nouvelle confirmation", async () => {
+  const envois = fauxServeur([
+    () => {
+      throw new TypeError("réseau coupé");
+    },
+    () => json(422, { detail: "refus simulé" }),
+  ]);
+  afficher();
+  await saisirDeuxLignes();
+  await confirmer(await demander());
+
+  expect(await screen.findByText("Réponse non reçue")).toBeDefined();
+  for (const controle of [
+    screen.getByLabelText("Motif"),
+    quantite("Riz brisé 50 kg", "sac"),
+    ...screen.getAllByRole("radio"),
+  ]) {
+    expect(controle.matches(":disabled")).toBe(true);
+  }
+
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Réessayer le même envoi" }),
+    );
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await screen.findByText("Rien n'est enregistré");
+  expect(envois).toHaveLength(2);
+  expect(envois[1]).toEqual(envois[0]);
+  // Le 422 dit que rien n'est enregistré : la saisie redevient corrigeable.
+  expect(screen.getByLabelText("Motif").matches(":disabled")).toBe(false);
 });
