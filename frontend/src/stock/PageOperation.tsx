@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams, useSearchParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -14,45 +14,61 @@ import {
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { BoutonImprimer } from "./BoutonImprimer";
-import { messageErreur, nomDuSite, useSites } from "./donnees";
+import { appelerApi, entierPositif, nomDuSite, useSites } from "./donnees";
 import { dateHeureLongue, mouvementLisible, natureLisible } from "./formats";
+
+/** Le chemin de la fiche d'où l'on vient, filtres compris, s'il est sûr. */
+function retourVersLaFiche(etat: unknown, articleId: number): string {
+  const fiche = `/articles/${articleId}`;
+  if (etat && typeof etat === "object" && "retour" in etat) {
+    const retour = etat.retour;
+    if (
+      typeof retour === "string" &&
+      (retour === fiche || retour.startsWith(`${fiche}?`))
+    )
+      return retour;
+  }
+  return fiche;
+}
 
 /**
  * Détail d'une opération (E-8) : qui, où, quand (date du geste et date de la
  * saisie), pourquoi, et ses lignes. Une opération validée ne se modifie pas.
  */
 export function PageOperation() {
-  const { operationId = "" } = useParams();
+  const { operationId } = useParams();
   const [parametres] = useSearchParams();
-  const articleId = parametres.get("article");
-  const id = Number(operationId);
+  const { state } = useLocation();
+  const id = entierPositif(operationId);
+  const articleId = entierPositif(parametres.get("article"));
   const sites = useSites();
 
   const operation = useQuery({
     queryKey: ["operation", id],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/operations/{operation_id}", {
-        params: { path: { operation_id: id } },
-      });
-      if (!data) throw new Error(messageErreur(error));
-      return data;
-    },
-    enabled: Number.isInteger(id) && id > 0,
+    queryFn: () =>
+      appelerApi(() =>
+        api.GET("/api/operations/{operation_id}", {
+          params: { path: { operation_id: id! } },
+        }),
+      ),
+    enabled: id !== null,
   });
 
   const op = operation.data;
   const titre = op
     ? `${natureLisible(op.nature)} n° ${op.id}`
-    : `Opération n° ${operationId}`;
-  const article = op?.lignes.find((l) => String(l.article_id) === articleId);
+    : id !== null
+      ? `Opération n° ${id}`
+      : "Opération introuvable";
+  const article = op?.lignes.find((l) => l.article_id === articleId);
   const fil = [
     { texte: "Accueil", chemin: "/" },
     { texte: "Stock", chemin: "/stock" },
-    ...(articleId
+    ...(articleId !== null
       ? [
           {
             texte: article?.nom ?? "Fiche de l'article",
-            chemin: `/articles/${articleId}`,
+            chemin: retourVersLaFiche(state, articleId),
           },
         ]
       : []),
@@ -61,7 +77,7 @@ export function PageOperation() {
   return (
     <Page titre={titre} fil={fil}>
       <div className="impression-stock space-y-4">
-        {!(Number.isInteger(id) && id > 0) && (
+        {id === null && (
           <Alert variant="refus">
             <p>Cette adresse ne désigne aucune opération.</p>
           </Alert>
@@ -71,9 +87,11 @@ export function PageOperation() {
             <p>{operation.error.message}</p>
           </Alert>
         )}
-        {operation.isPending && id > 0 && (
-          <p role="status">Chargement de l'opération…</p>
-        )}
+        <p role="status">
+          {id !== null && operation.isPending
+            ? "Chargement de l'opération…"
+            : ""}
+        </p>
 
         {op && (
           <>

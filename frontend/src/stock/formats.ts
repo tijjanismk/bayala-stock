@@ -3,7 +3,7 @@
 // chaînes décimales (H15) : jamais de Number(), jamais de flottant.
 
 const DECIMALE = /^(-)?(\d+)(?:\.(\d+))?$/;
-const ESPACE_FINE = " ";
+const ESPACE_FINE = "\u202f"; // espace fine insécable, séparateur des milliers
 
 /** « 1284.500 » → « 1 284,5 » ; « -12.000 » → « -12 ». */
 export function quantiteLisible(valeur: string): string {
@@ -16,6 +16,11 @@ export function quantiteLisible(valeur: string): string {
   const reste = decimales.replace(/0+$/, "");
   const signe = moins && /[1-9]/.test(entier + decimales) ? "-" : "";
   return `${signe}${groupe}${reste ? `,${reste}` : ""}`;
+}
+
+/** Un nombre de lignes, groupé comme les quantités : « 1 284 ». */
+export function nombreLisible(nombre: number): string {
+  return quantiteLisible(String(nombre));
 }
 
 /** Une quantité signée dite en mots (règle 7) : « sort 12 », « entre 2 ». */
@@ -31,6 +36,7 @@ const NATURES: Record<string, string> = {
   entree: "Entrée",
   correction: "Correction",
   livraison: "Livraison",
+  annulation: "Annulation du non-livré",
   retour: "Retour",
   envoi: "Envoi",
   reception: "Réception",

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import {
@@ -19,6 +20,7 @@ import { MouvementsArticle } from "./MouvementsArticle";
 // Mouvements de la fiche article (E-8). La fiche est celle d'E-2
 // (`/articles/:id`) : le test la remplace par un hôte minimal qui pose le
 // composant, à côté des routes de l'application (détail d'une opération).
+// `auteur` est l'identifiant de connexion (`username`), comme l'API le rend.
 
 const SITES = [
   {
@@ -44,10 +46,10 @@ const LIVRAISON = {
   site_id: 3,
   quantite: "-12.000",
   en_transit: false,
-  date_reelle: "2026-11-26T09:50:00Z",
+  date_reelle: "2026-11-26T09:50:00.123456Z",
   operation_id: 90211,
   nature: "livraison",
-  auteur: "Awa Diarra",
+  auteur: "adiarra",
   date_saisie: "2026-11-26T09:52:00Z",
   motif: "",
   reference: "",
@@ -61,24 +63,44 @@ const ENVOI_VU_DE_L_AUTRE_SITE = {
   quantite: "-100.000",
   operation_id: 90031,
   nature: "envoi",
-  motif: "",
   reference: "BL 12",
   stock_apres: null,
 };
 
-function fiche(url: URL) {
+const RECEPTION_EN_TRANSIT = {
+  ...LIVRAISON,
+  mouvement_id: 503,
+  site_id: 4,
+  quantite: "100.000",
+  en_transit: true,
+  operation_id: 90032,
+  nature: "envoi",
+  stock_apres: null,
+};
+
+type Reponse = { statut: number; corps: unknown };
+
+function fiche(url: URL): Reponse {
   const site = url.searchParams.get("site");
   const depuis = url.searchParams.get("depuis");
+  const page = url.searchParams.get("page");
+  const elements =
+    page === "2"
+      ? [{ ...LIVRAISON, mouvement_id: 600, operation_id: 90300 }]
+      : [LIVRAISON, ENVOI_VU_DE_L_AUTRE_SITE, RECEPTION_EN_TRANSIT];
   return {
-    total: 2,
-    article_id: 12,
-    code: "RIZ-050",
-    nom: "Riz brisé 50 kg",
-    site_id: site ? Number(site) : null,
-    // le serveur pose les trois derniers mois sans site ni période (T189)
-    depuis: depuis ?? (site ? null : "2026-08-27"),
-    jusqua: url.searchParams.get("jusqua"),
-    elements: [LIVRAISON, ENVOI_VU_DE_L_AUTRE_SITE],
+    statut: 200,
+    corps: {
+      total: 4,
+      article_id: 12,
+      code: "RIZ-050",
+      nom: "Riz brisé 50 kg",
+      site_id: site ? Number(site) : null,
+      // le serveur pose les trois derniers mois sans site ni période (T189)
+      depuis: depuis ?? (site ? null : "2026-08-27"),
+      jusqua: url.searchParams.get("jusqua"),
+      elements,
+    },
   };
 }
 
@@ -88,7 +110,7 @@ const OPERATION = {
   site_id: 3,
   site_code: "MED",
   site_nom: "Magasin Médine",
-  auteur: "Awa Diarra",
+  auteur: "adiarra",
   date_reelle: "2026-11-26T09:50:00Z",
   date_saisie: "2026-11-26T09:52:00Z",
   motif: "",
@@ -105,25 +127,31 @@ const OPERATION = {
   ],
 };
 
-function simuler() {
+const json = ({ statut, corps }: Reponse) =>
+  new Response(JSON.stringify(corps), {
+    status: statut,
+    headers: { "Content-Type": "application/json" },
+  });
+
+function simuler(autres: Record<string, (url: URL) => Reponse | "panne"> = {}) {
   const requetes: URL[] = [];
+  const reponses: Record<string, (url: URL) => Reponse | "panne"> = {
+    "/api/sites": () => ({ statut: 200, corps: SITES }),
+    "/api/stock/articles/12": fiche,
+    "/api/operations/90211": () => ({ statut: 200, corps: OPERATION }),
+    ...autres,
+  };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (requete: Request) => {
       const url = new URL(requete.url);
       requetes.push(url);
-      const corps =
-        url.pathname === "/api/sites"
-          ? SITES
-          : url.pathname === "/api/stock/articles/12"
-            ? fiche(url)
-            : url.pathname === "/api/operations/90211"
-              ? OPERATION
-              : null;
-      return new Response(JSON.stringify(corps ?? { detail: "Inconnu." }), {
-        status: corps ? 200 : 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      const reponse = reponses[url.pathname]?.(url) ?? {
+        statut: 404,
+        corps: { detail: "Inconnu." },
+      };
+      if (reponse === "panne") throw new TypeError("Failed to fetch");
+      return json(reponse);
     }),
   );
   return requetes;
@@ -164,12 +192,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("tous sites : s'ouvre sur les trois derniers mois choisis par le serveur", async () => {
+test("tous sites : s'ouvre sur la période choisie par le serveur, sans en demander", async () => {
   const requetes = simuler();
   afficher();
 
   expect(
-    await screen.findByText(/depuis le 27\/08\/2026 \(les trois derniers mois/),
+    await screen.findByText(
+      /depuis le 27\/08\/2026 \(période choisie par le serveur ; pour une période plus longue/,
+    ),
   ).toBeDefined();
   const [appel] = fichesDemandees(requetes);
   expect(appel.searchParams.get("site")).toBeNull();
@@ -180,33 +210,39 @@ test("tous sites : s'ouvre sur les trois derniers mois choisis par le serveur", 
 test("une période plus longue se demande par la date de début", async () => {
   const requetes = simuler();
   const routeur = afficher();
-  await screen.findByText(/les trois derniers mois/);
+  await screen.findByText(/période choisie par le serveur/);
 
   fireEvent.change(screen.getByLabelText("Du"), {
     target: { value: "2025-01-01" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  const bouton = screen.getByRole("button", { name: "Afficher" });
+  bouton.focus();
+  fireEvent.click(bouton);
 
   expect(
-    await screen.findByText(/Période : depuis le 01\/01\/2025\./),
+    await screen.findByText("Période : depuis le 01/01/2025."),
   ).toBeDefined();
-  expect(screen.queryByText(/les trois derniers mois/)).toBeNull();
   expect(fichesDemandees(requetes).at(-1)!.searchParams.get("depuis")).toBe(
     "2025-01-01",
   );
   expect(routeur.state.location.search).toBe("?site=tous&depuis=2025-01-01");
+  // le formulaire n'est pas remonté : le focus reste sur « Afficher »
+  expect(document.activeElement).toBe(bouton);
 });
 
-test("filtre par site", async () => {
+test("filtre par site ; un site pour lequel le serveur n'a pas borné la période", async () => {
   const requetes = simuler();
   afficher();
-  await screen.findByText(/les trois derniers mois/);
+  await screen.findByText(/période choisie par le serveur/);
 
   fireEvent.change(screen.getByLabelText("Site"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
 
   expect(
-    await screen.findByText(/au site Magasin Médine, 2 au total/),
+    await screen.findByText(/au site Magasin Médine, 4 au total/),
+  ).toBeDefined();
+  expect(
+    screen.getByText("Période : depuis le premier mouvement."),
   ).toBeDefined();
   expect(fichesDemandees(requetes).at(-1)!.searchParams.get("site")).toBe("3");
 });
@@ -228,7 +264,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
     "Magasin Médine",
     "sort 12",
     "240",
-    "Awa Diarra",
+    "adiarra",
     "",
   ]);
 
@@ -242,11 +278,95 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
     "—non calculé : ligne vue depuis un autre site",
   );
   expect(cellules[6].textContent).toBe("BL 12");
+
+  const transit = screen
+    .getByRole("link", { name: "Envoi n° 90032" })
+    .closest("tr")!;
+  expect(within(transit).getAllByRole("cell")[2].textContent).toBe(
+    "Dépôt Médine 1en transit",
+  );
+});
+
+test("affiche les suivants, l'annonce, et rend le focus au message à la fin", async () => {
+  // 51 mouvements : deux pages de 50 (PAR_PAGE) ; le faux serveur en rend 3 puis 1
+  const requetes = simuler({
+    "/api/stock/articles/12": (url) => {
+      const { corps } = fiche(url) as { corps: Record<string, unknown> };
+      return { statut: 200, corps: { ...corps, total: 51 } };
+    },
+  });
+  afficher();
+
+  const message = await screen.findByText("3 mouvements affichés sur 51.");
+  expect(message.getAttribute("role")).toBe("status");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Afficher les suivants" }),
+  );
+
+  expect(await screen.findByText("4 mouvements affichés sur 51.")).toBe(
+    message,
+  );
+  await waitFor(() => expect(document.activeElement).toBe(message));
+  expect(
+    screen.queryByRole("button", { name: "Afficher les suivants" }),
+  ).toBeNull();
+  expect(
+    fichesDemandees(requetes).map((u) => u.searchParams.get("page")),
+  ).toEqual(["1", "2"]);
+});
+
+test("aucun mouvement : la liste vide se dit en mots", async () => {
+  simuler({
+    "/api/stock/articles/12": (url) => {
+      const { corps } = fiche(url) as { corps: Record<string, unknown> };
+      return { statut: 200, corps: { ...corps, total: 0, elements: [] } };
+    },
+  });
+  afficher();
+
+  expect(
+    await screen.findByText("Aucun mouvement sur cette période."),
+  ).toBeDefined();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test.each([
+  [403, "Ce site ne fait pas partie des vôtres."],
+  [404, "Article inconnu."],
+])("refus %i du serveur dit en mots", async (statut, detail) => {
+  simuler({
+    "/api/stock/articles/12": () => ({ statut, corps: { detail } }),
+  });
+  afficher();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(detail);
+});
+
+test("panne du réseau : un message en français, pas celui du navigateur", async () => {
+  simuler({ "/api/stock/articles/12": () => "panne" });
+  afficher();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+  );
+  expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+});
+
+test("échec de la liste des sites : dit, et la fiche s'affiche quand même", async () => {
+  simuler({ "/api/sites": () => "panne" });
+  afficher();
+
+  expect(
+    await screen.findByText(/La liste de vos sites n'a pas pu être lue/),
+  ).toBeDefined();
+  expect(
+    await screen.findByRole("link", { name: "Livraison n° 90211" }),
+  ).toBeDefined();
 });
 
 test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pourquoi", async () => {
   simuler();
-  const routeur = afficher();
+  const routeur = afficher("/articles/12?site=3&depuis=2026-01-01");
 
   fireEvent.click(
     await screen.findByRole("link", { name: "Livraison n° 90211" }),
@@ -263,7 +383,7 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
   const paires = Array.from(details.children).map((e) => e.textContent);
   expect(paires).toEqual([
     "Qui",
-    "Awa Diarra",
+    "adiarra",
     "Où",
     "Magasin Médine (MED)",
     "Quand, date du geste",
@@ -275,21 +395,70 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
     "Référence",
     "Aucune",
   ]);
-  // le fil d'Ariane ramène à la fiche de l'article
+  // le fil d'Ariane ramène à la fiche de l'article, filtres compris
   const fil = screen.getByRole("navigation", { name: "Fil d'Ariane" });
   expect(
     within(fil)
       .getByRole("link", { name: "Riz brisé 50 kg" })
       .getAttribute("href"),
-  ).toBe("/articles/12");
+  ).toBe("/articles/12?site=3&depuis=2026-01-01");
 });
 
-test("une opération inconnue ou hors des sites se dit en mots", async () => {
-  simuler();
-  afficher("/operations/1");
+test.each([
+  ["/operations/1", "Opération n° 1", "Inconnu."],
+  [
+    "/operations/1.5",
+    "Opération introuvable",
+    "Cette adresse ne désigne aucune opération.",
+  ],
+  [
+    "/operations/1e3",
+    "Opération introuvable",
+    "Cette adresse ne désigne aucune opération.",
+  ],
+])(
+  "%s : refus dit en mots, sans chargement sans fin",
+  async (chemin, titre, message) => {
+    const requetes = simuler();
+    afficher(chemin);
 
-  expect(await screen.findByText("Inconnu.")).toBeDefined();
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Opération n° 1",
-  );
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(titre);
+    expect(screen.queryByText("Chargement de l'opération…")).toBeNull();
+    expect(
+      requetes
+        .filter((u) => u.pathname.startsWith("/api/operations/"))
+        .map((u) => u.pathname),
+    ).toEqual(chemin === "/operations/1" ? ["/api/operations/1"] : []);
+  },
+);
+
+test("?article= qui n'est pas un identifiant : pas de lien vers la fiche", async () => {
+  simuler();
+  afficher("/operations/90211?article=abc");
+
+  await screen.findByRole("heading", { level: 1, name: "Livraison n° 90211" });
+  const fil = screen.getByRole("navigation", { name: "Fil d'Ariane" });
+  expect(
+    within(fil)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href")),
+  ).toEqual(["/", "/stock"]);
+});
+
+test("une annulation du non-livré porte son nom", async () => {
+  simuler({
+    "/api/operations/90211": () => ({
+      statut: 200,
+      corps: { ...OPERATION, nature: "annulation", motif: "Rupture" },
+    }),
+  });
+  afficher("/operations/90211");
+
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Annulation du non-livré n° 90211",
+    }),
+  ).toBeDefined();
 });

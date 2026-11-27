@@ -195,3 +195,114 @@ test("le bouton Imprimer lance l'impression du navigateur", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Imprimer" }));
   await waitFor(() => expect(imprimer).toHaveBeenCalledOnce());
 });
+
+test("panne du réseau : un message en français, pas celui du navigateur", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+  afficher("/stock?site=3");
+
+  const alertes = await screen.findAllByRole("alert");
+  expect(alertes.map((a) => a.textContent)).toContain(
+    "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+  );
+  expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+});
+
+test("échec de la liste des sites : dit, et l'écran ouvre tous mes sites", async () => {
+  const requetes = simuler({
+    "/api/stock/total": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock");
+
+  expect(
+    await screen.findByText(/La liste de vos sites n'a pas pu être lue/),
+  ).toBeDefined();
+  expect(await screen.findByText("Article 1")).toBeDefined();
+  expect(requetes.some((u) => u.pathname === "/api/stock/total")).toBe(true);
+});
+
+test("un site de l'adresse absent de la liste reste choisi ; la légende le nomme", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/9": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock?site=9");
+
+  await screen.findByText("Article 1");
+  const liste = screen.getByLabelText("Site") as HTMLSelectElement;
+  expect(liste.value).toBe("9");
+  expect(liste.selectedOptions[0].textContent).toBe("Site n° 9");
+  expect(
+    screen.getByText(/^Stock du site Site n° 9, 1 article$/),
+  ).toBeDefined();
+  expect(screen.getByText("1 article affiché sur 1.")).toBeDefined();
+});
+
+test("un site illisible dans l'adresse n'est pas demandé au serveur", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock?site=abc&jour=hier");
+
+  await screen.findByText("Article 1");
+  const appels = requetes.filter((u) => u.pathname.startsWith("/api/stock/"));
+  expect(appels.map((u) => u.pathname)).toEqual(["/api/stock/sites/3"]);
+  expect(appels[0].searchParams.get("jour")).toBeNull();
+});
+
+test("stock vide : dit en mots, sans tableau", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 0),
+  });
+  afficher("/stock");
+
+  expect(await screen.findByText("Aucun article dans ce stock.")).toBeDefined();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("« Afficher » garde le focus : le formulaire n'est pas remonté", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/sites/4": () => pageStock("2026-11-27", 1),
+  });
+  const routeur = afficher("/stock");
+  await screen.findByText("Article 1");
+
+  fireEvent.change(screen.getByLabelText("Site"), { target: { value: "4" } });
+  const bouton = screen.getByRole("button", { name: "Afficher" });
+  bouton.focus();
+  fireEvent.click(bouton);
+
+  await waitFor(() => expect(routeur.state.location.search).toBe("?site=4"));
+  expect(
+    await screen.findByText("Dépôt Médine 1, au 27/11/2026"),
+  ).toBeDefined();
+  expect(document.activeElement).toBe(bouton);
+});
+
+test("le retour arrière du navigateur remet le formulaire sur l'adresse", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/sites/4": () => pageStock("2026-11-27", 1),
+  });
+  const routeur = afficher("/stock?site=3");
+  await screen.findByText("Article 1");
+  await routeur.navigate("/stock?site=4");
+  await screen.findByText("Dépôt Médine 1, au 27/11/2026");
+
+  await routeur.navigate(-1);
+
+  await waitFor(() =>
+    expect((screen.getByLabelText("Site") as HTMLSelectElement).value).toBe(
+      "3",
+    ),
+  );
+});

@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,41 +17,48 @@ import {
 } from "@/components/ui/table";
 import { BoutonImprimer } from "./BoutonImprimer";
 import {
+  appelerApi,
   CLASSES_CHOIX,
-  messageErreur,
   nomDuSite,
   PAR_PAGE,
+  siteDeLAdresse,
   TOUS,
   useSites,
+  type Site,
 } from "./donnees";
 import {
   dateHeureCourte,
   jourLisible,
   mouvementLisible,
   natureLisible,
+  nombreLisible,
   quantiteLisible,
 } from "./formats";
 import { OptionsSites } from "./OptionsSites";
+import { Suite } from "./Suite";
 
 type Filtres = { site: string; depuis: string; jusqua: string };
 
-async function lirePage(articleId: number, filtres: Filtres, page: number) {
-  // Sans période, le serveur choisit : les trois derniers mois pour tous les
-  // sites (T189), tout l'historique pour un site. L'écran n'invente aucune date.
-  const { data, error } = await api.GET("/api/stock/articles/{article_id}", {
-    params: {
-      path: { article_id: articleId },
-      query: {
-        page,
-        par_page: PAR_PAGE,
-        site: filtres.site === TOUS ? undefined : Number(filtres.site),
-        depuis: filtres.depuis || undefined,
-        jusqua: filtres.jusqua || undefined,
+const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const jourValable = (texte: string | null) =>
+  texte && JOUR.test(texte) ? texte : "";
+
+function lirePage(articleId: number, filtres: Filtres, page: number) {
+  // Sans période, le serveur choisit (T189) ; l'écran n'invente aucune date.
+  return appelerApi(() =>
+    api.GET("/api/stock/articles/{article_id}", {
+      params: {
+        path: { article_id: articleId },
+        query: {
+          page,
+          par_page: PAR_PAGE,
+          site: filtres.site === TOUS ? undefined : Number(filtres.site),
+          depuis: filtres.depuis || undefined,
+          jusqua: filtres.jusqua || undefined,
+        },
       },
-    },
-  });
-  if (!data) throw new Error(messageErreur(error));
-  return data;
+    }),
+  );
 }
 
 function periodeLisible(depuis?: string | null, jusqua?: string | null) {
@@ -65,15 +72,17 @@ function periodeLisible(depuis?: string | null, jusqua?: string | null) {
 /**
  * Mouvements d'un article et stock après chacun (E-8), avec filtres par site
  * et période. Sans titre de page : il se pose dans la fiche article d'E-2
- * (`/articles/:id`, à la marque « E-8 : mouvements et stock »). Les filtres
- * vivent dans l'adresse, pour revenir du détail d'une opération sans les perdre.
+ * (`/articles/:id`, à la marque « E-8 : mouvements et stock »), une fois par
+ * page. Les filtres vivent dans l'adresse de la fiche (`site`, `depuis`,
+ * `jusqua`), pour revenir du détail d'une opération sans les perdre.
  */
 export function MouvementsArticle({ articleId }: { articleId: number }) {
   const [parametres, setParametres] = useSearchParams();
+  const ici = useLocation();
   const filtres: Filtres = {
-    site: parametres.get("site") ?? TOUS,
-    depuis: parametres.get("depuis") ?? "",
-    jusqua: parametres.get("jusqua") ?? "",
+    site: siteDeLAdresse(parametres.get("site")) ?? TOUS,
+    depuis: jourValable(parametres.get("depuis")),
+    jusqua: jourValable(parametres.get("jusqua")),
   };
   const sites = useSites();
 
@@ -93,12 +102,15 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
 
   const premiere = fiche.data?.pages[0];
   const lignes = fiche.data?.pages.flatMap((p) => p.elements) ?? [];
-  const total = premiere?.total ?? 0;
+  const total = premiere?.total ?? null;
   const ou =
     filtres.site === TOUS
       ? "sur tous mes sites"
       : `au site ${nomDuSite(sites.data, Number(filtres.site))}`;
-  const troisMois = filtres.site === TOUS && !filtres.depuis && !filtres.jusqua;
+  // La réponse dit la période appliquée : une borne que l'écran n'a pas
+  // demandée vient du serveur.
+  const borneParLeServeur =
+    premiere !== undefined && !filtres.depuis && Boolean(premiere.depuis);
 
   return (
     <section
@@ -112,8 +124,15 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
         <BoutonImprimer />
       </div>
 
+      {sites.isError && (
+        <Alert variant="refus">
+          <p>
+            La liste de vos sites n'a pas pu être lue. {sites.error.message}
+          </p>
+        </Alert>
+      )}
+
       <FiltresFiche
-        key={`${filtres.site}|${filtres.depuis}|${filtres.jusqua}`}
         sites={sites.data}
         filtres={filtres}
         onAfficher={(choix) => {
@@ -131,94 +150,89 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
           <p>{fiche.error.message}</p>
         </Alert>
       )}
-      {fiche.isPending && <p role="status">Chargement des mouvements…</p>}
 
       {premiere && (
-        <>
-          <p>
-            Période : {periodeLisible(premiere.depuis, premiere.jusqua)}
-            {troisMois &&
-              " (les trois derniers mois ; pour une période plus longue, choisissez une date de début)"}
-            .
-          </p>
-          <Table aria-labelledby="legende-fiche">
-            <TableCaption id="legende-fiche">
-              Mouvements de {premiere.nom} ({premiere.code}) {ou},{" "}
-              {quantiteLisible(String(total))} au total
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date du geste</TableHead>
-                <TableHead>Geste</TableHead>
-                <TableHead>Site</TableHead>
-                <TableHead className="text-right">Quantité</TableHead>
-                <TableHead className="text-right">Stock après</TableHead>
-                <TableHead>Par</TableHead>
-                <TableHead>Motif ou référence</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lignes.map((ligne) => (
-                <TableRow key={ligne.mouvement_id}>
-                  <TableCell className="whitespace-nowrap">
-                    {dateHeureCourte(ligne.date_reelle)}
-                  </TableCell>
-                  <TableCell>
-                    <Link
-                      to={`/operations/${ligne.operation_id}?article=${articleId}`}
-                      className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
-                    >
-                      {natureLisible(ligne.nature)} n° {ligne.operation_id}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    {nomDuSite(sites.data, ligne.site_id)}
-                    {ligne.en_transit && (
-                      <span className="block text-sm">en transit</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    {mouvementLisible(ligne.quantite)}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    {ligne.stock_apres === null ? (
-                      <>
-                        <span aria-hidden="true">—</span>
-                        <span className="sr-only">
-                          non calculé : ligne vue depuis un autre site
-                        </span>
-                      </>
-                    ) : (
-                      quantiteLisible(ligne.stock_apres)
-                    )}
-                  </TableCell>
-                  <TableCell>{ligne.auteur}</TableCell>
-                  <TableCell>
-                    {[ligne.motif, ligne.reference].filter(Boolean).join(" ; ")}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="flex flex-wrap items-center gap-3">
-            <span>
-              {lignes.length} mouvements affichés sur{" "}
-              {quantiteLisible(String(total))}.
-            </span>
-            {fiche.hasNextPage && (
-              <Button
-                type="button"
-                variant="outline"
-                className="pas-a-l-impression"
-                disabled={fiche.isFetchingNextPage}
-                onClick={() => fiche.fetchNextPage()}
-              >
-                Afficher les suivants
-              </Button>
-            )}
-          </p>
-        </>
+        <p>
+          Période : {periodeLisible(premiere.depuis, premiere.jusqua)}
+          {borneParLeServeur &&
+            " (période choisie par le serveur ; pour une période plus longue, choisissez une date de début)"}
+          .
+        </p>
       )}
+
+      {premiere && lignes.length > 0 && (
+        <Table aria-labelledby="legende-fiche">
+          <TableCaption id="legende-fiche">
+            Mouvements de {premiere.nom} ({premiere.code}) {ou},{" "}
+            {nombreLisible(premiere.total)} au total
+          </TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date du geste</TableHead>
+              <TableHead>Geste</TableHead>
+              <TableHead>Site</TableHead>
+              <TableHead className="text-right">Quantité</TableHead>
+              <TableHead className="text-right">Stock après</TableHead>
+              <TableHead>Par</TableHead>
+              <TableHead>Motif ou référence</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lignes.map((ligne) => (
+              <TableRow key={ligne.mouvement_id}>
+                <TableCell className="whitespace-nowrap">
+                  {dateHeureCourte(ligne.date_reelle)}
+                </TableCell>
+                <TableCell>
+                  <Link
+                    to={`/operations/${ligne.operation_id}?article=${articleId}`}
+                    state={{ retour: `${ici.pathname}${ici.search}` }}
+                    className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
+                  >
+                    {natureLisible(ligne.nature)} n° {ligne.operation_id}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  {nomDuSite(sites.data, ligne.site_id)}
+                  {ligne.en_transit && (
+                    <span className="block text-sm">en transit</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap">
+                  {mouvementLisible(ligne.quantite)}
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap">
+                  {ligne.stock_apres === null ? (
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="sr-only">
+                        non calculé : ligne vue depuis un autre site
+                      </span>
+                    </>
+                  ) : (
+                    quantiteLisible(ligne.stock_apres)
+                  )}
+                </TableCell>
+                <TableCell>{ligne.auteur}</TableCell>
+                <TableCell>
+                  {[ligne.motif, ligne.reference].filter(Boolean).join(" ; ")}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      <Suite
+        chargement={fiche.isPending ? "Chargement des mouvements…" : null}
+        vide="Aucun mouvement sur cette période."
+        affiches={lignes.length}
+        total={total}
+        unite={["mouvement affiché", "mouvements affichés"]}
+        aSuite={fiche.hasNextPage}
+        suiteEnCours={fiche.isFetchingNextPage}
+        chargerSuite={() => fiche.fetchNextPage()}
+      />
     </section>
   );
 }
@@ -228,11 +242,19 @@ function FiltresFiche({
   filtres,
   onAfficher,
 }: {
-  sites: ReturnType<typeof useSites>["data"];
+  sites: Site[] | undefined;
   filtres: Filtres;
   onAfficher: (choix: Filtres) => void;
 }) {
+  // Le formulaire suit l'adresse (retour arrière du navigateur) sans être
+  // remonté, pour que le focus reste sur « Afficher ».
+  const cle = `${filtres.site}|${filtres.depuis}|${filtres.jusqua}`;
+  const [suivi, setSuivi] = useState(cle);
   const [choix, setChoix] = useState(filtres);
+  if (suivi !== cle) {
+    setSuivi(cle);
+    setChoix(filtres);
+  }
 
   function afficher(evenement: FormEvent) {
     evenement.preventDefault();
@@ -252,7 +274,7 @@ function FiltresFiche({
           value={choix.site}
           onChange={(e) => setChoix({ ...choix, site: e.target.value })}
         >
-          <OptionsSites sites={sites} />
+          <OptionsSites sites={sites} choisi={choix.site} />
         </select>
       </div>
       <div className="space-y-1">
