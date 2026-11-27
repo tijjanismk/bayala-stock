@@ -3729,6 +3729,895 @@
         ]
       }
     },
+    "/api/rapports/commandes": {
+      "get": {
+        "operationId": "rapport_commandes",
+        "summary": "Commandes et reste à livrer, ligne par ligne : site, client, article, état, période",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ouvertes",
+                    "soldees",
+                    "toutes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Etat"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCommandesRapport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/commandes.xlsx": {
+      "get": {
+        "operationId": "rapport_commandes_xlsx",
+        "summary": "Commandes et reste à livrer en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ouvertes",
+                    "soldees",
+                    "toutes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Etat"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "description": "L'état se lit dans le nom du fichier, comme la période : « commandes_ouvertes_debut_au_…»\nsans filtre (T213).",
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/client": {
+      "get": {
+        "operationId": "rapport_client",
+        "summary": "Rapport d'un client sur une période, par magasin et par article",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Client",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRapportClient"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/client.xlsx": {
+      "get": {
+        "operationId": "rapport_client_xlsx",
+        "summary": "Rapport d'un client en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Client",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/clients": {
+      "get": {
+        "operationId": "rapport_clients",
+        "summary": "Rapport global des clients : une ligne par client, avec ses magasins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRapportClients"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/clients.xlsx": {
+      "get": {
+        "operationId": "rapport_clients_xlsx",
+        "summary": "Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/transit": {
       "get": {
         "operationId": "rapport_transit",
@@ -7574,6 +8463,799 @@
           }
         },
         "title": "FiltresPeriode",
+        "type": "object"
+      },
+      "PageRapportCommandesFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "etat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ouvertes",
+                  "soldees",
+                  "toutes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat"
+          }
+        },
+        "title": "PageRapportCommandesFiltres",
+        "type": "object"
+      },
+      "LigneCommandeRapport": {
+        "properties": {
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "magasin_id": {
+            "title": "Magasin Id",
+            "type": "integer"
+          },
+          "magasin_code": {
+            "title": "Magasin Code",
+            "type": "string"
+          },
+          "magasin_nom": {
+            "title": "Magasin Nom",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "client_nom": {
+            "title": "Client Nom",
+            "type": "string"
+          },
+          "client_quartier": {
+            "title": "Client Quartier",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "commandee": {
+            "title": "Commandee",
+            "type": "string"
+          },
+          "livre": {
+            "title": "Livre",
+            "type": "string"
+          },
+          "annule": {
+            "title": "Annule",
+            "type": "string"
+          },
+          "retourne": {
+            "title": "Retourne",
+            "type": "string"
+          },
+          "reste": {
+            "title": "Reste",
+            "type": "string"
+          },
+          "soldee": {
+            "title": "Soldee",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commande_id",
+          "date_reelle",
+          "magasin_id",
+          "magasin_code",
+          "magasin_nom",
+          "client_id",
+          "client_nom",
+          "client_quartier",
+          "article_id",
+          "article_code",
+          "article_nom",
+          "unite",
+          "commandee",
+          "livre",
+          "annule",
+          "retourne",
+          "reste",
+          "soldee"
+        ],
+        "title": "LigneCommandeRapport",
+        "type": "object"
+      },
+      "PageCommandesRapport": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "etat": {
+            "title": "Etat",
+            "type": "string"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneCommandeRapport"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "etat",
+          "elements"
+        ],
+        "title": "PageCommandesRapport",
+        "type": "object"
+      },
+      "FiltresRapportCommandes": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "etat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ouvertes",
+                  "soldees",
+                  "toutes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat"
+          }
+        },
+        "title": "FiltresRapportCommandes",
+        "type": "object"
+      },
+      "PageRapportClientFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "client": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Client",
+            "type": "integer"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "title": "PageRapportClientFiltres",
+        "type": "object"
+      },
+      "ClientRapport": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "quartier": {
+            "title": "Quartier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom",
+          "quartier"
+        ],
+        "title": "ClientRapport",
+        "type": "object"
+      },
+      "LigneRapportClient": {
+        "properties": {
+          "magasin_id": {
+            "title": "Magasin Id",
+            "type": "integer"
+          },
+          "magasin_code": {
+            "title": "Magasin Code",
+            "type": "string"
+          },
+          "magasin_nom": {
+            "title": "Magasin Nom",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "commandee": {
+            "title": "Commandee",
+            "type": "string"
+          },
+          "livre": {
+            "title": "Livre",
+            "type": "string"
+          },
+          "annule": {
+            "title": "Annule",
+            "type": "string"
+          },
+          "retourne": {
+            "title": "Retourne",
+            "type": "string"
+          },
+          "reste": {
+            "title": "Reste",
+            "type": "string"
+          },
+          "commandes": {
+            "title": "Commandes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "magasin_id",
+          "magasin_code",
+          "magasin_nom",
+          "article_id",
+          "article_code",
+          "article_nom",
+          "unite",
+          "commandee",
+          "livre",
+          "annule",
+          "retourne",
+          "reste",
+          "commandes"
+        ],
+        "title": "LigneRapportClient",
+        "type": "object"
+      },
+      "PageRapportClient": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ClientRapport"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneRapportClient"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "client",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageRapportClient",
+        "type": "object"
+      },
+      "FiltresRapportClient": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "client": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Client",
+            "type": "integer"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "title": "FiltresRapportClient",
+        "type": "object"
+      },
+      "PageRapportClientsFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "title": "PageRapportClientsFiltres",
+        "type": "object"
+      },
+      "LigneRapportClients": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "client_nom": {
+            "title": "Client Nom",
+            "type": "string"
+          },
+          "client_quartier": {
+            "title": "Client Quartier",
+            "type": "string"
+          },
+          "magasins": {
+            "title": "Magasins",
+            "type": "string"
+          },
+          "commandes": {
+            "title": "Commandes",
+            "type": "integer"
+          },
+          "commandes_ouvertes": {
+            "title": "Commandes Ouvertes",
+            "type": "integer"
+          },
+          "lignes_a_livrer": {
+            "title": "Lignes A Livrer",
+            "type": "integer"
+          },
+          "derniere_commande": {
+            "format": "date-time",
+            "title": "Derniere Commande",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "client_nom",
+          "client_quartier",
+          "magasins",
+          "commandes",
+          "commandes_ouvertes",
+          "lignes_a_livrer",
+          "derniere_commande"
+        ],
+        "title": "LigneRapportClients",
+        "type": "object"
+      },
+      "PageRapportClients": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneRapportClients"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageRapportClients",
+        "type": "object"
+      },
+      "FiltresRapportClients": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "title": "FiltresRapportClients",
         "type": "object"
       },
       "PageTransfertsFiltres": {
