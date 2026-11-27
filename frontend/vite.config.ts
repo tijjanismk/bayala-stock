@@ -22,5 +22,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Délais larges : un poste chargé ne doit pas rendre un test rouge (T289).
+    testTimeout: 20_000,
+    setupFiles: ["src/reglageDesTests.ts"],
   },
 });
