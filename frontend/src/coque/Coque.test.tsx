@@ -43,9 +43,15 @@ const FOCALISABLES =
 beforeEach(() => {
   // jsdom ne fait pas défiler la page : on vérifie seulement l'appel.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  // Seule la sonde répond : un écran qui lit autre chose reçoit un refus au
+  // format de l'API et montre son état d'erreur, sans données inventées.
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response('{"etat":"ok"}', { status: 200 })),
+    vi.fn(async (requete: Request) =>
+      new URL(requete.url).pathname === "/api/sante"
+        ? new Response('{"etat":"ok"}', { status: 200 })
+        : new Response('{"detail":"Introuvable."}', { status: 404 }),
+    ),
   );
 });
 
