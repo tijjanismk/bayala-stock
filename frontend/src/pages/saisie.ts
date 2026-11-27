@@ -185,19 +185,20 @@ export const COUPURE: Refus = {
 };
 
 /**
- * Envoie un geste avec sa clé d'idempotence (ADR 0007) et rend l'opération
- * enregistrée, ou un refus lisible. Ne lève jamais.
+ * Envoie un geste avec sa clé d'idempotence (ADR 0007) et rend ce que la
+ * route a enregistré (`Rendu` : une opération, un transfert, une commande),
+ * ou un refus lisible. Ne lève jamais.
  */
-export async function envoyerGeste(
+export async function envoyerGeste<Rendu>(
   envoi: () => Promise<{
-    data?: Operation;
+    data?: Rendu;
     error?: unknown;
     response: Response;
   }>,
-): Promise<{ operation: Operation } | { refus: Refus; statut: number }> {
+): Promise<{ enregistre: Rendu } | { refus: Refus; statut: number }> {
   try {
     const { data, error, response } = await envoi();
-    if (data && response.ok) return { operation: data };
+    if (data !== undefined && response.ok) return { enregistre: data };
     return {
       refus: lireRefus(response.status, error),
       statut: response.status,

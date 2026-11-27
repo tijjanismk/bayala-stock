@@ -1,16 +1,15 @@
 import { useRef, useState } from "react";
-import {
-  envoyerGeste,
-  nouvelleCle,
-  type Operation,
-  type Refus,
-} from "@/pages/saisie";
+import { envoyerGeste, nouvelleCle, type Refus } from "@/pages/saisie";
 
-type Reponse = { data?: Operation; error?: unknown; response: Response };
+type Reponse<Rendu> = { data?: Rendu; error?: unknown; response: Response };
 
-/** Ce que l'écran fait de la réponse : vider la saisie, ou montrer les refus. */
-export type Issue =
-  { operation: Operation } | { refus: Refus; envoyes: number[] } | null;
+/**
+ * Ce que l'écran fait de la réponse : vider la saisie, ou montrer les refus.
+ * `Rendu` est ce que la route rend au succès : une opération, un transfert,
+ * une commande.
+ */
+export type Issue<Rendu> =
+  { enregistre: Rendu } | { refus: Refus; envoyes: number[] } | null;
 
 /**
  * Envoi d'un geste avec sa clé d'idempotence (ADR 0007) et la règle du
@@ -32,8 +31,8 @@ export type Issue =
  *   figée, tout autre statut (401, 403, 5xx, nouvelle coupure) ne dit rien
  *   du premier envoi : la saisie reste figée.
  */
-export function useGeste<Corps>(
-  poster: (corps: Corps, cle: string) => Promise<Reponse>,
+export function useGeste<Corps, Rendu>(
+  poster: (corps: Corps, cle: string) => Promise<Reponse<Rendu>>,
 ) {
   const [cle, setCle] = useState(nouvelleCle);
   const [envoi, setEnvoi] = useState(false);
@@ -42,12 +41,15 @@ export function useGeste<Corps>(
     corps: Corps;
     envoyes: number[];
   } | null>(null);
-  const [enregistree, setEnregistree] = useState<Operation | null>(null);
+  const [enregistree, setEnregistree] = useState<Rendu | null>(null);
   const [abandonnee, setAbandonnee] = useState(false);
   // Un double appui part avant que l'état « envoi » soit relu : on le retient ici.
   const enCours = useRef(false);
 
-  const envoyer = async (corps: Corps, envoyes: number[]): Promise<Issue> => {
+  const envoyer = async (
+    corps: Corps,
+    envoyes: number[],
+  ): Promise<Issue<Rendu>> => {
     if (enCours.current) return null;
     enCours.current = true;
     setEnvoi(true);
@@ -58,10 +60,10 @@ export function useGeste<Corps>(
     enCours.current = false;
     setEnvoi(false);
 
-    if ("operation" in resultat) {
+    if ("enregistre" in resultat) {
       setFigee(null);
       setCle(nouvelleCle());
-      setEnregistree(resultat.operation);
+      setEnregistree(resultat.enregistre);
       return resultat;
     }
     const { refus: lu, statut } = resultat;

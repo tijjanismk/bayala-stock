@@ -37,6 +37,7 @@ import {
   retenirEntree,
   sansSigne,
   useSitesEnEcriture,
+  type Operation,
 } from "@/pages/saisie";
 import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes, type LigneSaisie } from "@/pages/useLignes";
@@ -88,9 +89,9 @@ export function Correction() {
     saisie.recherche.current?.focus();
   };
 
-  const conclure = (issue: Issue) => {
+  const conclure = (issue: Issue<Operation>) => {
     if (!issue) return;
-    if ("operation" in issue) vider();
+    if ("enregistre" in issue) vider();
     else saisie.montrerRefus(issue.refus, issue.envoyes);
   };
 
