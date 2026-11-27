@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -150,6 +151,47 @@ test("la coque affiche l'utilisateur, le site et le menu qu'on lui donne (T228)"
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));
   const tiroir = await screen.findByRole("dialog", { name: "Menu" });
   expect(within(tiroir).getByText("Gestionnaire de magasin")).toBeDefined();
+});
+
+test("le logo du tiroir mène à l'accueil et ferme le tiroir", async () => {
+  const routeur = afficher("/stock");
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+  fireEvent.click(within(tiroir).getByRole("link", { name: /^Bayala Stock/ }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(routeur.state.location.pathname).toBe("/");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(document.getElementById("contenu")),
+  );
+});
+
+test("la fenêtre élargie au-delà de 1024 px ferme le tiroir, focus au contenu", async () => {
+  // jsdom n'a pas matchMedia : une requête qu'on fait basculer à la main.
+  const ecouteurs = new Set<() => void>();
+  const large = {
+    matches: false,
+    addEventListener: (_: string, f: () => void) => ecouteurs.add(f),
+    removeEventListener: (_: string, f: () => void) => ecouteurs.delete(f),
+  };
+  vi.stubGlobal("matchMedia", (requete: string) => {
+    expect(requete).toBe("(min-width: 64rem)");
+    return large;
+  });
+  afficher("/stock");
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await screen.findByRole("dialog", { name: "Menu" });
+  large.matches = true;
+  act(() => ecouteurs.forEach((f) => f()));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() =>
+    expect(document.activeElement).toBe(document.getElementById("contenu")),
+  );
+  // La page ne remonte pas : seul le focus quitte le bouton devenu invisible.
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });
 
 test("le menu marque la page courante, et elle seule", () => {
