@@ -399,14 +399,15 @@ def test_fiche_article_filtree_par_site_et_par_periode(chef, magasin, depot, riz
     lignes = [
         (e["nature"], e["site_id"], e["quantite"], e["stock_apres"]) for e in fiche["elements"]
     ]
-    # L'envoi : retrait du magasin, puis transit vers le dépôt, lu sans « stock après ».
+    # Du plus récent au plus ancien (A-11, T260). L'envoi : transit vers le dépôt, lu
+    # sans « stock après », puis retrait du magasin.
     assert lignes == [
-        ("correction", magasin.pk, "-4.000", "6.000"),
-        ("envoi", magasin.pk, "-2.000", "4.000"),
         ("envoi", depot.pk, "2.000", None),
+        ("envoi", magasin.pk, "-2.000", "4.000"),
+        ("correction", magasin.pk, "-4.000", "6.000"),
     ]
-    assert fiche["elements"][0]["motif"] == "Sacs percés"
-    assert fiche["elements"][0]["auteur"] == "chef"
+    assert fiche["elements"][-1]["motif"] == "Sacs percés"
+    assert fiche["elements"][-1]["auteur"] == "chef"
     assert (fiche["site_id"], fiche["depuis"], fiche["jusqua"]) == (
         magasin.pk,
         "2026-09-02",
@@ -475,6 +476,7 @@ def test_le_detail_d_une_operation_donne_nature_site_auteur_dates_motif_lignes(c
             "article_id": riz.pk,
             "code": "RIZ",
             "nom": "Riz 50 kg",
+            "unite": "pièce",
             "site_id": magasin.pk,
             "quantite": "-1.500",
             "en_transit": False,

@@ -332,6 +332,81 @@
       }
     },
     "/api/articles/{article_id}": {
+      "get": {
+        "operationId": "lire_article",
+        "summary": "Un article, archivé compris",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "article_id",
+            "schema": {
+              "title": "Article Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
       "patch": {
         "operationId": "modifier_article",
         "summary": "Modifie le nom ou l'unité d'un article, l'archive ou le désarchive",
@@ -590,6 +665,81 @@
       }
     },
     "/api/clients/{client_id}": {
+      "get": {
+        "operationId": "lire_client",
+        "summary": "Un client, archivé compris",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
       "patch": {
         "operationId": "modifier_client",
         "summary": "Modifie un client, l'archive ou le désarchive",
@@ -968,6 +1118,102 @@
         ]
       }
     },
+    "/api/stock/sites/{site_id}.xlsx": {
+      "get": {
+        "operationId": "stock_du_site_xlsx",
+        "summary": "Stock d'un site en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jour"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/stock/sites/{site_id}": {
       "get": {
         "operationId": "stock_du_site",
@@ -1021,6 +1267,17 @@
               "title": "Jour"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1060,6 +1317,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/stock/total.xlsx": {
+      "get": {
+        "operationId": "stock_total_xlsx",
+        "summary": "Stock total en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jour"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -1119,6 +1463,17 @@
               "title": "Jour"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "recherche",
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Recherche",
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1173,10 +1528,138 @@
         ]
       }
     },
+    "/api/stock/articles/{article_id}.xlsx": {
+      "get": {
+        "operationId": "fiche_article_xlsx",
+        "summary": "Fiche article en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "article_id",
+            "schema": {
+              "title": "Article Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/stock/articles/{article_id}": {
       "get": {
         "operationId": "fiche_article",
-        "summary": "Fiche article : chaque mouvement, son opération et le stock après lui",
+        "summary": "Fiche article : chaque mouvement, récent d'abord, son opération, le stock après lui",
         "parameters": [
           {
             "in": "path",
@@ -6010,6 +6493,10 @@
             "title": "Nom",
             "type": "string"
           },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
           "site_id": {
             "title": "Site Id",
             "type": "integer"
@@ -6027,6 +6514,7 @@
           "article_id",
           "code",
           "nom",
+          "unite",
           "site_id",
           "quantite",
           "en_transit"
@@ -6078,6 +6566,50 @@
             "title": "Reference",
             "type": "string"
           },
+          "commande_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "client_quartier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Quartier"
+          },
           "lignes": {
             "items": {
               "$ref": "#/components/schemas/LigneOperation"
@@ -6097,6 +6629,10 @@
           "date_saisie",
           "motif",
           "reference",
+          "commande_id",
+          "client_id",
+          "client_nom",
+          "client_quartier",
           "lignes"
         ],
         "title": "OperationSortie",
@@ -6199,6 +6735,30 @@
         "title": "CorrectionSaisie",
         "type": "object"
       },
+      "FiltresStockXlsx": {
+        "properties": {
+          "jour": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jour"
+          },
+          "recherche": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Recherche",
+            "type": "string"
+          }
+        },
+        "title": "FiltresStockXlsx",
+        "type": "object"
+      },
       "FiltresStock": {
         "properties": {
           "page": {
@@ -6225,6 +6785,12 @@
               }
             ],
             "title": "Jour"
+          },
+          "recherche": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Recherche",
+            "type": "string"
           }
         },
         "title": "FiltresStock",
@@ -6244,6 +6810,10 @@
             "title": "Nom",
             "type": "string"
           },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
           "disponible": {
             "title": "Disponible",
             "type": "string"
@@ -6261,6 +6831,7 @@
           "article_id",
           "code",
           "nom",
+          "unite",
           "disponible",
           "transit",
           "total"
@@ -6279,6 +6850,22 @@
             "title": "Jour",
             "type": "string"
           },
+          "en_stock": {
+            "title": "En Stock",
+            "type": "integer"
+          },
+          "en_transit": {
+            "title": "En Transit",
+            "type": "integer"
+          },
+          "envois": {
+            "title": "Envois",
+            "type": "integer"
+          },
+          "a_zero": {
+            "title": "A Zero",
+            "type": "integer"
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/LigneStock"
@@ -6290,9 +6877,54 @@
         "required": [
           "total",
           "jour",
+          "en_stock",
+          "en_transit",
+          "envois",
+          "a_zero",
           "elements"
         ],
         "title": "PageStock",
+        "type": "object"
+      },
+      "FiltresFicheXlsx": {
+        "properties": {
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          }
+        },
+        "title": "FiltresFicheXlsx",
         "type": "object"
       },
       "FiltresFiche": {
@@ -6359,6 +6991,14 @@
             "title": "Site Id",
             "type": "integer"
           },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
           "quantite": {
             "title": "Quantite",
             "type": "string"
@@ -6407,11 +7047,79 @@
               }
             ],
             "title": "Stock Apres"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "client_quartier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Quartier"
+          },
+          "autre_site_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autre Site Id"
+          },
+          "autre_site_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autre Site Code"
+          },
+          "autre_site_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autre Site Nom"
           }
         },
         "required": [
           "mouvement_id",
           "site_id",
+          "site_code",
+          "site_nom",
           "quantite",
           "en_transit",
           "date_reelle",
@@ -6421,7 +7129,13 @@
           "date_saisie",
           "motif",
           "reference",
-          "stock_apres"
+          "stock_apres",
+          "client_id",
+          "client_nom",
+          "client_quartier",
+          "autre_site_id",
+          "autre_site_code",
+          "autre_site_nom"
         ],
         "title": "LigneDeFiche",
         "type": "object"
@@ -6442,6 +7156,10 @@
           },
           "nom": {
             "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
             "type": "string"
           },
           "site_id": {
@@ -6492,6 +7210,7 @@
           "article_id",
           "code",
           "nom",
+          "unite",
           "site_id",
           "depuis",
           "jusqua",
