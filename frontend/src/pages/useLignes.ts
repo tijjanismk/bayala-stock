@@ -1,0 +1,102 @@
+import { useRef, useState } from "react";
+import type { Article, Refus } from "@/pages/saisie";
+
+/** Une ligne saisie : l'article, la quantité telle qu'écrite, et le reste. */
+export type LigneSaisie<Extra> = {
+  article: Article;
+  quantite: string;
+} & Extra;
+
+/**
+ * Lignes d'un écran de saisie (E-6) : ajout depuis la recherche avec le focus
+ * sur la quantité, retrait, et les refus du serveur rattachés à leur ligne.
+ * Le serveur donne le rang de la ligne envoyée (à partir de 1) : on le relie
+ * à l'article de la liste envoyée, pas à la ligne affichée.
+ */
+export function useLignes<Extra extends object>(nouvelle: () => Extra) {
+  const [lignes, setLignes] = useState<LigneSaisie<Extra>[]>([]);
+  const [erreurs, setErreurs] = useState<Map<number, string>>(new Map());
+  const champs = useRef(new Map<number, HTMLInputElement>());
+  const aFocaliser = useRef<number | null>(null);
+  const recherche = useRef<HTMLInputElement>(null);
+
+  /** Ajoute l'article et met le focus sur sa quantité ; s'il est déjà là, y va. */
+  const ajouter = (article: Article) => {
+    const deja = champs.current.get(article.id);
+    if (deja) {
+      deja.focus();
+      return;
+    }
+    aFocaliser.current = article.id;
+    setLignes((avant) => [
+      ...avant,
+      { article, quantite: "", ...nouvelle() } as LigneSaisie<Extra>,
+    ]);
+  };
+
+  /** Le refus d'une ligne s'efface dès qu'on la change ou qu'on la retire. */
+  const oublierRefus = (id: number) =>
+    setErreurs((avant) => {
+      if (!avant.has(id)) return avant;
+      const apres = new Map(avant);
+      apres.delete(id);
+      return apres;
+    });
+
+  const changer = (id: number, valeurs: Partial<LigneSaisie<Extra>>) => {
+    setLignes((avant) =>
+      avant.map((ligne) =>
+        ligne.article.id === id ? { ...ligne, ...valeurs } : ligne,
+      ),
+    );
+    oublierRefus(id);
+  };
+
+  const retirer = (id: number) => {
+    setLignes((avant) => avant.filter((ligne) => ligne.article.id !== id));
+    oublierRefus(id);
+    recherche.current?.focus();
+  };
+
+  /** Le champ de quantité d'une ligne ; prend le focus quand la ligne arrive. */
+  const champQuantite = (id: number) => (champ: HTMLInputElement | null) => {
+    if (!champ) {
+      champs.current.delete(id);
+      return;
+    }
+    champs.current.set(id, champ);
+    if (aFocaliser.current === id) {
+      aFocaliser.current = null;
+      champ.focus();
+    }
+  };
+
+  /** Rattache les refus du serveur aux lignes envoyées ; focus sur la première. */
+  const montrerRefus = (refus: Refus | null, envoyes: number[]) => {
+    const parArticle = new Map<number, string>();
+    refus?.lignes.forEach((message, rang) => {
+      const id = envoyes[rang - 1];
+      if (id !== undefined) parArticle.set(id, message);
+    });
+    setErreurs(parArticle);
+    const premiere = envoyes.find((id) => parArticle.has(id));
+    if (premiere !== undefined) champs.current.get(premiere)?.focus();
+  };
+
+  const vider = () => {
+    setLignes([]);
+    setErreurs(new Map());
+  };
+
+  return {
+    lignes,
+    erreurs,
+    recherche,
+    ajouter,
+    changer,
+    retirer,
+    champQuantite,
+    montrerRefus,
+    vider,
+  };
+}

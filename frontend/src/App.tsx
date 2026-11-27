@@ -3,6 +3,8 @@ import { Coque } from "@/coque/Coque";
 import { MENU } from "@/coque/menu";
 import { Accueil } from "@/pages/Accueil";
 import { AVenir, Introuvable } from "@/pages/AVenir";
+import { Correction } from "@/pages/Correction";
+import { Entree } from "@/pages/Entree";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
 
@@ -12,6 +14,8 @@ import { PageStock } from "@/stock/PageStock";
  * compter sur l'ordre des routes.
  */
 const ECRANS: RouteObject[] = [
+  { path: "/entree", element: <Entree /> }, // E-6
+  { path: "/correction", element: <Correction /> }, // E-6
   { path: "/stock", element: <PageStock /> }, // E-8
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
 ];
