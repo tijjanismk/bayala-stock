@@ -6,6 +6,9 @@ import { ListeArticles } from "@/pages/articles/ListeArticles";
 import { NouvelArticle } from "@/pages/articles/NouvelArticle";
 import { AVenir, Introuvable } from "@/pages/AVenir";
 import { ListeClients } from "@/pages/clients/ListeClients";
+import { FicheCommande } from "@/pages/commandes/FicheCommande";
+import { ModifierCommande } from "@/pages/commandes/ModifierCommande";
+import { NouvelleCommande } from "@/pages/commandes/NouvelleCommande";
 import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
@@ -25,6 +28,9 @@ const ECRANS: RouteObject[] = [
   { path: "/entree", element: <Entree /> }, // E-6
   { path: "/correction", element: <Correction /> }, // E-6
   { path: "/stock", element: <PageStock /> }, // E-8
+  { path: "/commandes/nouvelle", element: <NouvelleCommande /> }, // E-3
+  { path: "/commandes/:commandeId", element: <FicheCommande /> }, // E-3
+  { path: "/commandes/:commandeId/modifier", element: <ModifierCommande /> }, // E-3
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
 ];
 

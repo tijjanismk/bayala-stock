@@ -25,16 +25,19 @@ export function ChoixSite({
   sites,
   site,
   onChange,
+  libelle = "Site",
 }: {
   sites: Site[];
   site: Site | undefined;
   onChange: (id: number) => void;
+  /** « Magasin » pour une commande (E-3). */
+  libelle?: string;
 }) {
   const id = useId();
   if (sites.length < 2) return null;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>Site</Label>
+      <Label htmlFor={id}>{libelle}</Label>
       <select
         id={id}
         value={site?.id ?? ""}
@@ -219,20 +222,22 @@ export function MessageEnvoi({
   figee,
   abandonnee,
   geste,
+  verifier = "Vérifiez au stock avant de la refaire.",
 }: {
   refus: Refus | null;
   figee: boolean;
   abandonnee: boolean;
   /** « L'entrée », « La correction ». */
   geste: string;
+  /** Où vérifier après un abandon (E-3 : la liste des commandes du client). */
+  verifier?: string;
 }) {
   if (abandonnee) {
     return (
       <Alert>
         <AlertTitle>Saisie abandonnée</AlertTitle>
         <AlertDescription>
-          {geste} est peut-être enregistrée. Vérifiez au stock avant de la
-          refaire.
+          {geste} est peut-être enregistrée. {verifier}
         </AlertDescription>
       </Alert>
     );
