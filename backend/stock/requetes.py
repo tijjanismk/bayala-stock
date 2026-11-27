@@ -280,8 +280,9 @@ SELECT f.id, f.site_id, f.quantite, f.en_transit, f.date_reelle, o.id, o.nature,
        s.code, s.nom, cl.id, cl.nom, cl.quartier, sa.id, sa.code, sa.nom
 FROM (
     SELECT m.id, m.site_id, m.quantite, m.en_transit, m.date_reelle, m.operation_id,
+           -- 0.000 et non 0 : un site dont tous les mouvements sont en transit rendait « 0 ».
            CASE WHEN m.site_id = ANY(%(sites)s) THEN
-               SUM(CASE WHEN m.en_transit THEN 0 ELSE m.quantite END)
+               SUM(CASE WHEN m.en_transit THEN 0.000 ELSE m.quantite END)
                    OVER (PARTITION BY m.site_id ORDER BY m.date_reelle, m.id)
            END AS stock_apres
     FROM stock_mouvement m
@@ -314,6 +315,7 @@ LEFT JOIN referentiels_site sa ON sa.id = CASE
     WHEN f.site_id = t.site_destination_id THEN ot.site_id ELSE t.site_destination_id END
 WHERE {periode}
 ORDER BY f.date_reelle, f.id
+LIMIT %(limite)s
 """
 
 
@@ -324,6 +326,7 @@ def fiche_article(
     *,
     depuis: date | None = None,
     jusqua: date | None = None,
+    limite: int | None = None,
 ) -> list[LigneFiche]:
     """Chaque mouvement de l'article, avec son opération, son auteur, ses deux dates,
     son motif, et le stock disponible du site après lui.
@@ -331,7 +334,8 @@ def fiche_article(
     `site=None` : tous les sites de `sites_en_lecture` ; la dernière ligne de chaque
     site lisible égale son solde. Les envois de ces sites et leurs réceptions se
     lisent aussi sur l'autre site, sans `stock_apres` (ADR 0009, M-10). `depuis` et
-    `jusqua` bornent la période, jours compris.
+    `jusqua` bornent la période, jours compris ; `limite` borne le nombre de lignes lues
+    (les plus anciennes), pour qu'un fichier trop long se refuse sans tout charger (A-11).
     """
     article_id = _id(article, RefusMetier("Article inconnu."))
     lisibles = sites_en_lecture(utilisateur)
@@ -342,7 +346,7 @@ def fiche_article(
         if not lisibles.filter(pk=site_id).exists():
             raise SiteNonAutorise()
         sites = [site_id]
-    periode, parametres = ["TRUE"], {"article": article_id, "sites": sites}
+    periode, parametres = ["TRUE"], {"article": article_id, "sites": sites, "limite": limite}
     if depuis is not None:
         periode.append("f.date_reelle >= %(depuis)s")
         parametres["depuis"] = debut_du_jour_a_bamako(depuis)

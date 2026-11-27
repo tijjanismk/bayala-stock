@@ -6,20 +6,30 @@ recherche du stock (T258), unité, « pour ou depuis » et commande d'une opéra
 ancien (T260), noms des fichiers (T261).
 """
 
+import re
 import uuid
+from datetime import datetime
 from decimal import Decimal as D
 from io import BytesIO
 
 import pytest
+from django.db import connection
 from django.test import Client as Navigateur
+from django.test.utils import CaptureQueriesContext
 from openpyxl import load_workbook
 
 from commandes.livraisons import livrer
+from commandes.models import Commande, Livraison, Retour
 from commandes.retours import recevoir_retour
 from commandes.services import LigneDemandee, creer_commande
+from metier.dates import FUSEAU
+from rapports import export
 from rapports.export import TYPE_XLSX
 from referentiels.models import Article, Client, Site
-from stock.transferts import recevoir_transfert
+from stock import api as api_stock
+from stock import requetes
+from stock.models import Operation, Reception, Transfert
+from stock.transferts import envoyer_transfert, recevoir_transfert
 from tests.test_api_stock import a, compte, connecte, correction, entree, envoi
 
 pytestmark = pytest.mark.django_db
@@ -169,6 +179,46 @@ def test_les_compteurs_du_stock_total(scenario, magasin, depot):
     assert compteurs(page) == (2, 2, 2, 1)
 
 
+def test_les_compteurs_du_total_ne_suivent_ni_la_page_ni_la_recherche(scenario, magasin, depot):
+    navigateur = connecte(compte(magasin, depot))
+
+    une_page = navigateur.get("/api/stock/total", {"par_page": 1, "page": 3}).json()
+    cherche = navigateur.get("/api/stock/total", {"recherche": "sucre"}).json()
+
+    assert compteurs(une_page) == compteurs(cherche) == (2, 2, 2, 1)
+    assert [e["code"] for e in une_page["elements"]] == ["SUC"]
+    assert ([e["code"] for e in cherche["elements"]], cherche["total"]) == (["SUC"], 1)
+
+
+def test_un_envoi_de_plusieurs_articles_compte_pour_un(chef, magasin, depot, riz, huile):
+    entree(chef, magasin, a(1), riz, "10")
+    entree(chef, magasin, a(1), huile, "10")
+    envoyer_transfert(
+        chef,
+        site=magasin,
+        site_destination=depot,
+        date_reelle=a(2),
+        cle=uuid.uuid4(),
+        lignes=[(riz.pk, "3"), (huile.pk, "2")],
+        maintenant=a(2),
+    )
+
+    page = connecte(compte(depot)).get(f"/api/stock/sites/{depot.pk}").json()
+
+    assert (page["en_transit"], page["envois"]) == (2, 1)
+
+
+def test_une_reception_avec_ecart_eteint_l_envoi(chef, magasin, depot, riz):
+    entree(chef, magasin, a(1), riz, "10")
+    premier = envoi(chef, magasin, depot, a(2), riz, "3")
+    recevoir(chef, premier, depot, a(3), riz, "2", "Un sac manquant")  # écart de 1
+
+    page = connecte(compte(depot)).get(f"/api/stock/sites/{depot.pk}").json()
+
+    assert compteurs(page) == (1, 0, 0, 0)
+    assert [(e["disponible"], e["transit"]) for e in page["elements"]] == [("2.000", "0.000")]
+
+
 def test_voir_stock_tous_sites_donne_les_compteurs_d_un_autre_site(scenario, magasin, depot):
     lecteur = compte(magasin, droits=["comptes.voir_stock_tous_sites"])
 
@@ -224,12 +274,19 @@ def test_le_fichier_du_stock_d_un_site_rend_les_lignes_du_json(scenario, depot):
 def test_le_fichier_du_stock_total_rend_les_lignes_du_json(scenario, magasin, depot):
     navigateur = connecte(compte(magasin, depot))
 
-    json_ = navigateur.get("/api/stock/total", {"jour": "2026-09-05"}).json()
-    reponse = navigateur.get("/api/stock/total.xlsx", {"jour": "2026-09-05"})
+    rien = {"jour": "2026-09-05", "recherche": "sac"}  # aucun code ni nom ne le contient
+    deux = {"jour": "2026-09-05", "recherche": "i"}  # « Riz », « Huile »
 
-    assert [(ligne[0], ligne[5]) for ligne in feuille(reponse)[1:]] == [
-        (e["code"], D(e["total"])) for e in json_["elements"]
-    ]
+    for demande, codes in [(rien, []), (deux, ["HUI", "RIZ"])]:
+        json_ = navigateur.get("/api/stock/total", demande).json()
+        lignes = feuille(navigateur.get("/api/stock/total.xlsx", demande))
+        assert lignes[1:] == [
+            (e["code"], e["nom"], e["unite"], D(e["disponible"]), D(e["transit"]), D(e["total"]))
+            for e in json_["elements"]
+        ]
+        assert [ligne[0] for ligne in lignes[1:]] == codes
+    reponse = navigateur.get("/api/stock/total.xlsx", {"jour": "2026-09-05"})
+    assert len(feuille(reponse)) == 4  # en-têtes et trois articles
     assert reponse["Content-Disposition"] == 'attachment; filename="stock_total_2026-09-05.xlsx"'
 
 
@@ -247,6 +304,36 @@ def test_les_fichiers_du_stock_ferment_leur_porte(scenario, magasin, depot, riz)
 
 def statut_sans_session(chemin):
     return Navigateur().get(chemin).status_code
+
+
+def a_la_seconde(texte):
+    """Une date du JSON comme Excel la relit : à Bamako, sans fuseau, à la seconde."""
+    return datetime.fromisoformat(texte).astimezone(FUSEAU).replace(tzinfo=None, microsecond=0)
+
+
+def test_les_trois_fichiers_refusent_au_dela_du_plafond(scenario, magasin, depot, riz, monkeypatch):
+    monkeypatch.setattr(export, "MAX_LIGNES", 1)
+    lues = []
+    vraie = api_stock.fiche_article
+
+    def espion(*args, **options):
+        lignes = vraie(*args, **options)
+        lues.append((options["limite"], len(lignes)))
+        return lignes
+
+    monkeypatch.setattr(api_stock, "fiche_article", espion)
+    navigateur = connecte(compte(magasin, depot))
+
+    for chemin in (
+        f"/api/stock/sites/{depot.pk}.xlsx",
+        "/api/stock/total.xlsx",
+        f"/api/stock/articles/{riz.pk}.xlsx?site={magasin.pk}",
+    ):
+        reponse = navigateur.get(chemin)
+        assert reponse.status_code == 422, chemin
+        assert reponse.json()["detail"] == export.MESSAGE_TROP_DE_LIGNES
+    # La fiche du magasin a 3 mouvements : n'en sont lus que le plafond plus un.
+    assert lues == [(2, 2)]
 
 
 # Fiche : ordre, unité, site, pour ou depuis (T259, T260)
@@ -270,7 +357,6 @@ def test_la_page_1_de_la_fiche_rend_les_mouvements_les_plus_recents(chef, magasi
         ("5.000", "15.000"),
         ("10.000", "10.000"),
     ]
-    assert fiche["elements"][0]["stock_apres"] == "13.000"  # le stock présent du site
     assert premiere["elements"] + seconde["elements"] == fiche["elements"]
     assert (fiche["unite"], fiche["code"], fiche["total"]) == ("sac", "RIZ", 4)
 
@@ -308,8 +394,7 @@ def test_la_fiche_dit_le_site_et_le_client_d_une_livraison_et_d_un_retour(
     assert (retour_["nature"], livre["nature"]) == ("retour", "livraison")
     assert (entre["client_id"], entre["autre_site_id"]) == (None, None)
     assert (entre["site_code"], entre["site_nom"]) == ("MAG1", "Magasin 1")
-    assert all("telephone" not in str(ligne) for ligne in fiche["elements"])
-    assert "76000000" not in str(fiche)
+    assert "76000000" not in str(fiche)  # jamais le téléphone (T215)
 
 
 def autre_site(ligne):
@@ -351,6 +436,27 @@ def test_la_fiche_dit_l_autre_site_d_un_retour_a_l_expediteur(chef, magasin, dep
     )
 
 
+def test_un_retour_a_l_expediteur_lu_d_un_seul_cote(chef, magasin, depot, riz):
+    entree(chef, magasin, a(1), riz, "10")
+    premier = envoi(chef, magasin, depot, a(2), riz, "3")
+    recevoir(chef, premier, magasin, a(3), riz, "3", "Camion en panne")
+
+    def receptions(*sites, site):
+        fiche = connecte(compte(*sites)).get(f"/api/stock/articles/{riz.pk}", {"site": site.pk})
+        return sorted(
+            (e["site_id"], e["en_transit"], e["autre_site_id"], e["stock_apres"])
+            for e in fiche.json()["elements"]
+            if e["nature"] == "reception"
+        )
+
+    # L'origine lit sa réception et le transit éteint au dépôt, sans son « stock après ».
+    assert receptions(magasin, site=magasin) == sorted(
+        [(magasin.pk, False, depot.pk, "10.000"), (depot.pk, True, magasin.pk, None)]
+    )
+    # La destination lit le transit éteint sur son site ; l'autre site est l'origine.
+    assert receptions(depot, site=depot) == [(depot.pk, True, magasin.pk, "0.000")]
+
+
 def test_l_origine_lit_le_code_et_le_nom_du_site_qui_recoit(chef, magasin, depot, riz):
     """Ce qu'un utilisateur voit d'un site qu'il ne lit pas : son id, son code et son nom,
     comme dans `/transferts` (ADR 0009), jamais son « stock après »."""
@@ -381,7 +487,7 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
     reponse = navigateur.get(f"/api/stock/articles/{riz.pk}.xlsx", filtres)
     lignes = feuille(reponse)
 
-    assert lignes[0][:9] == (
+    assert lignes[0] == (
         "Date du geste",
         "Site",
         "Geste",
@@ -391,14 +497,34 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
         "Stock après",
         "Par",
         "Pour ou depuis",
+        "Motif",
+        "Référence",
+        "Date de saisie",
     )
-    assert [(ligne[2], ligne[3], ligne[4], ligne[6], ligne[8]) for ligne in lignes[1:]] == [
-        ("envoi", json_["elements"][0]["operation_id"], D("2"), None, "Magasin 1"),
-        ("envoi", json_["elements"][1]["operation_id"], D("-2"), D("4"), "Dépôt 1"),
-        ("livraison", json_["elements"][2]["operation_id"], D("-4"), D("6"), "Kiosque Coulibaly"),
-        ("entrée", json_["elements"][3]["operation_id"], D("10"), D("10"), None),
+    geste = {"envoi": "envoi", "livraison": "livraison", "entree": "entrée"}
+    assert lignes[1:] == [
+        (
+            a_la_seconde(e["date_reelle"]),
+            e["site_nom"],
+            geste[e["nature"]],
+            e["operation_id"],
+            D(e["quantite"]),
+            "oui" if e["en_transit"] else "non",
+            None if e["stock_apres"] is None else D(e["stock_apres"]),
+            e["auteur"],
+            e["client_nom"] or e["autre_site_nom"],
+            e["motif"] or None,
+            e["reference"] or None,
+            a_la_seconde(e["date_saisie"]),
+        )
+        for e in json_["elements"]
     ]
-    assert len(json_["elements"]) == 4
+    assert [(ligne[1], ligne[2], ligne[6], ligne[8]) for ligne in lignes[1:]] == [
+        ("Dépôt 1", "envoi", None, "Magasin 1"),
+        ("Magasin 1", "envoi", D("4"), "Dépôt 1"),
+        ("Magasin 1", "livraison", D("6"), "Kiosque Coulibaly"),
+        ("Magasin 1", "entrée", D("10"), None),
+    ]
     assert reponse["Content-Disposition"] == (
         'attachment; filename="fiche_RIZ_MAG1_2026-09-01_au_2026-09-30.xlsx"'
     )
@@ -435,6 +561,23 @@ def test_le_detail_d_une_livraison_dit_sa_commande_et_son_client(chef, magasin, 
         ) == (commande.pk, client_.pk, "Kiosque Coulibaly", "Hamdallaye")
         assert "telephone" not in detail and "76000000" not in str(detail)
     assert livre["lignes"][0]["unite"] == "sac"
+
+
+def test_le_detail_d_une_livraison_coute_autant_de_requetes_qu_une_entree(
+    chef, magasin, riz, client_
+):
+    operation = entree(chef, magasin, a(1), riz, "10")
+    _, livraison = livraison_de(chef, magasin, client_, riz, "4", a(2))
+    navigateur = connecte(compte(magasin))
+    navigateur.get(f"/api/operations/{operation.pk}")  # session chargée une fois
+
+    nombres = []
+    for pk in (operation.pk, livraison.pk):
+        with CaptureQueriesContext(connection) as lues:
+            assert navigateur.get(f"/api/operations/{pk}").status_code == 200
+        nombres.append(len(lues))
+
+    assert nombres[0] == nombres[1]  # commande et client dans la requête de l'opération
 
 
 def test_le_detail_d_une_entree_n_a_ni_commande_ni_client(chef, magasin, riz):
@@ -474,3 +617,47 @@ def test_un_article_ou_un_client_inconnu_rend_404_et_sans_session_401():
     assert (client.status_code, client.json()) == (404, {"detail": "Client inconnu."})
     assert statut_sans_session("/api/articles/1") == 401
     assert statut_sans_session("/api/clients/1") == 401
+
+
+def test_un_identifiant_hors_des_bornes_rend_404_et_non_500():
+    navigateur = connecte(compte())
+
+    for chemin in ("/api/articles/", "/api/clients/"):
+        for pk in (2**63, -(2**63) - 1, 10**30):
+            reponse = navigateur.get(f"{chemin}{pk}")
+            assert reponse.status_code == 404, (chemin, pk, reponse.content)
+
+
+# Tables que la requête SQL de la fiche lit sans passer par l'ORM (T262)
+
+
+def test_les_tables_lues_par_la_fiche_sont_celles_des_modeles():
+    """`FICHE` lit en SQL brut des tables de `commandes` et de `stock` : un renommage de
+    table ou de colonne casserait la fiche à l'exécution seulement ; ce test le dit avant."""
+    tables = [
+        (Retour, "rt"),
+        (Livraison, "l"),
+        (Commande, "c"),
+        (Client, "cl"),
+        (Site, "s"),
+        (Reception, "r"),
+        (Transfert, "t"),
+        (Operation, "o"),
+    ]
+    for modele, alias in tables:
+        assert re.search(rf"\b{modele._meta.db_table} {alias}\b", requetes.FICHE), modele
+    colonnes = [
+        ("rt", Retour, "operation"),
+        ("rt", Retour, "livraison"),
+        ("l", Livraison, "operation"),
+        ("l", Livraison, "commande"),
+        ("c", Commande, "client"),
+        ("r", Reception, "operation"),
+        ("r", Reception, "transfert"),
+        ("t", Transfert, "operation"),
+        ("t", Transfert, "site_destination"),
+        ("cl", Client, "quartier"),
+    ]
+    for alias, modele, champ in colonnes:
+        texte = f"{alias}.{modele._meta.get_field(champ).column}"
+        assert texte in requetes.FICHE, texte

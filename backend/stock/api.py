@@ -34,8 +34,10 @@ from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from metier.dates import jour_a_bamako
 from metier.transferts import controler_site_de_reception
+from rapports import export
 from rapports.commun import FICHIER_XLSX, nom_de_fichier
 from rapports.export import Colonne, telecharger
+from referentiels.api import MESSAGE_ARTICLE_INCONNU
 from referentiels.models import Article, Site
 
 from .corrections import DROIT as DROIT_CORRECTION
@@ -65,7 +67,6 @@ router = Router(tags=["stock"])
 
 ERREURS = {401: Erreur, 403: Erreur, 422: Erreur}
 ERREURS_ECRITURE = {400: Erreur, 409: Erreur, **ERREURS}
-MESSAGE_ARTICLE_INCONNU = "Article inconnu."
 MESSAGE_OPERATION_INCONNUE = "Opération inconnue."
 JOURS_FICHE_TOUS_SITES = 90  # trois derniers mois (porteur, 2026-11-23 ; T189)
 
@@ -117,8 +118,8 @@ class OperationSortie(Schema):
 
 
 def commande_de(operation: Operation):
-    """La commande d'une livraison ou d'un retour, par les relations inverses ; `None`
-    pour les autres natures."""
+    """La commande d'une livraison ou d'un retour, par les relations inverses, que
+    `operation_lisible` charge dans sa requête (T262) ; `None` pour les autres natures."""
     if operation.nature == Nature.LIVRAISON:
         return operation.livraison.commande
     if operation.nature == Nature.RETOUR:
@@ -173,7 +174,13 @@ def operation_lisible(utilisateur, operation_id: int) -> Operation:
             # Retour à l'expéditeur : la réception porte l'origine (H33) ; la destination la lit.
             | Q(nature=Nature.RECEPTION, reception__transfert__site_destination__in=lisibles)
         )
-        .select_related("site", "auteur")
+        # La commande et le client d'une livraison ou d'un retour, dans la même requête.
+        .select_related(
+            "site",
+            "auteur",
+            "livraison__commande__client",
+            "retour__livraison__commande__client",
+        )
         .first()
     )
     if operation is None:
@@ -343,7 +350,9 @@ def lignes_de_stock(stocks) -> list[dict]:
     return sorted(lignes, key=lambda ligne: ligne["code"])
 
 
-def stock_demande(utilisateur, site_id: int | None, filtres: FiltresStockXlsx) -> dict:
+def stock_demande(
+    utilisateur, site_id: int | None, filtres: FiltresStockXlsx, *, compteurs: bool = True
+) -> dict:
     """Le stock d'un site (le total si `site_id` est `None`), ses compteurs et ses lignes
     filtrées par la recherche : une seule requête pour le JSON et le fichier (A-11)."""
     sites = None if site_id is None else [site_id]
@@ -365,7 +374,8 @@ def stock_demande(utilisateur, site_id: int | None, filtres: FiltresStockXlsx) -
         "jour": jour,
         "en_stock": sum(1 for s in stocks if s.disponible > 0),
         "en_transit": sum(1 for s in stocks if s.transit != 0),
-        "envois": envois_en_transit(utilisateur, filtres.jour, sites=sites),
+        # Le fichier n'a pas de cartes : il ne compte pas les envois (`compteurs=False`).
+        "envois": envois_en_transit(utilisateur, filtres.jour, sites=sites) if compteurs else 0,
         "a_zero": sum(1 for s in stocks if s.disponible == 0),
         "lignes": [
             ligne
@@ -394,7 +404,7 @@ def fichier_du_stock(nom: str, titre: str, stock: dict):
     summary="Stock d'un site en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def stock_du_site_xlsx(request, site_id: int, filtres: Query[FiltresStockXlsx]):
-    stock = stock_demande(request.user, site_id, filtres)
+    stock = stock_demande(request.user, site_id, filtres, compteurs=False)
     site = Site.objects.get(pk=site_id)  # lisible : `stock_demande` l'a contrôlé
     return fichier_du_stock(f"stock_{pour_un_nom(site.code)}", f"Stock {site.nom}", stock)
 
@@ -419,7 +429,7 @@ def stock_du_site(request, site_id: int, filtres: Query[FiltresStock]):
     summary="Stock total en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def total_xlsx(request, filtres: Query[FiltresStockXlsx]):
-    stock = stock_demande(request.user, None, filtres)
+    stock = stock_demande(request.user, None, filtres, compteurs=False)
     return fichier_du_stock("stock_total", "Stock total", stock)
 
 
@@ -499,7 +509,9 @@ COLONNES_FICHE = [
 ]
 
 
-def fiche_demandee(utilisateur, article_id: int, filtres: FiltresFicheXlsx) -> dict:
+def fiche_demandee(
+    utilisateur, article_id: int, filtres: FiltresFicheXlsx, limite: int | None = None
+) -> dict:
     """La fiche et ses lignes, du plus récent au plus ancien : une seule requête pour le
     JSON et le fichier (A-11). L'ordre s'inverse ici, pas dans la somme glissante :
     chaque « stock après » reste celui de son mouvement (T260)."""
@@ -509,7 +521,9 @@ def fiche_demandee(utilisateur, article_id: int, filtres: FiltresFicheXlsx) -> d
     depuis, jusqua = filtres.depuis, filtres.jusqua
     if filtres.site is None and depuis is None and jusqua is None:
         depuis = aujourdhui() - timedelta(days=JOURS_FICHE_TOUS_SITES)  # T189
-    lignes = fiche_article(utilisateur, article, filtres.site, depuis=depuis, jusqua=jusqua)
+    lignes = fiche_article(
+        utilisateur, article, filtres.site, depuis=depuis, jusqua=jusqua, limite=limite
+    )
     elements = [
         {
             **ligne.__dict__,
@@ -539,7 +553,8 @@ def fiche_demandee(utilisateur, article_id: int, filtres: FiltresFicheXlsx) -> d
     summary="Fiche article en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def fiche_xlsx(request, article_id: int, filtres: Query[FiltresFicheXlsx]):
-    fiche = fiche_demandee(request.user, article_id, filtres)
+    # Une ligne de plus que le plafond suffit pour refuser (T208) sans lire tout l'historique.
+    fiche = fiche_demandee(request.user, article_id, filtres, limite=export.MAX_LIGNES + 1)
     libelles = dict(Nature.choices)
     lignes = [
         {

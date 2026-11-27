@@ -234,8 +234,9 @@ def enregistrer(objet, champ_unique: str | None = None) -> None:
 
 
 def lire(modele, pk: int, inconnu: str):
-    """L'objet, archivé compris (la fiche d'un archivé s'ouvre, A-11) ; sinon 404."""
-    objet = modele.objects.filter(pk=pk).first()
+    """L'objet, archivé compris (la fiche d'un archivé s'ouvre, A-11) ; sinon 404, même
+    pour un identifiant hors des bornes de la colonne `bigint` (jamais 500)."""
+    objet = modele.objects.filter(pk=pk).first() if -(2**63) <= pk < 2**63 else None
     if objet is None:
         raise Http404(inconnu)
     return objet
