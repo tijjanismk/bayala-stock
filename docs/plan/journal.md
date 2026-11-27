@@ -503,3 +503,18 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   autre projet du poste (10 connexions constatées le 2026-11-26).
 - Écrans : le porteur demande « tous les écrans », « en parallèle » ; il choisit trois
   sessions à la fois, E-2, E-6 et E-8, sur Opus 5.5.
+
+## 2026-11-27, suite — premières branches d'écrans, relectures, A-11
+
+- Le porteur lance les trois cartes à 10 h 53 ; E-2 (partie 1), E-6 et E-8 sont commitées
+  sur leurs branches vers 11 h 15, contrôles du navigateur verts chez elles.
+- E-8 et E-2 relèvent des trous dans l'API ; le porteur répond chez elles « Tâche d'API
+  d'abord » et « Ajouter les deux GET » (rapporté par les sessions). Le parent numérote
+  A-11 et la propose en carte ; lancée par le porteur, elle attend l'accord sur son plan.
+- Corrections d'E-1 (8294121) vérifiées par le parent, fusionnées ; `verifier` vert, 1232
+  et 128 tests.
+- E-2, E-6, E-8 relues chacune par un sous-agent : « fusionnable avec réserves » ; les
+  corrections partent vers les sessions. Constat rouvert par le parent : sur la correction,
+  « Ajouter » avec « -3 » tapé retire du stock.
+- Le porteur tranche la clé d'idempotence d'E-6 après une réponse non reçue : « Figer la
+  saisie ».
