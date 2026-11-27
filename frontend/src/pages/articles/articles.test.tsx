@@ -257,13 +257,13 @@ test("l'archivage se confirme avant d'être envoyé", async () => {
   const fenetre = await screen.findByRole("dialog", {
     name: "Archiver Sucre en poudre 50 kg ?",
   });
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 
   fireEvent.click(
     within(fenetre).getByRole("button", { name: "Garder l'article" }),
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 
   fireEvent.click(screen.getByRole("button", { name: "Archiver l'article…" }));
   fireEvent.click(
@@ -397,7 +397,7 @@ test("une fiche inchangée n'envoie rien et le dit", async () => {
     await screen.findByText("Rien n'a changé : il n'y a rien à enregistrer."),
   ).toBeDefined();
   expect(screen.queryByText("Article SUC-050 enregistré.")).toBeNull();
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 });
 
 test("pendant une recherche, la légende ne donne pas l'ancien nombre", async () => {

@@ -2,9 +2,11 @@ import type { RouteObject } from "react-router";
 import { Coque } from "@/coque/Coque";
 import { MENU } from "@/coque/menu";
 import { Accueil } from "@/pages/Accueil";
+import { FicheArticle } from "@/pages/articles/FicheArticle";
 import { ListeArticles } from "@/pages/articles/ListeArticles";
 import { NouvelArticle } from "@/pages/articles/NouvelArticle";
 import { AVenir, Introuvable } from "@/pages/AVenir";
+import { FicheClient } from "@/pages/clients/FicheClient";
 import { ListeClients } from "@/pages/clients/ListeClients";
 import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Correction } from "@/pages/Correction";
@@ -20,8 +22,10 @@ import { PageStock } from "@/stock/PageStock";
 const ECRANS: RouteObject[] = [
   { path: "/articles", element: <ListeArticles /> }, // E-2
   { path: "/articles/nouveau", element: <NouvelArticle /> }, // E-2
+  { path: "/articles/:id", element: <FicheArticle /> }, // E-2
   { path: "/clients", element: <ListeClients /> }, // E-2
   { path: "/clients/nouveau", element: <NouveauClient /> }, // E-2
+  { path: "/clients/:id", element: <FicheClient /> }, // E-2
   { path: "/entree", element: <Entree /> }, // E-6
   { path: "/correction", element: <Correction /> }, // E-6
   { path: "/stock", element: <PageStock /> }, // E-8

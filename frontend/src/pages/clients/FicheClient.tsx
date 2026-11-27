@@ -1,14 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Page } from "@/coque/Page";
 import {
   FormulaireClient,
   type Client,
 } from "@/pages/clients/FormulaireClient";
 import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
-import { exiger } from "@/pages/referentiels/erreurs";
+import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 
 const FIL = [
@@ -75,6 +75,51 @@ export function FicheClientContenu({ client }: { client: Client }) {
             });
           }}
         />
+      )}
+    </Page>
+  );
+}
+
+/**
+ * Route `/clients/:id` (E-2) : lit le client par `GET /api/clients/{id}`, archivé
+ * compris, puis affiche sa fiche. La requête est sous `["clients", …]` : un
+ * enregistrement ou un archivage la rafraîchit.
+ */
+export function FicheClient() {
+  const id = Number(useParams().id);
+  const lecture = useQuery({
+    queryKey: ["clients", "fiche", id],
+    queryFn: () =>
+      exiger(
+        api.GET("/api/clients/{client_id}", {
+          params: { path: { client_id: id } },
+        }),
+      ),
+    enabled: Number.isInteger(id) && id > 0,
+    // Le serveur a répondu (404, 403…) : relire ne changerait rien.
+    retry: (essais, erreur) => enRefus(erreur).statut === null && essais < 3,
+  });
+
+  if (lecture.data) return <FicheClientContenu client={lecture.data} />;
+  const introuvable =
+    !(Number.isInteger(id) && id > 0) ||
+    (lecture.error && enRefus(lecture.error).statut === 404);
+  return (
+    <Page titre={introuvable ? "Client inconnu" : "Fiche"} fil={FIL}>
+      {introuvable ? (
+        <Alert variant="attention">
+          <AlertTitle>Client inconnu.</AlertTitle>
+          <p>
+            Cette adresse ne mène à aucune fiche. Cherchez-la dans la liste.
+          </p>
+        </Alert>
+      ) : lecture.error ? (
+        <Alert variant="refus">
+          <AlertTitle>La fiche n'a pas pu être lue.</AlertTitle>
+          <p>{lecture.error.message}</p>
+        </Alert>
+      ) : (
+        <p role="status">Lecture de la fiche…</p>
       )}
     </Page>
   );
