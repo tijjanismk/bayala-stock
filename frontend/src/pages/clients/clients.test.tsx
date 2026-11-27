@@ -1,0 +1,222 @@
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { routes } from "@/App";
+import { FicheClientContenu } from "@/pages/clients/FicheClient";
+import { ListeClients } from "@/pages/clients/ListeClients";
+import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
+import {
+  afficher,
+  reponseJson,
+  simulerReseau,
+} from "@/pages/referentiels/essais";
+
+// Critères d'E-2 pour les clients, et la création rapide que la saisie de
+// commande (E-3) reprendra.
+
+const SIDIBE = {
+  id: 12,
+  nom: "Boutique Sidibé",
+  telephone: "76 12 34 56",
+  quartier: "Niaréla",
+  archive: false,
+};
+const MAIGA = {
+  id: 13,
+  nom: "Boutique Maïga",
+  telephone: "",
+  quartier: "Badalabougou",
+  archive: false,
+};
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("la recherche des clients part dès deux caractères", async () => {
+  const reseau = simulerReseau({
+    "GET /api/clients": () =>
+      reponseJson(200, { total: 2, elements: [MAIGA, SIDIBE] }),
+  });
+  afficher(routes, "/clients");
+  expect(
+    await screen.findByRole("link", { name: "Boutique Sidibé" }),
+  ).toHaveProperty("pathname", "/clients/12");
+
+  const champ = screen.getByLabelText("Chercher un client");
+  fireEvent.change(champ, { target: { value: "b" } });
+  fireEvent.change(champ, { target: { value: "bou" } });
+
+  expect(
+    await screen.findByText("2 clients trouvés pour « bou »", {
+      selector: "caption",
+    }),
+  ).toBeDefined();
+  const recherches = reseau
+    .pour("GET /api/clients")
+    .map((r) => new URL(r.url).searchParams.get("recherche"));
+  expect(recherches).toEqual([null, "bou"]);
+});
+
+test("un nouveau client s'enregistre ; le refus du serveur va sous son champ", async () => {
+  let essai = 0;
+  const reseau = simulerReseau({
+    "POST /api/clients": () =>
+      ++essai === 1
+        ? reponseJson(422, {
+            detail: "« telephone » : Ce champ a 30 caractères au plus.",
+            champs: { telephone: "Ce champ a 30 caractères au plus." },
+          })
+        : reponseJson(201, SIDIBE),
+    "GET /api/clients": () => reponseJson(200, { total: 0, elements: [] }),
+  });
+  const routeur = afficher(routes, "/clients/nouveau");
+
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: "Boutique Sidibé" },
+  });
+  fireEvent.change(screen.getByLabelText("Téléphone"), {
+    target: { value: "7".repeat(31) },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  const message = await screen.findByText("Ce champ a 30 caractères au plus.");
+  expect(message.closest('[role="alert"]')?.id).toBe("erreur-client-telephone");
+  expect(screen.getByLabelText("Téléphone").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+
+  fireEvent.change(screen.getByLabelText("Téléphone"), {
+    target: { value: "76 12 34 56" },
+  });
+  fireEvent.change(screen.getByLabelText("Quartier"), {
+    target: { value: "Niaréla" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  expect(
+    await screen.findByText("Client Boutique Sidibé enregistré."),
+  ).toBeDefined();
+  expect(routeur.state.location.pathname).toBe("/clients");
+  const envois = reseau.pour("POST /api/clients");
+  expect(await envois[1].json()).toEqual({
+    nom: "Boutique Sidibé",
+    telephone: "76 12 34 56",
+    quartier: "Niaréla",
+  });
+});
+
+function afficherFiche() {
+  return afficher(
+    [
+      {
+        path: "/clients/:id",
+        element: <FicheClientContenu client={SIDIBE} />,
+      },
+      { path: "/clients", element: <ListeClients /> },
+    ],
+    "/clients/12",
+  );
+}
+
+test("l'archivage d'un client se confirme avant d'être envoyé", async () => {
+  const reseau = simulerReseau({
+    "PATCH /api/clients/12": () =>
+      reponseJson(200, { ...SIDIBE, archive: true }),
+    "GET /api/clients": () => reponseJson(200, { total: 0, elements: [] }),
+  });
+  const routeur = afficherFiche();
+
+  fireEvent.click(screen.getByRole("button", { name: "Archiver ce client…" }));
+  const fenetre = await screen.findByRole("dialog", {
+    name: "Archiver Boutique Sidibé ?",
+  });
+  expect(reseau.recues).toHaveLength(0);
+
+  fireEvent.click(
+    within(fenetre).getByRole("button", { name: "Garder le client" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(reseau.recues).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Archiver ce client…" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Archiver le client",
+    }),
+  );
+
+  expect(
+    await screen.findByText("Client Boutique Sidibé archivé."),
+  ).toBeDefined();
+  expect(routeur.state.location.pathname).toBe("/clients");
+  const [envoi] = reseau.pour("PATCH /api/clients/12");
+  expect(await envoi.json()).toEqual({ archive: true });
+});
+
+test("la modification d'un client n'envoie que ce qui change", async () => {
+  const reseau = simulerReseau({
+    "PATCH /api/clients/12": () =>
+      reponseJson(200, { ...SIDIBE, quartier: "Hippodrome" }),
+  });
+  afficherFiche();
+
+  fireEvent.change(screen.getByLabelText("Quartier"), {
+    target: { value: "Hippodrome" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  expect(
+    await screen.findByText("Client Boutique Sidibé enregistré."),
+  ).toBeDefined();
+  const [envoi] = reseau.pour("PATCH /api/clients/12");
+  expect(await envoi.json()).toEqual({ quartier: "Hippodrome" });
+});
+
+test("la création rapide rend le client à l'écran d'en dessous sans le soumettre", async () => {
+  simulerReseau({
+    "POST /api/clients": () => reponseJson(201, MAIGA),
+  });
+  const onCree = vi.fn();
+  const soumissionDessous = vi.fn((e: React.FormEvent) => e.preventDefault());
+  afficher(
+    [
+      {
+        path: "/",
+        element: (
+          <form onSubmit={soumissionDessous}>
+            <NouveauClientRapide onCree={onCree} />
+          </form>
+        ),
+      },
+    ],
+    "/",
+  );
+
+  const bouton = screen.getByRole("button", { name: "Nouveau client" });
+  fireEvent.click(bouton);
+  const fenetre = await screen.findByRole("dialog", { name: "Nouveau client" });
+  fireEvent.change(within(fenetre).getByLabelText("Nom"), {
+    target: { value: "Boutique Maïga" },
+  });
+  fireEvent.click(
+    within(fenetre).getByRole("button", { name: "Enregistrer le client" }),
+  );
+
+  await waitFor(() => expect(onCree).toHaveBeenCalledWith(MAIGA));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(soumissionDessous).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(bouton));
+});
