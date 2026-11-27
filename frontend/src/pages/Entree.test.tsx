@@ -413,6 +413,57 @@ test("après une coupure, la saisie se fige ; le nouvel essai renvoie le même c
   expect(envois[3].cle).not.toBe(envois[0].cle);
 });
 
+test("un 504 au premier envoi fige la saisie comme une coupure", async () => {
+  const envois = fauxServeur([
+    () => new Response("Gateway Timeout", { status: 504 }),
+    () => json(201, operation(1)),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+
+  expect(await screen.findByText("Envoi en suspens")).toBeDefined();
+  const quantite = screen.getByLabelText("Quantité de Article 01, en sac", {
+    selector: "input",
+  });
+  for (const controle of controlesDeSaisie()) {
+    expect(controle.matches(":disabled")).toBe(true);
+  }
+  // 4 ne devient pas 40 : le nouvel essai renvoie le corps du premier.
+  fireEvent.change(quantite, { target: { value: "40" } });
+  await reessayer();
+  await screen.findByText("Entrée enregistrée");
+  expect(envois[1]).toEqual(envois[0]);
+  expect(envois[1].corps.lignes).toEqual([{ article: 101, quantite: "4" }]);
+});
+
+test("un 403 au premier envoi ne fige pas : refusé avant le geste", async () => {
+  fauxServeur([
+    () =>
+      json(403, {
+        detail: "Vous n'avez pas le droit : « enregistrer une entrée ».",
+        droit: "stock.saisir_entree",
+      }),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+
+  await screen.findByText("Rien n'est enregistré");
+  expect(
+    screen
+      .getByLabelText("Quantité de Article 01, en sac", { selector: "input" })
+      .matches(":disabled"),
+  ).toBe(false);
+  expect(
+    screen.getByRole("button", { name: "Enregistrer l'entrée" }),
+  ).toBeDefined();
+});
+
 test("un 422 au nouvel essai rend la saisie corrigeable, sous la même clé", async () => {
   const message = "Article 01 : une quantité doit être strictement positive.";
   const envois = fauxServeur([

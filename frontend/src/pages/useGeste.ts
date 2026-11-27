@@ -17,15 +17,20 @@ export type Issue =
  * porteur après une réponse non reçue : « Figer la saisie » (T249).
  *
  * - La clé naît à l'ouverture et ne change qu'après un succès.
- * - Pas de réponse (coupure) : la saisie se fige ; seul « Réessayer le même
- *   envoi » renvoie le même corps sous la même clé. Le serveur rend le geste
- *   déjà enregistré, ou l'enregistre une fois.
+ * - Pas de réponse (coupure) ou une erreur 5xx : la saisie se fige ; seul
+ *   « Réessayer le même envoi » renvoie le même corps sous la même clé. Le
+ *   serveur rend le geste déjà enregistré, ou l'enregistre une fois. Un 5xx
+ *   ne prouve rien : 502, 503 et 504 viennent de Caddy pendant que Django a
+ *   pu écrire, et un 500 de Django peut suivre l'écriture (réponse construite
+ *   après le service). Un 4xx d'un premier envoi ne fige pas : 401 et 403
+ *   tombent à la porte, avant la vue, ou dans le service avant toute écriture
+ *   (droit, site) ; 400, 404, 409 et 422 n'écrivent rien.
  * - On sort de l'état figé par un succès ; par un 422 (le serveur a jugé le
  *   corps sans rien trouver sous cette clé : rien n'est enregistré, la saisie
  *   se corrige) ; par un 409 (clé déjà prise par un autre utilisateur : rien
- *   à notre nom, nouvelle clé) ; ou par « Abandonner cette saisie ». Tout
- *   autre statut (401, 403, 5xx, nouvelle coupure) ne prouve rien : la saisie
- *   reste figée.
+ *   à notre nom, nouvelle clé) ; ou par « Abandonner cette saisie ». Une fois
+ *   figée, tout autre statut (401, 403, 5xx, nouvelle coupure) ne dit rien
+ *   du premier envoi : la saisie reste figée.
  */
 export function useGeste<Corps>(
   poster: (corps: Corps, cle: string) => Promise<Reponse>,
@@ -65,7 +70,7 @@ export function useGeste<Corps>(
     } else if (statut === 409) {
       setFigee(null);
       setCle(nouvelleCle());
-    } else if (statut === 0 || figee) {
+    } else if (statut === 0 || statut >= 500 || figee) {
       setFigee({ corps, envoyes });
     }
     setRefus(
