@@ -1,0 +1,308 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+import { routes } from "@/App";
+
+// Écran du stock (E-8), réseau simulé : chaque requête est notée, la réponse
+// vient de la table ci-dessous selon le chemin.
+
+const SITES = [
+  {
+    id: 3,
+    code: "MED",
+    nom: "Magasin Médine",
+    nature: "magasin",
+    archive: false,
+    ecriture: true,
+  },
+  {
+    id: 4,
+    code: "DM1",
+    nom: "Dépôt Médine 1",
+    nature: "depot",
+    archive: false,
+    ecriture: true,
+  },
+];
+
+function pageStock(jour: string, total: number, debut = 0, nombre = total) {
+  return {
+    jour,
+    total,
+    elements: Array.from({ length: nombre }, (_, i) => ({
+      article_id: debut + i + 1,
+      code: `ART-${String(debut + i + 1).padStart(3, "0")}`,
+      nom: `Article ${debut + i + 1}`,
+      disponible: "240.000",
+      transit: "60.500",
+      total: "300.500",
+    })),
+  };
+}
+
+function simuler(reponses: Record<string, (url: URL) => unknown>) {
+  const requetes: URL[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (requete: Request) => {
+      const url = new URL(requete.url);
+      requetes.push(url);
+      const reponse = reponses[url.pathname];
+      if (!reponse) return new Response("{}", { status: 404 });
+      return new Response(JSON.stringify(reponse(url)), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }),
+  );
+  return requetes;
+}
+
+function afficher(chemin: string) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const routeur = createMemoryRouter(routes, { initialEntries: [chemin] });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={routeur} />
+    </QueryClientProvider>,
+  );
+  return routeur;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("ouvre sur le premier site lu, au jour présent, avec ses quantités", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 2),
+  });
+
+  afficher("/stock");
+
+  expect(await screen.findByText("Article 1")).toBeDefined();
+  const appel = requetes.find((u) => u.pathname === "/api/stock/sites/3")!;
+  expect(appel.searchParams.get("jour")).toBeNull();
+  expect(screen.getByText("Magasin Médine, au 27/11/2026")).toBeDefined();
+  const ligne = screen.getByText("Article 1").closest("tr")!;
+  expect(
+    within(ligne)
+      .getAllByRole("cell")
+      .map((c) => c.textContent),
+  ).toEqual(["Article 1", "ART-001", "240", "60,5", "300,5"]);
+  expect(
+    within(ligne).getByRole("link", { name: "Article 1" }).getAttribute("href"),
+  ).toBe("/articles/1");
+});
+
+test("tous mes sites à une date : le stock total de ce jour-là", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/total": (url) =>
+      pageStock(url.searchParams.get("jour") ?? "2026-11-27", 1),
+  });
+  const routeur = afficher("/stock");
+  await screen.findByText("Article 1");
+
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: "tous" },
+  });
+  fireEvent.change(screen.getByLabelText("Stock à la fin du jour"), {
+    target: { value: "2026-10-31" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+
+  expect(
+    await screen.findByText("Tous mes sites, au 31/10/2026"),
+  ).toBeDefined();
+  const appel = requetes.find((u) => u.pathname === "/api/stock/total")!;
+  expect(appel.searchParams.get("jour")).toBe("2026-10-31");
+  expect(routeur.state.location.search).toBe("?site=tous&jour=2026-10-31");
+});
+
+test("affiche les suivants page par page", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/4": (url) =>
+      url.searchParams.get("page") === "2"
+        ? pageStock("2026-11-27", 60, 50, 10)
+        : pageStock("2026-11-27", 60, 0, 50),
+  });
+  afficher("/stock?site=4");
+
+  expect(await screen.findByText("50 articles affichés sur 60.")).toBeDefined();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Afficher les suivants" }),
+  );
+
+  expect(await screen.findByText("60 articles affichés sur 60.")).toBeDefined();
+  expect(
+    screen.queryByRole("button", { name: "Afficher les suivants" }),
+  ).toBeNull();
+  expect(
+    requetes
+      .filter((u) => u.pathname === "/api/stock/sites/4")
+      .map((u) => u.searchParams.get("page")),
+  ).toEqual(["1", "2"]);
+});
+
+test("dit le refus du serveur en mots", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (requete: Request) =>
+      new URL(requete.url).pathname === "/api/sites"
+        ? new Response(JSON.stringify(SITES), {
+            headers: { "Content-Type": "application/json" },
+          })
+        : new Response(
+            JSON.stringify({
+              detail: "Ce site ne fait pas partie des vôtres.",
+            }),
+            { status: 403, headers: { "Content-Type": "application/json" } },
+          ),
+    ),
+  );
+  afficher("/stock?site=9");
+
+  expect(
+    await screen.findByText("Ce site ne fait pas partie des vôtres."),
+  ).toBeDefined();
+});
+
+test("le bouton Imprimer lance l'impression du navigateur", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+  });
+  const imprimer = vi.fn();
+  vi.stubGlobal("print", imprimer);
+  afficher("/stock");
+  await screen.findByText("Article 1");
+
+  fireEvent.click(screen.getByRole("button", { name: "Imprimer" }));
+  await waitFor(() => expect(imprimer).toHaveBeenCalledOnce());
+});
+
+test("panne du réseau : un message en français, pas celui du navigateur", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+  afficher("/stock?site=3");
+
+  const alertes = await screen.findAllByRole("alert");
+  expect(alertes.map((a) => a.textContent)).toContain(
+    "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+  );
+  expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+});
+
+test("échec de la liste des sites : dit, et l'écran ouvre tous mes sites", async () => {
+  const requetes = simuler({
+    "/api/stock/total": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock");
+
+  expect(
+    await screen.findByText(/La liste de vos sites n'a pas pu être lue/),
+  ).toBeDefined();
+  expect(await screen.findByText("Article 1")).toBeDefined();
+  expect(requetes.some((u) => u.pathname === "/api/stock/total")).toBe(true);
+});
+
+test("un site de l'adresse absent de la liste reste choisi ; la légende le nomme", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/9": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock?site=9");
+
+  await screen.findByText("Article 1");
+  const liste = screen.getByLabelText("Site") as HTMLSelectElement;
+  expect(liste.value).toBe("9");
+  expect(liste.selectedOptions[0].textContent).toBe("Site n° 9");
+  expect(
+    screen.getByText(/^Stock du site Site n° 9, 1 article$/),
+  ).toBeDefined();
+  expect(screen.getByText("1 article affiché sur 1.")).toBeDefined();
+});
+
+test("un site illisible dans l'adresse n'est pas demandé au serveur", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock?site=abc&jour=hier");
+
+  await screen.findByText("Article 1");
+  const appels = requetes.filter((u) => u.pathname.startsWith("/api/stock/"));
+  expect(appels.map((u) => u.pathname)).toEqual(["/api/stock/sites/3"]);
+  expect(appels[0].searchParams.get("jour")).toBeNull();
+});
+
+test("stock vide : dit en mots, sans tableau", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 0),
+  });
+  afficher("/stock");
+
+  expect(await screen.findByText("Aucun article dans ce stock.")).toBeDefined();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("« Afficher » garde le focus : le formulaire n'est pas remonté", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/sites/4": () => pageStock("2026-11-27", 1),
+  });
+  const routeur = afficher("/stock");
+  await screen.findByText("Article 1");
+
+  fireEvent.change(screen.getByLabelText("Site"), { target: { value: "4" } });
+  const bouton = screen.getByRole("button", { name: "Afficher" });
+  bouton.focus();
+  fireEvent.click(bouton);
+
+  await waitFor(() => expect(routeur.state.location.search).toBe("?site=4"));
+  expect(
+    await screen.findByText("Dépôt Médine 1, au 27/11/2026"),
+  ).toBeDefined();
+  expect(document.activeElement).toBe(bouton);
+});
+
+test("le retour arrière du navigateur remet le formulaire sur l'adresse", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/sites/4": () => pageStock("2026-11-27", 1),
+  });
+  const routeur = afficher("/stock?site=3");
+  await screen.findByText("Article 1");
+  await routeur.navigate("/stock?site=4");
+  await screen.findByText("Dépôt Médine 1, au 27/11/2026");
+
+  await routeur.navigate(-1);
+
+  await waitFor(() =>
+    expect((screen.getByLabelText("Site") as HTMLSelectElement).value).toBe(
+      "3",
+    ),
+  );
+});

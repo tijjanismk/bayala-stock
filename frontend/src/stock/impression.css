@@ -1,0 +1,43 @@
+/* Impression du stock, de la fiche article et d'une opération (E-8), sur A4.
+   index.css masque déjà le menu, l'en-tête et ce qui porte
+   .pas-a-l-impression ; ici, le tableau s'imprime en entier, sans son cadre
+   défilant, et ses lignes ne se coupent pas entre deux pages. */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .impression-stock [data-slot="table-container"] {
+    overflow: visible;
+    border: 0;
+  }
+
+  .impression-stock table {
+    font-size: 10pt;
+  }
+
+  .impression-stock th,
+  .impression-stock td {
+    padding: 1mm 2mm;
+    white-space: normal;
+  }
+
+  .impression-stock thead {
+    display: table-header-group;
+  }
+
+  .impression-stock tr {
+    break-inside: avoid;
+  }
+
+  /* Sur papier, un lien n'est plus une cible tactile : ni hauteur de 44 px,
+     ni soulignement. */
+  .impression-stock td a {
+    display: inline;
+    min-height: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+}
