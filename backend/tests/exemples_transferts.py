@@ -105,6 +105,7 @@ def retourner(m):
 
 EXEMPLES = {
     ("GET", "/transferts"): lambda m: _appel("/transferts"),
+    ("GET", "/transferts/destinations"): lambda m: _appel("/transferts/destinations"),  # A-12
     ("GET", "/transferts/{transfert_id}"): lire,
     ("POST", "/transferts"): envoyer,
     ("POST", "/transferts/{transfert_id}/reception"): recevoir,

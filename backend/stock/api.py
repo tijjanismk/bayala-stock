@@ -19,7 +19,8 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.utils import timezone
 from ninja import Field, Query, Router, Schema, Status
@@ -27,7 +28,7 @@ from pydantic import BeforeValidator, StrictBool, StrictInt, StrictStr
 from pydantic_core import PydanticCustomError
 
 from comptes.perimetre import exiger_site, sites_en_lecture
-from comptes.portes import OBJET, PERIMETRE, porte
+from comptes.portes import GLOBALE, OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
@@ -620,12 +621,14 @@ class TransfertResume(Schema):
     etat: Literal["en_cours", "recu"]
     reception_id: int | None
     retour_expediteur: bool | None  # vide tant que l'envoi n'est pas reçu
+    articles: int  # nombre d'articles de l'envoi (A-12, T263)
 
 
 class LigneTransfert(Schema):
     article_id: int
     code: str
     nom: str
+    unite: str
     envoye: str
     recu: str | None
     ecart: str | None  # envoyé − reçu (H37)
@@ -675,6 +678,7 @@ def resumer(transfert: Transfert, reception: Reception | None) -> dict:
         "retour_expediteur": None
         if reception is None
         else reception.operation.site_id == envoi.site_id,
+        "articles": transfert.articles,  # annoté par `avec_sites`
     }
 
 
@@ -686,6 +690,7 @@ def detailler_transfert(transfert: Transfert) -> dict:
             "article_id": ligne.article_id,
             "code": ligne.code,
             "nom": ligne.nom,
+            "unite": ligne.unite,
             "envoye": quantite(ligne.envoye),
             "recu": quantite(ligne.recu),
             "ecart": quantite(ligne.ecart),
@@ -709,7 +714,17 @@ def detailler_transfert(transfert: Transfert) -> dict:
 
 
 def avec_sites(requete):
-    return requete.select_related("operation__site", "operation__auteur", "site_destination")
+    """Sites et auteur de l'envoi, et son nombre d'articles (un mouvement en transit par
+    article, H11), dans la requête des transferts."""
+    articles = (
+        Mouvement.objects.filter(operation_id=OuterRef("pk"), en_transit=True)
+        .values("operation_id")
+        .annotate(nombre=Count("pk"))
+        .values("nombre")
+    )
+    return requete.select_related(
+        "operation__site", "operation__auteur", "site_destination"
+    ).annotate(articles=Coalesce(Subquery(articles), 0))
 
 
 def transfert_lu(utilisateur, transfert_id: int) -> Transfert:
@@ -746,6 +761,28 @@ def lister_transferts(request, filtres: Query[FiltresTransferts]):
         "elements": [resumer(t, receptions.get(t.pk)) for t in page],
         "total": requete.count(),
     }
+
+
+class Destination(Schema):
+    """Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014)."""
+
+    id: int
+    code: str
+    nom: str
+    nature: Literal["magasin", "depot"]
+
+
+# Avant `/transferts/{transfert_id}`, qui lirait « destinations » comme un identifiant.
+@router.get(
+    "/transferts/destinations",
+    auth=porte(DROIT_ENVOI, site=GLOBALE),
+    response={200: list[Destination], 401: Erreur, 403: Erreur},
+    operation_id="destinations_d_un_envoi",
+    summary="Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014)",
+)
+def destinations(request):
+    # Exactement ce que l'envoi accepte (T73) : tout site non archivé ; l'écran retire l'origine.
+    return Site.objects.filter(archive=False).order_by("code", "pk")
 
 
 @router.get(
