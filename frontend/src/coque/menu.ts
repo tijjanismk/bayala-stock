@@ -82,13 +82,6 @@ export const MENU: GroupeMenu[] = [
         icone: "correction",
         droit: "stock.corriger_stock",
       },
-      {
-        id: "import-stock-initial",
-        texte: "Import du stock initial",
-        chemin: "/imports/stock-initial",
-        icone: "entree",
-        droit: "stock.importer_stock_initial",
-      },
     ],
   },
   {
@@ -107,6 +100,30 @@ export const MENU: GroupeMenu[] = [
         icone: "client",
         droit: "referentiels.gerer_clients",
       },
+    ],
+  },
+  {
+    titre: "Rapports",
+    entrees: [
+      {
+        id: "rapports",
+        texte: "Rapports",
+        chemin: "/rapports",
+        icone: "rapport",
+      },
+    ],
+  },
+  // Ce qui ne sert pas tous les jours, en dernier (porteur, 2026-11-28, T410).
+  {
+    titre: "Paramètres",
+    entrees: [
+      {
+        id: "sites",
+        texte: "Sites",
+        chemin: "/sites",
+        icone: "site",
+        droit: "referentiels.gerer_sites",
+      },
       {
         id: "import-articles",
         texte: "Import des articles",
@@ -121,16 +138,12 @@ export const MENU: GroupeMenu[] = [
         icone: "entree",
         droit: "referentiels.importer_referentiels",
       },
-    ],
-  },
-  {
-    titre: "Rapports",
-    entrees: [
       {
-        id: "rapports",
-        texte: "Rapports",
-        chemin: "/rapports",
-        icone: "rapport",
+        id: "import-stock-initial",
+        texte: "Import du stock initial",
+        chemin: "/imports/stock-initial",
+        icone: "entree",
+        droit: "stock.importer_stock_initial",
       },
     ],
   },

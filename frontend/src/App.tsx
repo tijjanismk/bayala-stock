@@ -21,6 +21,8 @@ import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Connexion } from "@/pages/Connexion";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
+import { ListeSites } from "@/pages/sites/ListeSites";
+import { FicheSite, NouveauSite } from "@/pages/sites/PagesSite";
 import { ImportArticles } from "@/pages/imports/ImportArticles";
 import { ImportClients } from "@/pages/imports/ImportClients";
 import { ImportStockInitial } from "@/pages/imports/ImportStockInitial";
@@ -53,6 +55,9 @@ const ECRANS: RouteObject[] = [
   { path: "/clients", element: <ListeClients /> }, // E-2
   { path: "/clients/nouveau", element: <NouveauClient /> }, // E-2
   { path: "/clients/:id", element: <FicheClient /> }, // E-2
+  { path: "/sites", element: <ListeSites /> }, // E-13
+  { path: "/sites/nouveau", element: <NouveauSite /> }, // E-13
+  { path: "/sites/:id", element: <FicheSite /> }, // E-13
   { path: "/entree", element: <Entree /> }, // E-6
   { path: "/correction", element: <Correction /> }, // E-6
   { path: "/stock", element: <PageStock /> }, // E-8
