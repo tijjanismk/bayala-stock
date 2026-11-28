@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useEnvoi } from "@/pages/referentiels/envoi";
 import { exiger } from "@/pages/referentiels/erreurs";
+import { useSaisie } from "@/pages/referentiels/saisie";
 import {
   BarreValidation,
   ChampTexte,
@@ -20,8 +21,9 @@ const CHAMPS = ["code", "nom", "unite"];
 /**
  * Saisie d'un article (E-2, `article-nouveau.html`) : vide pour un nouvel
  * article, rempli pour le modifier, le code alors en lecture seule. La
- * modification n'envoie que les champs changés, jamais le code ; si rien
- * n'a changé, rien n'est envoyé et l'écran le dit.
+ * modification n'envoie que les champs que l'utilisateur a changés depuis
+ * le chargement, jamais le code (T294) ; si rien n'a changé, rien n'est
+ * envoyé et l'écran le dit.
  */
 export function FormulaireArticle({
   article,
@@ -30,14 +32,22 @@ export function FormulaireArticle({
   article?: Article;
   onEnregistre: (article: Article) => void;
 }) {
-  const [code, setCode] = useState(article?.code ?? "");
-  const [nom, setNom] = useState(article?.nom ?? "");
-  const [unite, setUnite] = useState(article?.unite ?? "pièce");
+  const {
+    saisie,
+    changes: modifies,
+    changer,
+  } = useSaisie({
+    code: article?.code ?? "",
+    nom: article?.nom ?? "",
+    unite: article?.unite ?? "pièce",
+  });
+  const { code, nom, unite } = saisie;
   const [inchange, setInchange] = useState(false);
   const requetes = useQueryClient();
+  // Le code ne se modifie pas : seuls le nom et l'unité partent (T294).
   const changes = article && {
-    ...(nom !== article.nom && { nom }),
-    ...(unite !== article.unite && { unite }),
+    ...(modifies.nom !== undefined && { nom: modifies.nom }),
+    ...(modifies.unite !== undefined && { unite: modifies.unite }),
   };
 
   const { refus, enCours, envoyer } = useEnvoi({
@@ -84,7 +94,7 @@ export function FormulaireArticle({
           id="article-code"
           libelle="Code"
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => changer("code", e.target.value)}
           readOnly={Boolean(article)}
           autoCapitalize="characters"
           autoComplete="off"
@@ -99,7 +109,7 @@ export function FormulaireArticle({
           id="article-nom"
           libelle="Nom"
           value={nom}
-          onChange={(e) => setNom(e.target.value)}
+          onChange={(e) => changer("nom", e.target.value)}
           autoComplete="off"
           erreur={refus?.champs.nom}
         />
@@ -107,7 +117,7 @@ export function FormulaireArticle({
           id="article-unite"
           libelle="Unité"
           value={unite}
-          onChange={(e) => setUnite(e.target.value)}
+          onChange={(e) => changer("unite", e.target.value)}
           autoComplete="off"
           aide="Une seule unité par article. Elle se fige au premier mouvement."
           erreur={refus?.champs.unite}

@@ -1,0 +1,136 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import type { components } from "@/api/schema";
+import {
+  lireRefus,
+  quantitePourEnvoi,
+  RefusLu,
+  type Article,
+} from "@/pages/saisie";
+import { quantiteLisible } from "@/stock/formats";
+
+/**
+ * Aides des écrans de commande (E-3) : lecture d'une commande, recherche de
+ * client, liste des changements d'une modification. Aucune règle métier : le
+ * serveur juge la saisie, l'écran ne compare que des chaînes.
+ */
+
+export type Commande = components["schemas"]["CommandeDetail"];
+export type LigneCommande = components["schemas"]["LigneDetail"];
+export type Client = components["schemas"]["ClientSortie"];
+
+/** « Commande n° 42 » : l'API ne donne que l'identifiant (T276). */
+export function nomDeLaCommande(id: number): string {
+  return `Commande n° ${id}`;
+}
+
+/** « 3 articles », « 1 article ». */
+export function articles(nombre: number): string {
+  return `${nombre} ${nombre > 1 ? "articles" : "article"}`;
+}
+
+/** La commande et le reste à livrer de chaque ligne. */
+export function useCommande(id: number) {
+  return useQuery({
+    queryKey: ["commandes", id],
+    enabled: Number.isInteger(id) && id > 0,
+    queryFn: () => lireCommande(id),
+  });
+}
+
+export async function lireCommande(id: number): Promise<Commande> {
+  const { data, error, response } = await api.GET(
+    "/api/commandes/{commande_id}",
+    { params: { path: { commande_id: id } } },
+  );
+  if (error || !data) throw new RefusLu(lireRefus(response.status, error));
+  return data;
+}
+
+/**
+ * Clients trouvés dès deux caractères (règle 6). Le terme reste dans l'écran,
+ * jamais dans l'adresse : un téléphone cherché n'entre pas dans l'historique.
+ */
+export function useClientsTrouves(recherche: string) {
+  const texte = recherche.trim();
+  return useQuery({
+    queryKey: ["clients", "recherche", texte],
+    enabled: texte.length >= 2,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/api/clients", {
+        params: { query: { recherche: texte, par_page: 10 } },
+      });
+      if (error || !data) throw new RefusLu(lireRefus(response.status, error));
+      return data.elements;
+    },
+  });
+}
+
+/** L'article d'une ligne de commande, sous la forme qu'attend la saisie. */
+export function articleDeLaLigne(ligne: LigneCommande): Article {
+  return {
+    id: ligne.article_id,
+    code: ligne.article_code,
+    nom: ligne.article_nom,
+    unite: ligne.unite,
+    archive: false,
+  };
+}
+
+/**
+ * Forme comparable d'une quantité écrite : sans espaces, virgule en point,
+ * zéros inutiles retirés (« 20.000 », « 20 » et « 20,0 » donnent « 20 »). Une
+ * chaîne qui n'est pas un décimal reste telle quelle : le serveur la jugera.
+ */
+export function quantiteComparable(texte: string): string {
+  const brute = quantitePourEnvoi(texte);
+  const morceaux = /^(\d+)(?:\.(\d*))?$/.exec(brute);
+  if (!morceaux) return brute;
+  const entier = morceaux[1].replace(/^0+(?=\d)/, "");
+  const decimales = (morceaux[2] ?? "").replace(/0+$/, "");
+  return decimales ? `${entier}.${decimales}` : entier;
+}
+
+/** Quantité d'une ligne rouverte, écrite comme on la tape : « 6,5 ». */
+export function quantiteDeDepart(valeur: string): string {
+  return quantiteLisible(valeur);
+}
+
+export type Etape =
+  | { genre: "ajout"; article: number; quantite: string }
+  | { genre: "quantite"; article: number; quantite: string }
+  | { genre: "retrait"; article: number };
+
+/**
+ * Les appels qui amènent la commande enregistrée à la saisie de l'écran
+ * (T275) : les ajouts d'abord, puis les quantités changées, puis les
+ * retraits, car le serveur refuse de retirer la dernière ligne.
+ */
+export function etapesDeModification(
+  commande: Commande,
+  saisie: { article: Article; quantite: string }[],
+): Etape[] {
+  const enregistrees = new Map(
+    commande.lignes.map((ligne) => [ligne.article_id, ligne.quantite]),
+  );
+  const voulues = new Set(saisie.map((ligne) => ligne.article.id));
+  const ajouts: Etape[] = [];
+  const quantites: Etape[] = [];
+  for (const ligne of saisie) {
+    const quantite = quantitePourEnvoi(ligne.quantite);
+    const avant = enregistrees.get(ligne.article.id);
+    if (avant === undefined) {
+      ajouts.push({ genre: "ajout", article: ligne.article.id, quantite });
+    } else if (quantiteComparable(avant) !== quantiteComparable(quantite)) {
+      quantites.push({
+        genre: "quantite",
+        article: ligne.article.id,
+        quantite,
+      });
+    }
+  }
+  const retraits: Etape[] = commande.lignes
+    .filter((ligne) => !voulues.has(ligne.article_id))
+    .map((ligne) => ({ genre: "retrait", article: ligne.article_id }));
+  return [...ajouts, ...quantites, ...retraits];
+}

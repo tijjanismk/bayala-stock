@@ -193,6 +193,7 @@ test("un refus hors du format des erreurs reste lisible", async () => {
 
 test("sans le droit, le message du serveur s'affiche", async () => {
   simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
     "POST /api/articles": () =>
       reponseJson(403, {
         detail: "Vous n'avez pas le droit de gérer les articles.",
@@ -210,6 +211,22 @@ test("sans le droit, le message du serveur s'affiche", async () => {
   ).toBeDefined();
 });
 
+// La fiche article lit aussi ses mouvements et les sites (E-8).
+const LECTURES_DE_LA_FICHE = {
+  "GET /api/stock/articles/7": () =>
+    reponseJson(200, {
+      total: 0,
+      article_id: 7,
+      code: "SUC-050",
+      nom: "Sucre en poudre 50 kg",
+      site_id: null,
+      depuis: "2026-08-27",
+      jusqua: null,
+      elements: [],
+    }),
+  "GET /api/sites": () => reponseJson(200, []),
+};
+
 function afficherFiche() {
   return afficher(
     [
@@ -225,6 +242,7 @@ function afficherFiche() {
 
 test("la modification n'envoie que les champs changés, jamais le code", async () => {
   const reseau = simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(200, { ...SUCRE, nom: "Sucre en poudre, sac de 50 kg" }),
   });
@@ -247,6 +265,7 @@ test("la modification n'envoie que les champs changés, jamais le code", async (
 
 test("l'archivage se confirme avant d'être envoyé", async () => {
   const reseau = simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(200, { ...SUCRE, archive: true }),
     "GET /api/articles": () => reponseJson(200, { total: 0, elements: [] }),
@@ -257,13 +276,13 @@ test("l'archivage se confirme avant d'être envoyé", async () => {
   const fenetre = await screen.findByRole("dialog", {
     name: "Archiver Sucre en poudre 50 kg ?",
   });
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 
   fireEvent.click(
     within(fenetre).getByRole("button", { name: "Garder l'article" }),
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 
   fireEvent.click(screen.getByRole("button", { name: "Archiver l'article…" }));
   fireEvent.click(
@@ -280,6 +299,7 @@ test("l'archivage se confirme avant d'être envoyé", async () => {
 
 test("un archivage refusé par le serveur s'affiche dans la fenêtre", async () => {
   simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(422, {
         detail:
@@ -355,6 +375,7 @@ test("un 409 affiche le message du serveur", async () => {
 
 test("un refus de la modification va sous son champ, sans être répété en tête", async () => {
   simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(422, {
         detail: "L'unité est figée : l'article a déjà des mouvements.",
@@ -386,7 +407,9 @@ test("un refus de la modification va sous son champ, sans être répété en tê
 });
 
 test("une fiche inchangée n'envoie rien et le dit", async () => {
-  const reseau = simulerReseau({});
+  const reseau = simulerReseau({
+    ...LECTURES_DE_LA_FICHE,
+  });
   afficherFiche();
 
   fireEvent.click(
@@ -397,7 +420,7 @@ test("une fiche inchangée n'envoie rien et le dit", async () => {
     await screen.findByText("Rien n'a changé : il n'y a rien à enregistrer."),
   ).toBeDefined();
   expect(screen.queryByText("Article SUC-050 enregistré.")).toBeNull();
-  expect(reseau.recues).toHaveLength(0);
+  expect(reseau.pour("PATCH /api/articles/7")).toHaveLength(0);
 });
 
 test("pendant une recherche, la légende ne donne pas l'ancien nombre", async () => {

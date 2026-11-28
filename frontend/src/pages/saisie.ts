@@ -75,9 +75,12 @@ export function avecUnite(quantite: string, unite: string): string {
  * quantités, leur propre geste répondent à Entrée.
  */
 export function retenirEntree(evenement: KeyboardEvent<HTMLFormElement>) {
+  // Une fenêtre ouverte depuis le formulaire (création rapide d'un client,
+  // E-3) lui renvoie ses touches à travers le portail : elle garde son Entrée.
   if (
     evenement.key === "Enter" &&
-    evenement.target instanceof HTMLInputElement
+    evenement.target instanceof HTMLInputElement &&
+    evenement.currentTarget.contains(evenement.target)
   ) {
     evenement.preventDefault();
   }

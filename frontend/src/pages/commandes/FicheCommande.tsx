@@ -1,0 +1,170 @@
+import { Link, useLocation, useParams } from "react-router";
+import { BarreValidation } from "@/components/Saisie";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Page } from "@/coque/Page";
+import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
+import {
+  nomDeLaCommande,
+  useCommande,
+  type Commande,
+  articles,
+} from "@/pages/commandes/commandes";
+import { avecUnite } from "@/pages/saisie";
+import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+
+const FIL = [{ texte: "Accueil", chemin: "/" }];
+
+/** L'état de la commande en mots (règle 7), lu des dates posées par le serveur. */
+function etat(commande: Commande): { titre: string; texte: string } {
+  if (commande.soldee_le) {
+    return { titre: "Soldée", texte: "Plus rien n'est à livrer." };
+  }
+  if (commande.figee_le) {
+    return {
+      titre: "En cours de livraison",
+      texte:
+        "Elle a une livraison ou une annulation : elle ne se modifie plus. Un besoin en plus passe par une nouvelle commande.",
+    };
+  }
+  return {
+    titre: "Rien n'est encore livré",
+    texte: "Elle se modifie tant que c'est le cas.",
+  };
+}
+
+/**
+ * Fiche d'une commande (E-3) : client, magasin, date, et par ligne le
+ * commandé, le livré et le reste à livrer calculés par le serveur. La
+ * livraison (E-4), l'annulation du non-livré et les retours (E-5) viendront
+ * dans la barre du bas, à côté de « Modifier la commande ».
+ */
+export function FicheCommande() {
+  const { commandeId } = useParams();
+  const id = Number(commandeId);
+  const { state } = useLocation() as { state: { message?: string } | null };
+  const commande = useCommande(id);
+  const titre =
+    Number.isInteger(id) && id > 0 ? nomDeLaCommande(id) : "Commande";
+
+  // Une relecture en arrière-plan qui échoue garde la commande déjà lue
+  // (TanStack relit au retour sur l'onglet) : l'erreur ne s'affiche que sans elle.
+  if (
+    !(Number.isInteger(id) && id > 0) ||
+    (commande.isError && !commande.data)
+  ) {
+    return (
+      <Page titre={titre} fil={FIL}>
+        <LectureEnEchec erreur={commande.error} />
+      </Page>
+    );
+  }
+  if (!commande.data) {
+    return (
+      <Page titre={titre} fil={FIL}>
+        <Alert>
+          <AlertDescription>Chargement de la commande…</AlertDescription>
+        </Alert>
+      </Page>
+    );
+  }
+
+  const lue = commande.data;
+  const { titre: titreEtat, texte } = etat(lue);
+  const aLivrer = lue.lignes.filter(
+    (ligne) => quantiteLisible(ligne.reste) !== "0",
+  ).length;
+  return (
+    <Page
+      titre={titre}
+      fil={FIL}
+      sousTitre={`${lue.client_nom}. Magasin ${lue.magasin_nom}, ${dateHeureLongue(lue.date_reelle)}.`}
+    >
+      {state?.message && (
+        <Alert variant="succes">
+          <AlertTitle>{state.message}</AlertTitle>
+          <AlertDescription>
+            {lue.figee_le
+              ? texte
+              : "Rien n'est encore livré : elle se modifie tant que c'est le cas."}
+          </AlertDescription>
+        </Alert>
+      )}
+      <Card aria-labelledby="titre-lignes">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="titre-lignes" className="text-lg font-bold">
+            Articles commandés
+          </h2>
+          <p>
+            <strong>{titreEtat}</strong>
+            {lue.soldee_le ? "" : ` · À livrer : ${articles(aLivrer)}`}
+          </p>
+        </div>
+        {!state?.message && <p className="text-muted-foreground">{texte}</p>}
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Article</TableHead>
+                <TableHead className="text-right">Commandé</TableHead>
+                <TableHead className="text-right">Livré</TableHead>
+                <TableHead className="text-right">Reste à livrer</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lue.lignes.map((ligne) => (
+                <TableRow key={ligne.article_id}>
+                  <TableCell>
+                    <span className="font-semibold">{ligne.article_nom}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {ligne.article_code}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {avecUnite(quantiteLisible(ligne.quantite), ligne.unite)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {quantiteLisible(ligne.livre)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {avecUnite(quantiteLisible(ligne.reste), ligne.unite)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+      <BarreValidation
+        resume={
+          <>
+            <strong>{articles(lue.lignes.length)}</strong> pour {lue.client_nom}
+          </>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link to="/commandes/nouvelle">Nouvelle commande</Link>
+          </Button>
+          {!lue.figee_le && (
+            <Button asChild>
+              <Link to={`/commandes/${lue.id}/modifier`}>
+                Modifier la commande
+              </Link>
+            </Button>
+          )}
+          {/* E-4 : « Livrer cette commande » se pose ici, bouton principal. */}
+        </div>
+      </BarreValidation>
+    </Page>
+  );
+}

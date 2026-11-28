@@ -13,8 +13,12 @@ export type LigneSaisie<Extra> = {
  * Le serveur donne le rang de la ligne envoyée (à partir de 1) : on le relie
  * à l'article de la liste envoyée, pas à la ligne affichée.
  */
-export function useLignes<Extra extends object>(nouvelle: () => Extra) {
-  const [lignes, setLignes] = useState<LigneSaisie<Extra>[]>([]);
+export function useLignes<Extra extends object>(
+  nouvelle: () => Extra,
+  /** Lignes de départ : celles d'une commande rouverte pour la modifier (E-3). */
+  depart: LigneSaisie<Extra>[] = [],
+) {
+  const [lignes, setLignes] = useState<LigneSaisie<Extra>[]>(depart);
   const [erreurs, setErreurs] = useState<Map<number, string>>(new Map());
   const champs = useRef(new Map<number, HTMLInputElement>());
   const aFocaliser = useRef<number | null>(null);
