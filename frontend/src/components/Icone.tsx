@@ -24,6 +24,7 @@ const TRACES = {
   alerte: "M12 4l9 16H3zM12 10v4M12 17h.01",
   coche: "M5 12.5l4.5 4.5L19 7.5",
   chevron: "M9 6l6 6-6 6",
+  sortir: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
 } as const;
 
 export type NomIcone = keyof typeof TRACES;
