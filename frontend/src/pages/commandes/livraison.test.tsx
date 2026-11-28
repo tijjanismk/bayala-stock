@@ -89,14 +89,20 @@ function json(statut: number, corps: unknown) {
 
 /** Refus de stock tel que l'écrit le serveur (M-7, `stock/services.py`). */
 function refusDeStock(
-  rangs: { rang: number; article: typeof RIZ; dispo: string; manque: string }[],
+  rangs: {
+    rang: number;
+    article: typeof RIZ;
+    dispo: string;
+    manque: string;
+    presentSuffit?: boolean;
+  }[],
   annulationPossible = false,
 ) {
   return json(422, {
     detail: annulationPossible
       ? "Stock insuffisant. Stock insuffisant : l'annulation du non-livré de ces lignes est possible (H5) ; rien n'a été livré ni annulé."
       : "Stock insuffisant.",
-    lignes: rangs.map(({ rang, article, dispo, manque }) => ({
+    lignes: rangs.map(({ rang, article, dispo, manque, presentSuffit }) => ({
       rang,
       article_id: article.id,
       code: article.code,
@@ -104,7 +110,7 @@ function refusDeStock(
       message: `${article.nom} : Stock insuffisant : disponible ${dispo}, manque ${manque}.`,
       disponible: `${dispo}.000`,
       manque: `${manque}.000`,
-      present_suffit: false,
+      present_suffit: presentSuffit ?? false,
     })),
     ...(annulationPossible ? { annulation_possible: true } : {}),
   });
@@ -922,6 +928,7 @@ describe("aides", () => {
           message: "m",
           manque: "2.000",
           disponible: null,
+          presentSuffit: false,
         },
       ],
     });
@@ -936,6 +943,303 @@ describe("aides", () => {
     expect(garder).toHaveBeenCalledWith(
       { annulationPossible: false, lignes: [], champs: {} },
       0,
+    );
+  });
+});
+
+/** Lectures successives de la commande : la première, puis la suivante à chaque appel. */
+function lectures(...suite: Commande[]) {
+  let rang = 0;
+  return vi.fn(() => suite[Math.min(rang++, suite.length - 1)]);
+}
+
+/** Lectures de la commande reçues par le `fetch` simulé. */
+function lecturesFaites(): number {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([requete]) =>
+      new URL((requete as Request).url).pathname.endsWith("/commandes/42"),
+    ).length;
+}
+
+const APRES_8 = commande({
+  figee_le: "2026-11-28T09:00:00Z",
+  lignes: [ligne(RIZ, "20.000", "8.000", "12.000"), ligne(THE, "6.500")],
+});
+
+describe("relecture d'E-4 (points 1 à 5)", () => {
+  test("point 1 : un second appui pendant la relecture qui suit le succès n'envoie rien", async () => {
+    let libere: () => void = () => {};
+    const enAttente = new Promise<void>((resolve) => {
+      libere = resolve;
+    });
+    let posts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (requete: Request) => {
+        const url = new URL(requete.url);
+        if (requete.method === "GET" && url.pathname === "/api/commandes/42") {
+          if (posts > 0) await enAttente;
+          return json(200, posts > 0 ? APRES_8 : commande());
+        }
+        posts += 1;
+        const corps = (await requete.json()) as {
+          lignes: { article: number; quantite: string }[];
+        };
+        return json(201, {
+          id: 90 + posts,
+          commande_id: 42,
+          operation_id: 500,
+          site_id: 1,
+          date_reelle: "2026-11-28T10:00:00Z",
+          lignes: corps.lignes.map((l) => ({
+            article_id: l.article,
+            quantite: l.quantite,
+          })),
+        });
+      }),
+    );
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    fireEvent.change(champ(RIZ), { target: { value: "8" } });
+    await enregistrer();
+    const encore = screen.queryByRole("button", {
+      name: "Enregistrer la livraison",
+    });
+    if (encore && !(encore as HTMLButtonElement).disabled) {
+      await act(async () => {
+        fireEvent.click(encore);
+      });
+    }
+    await act(async () => {
+      libere();
+    });
+    await screen.findByText("Livraison enregistrée : 2 articles livrés.");
+    expect(posts).toBe(1);
+  });
+
+  test("point 2 : abandon après un envoi en suspens, la saisie repart du reste relu", async () => {
+    const lecture = lectures(commande(), APRES_8);
+    const serveur = fauxServeur({
+      lue: lecture,
+      livraisons: [json(503, { detail: "Service indisponible." }), "ok"],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    fireEvent.change(champ(RIZ), { target: { value: "8" } });
+    await enregistrer();
+    await screen.findByText("Envoi en suspens");
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Abandonner cette saisie" }),
+      );
+    });
+    await screen.findByText("Saisie abandonnée");
+    await waitFor(() =>
+      expect((champ(RIZ) as HTMLInputElement).value).toBe("12"),
+    );
+    await enregistrer();
+    await screen.findByText(/Livraison enregistrée/);
+    const [premier, second] = serveur.livraisons();
+    expect(second.cle).not.toBe(premier.cle);
+    expect(second.corps).toMatchObject({
+      lignes: [
+        { article: RIZ.id, quantite: "12" },
+        { article: THE.id, quantite: "6.5" },
+      ],
+    });
+  });
+
+  test("point 2 : abandon d'une annulation figée, la fenêtre repart vide et la commande est relue", async () => {
+    fauxServeur({ annulations: ["perdue"], apres: commande() });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    let dialogue = await ouvrirAnnulation();
+    fireEvent.change(
+      within(dialogue).getByLabelText(
+        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+      ),
+      { target: { value: "3" } },
+    );
+    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
+      target: { value: "Le client en prend moins." },
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Confirmer l'annulation",
+        }),
+      );
+    });
+    await within(dialogue).findByText("Réponse non reçue");
+    const avant = lecturesFaites();
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Abandonner cette saisie",
+        }),
+      );
+    });
+    dialogue = await screen.findByRole("dialog", {
+      name: "Annuler le non-livré",
+    });
+    await within(dialogue).findByText("Saisie abandonnée");
+    expect(
+      (within(dialogue).getByLabelText("Motif") as HTMLTextAreaElement).value,
+    ).toBe("");
+    expect(
+      (
+        within(dialogue).getByLabelText(
+          `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+        ) as HTMLInputElement
+      ).value,
+    ).toBe("");
+    await waitFor(() => expect(lecturesFaites()).toBeGreaterThan(avant));
+  });
+
+  test("point 3 : une ligne refusée pour sa date seulement n'est pas proposée à l'annulation", async () => {
+    fauxServeur({
+      livraisons: [
+        refusDeStock(
+          [
+            { rang: 1, article: RIZ, dispo: "8", manque: "12" },
+            {
+              rang: 2,
+              article: THE,
+              dispo: "4",
+              manque: "2.5",
+              presentSuffit: true,
+            },
+          ],
+          true,
+        ),
+      ],
+      apres: commande(),
+    });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    await enregistrer();
+    await screen.findByText(/disponible 8, manque 12/);
+    const dialogue = await ouvrirAnnulation();
+    expect(
+      within(dialogue).getByLabelText(
+        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+      ),
+    ).toBeTruthy();
+    expect(within(dialogue).queryByText(THE.nom)).toBeNull();
+  });
+
+  test("point 4 : un 422 d'annulation relit la commande ; rouverte, la fenêtre ne garde pas l'ancien refus", async () => {
+    const lecture = lectures(commande());
+    const MESSAGE = "L'annulation dépasse le reste à livrer (20).";
+    fauxServeur({
+      lue: lecture,
+      annulations: [
+        json(422, {
+          detail: "La saisie est refusée.",
+          lignes: [{ rang: 1, article_id: RIZ.id, message: MESSAGE }],
+        }),
+      ],
+    });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    let dialogue = await ouvrirAnnulation();
+    fireEvent.change(
+      within(dialogue).getByLabelText(
+        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+      ),
+      { target: { value: "25" } },
+    );
+    const avant = lecture.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Confirmer l'annulation",
+        }),
+      );
+    });
+    await within(dialogue).findByText(MESSAGE);
+    await waitFor(() =>
+      expect(lecture.mock.calls.length).toBeGreaterThan(avant),
+    );
+    fireEvent.click(
+      within(dialogue).getByRole("button", { name: "Ne rien annuler" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    dialogue = await ouvrirAnnulation();
+    expect(within(dialogue).queryByText(MESSAGE)).toBeNull();
+    expect(within(dialogue).queryByText("La saisie est refusée.")).toBeNull();
+  });
+
+  test("point 5 : le refus d'une ligne qui n'est plus affichée reste lisible", async () => {
+    const MESSAGE = "Thé vert : la livraison dépasse le reste à livrer (0).";
+    const lecture = lectures(
+      commande(),
+      commande({
+        figee_le: "2026-11-28T09:00:00Z",
+        lignes: [ligne(RIZ, "20.000"), ligne(THE, "6.500", "6.500", "0.000")],
+      }),
+    );
+    fauxServeur({
+      lue: lecture,
+      livraisons: [
+        json(422, {
+          detail: "La saisie est refusée.",
+          lignes: [{ rang: 2, article_id: THE.id, message: MESSAGE }],
+        }),
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    await enregistrer();
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/À livrer : Thé vert/)).toBeNull(),
+    );
+    expect(screen.getByText(MESSAGE)).toBeTruthy();
+  });
+
+  test("point 5 : toutes les lignes vidées, l'envoi part sans ligne et le refus du serveur s'affiche", async () => {
+    const serveur = fauxServeur({
+      livraisons: [
+        json(422, { detail: "Une livraison porte au moins un article." }),
+      ],
+      apres: commande(),
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    fireEvent.change(champ(RIZ), { target: { value: "" } });
+    fireEvent.change(champ(THE), { target: { value: "0" } });
+    await enregistrer();
+    await screen.findByText("Une livraison porte au moins un article.");
+    expect(serveur.livraisons()[0].corps).toMatchObject({ lignes: [] });
+  });
+
+  test("point 5 : après une annulation réussie, le focus va au message de succès", async () => {
+    fauxServeur({ annulations: ["ok"], apres: commande() });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    const dialogue = await ouvrirAnnulation();
+    fireEvent.click(
+      within(dialogue).getByRole("radio", {
+        name: "Tout le reste de la commande",
+      }),
+    );
+    fireEvent.click(
+      within(dialogue).getByRole("radio", { name: "Demande du client" }),
+    );
+    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
+      target: { value: "Le client renonce." },
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Confirmer l'annulation",
+        }),
+      );
+    });
+    const titre = await screen.findByText(/Annulation enregistrée/);
+    await waitFor(() =>
+      expect(titre.closest("[tabindex]")).toBe(document.activeElement),
     );
   });
 });

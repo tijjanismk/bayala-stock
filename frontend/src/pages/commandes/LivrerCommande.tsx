@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   BarreValidation,
@@ -75,9 +75,24 @@ export function LivrerCommande() {
   const valide = Number.isInteger(id) && id > 0;
   const commande = useCommandeALivrer(id);
   const queryClient = useQueryClient();
-  // Après une annulation, le formulaire repart du reste relu (nouvelle clé).
+  // Après une annulation ou un abandon, le formulaire repart du reste relu
+  // (nouvelle clé de React) ; pendant la relecture, rien ne part (T320).
   const [tour, setTour] = useState(0);
   const [annonce, setAnnonce] = useState<string | null>(null);
+  const [abandon, setAbandon] = useState(false);
+  const [relecture, setRelecture] = useState(false);
+  const succes = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Le bouton qui ouvrait la fenêtre a disparu avec l'ancien formulaire :
+    // le focus va au message de succès (relecture d'E-4, point 5).
+    if (annonce) succes.current?.focus();
+  }, [annonce, tour]);
+  const repartir = async () => {
+    setRelecture(true);
+    await queryClient.invalidateQueries({ queryKey: ["commandes"] });
+    setTour((avant) => avant + 1);
+    setRelecture(false);
+  };
   const titre = valide ? `Livrer la commande n° ${id}` : "Livrer une commande";
   const fil = [
     { texte: "Accueil", chemin: "/" },
@@ -112,23 +127,40 @@ export function LivrerCommande() {
       sousTitre={`${lue.client_nom}. Commande du ${dateHeureLongue(lue.date_reelle)}, magasin ${lue.magasin_nom}.`}
     >
       {annonce && (
-        <Alert variant="succes">
-          <AlertTitle>{annonce}</AlertTitle>
-          <AlertDescription>
-            {lue.soldee_le
-              ? "La commande est soldée : plus rien n'est à livrer."
-              : "Le reste à livrer ci-dessous est relu du serveur."}
-          </AlertDescription>
-        </Alert>
+        <div ref={succes} tabIndex={-1} className="outline-none">
+          <Alert variant="succes">
+            <AlertTitle>{annonce}</AlertTitle>
+            <AlertDescription>
+              {lue.soldee_le
+                ? "La commande est soldée : plus rien n'est à livrer."
+                : "Le reste à livrer ci-dessous est relu du serveur."}
+            </AlertDescription>
+          </Alert>
+        </div>
+      )}
+      {abandon && (
+        <MessageEnvoi
+          refus={null}
+          figee={false}
+          abandonnee
+          geste="La livraison"
+          verifier="Le reste à livrer ci-dessous est relu du serveur : vérifiez-le avant de livrer à nouveau."
+        />
       )}
       <FormulaireLivraison
         key={tour}
         commande={lue}
+        bloque={relecture}
         relire={() => void commande.refetch()}
+        onEnvoi={() => setAbandon(false)}
+        onAbandon={() => {
+          setAbandon(true);
+          void repartir();
+        }}
         onAnnulee={async (rendu) => {
-          await queryClient.invalidateQueries({ queryKey: ["commandes"] });
           setAnnonce(annonceAnnulation(rendu));
-          setTour((avant) => avant + 1);
+          setAbandon(false);
+          await repartir();
         }}
       />
     </Page>
@@ -137,11 +169,19 @@ export function LivrerCommande() {
 
 function FormulaireLivraison({
   commande,
+  bloque,
   relire,
+  onEnvoi,
+  onAbandon,
   onAnnulee,
 }: {
   commande: Commande;
+  /** La commande se relit après une annulation : rien ne part avant (T320). */
+  bloque: boolean;
   relire: () => void;
+  onEnvoi: () => void;
+  /** Saisie abandonnée : l'écran relit la commande et repart de son reste (T320). */
+  onAbandon: () => void;
   onAnnulee: (rendu: AnnulationSortie) => Promise<void>;
 }) {
   const id = useId();
@@ -165,7 +205,9 @@ function FormulaireLivraison({
     ouverte: boolean;
     tour: number;
     proposees: Record<number, Proposee> | null;
-  }>({ ouverte: false, tour: 0, proposees: null });
+    /** La fenêtre repart vide après un abandon, avec son message. */
+    abandon: boolean;
+  }>({ ouverte: false, tour: 0, proposees: null, abandon: false });
 
   const boutonAnnuler = useRef<HTMLButtonElement>(null);
   const geste = useGeste(
@@ -182,7 +224,10 @@ function FormulaireLivraison({
     enGardantLeDetail(
       (corps: CorpsAnnulation, cle: string) =>
         posterAnnulation(commande.id, corps, cle),
-      setDetailAnnulation,
+      (lu, statut) => {
+        setDetailAnnulation(lu);
+        if (relireApresRefus(statut)) relire(); // T317, relecture d'E-4, point 4
+      },
     ),
   );
 
@@ -202,9 +247,18 @@ function FormulaireLivraison({
       erreurs.set(article, message);
   }
   const manque = detail.lignes.some((ligne) => ligne.manque !== null);
+  // Un refus qui vise une ligne qui n'est plus affichée (livrée ailleurs
+  // entre-temps) se lit sous le message général (relecture d'E-4, point 5).
+  const orphelins = [...erreurs]
+    .filter(
+      ([article]) => !lignes.some((ligne) => ligne.article_id === article),
+    )
+    .map(([, message]) => message);
 
-  const apresLivraison = async (rendu: LivraisonSortie) => {
-    await queryClient.invalidateQueries({ queryKey: ["commandes"] });
+  // L'écran part dès la réponse, sans attendre la relecture : la clé a déjà
+  // changé, un second appui livrerait deux fois (T320, relecture d'E-4, point 1).
+  const apresLivraison = (rendu: LivraisonSortie) => {
+    void queryClient.invalidateQueries({ queryKey: ["commandes"] });
     navigate(`/commandes/${commande.id}`, {
       state: { message: annonceLivraison(rendu) },
     });
@@ -212,7 +266,8 @@ function FormulaireLivraison({
 
   const enregistrer = async (evenement: FormEvent) => {
     evenement.preventDefault();
-    if (geste.figee || gesteAnnulation.figee) return;
+    if (geste.figee || gesteAnnulation.figee || bloque) return;
+    onEnvoi();
     setEnvoyes(aEnvoyer.envoyes);
     const issue = await geste.envoyer(
       {
@@ -223,14 +278,19 @@ function FormulaireLivraison({
       aEnvoyer.envoyes,
     );
     if (!issue) return;
-    if ("enregistre" in issue) await apresLivraison(issue.enregistre);
+    if ("enregistre" in issue) apresLivraison(issue.enregistre);
   };
 
   const ouvrirAnnulation = () => {
     const proposees = detail.annulationPossible
       ? Object.fromEntries(
           detail.lignes
-            .filter((ligne) => ligne.article !== null && ligne.manque !== null)
+            .filter(
+              (ligne) =>
+                ligne.article !== null &&
+                ligne.manque !== null &&
+                !ligne.presentSuffit,
+            )
             .map((ligne) => [
               ligne.article,
               {
@@ -245,6 +305,7 @@ function FormulaireLivraison({
       // Une annulation figée garde sa saisie : même tour, même fenêtre.
       tour: gesteAnnulation.figee ? avant.tour : avant.tour + 1,
       proposees: gesteAnnulation.figee ? avant.proposees : proposees,
+      abandon: false,
     }));
   };
 
@@ -279,6 +340,13 @@ function FormulaireLivraison({
           geste="La livraison"
           verifier="Vérifiez le reste à livrer sur la fiche de la commande avant de la refaire."
         />
+        {orphelins.length > 0 && !geste.figee && (
+          <ul className="space-y-1 font-semibold text-refus">
+            {orphelins.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
         {manque && !geste.figee && (
           <p className="font-semibold">
             {chef && detail.annulationPossible
@@ -450,12 +518,12 @@ function FormulaireLivraison({
               onReessayer={() => {
                 void geste.reessayer().then((issue) => {
                   if (issue && "enregistre" in issue)
-                    void apresLivraison(issue.enregistre);
+                    apresLivraison(issue.enregistre);
                 });
               }}
               onAbandonner={() => {
                 geste.abandonner();
-                relire();
+                onAbandon();
               }}
             />
           ) : (
@@ -472,7 +540,7 @@ function FormulaireLivraison({
               )}
               <Button
                 type="submit"
-                disabled={geste.envoi || gesteAnnulation.figee}
+                disabled={geste.envoi || gesteAnnulation.figee || bloque}
               >
                 {geste.envoi ? "Enregistrement…" : "Enregistrer la livraison"}
               </Button>
@@ -491,7 +559,17 @@ function FormulaireLivraison({
           lignes={lignes}
           proposees={annulation.proposees}
           retour={boutonAnnuler}
-          relire={relire}
+          apresAbandon={annulation.abandon}
+          onAbandon={() => {
+            gesteAnnulation.abandonner();
+            relire();
+            setAnnulation((avant) => ({
+              ...avant,
+              tour: avant.tour + 1,
+              proposees: null,
+              abandon: true,
+            }));
+          }}
           geste={gesteAnnulation}
           detail={detailAnnulation}
           onAnnulee={(rendu) => {

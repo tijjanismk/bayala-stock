@@ -53,7 +53,8 @@ export function AnnulerNonLivre({
   geste,
   detail,
   onAnnulee,
-  relire,
+  onAbandon,
+  apresAbandon,
   retour,
 }: {
   ouverte: boolean;
@@ -66,8 +67,13 @@ export function AnnulerNonLivre({
   geste: GesteAnnulation;
   detail: DetailRefus;
   onAnnulee: (rendu: AnnulationSortie) => void;
-  /** Relit la commande : après un abandon, le reste affiché doit être celui du serveur. */
-  relire: () => void;
+  /**
+   * « Abandonner cette saisie » : l'écran relit la commande et rouvre la
+   * fenêtre vide (T320).
+   */
+  onAbandon: () => void;
+  /** La fenêtre vient d'être rouverte vide après un abandon : elle le dit. */
+  apresAbandon: boolean;
   /** Le bouton qui ouvre la fenêtre : il reprend le focus à la fermeture. */
   retour: RefObject<HTMLButtonElement | null>;
 }) {
@@ -87,17 +93,23 @@ export function AnnulerNonLivre({
   const [cause, setCause] = useState<Cause | null>(null);
   const [motif, setMotif] = useState("");
   const [envoyes, setEnvoyes] = useState<number[]>([]);
+  // Le refus d'un envoi d'avant ne s'affiche pas dans une fenêtre rouverte :
+  // seulement après un envoi depuis cette ouverture, ou saisie figée (T322).
+  const [aEnvoye, setAEnvoye] = useState(false);
+  const montrer = aEnvoye || geste.figee;
+  const refus = montrer ? geste.refus : null;
+  const champs = montrer ? detail.champs : {};
 
   const erreurs = new Map<number, string>();
-  for (const [rang, message] of geste.refus?.lignes ?? []) {
+  for (const [rang, message] of refus?.lignes ?? []) {
     const article =
       envoyes[rang - 1] ??
       detail.lignes.find((ligne) => ligne.rang === rang)?.article;
     if (article !== undefined && article !== null)
       erreurs.set(article, message);
   }
-  const erreurCause = detail.champs.cause;
-  const erreurMotif = detail.champs.motif;
+  const erreurCause = champs.cause;
+  const erreurMotif = champs.motif;
 
   const confirmer = async () => {
     if (geste.figee) return;
@@ -109,6 +121,7 @@ export function AnnulerNonLivre({
     );
     const envoi = quoi === "tout" ? [] : choisies.envoyes;
     setEnvoyes(envoi);
+    setAEnvoye(true);
     // Sans cause choisie, la clé ne part pas : le serveur dit « obligatoire »
     // sous le champ (T318). Le corps n'a donc pas toujours la forme du type.
     const corps = {
@@ -142,9 +155,9 @@ export function AnnulerNonLivre({
           </DialogDescription>
         </DialogHeader>
         <MessageEnvoi
-          refus={geste.refus}
+          refus={refus}
           figee={geste.figee}
-          abandonnee={geste.abandonnee}
+          abandonnee={apresAbandon && !aEnvoye}
           geste="L'annulation"
           verifier="Vérifiez le reste à livrer sur la fiche de la commande avant de la refaire."
         />
@@ -310,10 +323,7 @@ export function AnnulerNonLivre({
                     onAnnulee(issue.enregistre);
                 });
               }}
-              onAbandonner={() => {
-                geste.abandonner();
-                relire();
-              }}
+              onAbandonner={onAbandon}
             />
           ) : (
             <>

@@ -106,6 +106,11 @@ export type LigneRefusee = {
   /** Chaîne décimale du serveur, « 12.000 » ; `null` hors manque de stock. */
   manque: string | null;
   disponible: string | null;
+  /**
+   * Le stock d'aujourd'hui suffit : la date choisie est en cause, pas une
+   * rupture ; la ligne n'est pas proposée à l'annulation (H43, T104, T321).
+   */
+  presentSuffit: boolean;
 };
 
 /** Ce que l'écran lit du corps d'un refus, au-delà du message (T317). */
@@ -146,6 +151,7 @@ export function lireDetailRefus(corps: unknown): DetailRefus {
       message: typeof ligne.message === "string" ? ligne.message : "",
       manque: texteOuNull(ligne.manque),
       disponible: texteOuNull(ligne.disponible),
+      presentSuffit: ligne.present_suffit === true,
     });
   }
   const champs: Record<string, string> = {};
