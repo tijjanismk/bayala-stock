@@ -4,8 +4,8 @@ Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, 
 Vérifié le 2026-11-28 vers 3 h 15 : « Tout est vert » sur la fusion d'E-9 (1268 tests du serveur, 444 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur ne l'a pas demandé.
 Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b, E-8 p2, A-12, E-2 p2 (T294), E-3 (T297), E-7 (d279628, T300 à T304), E-9 (`claude/wonderful-hertz-0a4468`, T305 à T312).
 À ouvrir : quantité vide à la création d'une commande, côté serveur (décision du porteur chez E-3, T298 non commitée dans son worktree) ; proposé : la session d'A-11 et A-12. Pas lancé.
-`docs/hypotheses.md` : 148 lignes sur 150 ; E-4 et E-10 le feront dépasser : passer dans `choix-techniques.md` les lignes que le porteur valide. Demandé, sans réponse : pousser main.
-En cours : E-4, session `e-4-livraison-et-annulat` (`claude/strange-einstein-d21225`, T315 à T324). Proposée en carte, pas démarrée : E-10 (T325 à T334). Pas lancée : E-5, après E-4.
+`docs/hypotheses.md` : 132 lignes sur 150 après la validation en bloc de T293, T294, T297, T300 à T312 (« Oui, valide-les ») ; à surveiller à chaque fusion. Demandé, sans réponse : pousser main.
+E-4 (`claude/strange-einstein-d21225`, 80aec7e) relue : deux bloquants (double livraison), corrections en cours chez elle. E-10 (`claude/cool-edison-dbc97e`) en cours. E-5 : carte, pas démarrée.
 Sessions neuves : cartes démarrées par le porteur, depuis le main local, base contrôlée dans le brief (84874ce) ; Opus 5.5, effort moyen ; relecture par sous-agent avant fusion.
 Essai contre le vrai serveur : la connexion rendait 403 (relais de Vite, corrigé a589dc9, T293) ; rejouée avec un faux compte : 401, comme attendu. Connexion réelle par le porteur : non confirmée.
 Reste après E-1b : chronométrages d'E-3 et d'E-8, session expirée en cours d'usage (401 sans lien), déconnexion sans jeton CSRF, brancher les écrans sur le site courant.
