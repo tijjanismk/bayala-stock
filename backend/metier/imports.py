@@ -157,6 +157,7 @@ def examiner_clients(
             continue
         ligne_de_la_cle[cle] = ligne
         examen.a_creer.append(ClientLu(ligne, nom, telephone or "", quartier or ""))
+    return examen
 
 
 # I-3 : stock initial d'un site. Une ligne = son numéro dans Excel, le code lu en texte et
