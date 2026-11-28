@@ -6459,6 +6459,220 @@
           }
         ]
       }
+    },
+    "/api/imports/clients/apercu": {
+      "post": {
+        "operationId": "apercu_import_clients",
+        "summary": "Aperçu d'un fichier de clients : à créer, doublons, erreurs ; rien n'est écrit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApercuClients"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/clients": {
+      "post": {
+        "operationId": "importer_clients",
+        "summary": "Importe les clients d'un fichier : tout ou rien, doublons non créés",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultatImportClients"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/clients/gabarit.xlsx": {
+      "get": {
+        "operationId": "gabarit_import_clients",
+        "summary": "Gabarit Excel de l'import des clients",
+        "parameters": [],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -11461,6 +11675,155 @@
           "fichier_conserve"
         ],
         "title": "ResultatImportArticles",
+        "type": "object"
+      },
+      "ApercuClients": {
+        "properties": {
+          "nom_fichier": {
+            "title": "Nom Fichier",
+            "type": "string"
+          },
+          "empreinte": {
+            "title": "Empreinte",
+            "type": "string"
+          },
+          "deja_importe_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deja Importe Le"
+          },
+          "a_creer": {
+            "items": {
+              "$ref": "#/components/schemas/ClientApercu"
+            },
+            "title": "A Creer",
+            "type": "array"
+          },
+          "doublons": {
+            "items": {
+              "$ref": "#/components/schemas/DoublonApercu"
+            },
+            "title": "Doublons",
+            "type": "array"
+          },
+          "erreurs": {
+            "items": {
+              "$ref": "#/components/schemas/ErreurImport"
+            },
+            "title": "Erreurs",
+            "type": "array"
+          },
+          "colonnes_ignorees": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colonnes Ignorees",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nom_fichier",
+          "empreinte",
+          "deja_importe_le",
+          "a_creer",
+          "doublons",
+          "erreurs",
+          "colonnes_ignorees"
+        ],
+        "title": "ApercuClients",
+        "type": "object"
+      },
+      "ClientApercu": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "telephone": {
+            "title": "Telephone",
+            "type": "string"
+          },
+          "quartier": {
+            "title": "Quartier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ligne",
+          "nom",
+          "telephone",
+          "quartier"
+        ],
+        "title": "ClientApercu",
+        "type": "object"
+      },
+      "DoublonApercu": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "telephone": {
+            "title": "Telephone",
+            "type": "string"
+          },
+          "deja_ligne": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deja Ligne"
+          }
+        },
+        "required": [
+          "ligne",
+          "nom",
+          "telephone",
+          "deja_ligne"
+        ],
+        "title": "DoublonApercu",
+        "type": "object"
+      },
+      "ResultatImportClients": {
+        "properties": {
+          "crees": {
+            "title": "Crees",
+            "type": "integer"
+          },
+          "doublons": {
+            "title": "Doublons",
+            "type": "integer"
+          },
+          "fichier_conserve": {
+            "title": "Fichier Conserve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "crees",
+          "doublons",
+          "fichier_conserve"
+        ],
+        "title": "ResultatImportClients",
         "type": "object"
       }
     },

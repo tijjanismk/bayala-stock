@@ -924,6 +924,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/clients/apercu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aperçu d'un fichier de clients : à créer, doublons, erreurs ; rien n'est écrit */
+        post: operations["apercu_import_clients"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importe les clients d'un fichier : tout ou rien, doublons non créés */
+        post: operations["importer_clients"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/clients/gabarit.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gabarit Excel de l'import des clients */
+        get: operations["gabarit_import_clients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2591,6 +2642,54 @@ export interface components {
             crees: number;
             /** Deja Connus */
             deja_connus: number;
+            /** Fichier Conserve */
+            fichier_conserve: boolean;
+        };
+        /** ApercuClients */
+        ApercuClients: {
+            /** Nom Fichier */
+            nom_fichier: string;
+            /** Empreinte */
+            empreinte: string;
+            /** Deja Importe Le */
+            deja_importe_le: string | null;
+            /** A Creer */
+            a_creer: components["schemas"]["ClientApercu"][];
+            /** Doublons */
+            doublons: components["schemas"]["DoublonApercu"][];
+            /** Erreurs */
+            erreurs: components["schemas"]["ErreurImport"][];
+            /** Colonnes Ignorees */
+            colonnes_ignorees: string[];
+        };
+        /** ClientApercu */
+        ClientApercu: {
+            /** Ligne */
+            ligne: number;
+            /** Nom */
+            nom: string;
+            /** Telephone */
+            telephone: string;
+            /** Quartier */
+            quartier: string;
+        };
+        /** DoublonApercu */
+        DoublonApercu: {
+            /** Ligne */
+            ligne: number;
+            /** Nom */
+            nom: string;
+            /** Telephone */
+            telephone: string;
+            /** Deja Ligne */
+            deja_ligne: number | null;
+        };
+        /** ResultatImportClients */
+        ResultatImportClients: {
+            /** Crees */
+            crees: number;
+            /** Doublons */
+            doublons: number;
             /** Fichier Conserve */
             fichier_conserve: boolean;
         };
@@ -6007,6 +6106,167 @@ export interface operations {
         };
     };
     gabarit_import_articles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    apercu_import_clients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApercuClients"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    importer_clients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultatImportClients"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    gabarit_import_clients: {
         parameters: {
             query?: never;
             header?: never;
