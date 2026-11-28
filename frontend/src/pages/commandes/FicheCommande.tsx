@@ -12,13 +12,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
+import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import {
   nomDeLaCommande,
   useCommande,
   type Commande,
   articles,
 } from "@/pages/commandes/commandes";
-import { avecUnite, RefusLu } from "@/pages/saisie";
+import { avecUnite } from "@/pages/saisie";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
@@ -63,14 +64,7 @@ export function FicheCommande() {
   ) {
     return (
       <Page titre={titre} fil={FIL}>
-        <Alert variant="refus">
-          <AlertTitle>La commande ne se charge pas</AlertTitle>
-          <AlertDescription>
-            {commande.error instanceof RefusLu
-              ? commande.error.refus.detail
-              : "Commande inconnue."}
-          </AlertDescription>
-        </Alert>
+        <LectureEnEchec erreur={commande.error} />
       </Page>
     );
   }

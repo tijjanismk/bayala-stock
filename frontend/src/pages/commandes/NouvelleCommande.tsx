@@ -201,7 +201,7 @@ export function NouvelleCommande() {
           figee={geste.figee}
           abandonnee={geste.abandonnee}
           geste="La commande"
-          verifier="Vérifiez les commandes du client avant de la refaire."
+          verifier="Aucun écran ne liste encore les commandes : avant de la refaire, demandez au chef de vérifier."
         />
         <BarreValidation
           resume={
@@ -216,10 +216,10 @@ export function NouvelleCommande() {
               envoi={geste.envoi}
               onReessayer={async () => conclure(await geste.reessayer())}
               onAbandonner={() => {
+                // Le client et la date restent : seules les lignes, peut-être
+                // déjà enregistrées, sont à refaire après vérification (T297).
                 geste.abandonner();
                 saisie.vider();
-                setClient(null);
-                setJour(null);
               }}
             />
           ) : (

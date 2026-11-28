@@ -114,11 +114,15 @@ function fauxServeur({
   modifications = [],
   lue,
   sites = [MAGASIN],
+  clients,
 }: {
   creations?: ("ok" | "perdue" | Response)[];
   modifications?: (() => Response)[];
+  /** Lecture de la commande ; une exception simule une coupure du réseau. */
   lue?: () => Commande;
   sites?: (typeof MAGASIN)[];
+  /** Réponse de la recherche de clients, à la place de la liste simulée. */
+  clients?: () => Response;
 } = {}) {
   const appels: Appel[] = [];
   const parCle = new Map<string, Commande>();
@@ -134,6 +138,7 @@ function fauxServeur({
       return json(200, { elements, total: elements.length });
     }
     if (chemin === "/api/clients" && requete.method === "GET") {
+      if (clients) return clients();
       const elements = [CLIENT].filter((client) =>
         `${client.nom} ${client.telephone}`.toLowerCase().includes(texte),
       );
@@ -452,6 +457,21 @@ describe("fiche de la commande", () => {
     ).toBeNull();
   });
 
+  test.each(["/commandes/42", "/commandes/42/modifier"])(
+    "une panne du réseau à la lecture ne dit pas « Commande inconnue » (%s)",
+    async (adresse) => {
+      fauxServeur({
+        lue: () => {
+          throw new TypeError("Failed to fetch");
+        },
+      });
+      afficher(adresse);
+      await screen.findByText("La commande ne se charge pas");
+      expect(screen.queryByText("Commande inconnue.")).toBeNull();
+      expect(screen.getByText(/La connexion a coupé/)).toBeDefined();
+    },
+  );
+
   test("une commande inconnue le dit", async () => {
     fauxServeur();
     afficher("/commandes/99");
@@ -648,5 +668,197 @@ describe("étapes d'une modification", () => {
     expect(
       etapesDeModification(base, [{ article, quantite: "1284,6" }]),
     ).toEqual([{ genre: "quantite", article: 101, quantite: "1284.6" }]);
+  });
+});
+
+describe("relecture du 2026-11-28", () => {
+  const DEPART = [
+    { article: 101, quantite: "20.000" },
+    { article: 102, quantite: "6.500" },
+  ];
+
+  async function ouvrirModification() {
+    afficher("/commandes/42/modifier");
+    return waitFor(() => champQuantite("Article 01"));
+  }
+
+  test.each([401, 403, 404])(
+    "un %i sur la première étape s'affiche en tête et dit que rien n'est enregistré",
+    async (statut) => {
+      fauxServeur({
+        lue: () => commande(42, DEPART),
+        modifications: [() => json(statut, { detail: `Refus ${statut}.` })],
+      });
+      fireEvent.change(await ouvrirModification(), {
+        target: { value: "21" },
+      });
+      await valider("Enregistrer les modifications");
+      await screen.findByText("Enregistrement arrêté");
+      expect(
+        screen.getByText(`Refus ${statut}. Rien n'est enregistré.`),
+      ).toBeDefined();
+      // Pas sous la ligne : la quantité n'est pas en cause.
+      expect(champQuantite("Article 01").getAttribute("aria-invalid")).toBe(
+        "false",
+      );
+    },
+  );
+
+  test("un 403 après une étape réussie dit ce qui est déjà enregistré", async () => {
+    let enregistree = commande(42, DEPART);
+    fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = commande(42, [
+            { article: 101, quantite: "21" },
+            DEPART[1],
+          ]);
+          return json(200, enregistree);
+        },
+        () => json(403, { detail: "Vous n'avez pas le droit." }),
+      ],
+    });
+    fireEvent.change(await ouvrirModification(), { target: { value: "21" } });
+    fireEvent.change(champQuantite("Article 02"), { target: { value: "7" } });
+    await valider("Enregistrer les modifications");
+    await screen.findByText(
+      /Vous n'avez pas le droit\. Le changement d'avant celui-ci est enregistré/,
+    );
+  });
+
+  test("retirer toutes les lignes : la dernière, refusée, revient à l'écran", async () => {
+    let enregistree = commande(42, DEPART);
+    const serveur = fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = commande(42, [DEPART[1]]);
+          return json(200, enregistree);
+        },
+        () => json(422, { detail: "Une commande garde au moins une ligne." }),
+      ],
+    });
+    await ouvrirModification();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer Article 01" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retirer Article 02" }));
+    expect(screen.queryAllByLabelText(/^Quantité de/)).toHaveLength(0);
+    await valider("Enregistrer les modifications");
+
+    // La ligne encore enregistrée revient, avec sa quantité et le refus.
+    const revenue = await waitFor(() => champQuantite("Article 02"));
+    expect(revenue).toHaveProperty("value", "6,5");
+    expect(revenue.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.queryByLabelText(/Quantité de Article 01/)).toBeNull();
+    expect(
+      screen.getByText(/Le changement d'avant celui-ci est enregistré/),
+    ).toBeDefined();
+    expect(serveur.appels.map(({ chemin }) => chemin)).toEqual([
+      "/api/commandes/42/lignes/101/retrait",
+      "/api/commandes/42/lignes/102/retrait",
+    ]);
+  });
+
+  test("une coupure sans relecture possible le dit", async () => {
+    let coupe = false;
+    fauxServeur({
+      lue: () => {
+        if (coupe) throw new TypeError("Failed to fetch");
+        return commande(42, DEPART);
+      },
+      modifications: [
+        () => {
+          coupe = true;
+          throw new TypeError("Failed to fetch");
+        },
+      ],
+    });
+    fireEvent.change(await ouvrirModification(), { target: { value: "21" } });
+    await valider("Enregistrer les modifications");
+    await screen.findByText(/la commande ne se relit pas/);
+  });
+
+  test("un 5xx à la création fige la saisie ; l'abandon garde le client et dit quoi faire", async () => {
+    const serveur = fauxServeur({
+      creations: [json(502, { detail: "Passerelle en erreur." }), "ok"],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "5");
+    await valider("Enregistrer la commande");
+
+    await screen.findByText("Envoi en suspens");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Abandonner cette saisie" }),
+    );
+    await screen.findByText("Saisie abandonnée");
+    expect(screen.getByText(/demandez au chef de vérifier/)).toBeDefined();
+    expect(screen.queryByText(/commandes du client/)).toBeNull();
+    // Le client reste ; les lignes, peut-être enregistrées, sont vidées.
+    expect(
+      screen.getByRole("button", { name: "Changer de client" }),
+    ).toBeDefined();
+    expect(screen.queryAllByLabelText(/^Quantité de/)).toHaveLength(0);
+
+    // Une saisie refaite part sous une nouvelle clé.
+    screen.getByRole("combobox", { name: "Ajouter un article" }).focus();
+    await saisirLigne("ART-02", "Article 02", "1");
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande n° 42 enregistrée.");
+    const [premier, second] = serveur.creations();
+    expect(second.cle).not.toBe(premier.cle);
+  });
+
+  test("deux magasins : la liste « Magasin » choisit celui de la commande", async () => {
+    const HAMDALLAYE = { ...MAGASIN, id: 3, code: "HAM", nom: "Hamdallaye" };
+    const serveur = fauxServeur({
+      creations: ["ok"],
+      sites: [MAGASIN, DEPOT, HAMDALLAYE],
+    });
+    afficher("/commandes/nouvelle");
+    const liste = (await screen.findByLabelText(
+      "Magasin",
+    )) as HTMLSelectElement;
+    expect([...liste.options].map((option) => option.text)).toEqual([
+      "Médine (MED)",
+      "Hamdallaye (HAM)",
+    ]);
+    fireEvent.change(liste, { target: { value: "3" } });
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande n° 42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({ magasin: 3 });
+  });
+
+  test("aucun magasin où écrire : l'écran le dit, sans formulaire", async () => {
+    fauxServeur({ sites: [DEPOT] });
+    afficher("/commandes/nouvelle");
+    await screen.findByText("Aucun magasin où saisir");
+    expect(screen.queryByRole("combobox", { name: "Client" })).toBeNull();
+  });
+
+  test("un client archivé refusé par le serveur s'affiche en tête", async () => {
+    fauxServeur({
+      creations: [json(422, { detail: "Boutique Sidibé est archivé." })],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    await valider("Enregistrer la commande");
+    await screen.findByText("Boutique Sidibé est archivé.");
+    expect(screen.getByText("Rien n'est enregistré")).toBeDefined();
+    // Un 422 ne fige pas : on corrige et on renvoie.
+    expect(
+      screen.getByRole("button", { name: "Enregistrer la commande" }),
+    ).toBeDefined();
+  });
+
+  test("une recherche de client en échec le dit", async () => {
+    fauxServeur({ clients: () => json(500, { detail: "Erreur." }) });
+    afficher("/commandes/nouvelle");
+    const champ = await screen.findByRole("combobox", { name: "Client" });
+    fireEvent.change(champ, { target: { value: "sidi" } });
+    await screen.findByText(/La recherche ne répond pas/);
   });
 });

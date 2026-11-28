@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/coque/Page";
+import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import {
   articleDeLaLigne,
   etapesDeModification,
@@ -22,7 +23,7 @@ import {
   LignesCommande,
   Recapitulatif,
 } from "@/pages/commandes/LignesCommande";
-import { lireRefus, RefusLu, retenirEntree } from "@/pages/saisie";
+import { lireRefus, retenirEntree } from "@/pages/saisie";
 import { useLignes } from "@/pages/useLignes";
 import { dateHeureLongue } from "@/stock/formats";
 
@@ -65,7 +66,7 @@ async function envoyerEtape(
 }
 
 type Arret =
-  | { genre: "refus"; detail: string }
+  | { genre: "refus"; detail: string; faites: number }
   | { genre: "figee"; detail: string }
   | { genre: "coupure"; relue: boolean }
   | { genre: "inchangee" };
@@ -93,14 +94,7 @@ export function ModifierCommande() {
   ) {
     return (
       <Page titre={titre} fil={FIL}>
-        <Alert variant="refus">
-          <AlertTitle>La commande ne se charge pas</AlertTitle>
-          <AlertDescription>
-            {commande.error instanceof RefusLu
-              ? commande.error.refus.detail
-              : "Commande inconnue."}
-          </AlertDescription>
-        </Alert>
+        <LectureEnEchec erreur={commande.error} />
       </Page>
     );
   }
@@ -180,10 +174,12 @@ function Modification({ depart }: { depart: Commande }) {
     setEnvoi(true);
     setArret(null);
     let courante = base;
+    let faites = 0;
     try {
       for (const etape of etapes) {
         const reponse = await envoyerEtape(base.id, etape);
         if ("commande" in reponse) {
+          faites += 1;
           courante = reponse.commande;
           retenir(reponse.commande);
           continue;
@@ -205,18 +201,33 @@ function Modification({ depart }: { depart: Commande }) {
           setArret({ genre: "figee", detail: refus.detail });
           return;
         }
-        // Le refus va sous la ligne de l'article quand elle est à l'écran
-        // (article en double, quantité refusée), en tête sinon (retrait).
+        // Un 422 juge la saisie de cette ligne : le refus va sous elle
+        // (doublon, quantité). 401, 403 et 404 ne disent rien d'une ligne : en
+        // tête seulement (relecture d'E-3, point 3).
+        const sousLaLigne = {
+          detail: refus.detail,
+          lignes: new Map([[1, refus.detail]]),
+        };
         if (
+          statut === 422 &&
           etape.genre !== "retrait" &&
-          saisie.lignes.some((ligne) => ligne.article.id === etape.article)
+          saisie.lignes.some((vue) => vue.article.id === etape.article)
         ) {
-          saisie.montrerRefus(
-            { detail: refus.detail, lignes: new Map([[1, refus.detail]]) },
-            [etape.article],
-          );
+          saisie.montrerRefus(sousLaLigne, [etape.article]);
         }
-        setArret({ genre: "refus", detail: refus.detail });
+        // Un retrait refusé (la dernière ligne) : la ligne est encore
+        // enregistrée, elle revient à l'écran avec sa quantité (point 4).
+        const gardee = courante.lignes.find(
+          (enregistree) => enregistree.article_id === etape.article,
+        );
+        if (statut === 422 && etape.genre === "retrait" && gardee) {
+          saisie.ajouter(articleDeLaLigne(gardee));
+          saisie.changer(gardee.article_id, {
+            quantite: quantiteDeDepart(gardee.quantite),
+          });
+          saisie.montrerRefus(sousLaLigne, [gardee.article_id]);
+        }
+        setArret({ genre: "refus", detail: refus.detail, faites });
         return;
       }
       navigate(`/commandes/${courante.id}`, {
@@ -273,7 +284,13 @@ function Modification({ depart }: { depart: Commande }) {
       {arret?.genre === "refus" && (
         <MessageRefus
           titre="Enregistrement arrêté"
-          detail={`${arret.detail} Les changements d'avant celui-ci sont enregistrés ; corrigez, puis enregistrez de nouveau.`}
+          detail={`${arret.detail} ${
+            arret.faites === 0
+              ? "Rien n'est enregistré."
+              : arret.faites === 1
+                ? "Le changement d'avant celui-ci est enregistré ; corrigez, puis enregistrez de nouveau."
+                : `Les ${arret.faites} changements d'avant celui-ci sont enregistrés ; corrigez, puis enregistrez de nouveau.`
+          }`}
         />
       )}
       {arret?.genre === "coupure" && (
