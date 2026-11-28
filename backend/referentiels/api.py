@@ -4,11 +4,15 @@ Articles et clients sont globaux (ADR 0002) : les lire demande la session, les
 créer ou les modifier le droit `gerer_articles` ou `gerer_clients` (T179). Les
 listes sont celles de la saisie : sans les archivés, sauf `archives=inclus`
 (rapports, écrans de gestion ; T180) ; lus un par un, archivés compris (A-11,
-T260). Les sites se lisent selon le périmètre, sans route d'écriture (`gerer_sites`
-reste à l'admin, T131).
+T260). Les sites se lisent selon le périmètre ; les créer, renommer ou archiver demande
+`gerer_sites` (A-14 ; superutilisateurs seuls, T131), sans clé d'idempotence : comme un
+article, un site rejoué est refusé par l'unicité de son code (ADR 0007 ne vise que les
+opérations et les commandes).
 
 Toute écriture passe par `full_clean()` : les refus de `clean()` (archivage
 avec du stock, unité figée…) rendent 422 au lieu d'une erreur de la base (T182).
+Les règles des sites qui ne vivent que dans la base (rattachement d'un dépôt à un
+magasin, B2) reviennent avec le message du déclencheur, sur le champ `magasin`.
 Le journal d'audit est tenu par la base (ADR 0005) ; l'auteur vient de la session.
 """
 
@@ -22,9 +26,9 @@ from ninja import Field, Query, Router, Schema, Status
 
 from comptes.api import SiteDuPerimetre, sites_du_perimetre
 from comptes.portes import GLOBALE, PERIMETRE, porte
-from config.erreurs import Erreur
+from config.erreurs import MESSAGE_SAISIE_REFUSEE, Erreur
 from config.pagination import Page, Pagination, paginer
-from referentiels.models import Article, Client
+from referentiels.models import Article, Client, Site
 
 router = Router(tags=["référentiels"])
 
@@ -32,6 +36,9 @@ ERREURS = {401: Erreur, 403: Erreur, 422: Erreur}
 MESSAGE_CODE_PRIS = "Ce code existe déjà."
 MESSAGE_ARTICLE_INCONNU = "Article inconnu."
 MESSAGE_CLIENT_INCONNU = "Client inconnu."
+MESSAGE_SITE_INCONNU = "Site inconnu."
+MESSAGE_NOM_PRIS = "Ce nom existe déjà."
+DOUBLONS_DE_SITE = {"code": MESSAGE_CODE_PRIS, "nom": MESSAGE_NOM_PRIS}
 
 
 class Saisie(Schema):
@@ -218,6 +225,88 @@ def lister_sites(request):
     return sites_du_perimetre(request.user)
 
 
+class SiteSortie(Schema):
+    id: int
+    code: str
+    nom: str
+    nature: Literal["magasin", "depot"]
+    magasin: int | None  # magasin de rattachement d'un dépôt
+    archive: bool
+
+    @staticmethod
+    def resolve_magasin(site) -> int | None:
+        return site.magasin_id
+
+
+class SiteCreation(Saisie):
+    code: str = Field(min_length=1, max_length=10)
+    nom: str = Field(min_length=1, max_length=100)
+    nature: Literal["magasin", "depot"]
+    magasin: int | None = None
+
+
+class SiteModification(Saisie):
+    nom: str | None = Field(None, min_length=1, max_length=100)
+    archive: bool | None = None
+
+
+@router.post(
+    "/sites",
+    auth=porte("referentiels.gerer_sites", site=GLOBALE),
+    response={201: SiteSortie, **ERREURS},
+    operation_id="creer_site",
+    summary="Crée un magasin, ou un dépôt rattaché à un magasin",
+)
+def creer_site(request, saisie: SiteCreation):
+    donnees = saisie.dict()
+    site = Site(**donnees | {"magasin_id": donnees.pop("magasin")})
+    controler_site(site)
+    try:
+        with transaction.atomic():
+            site.save()
+    except IntegrityError as erreur:
+        controler_site(site)  # un doublon arrivé entre-temps : le refus sur son champ
+        # Seule règle de l'insertion tenue par la seule base : le déclencheur B2
+        # (rattachement à un site qui n'est pas un magasin).
+        raise ValidationError({"magasin": message_de_la_base(erreur)}) from None
+    return Status(201, site)
+
+
+@router.patch(
+    "/sites/{site_id}",
+    auth=porte("referentiels.gerer_sites", site=GLOBALE),
+    response={200: SiteSortie, 404: Erreur, **ERREURS},
+    operation_id="modifier_site",
+    summary="Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas",
+)
+def modifier_site(request, site_id: int, saisie: SiteModification):
+    if not -(2**63) <= site_id < 2**63:
+        raise Http404(MESSAGE_SITE_INCONNU)
+    try:
+        return modifier(Site, site_id, saisie, MESSAGE_SITE_INCONNU, controler=controler_site)
+    except IntegrityError as erreur:
+        # Le nom est unique : un doublon arrivé entre le contrôle et l'écriture est
+        # refusé sur son champ par un nouveau contrôle ; sinon, le message de la base.
+        site = Site.objects.get(pk=site_id)
+        for champ, valeur in saisie.dict(exclude_unset=True).items():
+            setattr(site, champ, valeur)
+        controler_site(site)
+        raise ValidationError(message_de_la_base(erreur)) from None
+
+
+def controler_site(site: Site) -> None:
+    """`full_clean()`, le doublon de code ou de nom dit comme pour un article (A-1)."""
+    try:
+        site.full_clean()
+    except ValidationError as erreur:
+        if not hasattr(erreur, "error_dict"):
+            raise
+        for champ, message in DOUBLONS_DE_SITE.items():
+            if any(e.code == "unique" for e in erreur.error_dict.get(champ, ())):
+                erreur.error_dict[champ] = [ValidationError(message, code="unique")]
+        raise
+
+
 # Écriture commune
 
 
@@ -233,6 +322,12 @@ def enregistrer(objet, champ_unique: str | None = None) -> None:
         raise ValidationError({champ_unique: MESSAGE_CODE_PRIS}) from None
 
 
+def message_de_la_base(erreur: IntegrityError) -> str:
+    """Le message, en français, du déclencheur ou de la contrainte qui a refusé l'écriture."""
+    diagnostic = getattr(erreur.__cause__, "diag", None)
+    return getattr(diagnostic, "message_primary", None) or MESSAGE_SAISIE_REFUSEE
+
+
 def lire(modele, pk: int, inconnu: str):
     """L'objet, archivé compris (la fiche d'un archivé s'ouvre, A-11) ; sinon 404, même
     pour un identifiant hors des bornes de la colonne `bigint` (jamais 500)."""
@@ -242,7 +337,7 @@ def lire(modele, pk: int, inconnu: str):
     return objet
 
 
-def modifier(modele, pk: int, saisie: Schema, inconnu: str):
+def modifier(modele, pk: int, saisie: Schema, inconnu: str, controler=None):
     """Applique les champs envoyés à l'objet verrouillé, contrôle, enregistre."""
     with transaction.atomic():
         objet = modele.objects.select_for_update().filter(pk=pk).first()
@@ -252,6 +347,6 @@ def modifier(modele, pk: int, saisie: Schema, inconnu: str):
             if valeur is None:
                 raise ValidationError({champ: "Ce champ ne peut pas être vide."})
             setattr(objet, champ, valeur)
-        objet.full_clean()
+        (controler or type(objet).full_clean)(objet)
         objet.save()
     return objet
