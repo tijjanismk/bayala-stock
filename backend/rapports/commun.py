@@ -7,13 +7,17 @@ filtres : `GET /rapports/<nom>` (page JSON, `en_json`) et `GET /rapports/<nom>.x
 - `sites_lus` : le périmètre en lecture, et le site demandé (403 s'il n'est pas lisible) ;
 - `Periode`, `periode`, `debut`, `fin` : jours `AAAA-MM-JJ` stricts, compris, à Bamako ;
   sans borne, les `JOURS_PAR_DEFAUT` derniers jours (T208) ;
-- `Id` : un identifiant en filtre, borné à la colonne `bigint` (422 hors des bornes, jamais 500).
+- `Id` : un identifiant en filtre, borné à la colonne `bigint` (422 hors des bornes, jamais 500) ;
+- `numero_d_operation`, `numero_de_commande` : le numéro affiché (ADR 0018) en SQL, construit
+  depuis `metier/numeros.py`, seul endroit de la règle ; JSON et Excel lisent la même colonne.
 """
 
 import re
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
+from django.db.models import Case, CharField, F, Q, Value, When
+from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from ninja import Field, Schema
 from pydantic import BeforeValidator
@@ -22,6 +26,7 @@ from comptes.perimetre import SiteNonAutorise, sites_en_lecture
 from config.erreurs import Erreur
 from metier.dates import debut_du_jour_a_bamako, jour_a_bamako
 from metier.erreurs import RefusMetier
+from metier.numeros import PREFIXE_COMMANDE, PREFIXES, SEPARATEUR
 
 from .export import TYPE_XLSX
 
@@ -49,6 +54,28 @@ def jour_iso(valeur):
 
 Jour = Annotated[date, BeforeValidator(jour_iso)]
 Id = Annotated[int, Field(ge=-ID_MAX - 1, le=ID_MAX)]
+
+
+def _prefixe_et_cle(prefixe: str, cle: str):
+    return Concat(Value(prefixe + SEPARATEUR), Cast(F(cle), CharField()), output_field=CharField())
+
+
+def numero_d_operation(nature: str, cle: str) -> Case:
+    """« LIV-1234 » depuis les champs `nature` et `cle` d'une opération ; nul sans opération
+    (une réception absente) plutôt que « REC- »."""
+    return Case(
+        *[
+            When(Q(**{nature: valeur, f"{cle}__isnull": False}), then=_prefixe_et_cle(p, cle))
+            for valeur, p in PREFIXES.items()
+        ],
+        default=Value(None),
+        output_field=CharField(),
+    )
+
+
+def numero_de_commande(cle: str):
+    """« CMD-42 » depuis le champ `cle` d'une commande."""
+    return _prefixe_et_cle(PREFIXE_COMMANDE, cle)
 
 
 class Periode(Schema):

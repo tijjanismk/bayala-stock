@@ -41,6 +41,7 @@ from config.idempotence import lire_cle
 from config.pagination import Page, Pagination, paginer
 from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
+from metier.numeros import cle_de_commande, numero_commande, numero_operation
 from referentiels.models import Article, Site
 from stock.api import DateReelle
 from stock.api import LigneSaisie as LigneStricte
@@ -92,6 +93,7 @@ def paires(lignes: list[LigneSaisie]) -> list[tuple[int, str]]:
 
 class CommandeResume(Schema):
     id: int
+    numero: str  # « CMD-42 » (ADR 0018)
     client_id: int
     client_nom: str
     magasin_id: int
@@ -101,6 +103,10 @@ class CommandeResume(Schema):
     date_saisie: datetime
     figee_le: datetime | None
     soldee_le: datetime | None
+
+    @staticmethod
+    def resolve_numero(obj) -> str:
+        return numero_commande(obj["id"] if isinstance(obj, dict) else obj.pk)
 
 
 class LigneDetail(Schema):
@@ -130,7 +136,9 @@ class LigneDuGeste(Schema):
 
 class LivraisonSortie(Schema):
     id: int
+    numero: str  # « LIV-1234 » (ADR 0018)
     commande_id: int
+    commande_numero: str
     operation_id: int
     site_id: int
     site_code: str  # A-13 : le magasin ou l'un de ses dépôts (ADR 0015)
@@ -145,7 +153,9 @@ class LivraisonsSortie(Schema):
 
 class AnnulationSortie(Schema):
     id: int
+    numero: str  # « ANN-17 »
     commande_id: int
+    commande_numero: str
     operation_id: int
     date_reelle: datetime
     cause: str
@@ -208,6 +218,7 @@ class FiltresCommandes(Pagination):
     magasin: int | None = None
     client: int | None = None
     etat: Literal["ouvertes", "soldees", "toutes"] = "toutes"
+    numero: str | None = Field(None, max_length=30)  # « CMD-42 » ou « 42 » (ADR 0018)
 
 
 @router.get(
@@ -215,7 +226,7 @@ class FiltresCommandes(Pagination):
     auth=porte(site=PERIMETRE),
     response={200: PageCommandes, **ERREURS},
     operation_id="lister_commandes",
-    summary="Commandes des magasins lus, les plus récentes d'abord ; par magasin, client, état",
+    summary="Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro",
 )
 def lister_commandes(request, filtres: Query[FiltresCommandes]):
     requete = avec_noms(
@@ -225,6 +236,8 @@ def lister_commandes(request, filtres: Query[FiltresCommandes]):
         requete = requete.filter(magasin_id=filtres.magasin)
     if filtres.client is not None:
         requete = requete.filter(client_id=filtres.client)
+    if filtres.numero is not None:  # dans le périmètre lu, comme le reste de la liste
+        requete = requete.filter(pk=cle_de_commande(filtres.numero))
     if filtres.etat == "ouvertes":
         requete = requete.filter(soldee_le__isnull=True)
     elif filtres.etat == "soldees":
@@ -370,7 +383,9 @@ def sortie_de_livraison(livraison: Livraison) -> dict:
     operation = livraison.operation
     return {
         "id": livraison.pk,
+        "numero": numero_operation(operation.nature, operation.pk),
         "commande_id": livraison.commande_id,
+        "commande_numero": numero_commande(livraison.commande_id),
         "operation_id": operation.pk,
         "site_id": operation.site_id,
         "site_code": operation.site.code,
@@ -501,7 +516,9 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
         201,
         {
             "id": annulation.pk,
+            "numero": numero_operation(operation.nature, operation.pk),
             "commande_id": annulation.commande_id,
+            "commande_numero": numero_commande(annulation.commande_id),
             "operation_id": operation.pk,
             "date_reelle": operation.date_reelle,
             "cause": annulation.cause,
@@ -525,7 +542,9 @@ class LigneLivree(Schema):
 
 class LivraisonDetail(Schema):
     id: int
+    numero: str  # « LIV-1234 »
     commande_id: int
+    commande_numero: str
     operation_id: int
     site_id: int
     site_code: str  # A-13
@@ -549,8 +568,11 @@ class RetourSaisie(Saisie):
 
 class RetourSortie(Schema):
     id: int
+    numero: str  # « RET-9 »
     livraison_id: int
+    livraison_numero: str
     commande_id: int
+    commande_numero: str
     operation_id: int
     site_id: int
     date_reelle: datetime
@@ -564,7 +586,9 @@ def detailler_livraison(livraison: Livraison) -> dict:
     lignes = livraison.lignes.select_related("ligne_commande__article").order_by("pk")
     return {
         "id": livraison.pk,
+        "numero": numero_operation(livraison.operation.nature, livraison.operation_id),
         "commande_id": livraison.commande_id,
+        "commande_numero": numero_commande(livraison.commande_id),
         "operation_id": livraison.operation_id,
         "site_id": livraison.operation.site_id,
         "site_code": livraison.operation.site.code,
@@ -643,8 +667,11 @@ def retourner(request, livraison_id: int, saisie: RetourSaisie):
         201,
         {
             "id": retour.pk,
+            "numero": numero_operation(operation.nature, operation.pk),
             "livraison_id": retour.livraison_id,
+            "livraison_numero": numero_operation(livraison.operation.nature, livraison.pk),
             "commande_id": livraison.commande_id,
+            "commande_numero": numero_commande(livraison.commande_id),
             "operation_id": operation.pk,
             "site_id": operation.site_id,
             "date_reelle": operation.date_reelle,

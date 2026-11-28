@@ -36,7 +36,7 @@ from metier.erreurs import RefusMetier
 from stock.models import Mouvement, Nature
 from stock.requetes import transferts_lisibles
 
-from .commun import MESSAGE_PERIODE_INVERSEE, Periode, debut, fin, sites_lus
+from .commun import MESSAGE_PERIODE_INVERSEE, Periode, debut, fin, numero_d_operation, sites_lus
 from .export import Colonne
 
 QUANTITE = DecimalField(max_digits=12, decimal_places=3)  # comme `stock_mouvement.quantite`
@@ -81,6 +81,7 @@ def _valeurs(lignes: QuerySet) -> QuerySet:
     return lignes.values(
         "article_id",
         transfert_id=F("operation_id"),
+        transfert_numero=numero_d_operation("operation__nature", "operation_id"),
         date_envoi=F("operation__date_reelle"),
         origine_id=F("operation__site_id"),
         origine_code=F("operation__site__code"),
@@ -96,6 +97,7 @@ def _valeurs(lignes: QuerySet) -> QuerySet:
         auteur_envoi=F("operation__auteur__username"),
         reference=F("operation__reference"),
         reception_id=F(RECEPTION),
+        reception_numero=numero_d_operation(f"{RECEPTION}__nature", RECEPTION),
         date_reception=F(f"{RECEPTION}__date_reelle"),
         site_reception_code=F(f"{RECEPTION}__site__code"),
         retour_expediteur=Case(
@@ -148,7 +150,7 @@ def ecarts(
 
 
 COLONNES_TRANSIT = [
-    Colonne("transfert_id", "Transfert", "entier"),
+    Colonne("transfert_numero", "Numéro", "texte", 12),
     Colonne("date_envoi", "Date d'envoi", "date_heure"),
     Colonne("origine_code", "Origine", "texte", 10),
     Colonne("origine_nom", "Nom de l'origine"),
@@ -165,6 +167,7 @@ COLONNES_ECARTS = [
     *COLONNES_TRANSIT[:9],
     Colonne("recu", "Reçu", "quantite"),
     Colonne("ecart", "Écart", "quantite"),
+    Colonne("reception_numero", "Réception", "texte", 12),
     Colonne("date_reception", "Date de réception", "date_heure"),
     Colonne("site_reception_code", "Reçu par", "texte", 10),
     Colonne("retour_expediteur", "Retour à l'expéditeur", "oui_non", 12),

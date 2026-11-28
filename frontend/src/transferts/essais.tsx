@@ -65,6 +65,7 @@ export function resume(
 ): TransfertResume {
   return {
     id,
+    numero: `ENV-${id}`,
     origine_id: origine.id,
     origine_code: origine.code,
     origine_nom: origine.nom,
@@ -76,6 +77,7 @@ export function resume(
     date_saisie: "2026-11-27T08:15:00Z",
     etat: "en_cours",
     reception_id: null,
+    reception_numero: null,
     retour_expediteur: null,
     articles: 2,
   };

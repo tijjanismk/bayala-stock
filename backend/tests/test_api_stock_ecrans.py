@@ -491,7 +491,7 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
         "Date du geste",
         "Site",
         "Geste",
-        "Opération",
+        "Numéro",
         "Quantité",
         "En transit",
         "Stock après",
@@ -507,7 +507,7 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
             a_la_seconde(e["date_reelle"]),
             e["site_nom"],
             geste[e["nature"]],
-            e["operation_id"],
+            e["numero"],
             D(e["quantite"]),
             "oui" if e["en_transit"] else "non",
             None if e["stock_apres"] is None else D(e["stock_apres"]),
@@ -524,6 +524,11 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
         ("Magasin 1", "envoi", D("4"), "Dépôt 1"),
         ("Magasin 1", "livraison", D("6"), "Kiosque Coulibaly"),
         ("Magasin 1", "entrée", D("10"), None),
+    ]
+    # Le numéro du serveur (ADR 0018), préfixe de la nature et clé de l'opération (A-15).
+    prefixe = {"envoi": "ENV", "livraison": "LIV", "entree": "ENT"}
+    assert [ligne[3] for ligne in lignes[1:]] == [
+        f"{prefixe[e['nature']]}-{e['operation_id']}" for e in json_["elements"]
     ]
     assert reponse["Content-Disposition"] == (
         'attachment; filename="fiche_RIZ_MAG1_2026-09-01_au_2026-09-30.xlsx"'

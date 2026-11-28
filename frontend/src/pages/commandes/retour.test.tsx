@@ -47,6 +47,7 @@ function ligneCommande(article: typeof RIZ, livre: string) {
 function commande(changes: Partial<Commande> = {}): Commande {
   return {
     id: 42,
+    numero: "CMD-42",
     client_id: 7,
     client_nom: "Boutique Sidibé",
     magasin_id: MAGASIN.id,
@@ -75,7 +76,9 @@ function ligneLivree(article: typeof RIZ, livre: string, retourne = "0.000") {
 function livraison(changes: Partial<Livraison> = {}): Livraison {
   return {
     id: 90,
+    numero: "LIV-90",
     commande_id: 42,
+    commande_numero: "CMD-42",
     operation_id: 500,
     site_id: MAGASIN.id,
     site_code: MAGASIN.code,

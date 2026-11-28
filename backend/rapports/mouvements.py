@@ -19,7 +19,7 @@ from django.db.models import Case, CharField, Count, F, Q, QuerySet, Sum, Value,
 from commandes.models import Annulation, LigneAnnulation
 from stock.models import Mouvement, Nature, Operation
 
-from .commun import debut, fin, sites_lus
+from .commun import debut, fin, numero_d_operation, sites_lus
 from .export import Colonne
 
 # Libellé français de la nature (« entrée »), calculé par la base : l'écran et le
@@ -84,6 +84,7 @@ def journal_des_mouvements(
         article_nom=F("article__nom"),
         nature=F("operation__nature"),
         nature_libelle=NATURE_LIBELLE,
+        numero=numero_d_operation("operation__nature", "operation_id"),
         auteur=F("operation__auteur__username"),
         date_saisie=F("operation__date_saisie"),
         motif=F("operation__motif"),
@@ -134,7 +135,7 @@ COLONNES_JOURNAL = [
     Colonne("quantite", "Quantité", "quantite"),
     Colonne("en_transit", "En transit", "oui_non", 10),
     Colonne("nature_libelle", "Nature", "texte", 22),
-    Colonne("operation_id", "Opération", "entier"),
+    Colonne("numero", "Numéro", "texte", 12),
     Colonne("auteur", "Auteur", "texte", 16),
     Colonne("date_saisie", "Date de saisie", "date_heure"),
     Colonne("motif", "Motif", "texte", 40),
