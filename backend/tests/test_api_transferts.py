@@ -12,6 +12,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client as Navigateur
 from django.utils import timezone
+from unites import unite
 
 from comptes.models import SiteAutorise, Utilisateur
 from referentiels.models import Article, Site
@@ -503,7 +504,7 @@ def test_un_envoi_vers_une_destination_lue_ainsi_est_accepte(stock_a, a, b, riz)
 
 
 def test_le_nombre_d_articles_d_un_envoi_dans_la_liste_et_le_detail(chef, a, b, riz):
-    huile = Article.objects.create(code="HUI", nom="Huile 20 L", unite="bidon")
+    huile = Article.objects.create(code="HUI", nom="Huile 20 L", unite_id=unite("bidon"))
     saisir_entree(
         chef,
         site=a,

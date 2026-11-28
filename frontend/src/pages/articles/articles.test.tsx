@@ -138,8 +138,8 @@ test("un nouvel article s'enregistre et la liste le confirme", async () => {
   expect(await screen.findByText("Article SEL-025 enregistré.")).toBeDefined();
   expect(routeur.state.location.pathname).toBe("/articles");
   const [envoi] = reseau.pour("POST /api/articles");
+  // M-16 : le code n'est plus envoyé, le serveur le donne (E-15 retire le champ).
   expect(await envoi.json()).toEqual({
-    code: "SEL-025",
     nom: "Sel fin 25 kg",
     unite: "sac",
   });

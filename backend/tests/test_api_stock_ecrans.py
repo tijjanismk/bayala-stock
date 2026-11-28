@@ -17,6 +17,7 @@ from django.db import connection
 from django.test import Client as Navigateur
 from django.test.utils import CaptureQueriesContext
 from openpyxl import load_workbook
+from unites import unite
 
 from commandes.livraisons import livrer
 from commandes.models import Commande, Livraison, Retour
@@ -47,17 +48,17 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ", nom="Riz 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ", nom="Riz 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def sucre():
-    return Article.objects.create(code="SUC", nom="Sucre en poudre", unite="sac")
+    return Article.objects.create(code="SUC", nom="Sucre en poudre", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def huile():
-    return Article.objects.create(code="HUI", nom="Huile 20 L", unite="bidon")
+    return Article.objects.create(code="HUI", nom="Huile 20 L", unite_id=unite("bidon"))
 
 
 @pytest.fixture
@@ -592,7 +593,7 @@ def test_le_detail_d_une_entree_n_a_ni_commande_ni_client(chef, magasin, riz):
 
 
 def test_un_article_et_un_client_se_lisent_seuls_archives_compris(magasin):
-    article = Article.objects.create(code="ARC", nom="Ancien", unite="sac", archive=True)
+    article = Article.objects.create(code="ARC", nom="Ancien", unite_id=unite("sac"), archive=True)
     client = Client.objects.create(nom="Ancien client", quartier="Médine", archive=True)
     navigateur = connecte(compte())  # aucun site : la lecture est globale
 

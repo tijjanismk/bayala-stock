@@ -155,7 +155,7 @@ def gabarit() -> bytes:
         "Une ligne par article, à partir de la ligne 2 de la feuille « Stock initial ».",
         "Un fichier par site : le site se choisit à l'écran, au moment de l'import.",
         "code : obligatoire, le code d'un article déjà créé, une seule fois dans le fichier.",
-        "quantité : un nombre, trois décimales au plus, avec un point (12.5) ;",
+        "quantité : un nombre, deux décimales au plus, avec un point (12.5) ;",
         "  une case vide vaut zéro et se compte à part dans le rapport de contrôle.",
         "Une ligne à zéro n'écrit rien. Les autres colonnes (nom…) sont ignorées.",
         "Le stock initial d'un site s'importe une seule fois, avant toute autre opération.",

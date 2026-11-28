@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from audit.middleware import poser_auteur
 from audit.models import JournalAudit
@@ -55,12 +56,12 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture

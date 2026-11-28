@@ -69,7 +69,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   minuscules, composants React en `PascalCase.tsx` (ceux de shadcn gardent
   leur nom) ; les fichiers que le cadre attend gardent leur nom.
 - Textes affichés écrits en français dans le code, sans outil de traduction.
-- Unités : quantités en `NUMERIC` exact à 3 décimales (H15), `Decimal` en
+- Unités : quantités en `NUMERIC(12,3)`, deux décimales au plus (H15, ADR 0017), `Decimal` en
   Python, chaînes décimales dans le JSON, jamais de flottant ; aucun prix
   (H3). Dates et heures stockées en UTC, affichées en Africa/Bamako, ISO
   8601 dans l'API.
@@ -96,7 +96,7 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Site | lieu qui détient du stock : magasin ou dépôt (H1) | `referentiels.Site` |
 | Magasin | site qui livre les clients, depuis son propre stock et celui de ses dépôts (H2, ADR 0015) | `Site`, nature `magasin` |
 | Dépôt | site rattaché à un magasin ; reçoit, transfère, livré par le magasin, ne livre pas lui-même (H1, H2, ADR 0015) | `Site`, nature `depot` |
-| Article | marchandise suivie : code, nom, une seule unité (H14) | `referentiels.Article` |
+| Article | marchandise suivie : code donné par le serveur (ADR 0017), nom, une seule unité choisie dans `Unite` (H14) | `referentiels.Article` |
 | Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | `referentiels.Client` |
 | Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | `commandes.Commande` |
 | Ligne de commande | un article et sa quantité ; reste à livrer = commandé − livré + repris pour erreur − annulé | `commandes.LigneCommande` |

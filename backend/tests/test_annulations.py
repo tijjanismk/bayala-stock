@@ -15,6 +15,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from audit.models import JournalAudit
 from commandes.annulations import annuler_non_livre
@@ -57,17 +58,17 @@ def autre_magasin():
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def sucre():
-    return Article.objects.create(code="SUC", nom="Sucre 50 kg", unite="sac")
+    return Article.objects.create(code="SUC", nom="Sucre 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -326,7 +327,7 @@ def test_une_quantite_au_dela_du_reste_est_refusee(gestionnaire, chef, commande,
     livraison(gestionnaire, commande, (riz, "4"))
 
     with pytest.raises(RefusMetier) as refus:
-        annulation(gestionnaire, commande, (riz, "6.001"), (mil, "5"))
+        annulation(gestionnaire, commande, (riz, "6.01"), (mil, "5"))
 
     lignes = refus.value.details["lignes"]
     assert [x["rang"] for x in lignes] == [1, 2]

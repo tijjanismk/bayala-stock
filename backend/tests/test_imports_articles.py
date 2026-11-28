@@ -14,6 +14,7 @@ from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client as Navigateur
 from openpyxl import Workbook, load_workbook
+from unites import unite
 
 from audit.models import JournalAudit
 from comptes.models import Utilisateur
@@ -110,7 +111,7 @@ def test_un_fichier_avec_erreurs_n_ecrit_rien_et_donne_ligne_et_colonne(dossier)
 
 def test_la_colonne_suit_la_place_de_l_en_tete_dans_le_fichier():
     navigateur, _ = chef()
-    contenu = classeur(("Riz", None, "x"), en_tete=("nom", "Code", "Remarque"))
+    contenu = classeur(("Riz", "ART-12", "x"), en_tete=("nom", "Code", "Remarque"))
 
     apercu = envoyer(navigateur, APERCU, contenu).json()
 
@@ -119,7 +120,7 @@ def test_la_colonne_suit_la_place_de_l_en_tete_dans_le_fichier():
             "ligne": 2,
             "colonne": "B",
             "champ": "code",
-            "message": "Cette case ne peut pas être vide.",
+            "message": "Un code de la forme ART-… est donné par le serveur : laissez la case vide.",
         }
     ]
     assert apercu["colonnes_ignorees"] == ["Remarque"]
@@ -128,11 +129,11 @@ def test_la_colonne_suit_la_place_de_l_en_tete_dans_le_fichier():
 def test_une_colonne_obligatoire_absente_est_refusee_avant_les_lignes():
     navigateur, _ = chef()
 
-    reponse = envoyer(navigateur, APERCU, classeur(("Riz",), en_tete=("nom",)))
+    reponse = envoyer(navigateur, APERCU, classeur(("RIZ",), en_tete=("code",)))
 
     assert reponse.status_code == 422
     assert reponse.json()["lignes"] == [
-        {"ligne": 1, "colonne": "", "champ": "code", "message": "La colonne « code » manque."}
+        {"ligne": 1, "colonne": "", "champ": "nom", "message": "La colonne « nom » manque."}
     ]
 
 
@@ -141,6 +142,7 @@ def test_une_colonne_obligatoire_absente_est_refusee_avant_les_lignes():
 
 def test_l_apercu_n_ecrit_rien_puis_la_validation_cree_les_articles_journalises(dossier):
     navigateur, auteur = chef()
+    unite("bidon")
     contenu = classeur(("RIZ50", "Riz 50 kg", None), ("HUI5", "Huile 5 litres", "bidon"))
 
     apercu = envoyer(navigateur, APERCU, contenu)

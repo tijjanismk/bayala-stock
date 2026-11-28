@@ -282,7 +282,7 @@ def apercu_stock_initial(request, site_id: int, fichier: File[UploadedFile]):
                 "ligne": q.ligne,
                 "code": q.code,
                 "nom": articles_du_fichier[q.code].nom,
-                "unite": articles_du_fichier[q.code].unite,
+                "unite": articles_du_fichier[q.code].unite_id,
                 "quantite": str(q.quantite),
                 "vide": q.vide,
             }

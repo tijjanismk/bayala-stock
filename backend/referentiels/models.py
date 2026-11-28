@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import connection, models
 from django.db.models.functions import Coalesce, Length, Trim
 from django.db.models.lookups import GreaterThan
 
@@ -29,6 +29,7 @@ from metier.referentiels import (
     controler_article_sans_reste,
     controler_client_archivable,
     controler_magasin_sans_commande_ouverte,
+    controler_unite_choisie,
 )
 
 
@@ -138,8 +139,73 @@ def non_vide(champ: str, nom: str) -> models.CheckConstraint:
     )
 
 
-class Site(models.Model):
-    """Lieu qui détient du stock : magasin ou dépôt (H1, H2)."""
+class CodeGenere(models.Model):
+    """Code donné par le serveur (ADR 0017, 0018) : jamais saisi, unique, immuable.
+
+    Un code vide est tiré d'une séquence de la base (fonctions `referentiels_code_*()`
+    de la migration `0002`) juste avant l'insertion ; `full_clean()` ne le juge pas tant
+    qu'il est vide. Un code déjà posé (import des articles, ADR 0017 point 2) est gardé.
+    Une transaction annulée laisse un trou, jamais un doublon.
+    """
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = self.code_suivant()
+        super().save(*args, **kwargs)
+
+    def code_suivant(self) -> str:
+        raise NotImplementedError
+
+    def full_clean(self, exclude=None, validate_unique=True, validate_constraints=True):
+        if not self.code:
+            exclude = {*(exclude or ()), "code"}
+        super().full_clean(exclude, validate_unique, validate_constraints)
+
+
+def tirer_code(fonction: str, *arguments: str) -> str:
+    """Un code neuf, tiré par la fonction SQL `fonction` (une séquence : sûr en concurrence)."""
+    with connection.cursor() as curseur:
+        curseur.execute(f"SELECT {fonction}({', '.join(['%s'] * len(arguments))})", arguments)
+        return curseur.fetchone()[0]
+
+
+def tirer_codes(fonction: str, nombre: int) -> list[str]:
+    """`nombre` codes neufs, dans l'ordre de la séquence (imports en masse)."""
+    if nombre == 0:
+        return []
+    with connection.cursor() as curseur:
+        curseur.execute(
+            f"SELECT {fonction}() FROM generate_series(1, %s) AS rang ORDER BY rang", [nombre]
+        )
+        return [code for (code,) in curseur.fetchall()]
+
+
+class Unite(models.Model):
+    """Unité d'un article (H14, ADR 0017) : gérée dans l'admin, nom unique et immuable.
+
+    Les articles la désignent par son nom (clé `to_field="nom"`, T415) : la colonne
+    `referentiels_article.unite` garde le nom, la règle B1 et le journal d'audit le lisent
+    tel quel. Un nom ne se change pas (déclencheur) : on archive et on en crée une autre.
+    """
+
+    nom = models.CharField("nom", max_length=20, unique=True)
+    archive = models.BooleanField("archivée", default=False, db_default=False)
+
+    class Meta:
+        verbose_name = "unité"
+        verbose_name_plural = "unités"
+        ordering = ["nom"]
+        constraints = [non_vide("nom", "referentiels_unite_nom_non_vide")]
+
+    def __str__(self) -> str:
+        return self.nom
+
+
+class Site(CodeGenere):
+    """Lieu qui détient du stock : magasin ou dépôt (H1, H2) ; code `MAG-001` ou `DEP-001`."""
 
     class Nature(models.TextChoices):
         MAGASIN = "magasin", "magasin"
@@ -184,6 +250,9 @@ class Site(models.Model):
     def __str__(self) -> str:
         return f"{self.code} — {self.nom}"
 
+    def code_suivant(self) -> str:
+        return tirer_code("referentiels_code_site", self.nature)
+
     def clean(self) -> None:
         # Le même contrôle que le CHECK, pour que l'admin affiche l'erreur
         # même quand `nature` est en lecture seule (T37).
@@ -195,12 +264,23 @@ class Site(models.Model):
         controler_reste_a_livrer(self)
 
 
-class Article(models.Model):
-    """Marchandise suivie : code, nom, une seule unité (H14)."""
+class Article(CodeGenere):
+    """Marchandise suivie : code (`ART-00001`, ou celui d'un fichier importé), nom, une seule
+    unité choisie dans `Unite` (H14, ADR 0017)."""
 
     code = models.CharField("code", max_length=30, unique=True)
     nom = models.CharField("nom", max_length=200)
-    unite = models.CharField("unité", max_length=20, default="pièce", db_default="pièce")
+    unite = models.ForeignKey(
+        Unite,
+        verbose_name="unité",
+        to_field="nom",
+        db_column="unite",
+        on_delete=models.PROTECT,
+        related_name="articles",
+        default="pièce",
+        db_default="pièce",
+        error_messages={"invalid": "Unité inconnue : « %(value)s »."},
+    )
     archive = models.BooleanField("archivé", default=False, db_default=False)
 
     class Meta:
@@ -214,29 +294,44 @@ class Article(models.Model):
         constraints = [
             non_vide("code", "referentiels_article_code_non_vide"),
             non_vide("nom", "referentiels_article_nom_non_vide"),
-            non_vide("unite", "referentiels_article_unite_non_vide"),
         ]
 
     def __str__(self) -> str:
         return f"{self.code} — {self.nom}"
 
+    def code_suivant(self) -> str:
+        return tirer_code("referentiels_code_article")
+
     def clean(self) -> None:
+        nouvelle_unite = (
+            self.pk is None
+            or Article.objects.filter(pk=self.pk).exclude(unite_id=self.unite_id).exists()
+        )
         # Le même refus que le déclencheur « unité figée » (B1), lisible dans l'admin.
         if (
-            self.pk is not None
-            and Article.objects.filter(pk=self.pk).exclude(unite=self.unite).exists()
+            nouvelle_unite
+            and self.pk is not None
             and apps.get_model("stock", "Mouvement").objects.filter(article_id=self.pk).exists()
         ):
             raise ValidationError(
                 f"L'unité de « {self} » est figée : l'article a déjà des mouvements."
             )
+        # Une unité archivée n'est plus choisie ; un article qui la garde reste modifiable.
+        unite = Unite.objects.filter(nom=self.unite_id).first() if nouvelle_unite else None
+        if unite is not None:
+            try:
+                controler_unite_choisie(unite.nom, unite.archive)
+            except RefusMetier as refus:
+                raise ValidationError({"unite": refus.message}) from refus
         controler_archivage(self, "article_id")
         controler_reste_a_livrer(self)
 
 
-class Client(models.Model):
-    """Revendeur commun à tous les magasins (H26) : nom, téléphone, quartier (H27)."""
+class Client(CodeGenere):
+    """Revendeur commun à tous les magasins (H26) : code `CLI-00001` (ADR 0018), nom,
+    téléphone, quartier (H27)."""
 
+    code = models.CharField("code", max_length=20, unique=True)
     nom = models.CharField("nom", max_length=200)
     telephone = models.CharField("téléphone", max_length=30, blank=True, default="", db_default="")
     quartier = models.CharField("quartier", max_length=100, blank=True, default="", db_default="")
@@ -247,10 +342,16 @@ class Client(models.Model):
         verbose_name_plural = "clients"
         ordering = ["nom"]
         permissions = [("gerer_clients", "Créer, modifier, archiver un client")]
-        constraints = [non_vide("nom", "referentiels_client_nom_non_vide")]
+        constraints = [
+            non_vide("code", "referentiels_client_code_non_vide"),
+            non_vide("nom", "referentiels_client_nom_non_vide"),
+        ]
 
     def __str__(self) -> str:
         return self.nom
+
+    def code_suivant(self) -> str:
+        return tirer_code("referentiels_code_client")
 
     def clean(self) -> None:
         # Le même refus que le déclencheur de la migration de commandes (B3, T83) ;

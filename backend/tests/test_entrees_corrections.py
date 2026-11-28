@@ -9,6 +9,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.utils import timezone
+from unites import unite
 
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -39,12 +40,12 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -191,7 +192,8 @@ def test_une_entree_sans_reference_est_permise(awa, magasin, riz):
         ("-5", "chiffres et un point"),
         ("0", "strictement positive"),
         (2.5, "flottant"),
-        ("1.0005", "trois décimales"),
+        ("1.0005", "deux décimales"),
+        ("1.005", "deux décimales"),
         ("dix", "chiffres et un point"),
         (D("-1"), "strictement positive"),
     ],

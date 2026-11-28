@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.forms import CheckboxInput, MultiWidget
 from django.test import RequestFactory
 from django.utils import timezone
+from unites import unite
 
 from comptes.admin import SiteAutoriseEnLigne
 from comptes.models import SiteAutorise, Utilisateur
@@ -199,7 +200,7 @@ def test_un_geste_sur_un_site_archive_rattache_recoit_le_message_lisible_en_403(
     u = utilisateur("awa", m1)
     u.user_permissions.add(Permission.objects.get(codename="saisir_entree"))
     u = Utilisateur.objects.get(pk=u.pk)
-    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
     with pytest.raises(SiteArchive) as erreur:
         saisir_entree(

@@ -62,7 +62,7 @@ export function FormulaireArticle({
               body: changes ?? {},
             }),
           )
-        : exiger(api.POST("/api/articles", { body: { code, nom, unite } })),
+        : exiger(api.POST("/api/articles", { body: { nom, unite } })),
     apres: async (enregistre: Article) => {
       await requetes.invalidateQueries({ queryKey: ["articles"] });
       onEnregistre(enregistre);

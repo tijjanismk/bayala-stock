@@ -4,9 +4,12 @@ Articles et clients sont globaux (ADR 0002) : les lire demande la session, les
 créer ou les modifier le droit `gerer_articles` ou `gerer_clients` (T179). Les
 listes sont celles de la saisie : sans les archivés, sauf `archives=inclus`
 (rapports, écrans de gestion ; T180) ; lus un par un, archivés compris (A-11,
-T260). Les sites se lisent selon le périmètre ; les créer, renommer ou archiver demande
+T260). Codes d'article, de site et de client donnés par le serveur, jamais reçus : un
+`code` envoyé à la création est refusé (ADR 0017, 0018). L'unité d'un article se désigne
+par son nom, choisie dans `GET /unites` (ADR 0017). Les sites se lisent selon le
+périmètre ; les créer, renommer ou archiver demande
 `gerer_sites` (A-14 ; superutilisateurs seuls, T131), sans clé d'idempotence : comme un
-article, un site rejoué est refusé par l'unicité de son code (ADR 0007 ne vise que les
+article, un site rejoué est refusé par l'unicité de son nom (ADR 0007 ne vise que les
 opérations et les commandes).
 
 Toute écriture passe par `full_clean()` : les refus de `clean()` (archivage
@@ -28,7 +31,7 @@ from comptes.api import SiteDuPerimetre, sites_du_perimetre
 from comptes.portes import GLOBALE, PERIMETRE, porte
 from config.erreurs import MESSAGE_SAISIE_REFUSEE, Erreur
 from config.pagination import Page, Pagination, paginer
-from referentiels.models import Article, Client, Site
+from referentiels.models import Article, Client, Site, Unite
 
 router = Router(tags=["référentiels"])
 
@@ -57,8 +60,12 @@ class ArticleSortie(Schema):
     id: int
     code: str
     nom: str
-    unite: str
+    unite: str  # nom de l'unité
     archive: bool
+
+    @staticmethod
+    def resolve_unite(article) -> str:
+        return article.unite_id
 
 
 class PageArticles(Page):
@@ -66,7 +73,6 @@ class PageArticles(Page):
 
 
 class ArticleCreation(Saisie):
-    code: str = Field(min_length=1, max_length=30)
     nom: str = Field(min_length=1, max_length=200)
     unite: str = Field("pièce", min_length=1, max_length=20)
 
@@ -99,13 +105,11 @@ def lister_articles(request, filtres: Query[FiltresDeListe]):
     auth=porte("referentiels.gerer_articles", site=GLOBALE),
     response={201: ArticleSortie, **ERREURS},
     operation_id="creer_article",
-    summary="Crée un article",
+    summary="Crée un article ; le serveur lui donne son code (ART-00001)",
 )
 def creer_article(request, saisie: ArticleCreation):
-    if Article.objects.filter(code=saisie.code).exists():
-        raise ValidationError({"code": MESSAGE_CODE_PRIS})
-    article = Article(**saisie.dict())
-    enregistrer(article, champ_unique="code")
+    article = Article(nom=saisie.nom, unite_id=saisie.unite)
+    enregistrer(article)
     return Status(201, article)
 
 
@@ -136,6 +140,7 @@ def modifier_article(request, article_id: int, saisie: ArticleModification):
 
 class ClientSortie(Schema):
     id: int
+    code: str
     nom: str
     telephone: str
     quartier: str
@@ -164,7 +169,7 @@ class ClientModification(Saisie):
     auth=porte(site=GLOBALE),
     response={200: PageClients, **ERREURS},
     operation_id="lister_clients",
-    summary="Clients, par nom ; recherche dans le nom ou le téléphone",
+    summary="Clients, par nom ; recherche dans le nom, le téléphone ou le code",
 )
 def lister_clients(request, filtres: Query[FiltresDeListe]):
     requete = Client.objects.order_by("nom", "pk")
@@ -172,7 +177,9 @@ def lister_clients(request, filtres: Query[FiltresDeListe]):
         requete = requete.filter(archive=False)
     if filtres.recherche.strip():
         mot = filtres.recherche.strip()
-        requete = requete.filter(Q(nom__icontains=mot) | Q(telephone__icontains=mot))
+        requete = requete.filter(
+            Q(nom__icontains=mot) | Q(telephone__icontains=mot) | Q(code__icontains=mot)
+        )
     return paginer(requete, filtres)
 
 
@@ -181,7 +188,7 @@ def lister_clients(request, filtres: Query[FiltresDeListe]):
     auth=porte("referentiels.gerer_clients", site=GLOBALE),
     response={201: ClientSortie, **ERREURS},
     operation_id="creer_client",
-    summary="Crée un client",
+    summary="Crée un client ; le serveur lui donne son code (CLI-00001)",
 )
 def creer_client(request, saisie: ClientCreation):
     client = Client(**saisie.dict())
@@ -239,7 +246,6 @@ class SiteSortie(Schema):
 
 
 class SiteCreation(Saisie):
-    code: str = Field(min_length=1, max_length=10)
     nom: str = Field(min_length=1, max_length=100)
     nature: Literal["magasin", "depot"]
     magasin: int | None = None
@@ -255,7 +261,7 @@ class SiteModification(Saisie):
     auth=porte("referentiels.gerer_sites", site=GLOBALE),
     response={201: SiteSortie, **ERREURS},
     operation_id="creer_site",
-    summary="Crée un magasin, ou un dépôt rattaché à un magasin",
+    summary="Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001)",
 )
 def creer_site(request, saisie: SiteCreation):
     donnees = saisie.dict()
@@ -289,7 +295,7 @@ def modifier_site(request, site_id: int, saisie: SiteModification):
         # refusé sur son champ par un nouveau contrôle ; sinon, le message de la base.
         site = Site.objects.get(pk=site_id)
         for champ, valeur in saisie.dict(exclude_unset=True).items():
-            setattr(site, champ, valeur)
+            setattr(site, champ, valeur)  # nom, archive : ni clé ni code
         controler_site(site)
         raise ValidationError(message_de_la_base(erreur)) from None
 
@@ -307,19 +313,42 @@ def controler_site(site: Site) -> None:
         raise
 
 
+# Unités (ADR 0017)
+
+
+class UniteSortie(Schema):
+    id: int
+    nom: str
+    archive: bool
+
+
+class FiltresUnites(Schema):
+    archives: Literal["exclus", "inclus"] = "exclus"
+
+
+@router.get(
+    "/unites",
+    auth=porte(site=GLOBALE),
+    response={200: list[UniteSortie], 401: Erreur, 422: Erreur},
+    operation_id="lister_unites",
+    summary="Unités d'article, par nom ; les archivées seulement avec archives=inclus",
+)
+def lister_unites(request, filtres: Query[FiltresUnites]):
+    requete = Unite.objects.order_by("nom")
+    if filtres.archives == "exclus":
+        requete = requete.filter(archive=False)
+    return list(requete)
+
+
 # Écriture commune
 
 
-def enregistrer(objet, champ_unique: str | None = None) -> None:
-    """`full_clean()` puis `save()` ; un doublon arrivé entre les deux devient un 422."""
+def enregistrer(objet) -> None:
+    """`full_clean()` puis `save()` ; le code, vide, est tiré d'une séquence à l'insertion :
+    deux créations simultanées n'ont jamais le même (ADR 0017)."""
     objet.full_clean()
-    try:
-        with transaction.atomic():
-            objet.save()
-    except IntegrityError:
-        if champ_unique is None:
-            raise
-        raise ValidationError({champ_unique: MESSAGE_CODE_PRIS}) from None
+    with transaction.atomic():
+        objet.save()
 
 
 def message_de_la_base(erreur: IntegrityError) -> str:
@@ -346,7 +375,7 @@ def modifier(modele, pk: int, saisie: Schema, inconnu: str, controler=None):
         for champ, valeur in saisie.dict(exclude_unset=True).items():
             if valeur is None:
                 raise ValidationError({champ: "Ce champ ne peut pas être vide."})
-            setattr(objet, champ, valeur)
+            setattr(objet, modele._meta.get_field(champ).attname, valeur)
         (controler or type(objet).full_clean)(objet)
         objet.save()
     return objet

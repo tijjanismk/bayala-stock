@@ -37,6 +37,7 @@ TABLES = {
     "referentiels_site": "sites",
     "referentiels_article": "articles",
     "referentiels_client": "clients",
+    "referentiels_unite": "unités",  # M-16 (ADR 0017)
     "comptes_utilisateur": "comptes",
     "comptes_utilisateur_groups": "groupes d'un compte",
     "comptes_utilisateur_user_permissions": "droits d'un compte",

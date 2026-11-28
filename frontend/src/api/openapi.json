@@ -267,7 +267,7 @@
       },
       "post": {
         "operationId": "creer_article",
-        "summary": "Crée un article",
+        "summary": "Crée un article ; le serveur lui donne son code (ART-00001)",
         "parameters": [],
         "responses": {
           "201": {
@@ -496,7 +496,7 @@
     "/api/clients": {
       "get": {
         "operationId": "lister_clients",
-        "summary": "Clients, par nom ; recherche dans le nom ou le téléphone",
+        "summary": "Clients, par nom ; recherche dans le nom, le téléphone ou le code",
         "parameters": [
           {
             "in": "query",
@@ -600,7 +600,7 @@
       },
       "post": {
         "operationId": "creer_client",
-        "summary": "Crée un client",
+        "summary": "Crée un client ; le serveur lui donne son code (CLI-00001)",
         "parameters": [],
         "responses": {
           "201": {
@@ -868,7 +868,7 @@
       },
       "post": {
         "operationId": "creer_site",
-        "summary": "Crée un magasin, ou un dépôt rattaché à un magasin",
+        "summary": "Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001)",
         "parameters": [],
         "responses": {
           "201": {
@@ -1012,6 +1012,72 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/unites": {
+      "get": {
+        "operationId": "lister_unites",
+        "summary": "Unités d'article, par nom ; les archivées seulement avec archives=inclus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archives",
+            "schema": {
+              "default": "exclus",
+              "enum": [
+                "exclus",
+                "inclus"
+              ],
+              "title": "Archives",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UniteSortie"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
         "security": [
           {
             "Porte": []
@@ -6130,6 +6196,7 @@
                     "referentiels_site",
                     "referentiels_article",
                     "referentiels_client",
+                    "referentiels_unite",
                     "comptes_utilisateur",
                     "comptes_utilisateur_groups",
                     "comptes_utilisateur_user_permissions",
@@ -6288,6 +6355,7 @@
                     "referentiels_site",
                     "referentiels_article",
                     "referentiels_client",
+                    "referentiels_unite",
                     "comptes_utilisateur",
                     "comptes_utilisateur_groups",
                     "comptes_utilisateur_user_permissions",
@@ -7381,12 +7449,6 @@
       "ArticleCreation": {
         "additionalProperties": false,
         "properties": {
-          "code": {
-            "maxLength": 30,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
           "nom": {
             "maxLength": 200,
             "minLength": 1,
@@ -7402,7 +7464,6 @@
           }
         },
         "required": [
-          "code",
           "nom"
         ],
         "title": "ArticleCreation",
@@ -7458,6 +7519,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
           "nom": {
             "title": "Nom",
             "type": "string"
@@ -7477,6 +7542,7 @@
         },
         "required": [
           "id",
+          "code",
           "nom",
           "telephone",
           "quartier",
@@ -7641,12 +7707,6 @@
       "SiteCreation": {
         "additionalProperties": false,
         "properties": {
-          "code": {
-            "maxLength": 10,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
           "nom": {
             "maxLength": 100,
             "minLength": 1,
@@ -7674,7 +7734,6 @@
           }
         },
         "required": [
-          "code",
           "nom",
           "nature"
         ],
@@ -7710,6 +7769,44 @@
           }
         },
         "title": "SiteModification",
+        "type": "object"
+      },
+      "FiltresUnites": {
+        "properties": {
+          "archives": {
+            "default": "exclus",
+            "enum": [
+              "exclus",
+              "inclus"
+            ],
+            "title": "Archives",
+            "type": "string"
+          }
+        },
+        "title": "FiltresUnites",
+        "type": "object"
+      },
+      "UniteSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nom",
+          "archive"
+        ],
+        "title": "UniteSortie",
         "type": "object"
       },
       "LigneOperation": {
@@ -11814,6 +11911,7 @@
                   "referentiels_site",
                   "referentiels_article",
                   "referentiels_client",
+                  "referentiels_unite",
                   "comptes_utilisateur",
                   "comptes_utilisateur_groups",
                   "comptes_utilisateur_user_permissions",
@@ -12029,6 +12127,7 @@
                   "referentiels_site",
                   "referentiels_article",
                   "referentiels_client",
+                  "referentiels_unite",
                   "comptes_utilisateur",
                   "comptes_utilisateur_groups",
                   "comptes_utilisateur_user_permissions",

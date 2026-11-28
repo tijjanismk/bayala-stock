@@ -31,7 +31,7 @@ from imports.lecture import (
 )
 from metier.erreurs import RefusMetier
 from metier.imports import ExamenClients, cle_de_client, examiner_clients
-from referentiels.models import Client
+from referentiels.models import Client, tirer_codes
 
 NATURE = "clients"
 COLONNES = (
@@ -95,7 +95,10 @@ def importer(recu: FichierRecu) -> Resultat:
         raise RefusMetier(MESSAGE_RIEN_A_CREER)
     with transaction.atomic():
         Client.objects.bulk_create(
-            Client(nom=c.nom, telephone=c.telephone, quartier=c.quartier) for c in a_creer
+            Client(code=code, nom=c.nom, telephone=c.telephone, quartier=c.quartier)
+            for code, c in zip(
+                tirer_codes("referentiels_code_client", len(a_creer)), a_creer, strict=True
+            )
         )
     try:
         conservation.conserver(NATURE, recu.empreinte, classeur_conserve(examen.lecture))

@@ -82,7 +82,7 @@ export interface paths {
         /** Articles, par code ; recherche dans le code ou le nom */
         get: operations["lister_articles"];
         put?: never;
-        /** Crée un article */
+        /** Crée un article ; le serveur lui donne son code (ART-00001) */
         post: operations["creer_article"];
         delete?: never;
         options?: never;
@@ -115,10 +115,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Clients, par nom ; recherche dans le nom ou le téléphone */
+        /** Clients, par nom ; recherche dans le nom, le téléphone ou le code */
         get: operations["lister_clients"];
         put?: never;
-        /** Crée un client */
+        /** Crée un client ; le serveur lui donne son code (CLI-00001) */
         post: operations["creer_client"];
         delete?: never;
         options?: never;
@@ -154,7 +154,7 @@ export interface paths {
         /** Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir */
         get: operations["lister_sites"];
         put?: never;
-        /** Crée un magasin, ou un dépôt rattaché à un magasin */
+        /** Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001) */
         post: operations["creer_site"];
         delete?: never;
         options?: never;
@@ -177,6 +177,23 @@ export interface paths {
         head?: never;
         /** Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas */
         patch: operations["modifier_site"];
+        trace?: never;
+    };
+    "/api/unites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unités d'article, par nom ; les archivées seulement avec archives=inclus */
+        get: operations["lister_unites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/operations/{operation_id}": {
@@ -1160,8 +1177,6 @@ export interface components {
         };
         /** ArticleCreation */
         ArticleCreation: {
-            /** Code */
-            code: string;
             /** Nom */
             nom: string;
             /**
@@ -1183,6 +1198,8 @@ export interface components {
         ClientSortie: {
             /** Id */
             id: number;
+            /** Code */
+            code: string;
             /** Nom */
             nom: string;
             /** Telephone */
@@ -1245,8 +1262,6 @@ export interface components {
         };
         /** SiteCreation */
         SiteCreation: {
-            /** Code */
-            code: string;
             /** Nom */
             nom: string;
             /**
@@ -1263,6 +1278,24 @@ export interface components {
             nom?: string | null;
             /** Archive */
             archive?: boolean | null;
+        };
+        /** FiltresUnites */
+        FiltresUnites: {
+            /**
+             * Archives
+             * @default exclus
+             * @enum {string}
+             */
+            archives: "exclus" | "inclus";
+        };
+        /** UniteSortie */
+        UniteSortie: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Archive */
+            archive: boolean;
         };
         /** LigneOperation */
         LigneOperation: {
@@ -2638,7 +2671,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -2694,7 +2727,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -3596,6 +3629,46 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_unites: {
+        parameters: {
+            query?: {
+                archives?: "exclus" | "inclus";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniteSortie"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6182,7 +6255,7 @@ export interface operations {
                 par_page?: number;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };
@@ -6235,7 +6308,7 @@ export interface operations {
             query?: {
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };

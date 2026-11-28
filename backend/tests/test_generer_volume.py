@@ -7,6 +7,7 @@ from django.core.management import CommandError, call_command
 from django.db import connection
 from django.db.models import F, Max, Sum
 from django.utils import timezone
+from unites import unite
 
 from commandes.models import Commande, LigneAnnulation, Retour
 from stock.models import Mouvement, Nature, Operation
@@ -94,7 +95,7 @@ def test_refuse_une_base_qui_a_des_sites_ou_articles_d_ailleurs(etranger):
     if etranger == "site":
         Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
     else:
-        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
     with pytest.raises(CommandError, match="ne viennent pas de cette commande"):
         generer(**PETIT)
     assert not Operation.objects.exists()

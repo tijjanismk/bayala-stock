@@ -21,6 +21,7 @@ import {
 
 const SIDIBE = {
   id: 12,
+  code: "CLI-00012",
   nom: "Boutique Sidibé",
   telephone: "76 12 34 56",
   quartier: "Niaréla",

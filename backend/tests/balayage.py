@@ -77,7 +77,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("POST", "/connexion"): lambda m: Appel("/connexion", {"identifiant": "x"}),
     ("POST", "/deconnexion"): lambda m: Appel("/deconnexion"),
     ("GET", "/articles"): lambda m: Appel("/articles"),
-    ("POST", "/articles"): lambda m: Appel("/articles", {"code": "BAL1", "nom": "Balayage"}),
+    ("POST", "/articles"): lambda m: Appel("/articles", {"nom": "Balayage"}),
     ("PATCH", "/articles/{article_id}"): lambda m: Appel(
         f"/articles/{m.article.pk}", {"nom": "Balayage"}
     ),
@@ -89,14 +89,10 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
         f"/clients/{m.client.pk}", {"nom": "Balayage"}
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
-    ("POST", "/sites"): lambda m: Appel(  # A-14 : un code neuf à chaque appel
-        "/sites",
-        {
-            "code": f"B{uuid.uuid4().hex[:8]}",
-            "nom": f"Balayage {uuid.uuid4().hex}",
-            "nature": "magasin",
-        },
+    ("POST", "/sites"): lambda m: Appel(  # A-14 : un nom neuf à chaque appel (code donné, M-16)
+        "/sites", {"nom": f"Balayage {uuid.uuid4().hex}", "nature": "magasin"}
     ),
+    ("GET", "/unites"): lambda m: Appel("/unites"),  # M-16
     ("PATCH", "/sites/{site_id}"): lambda m: Appel(
         f"/sites/{m.site_permis.pk}", {"nom": f"Balayage {uuid.uuid4().hex}"}
     ),

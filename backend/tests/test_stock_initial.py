@@ -10,6 +10,7 @@ from django.core.management import call_command
 from django.db import transaction
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
@@ -45,12 +46,12 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -303,7 +304,7 @@ def test_refus_du_service_garde_le_rang_du_fichier(chef, magasin, riz, mil):
 
 
 def test_refus_de_plusieurs_lignes_apres_des_zeros(chef, magasin, riz, mil):
-    sucre = Article.objects.create(code="SUC", nom="Sucre", unite="sac")
+    sucre = Article.objects.create(code="SUC", nom="Sucre", unite_id=unite("sac"))
     Article.objects.filter(pk__in=[mil.pk, sucre.pk]).update(archive=True)
 
     with pytest.raises(RefusMetier, match="2 lignes refusées") as refus:

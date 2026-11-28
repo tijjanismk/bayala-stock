@@ -1,4 +1,5 @@
-"""Quantités : décimal exact à trois décimales, strictement positif, plafonné (H15, T42)."""
+"""Quantités : décimal exact, deux décimales au plus (ADR 0017), strictement positif, plafonné
+(H15, T42) ; rendues à trois décimales, comme la colonne."""
 
 from decimal import Decimal
 
@@ -19,9 +20,11 @@ from metier.quantites import (
     [
         ("1", Decimal("1.000")),
         ("0.5", Decimal("0.500")),
-        ("12.125", Decimal("12.125")),
-        ("0.001", Decimal("0.001")),
-        ("999999999.999", Decimal("999999999.999")),
+        ("12.12", Decimal("12.120")),
+        ("12.500", Decimal("12.500")),  # trois chiffres écrits, deux décimales de valeur (T415)
+        ("0.01", Decimal("0.010")),
+        ("999999999.99", Decimal("999999999.990")),
+        (Decimal("1.250"), Decimal("1.250")),
         (Decimal("2.5"), Decimal("2.500")),
         (7, Decimal("7.000")),
     ],
@@ -48,9 +51,21 @@ def test_zero_et_negatif_refuses(valeur):
         lire_quantite(valeur)
 
 
-@pytest.mark.parametrize("valeur", ["1.2345", "1.5000", Decimal("1.2345"), Decimal("1.5000")])
-def test_quatre_decimales_refusees(valeur):
-    with pytest.raises(RefusMetier, match="trois décimales"):
+@pytest.mark.parametrize(
+    "valeur",
+    [
+        "12.125",
+        "0.001",
+        "999999999.999",
+        Decimal("1.005"),
+        "1.2345",
+        "1.5000",
+        Decimal("1.2345"),
+        Decimal("1.5000"),
+    ],
+)
+def test_trois_decimales_et_plus_refusees(valeur):
+    with pytest.raises(RefusMetier, match="deux décimales au plus"):
         lire_quantite(valeur)
 
 
@@ -95,7 +110,7 @@ def test_affichage_a_la_francaise(quantite, texte):
     assert afficher_quantite(quantite) == texte
 
 
-@pytest.mark.parametrize("valeur", ["5", "-5", "0.001", "-999999999.999", "1.000"])
+@pytest.mark.parametrize("valeur", ["5", "-5", "0.01", "-999999999.99", "1.000", "-2.250"])
 def test_quantite_signee_acceptee(valeur):
     assert exiger_signee(Decimal(valeur), "quantité") == Decimal(valeur)
 
@@ -104,8 +119,11 @@ def test_quantite_signee_acceptee(valeur):
     ("valeur", "motif"),
     [
         (Decimal("0"), "jamais nulle"),
-        (Decimal("1.0005"), "trois décimales"),
-        (Decimal("-0.0004"), "trois décimales"),
+        (Decimal("1.0005"), "deux décimales"),
+        (Decimal("-0.0004"), "deux décimales"),
+        (Decimal("0.001"), "deux décimales"),
+        (Decimal("-10.125"), "deux décimales"),
+        (Decimal("1." + "0" * 40 + "1"), "deux décimales"),  # au-delà de la précision
         (Decimal("1E+12"), "valeur absolue"),
         (Decimal("-1000000000"), "valeur absolue"),
         (1.5, "décimal exact"),
@@ -122,7 +140,7 @@ def test_quantite_signee_refusee(valeur, motif):
     [
         ("-3", Decimal("-3.000")),
         ("2.5", Decimal("2.500")),
-        ("-0.001", Decimal("-0.001")),
+        ("-0.01", Decimal("-0.010")),
         (Decimal("-1.25"), Decimal("-1.250")),
         (-4, Decimal("-4.000")),
         (4, Decimal("4.000")),
@@ -147,7 +165,9 @@ def test_quantite_signee_lue(valeur, attendu):
         ("- 1", "chiffres et un point"),
         ("-1.0005", "chiffres et un point"),
         ("-1e3", "chiffres et un point"),
-        (Decimal("-1.0005"), "trois décimales"),
+        (Decimal("-1.0005"), "deux décimales"),
+        (Decimal("-1.005"), "deux décimales"),
+        ("-1.005", "deux décimales"),
         (-1.5, "flottant"),
         (True, "flottant"),
         (Decimal("-NaN"), "nombre fini"),

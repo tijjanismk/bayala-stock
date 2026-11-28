@@ -41,6 +41,7 @@ export const TABLES_AUDIT = {
   referentiels_site: "Sites",
   referentiels_article: "Articles",
   referentiels_client: "Clients",
+  referentiels_unite: "Unités",
   comptes_utilisateur: "Comptes",
   comptes_utilisateur_groups: "Groupes d'un compte",
   comptes_utilisateur_user_permissions: "Droits d'un compte",

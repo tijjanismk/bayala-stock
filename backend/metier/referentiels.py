@@ -65,3 +65,10 @@ def controler_magasin_sans_commande_ouverte(libelle: str, commande_non_soldee: b
             f"« {libelle} » a une commande non soldée : on ne l'archive pas.",
             libelle=libelle,
         )
+
+
+def controler_unite_choisie(nom: str, archivee: bool) -> None:
+    """Refuse de choisir une unité archivée pour un article (ADR 0017) ; un article qui la
+    porte déjà la garde."""
+    if archivee:
+        raise RefusMetier(f"L'unité « {nom} » est archivée : elle ne se choisit plus.", libelle=nom)

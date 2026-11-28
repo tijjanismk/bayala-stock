@@ -7,6 +7,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client as Navigateur
 from django.utils import timezone
+from unites import unite
 
 from audit.models import JournalAudit
 from comptes.models import SiteAutorise, Utilisateur
@@ -139,13 +140,8 @@ def test_les_listes_demandent_la_session():
 
 
 def test_creer_un_article_demande_le_droit_gerer_articles():
-    sans = envoyer(connecte(), "post", "/articles", {"code": "RIZ50", "nom": "Riz"})
-    avec = envoyer(
-        connecte("referentiels.gerer_articles"),
-        "post",
-        "/articles",
-        {"code": "RIZ50", "nom": "Riz"},
-    )
+    sans = envoyer(connecte(), "post", "/articles", {"nom": "Riz"})
+    avec = envoyer(connecte("referentiels.gerer_articles"), "post", "/articles", {"nom": "Riz"})
 
     assert sans.status_code == 403
     assert sans.json() == {
@@ -153,27 +149,24 @@ def test_creer_un_article_demande_le_droit_gerer_articles():
         "droit": "referentiels.gerer_articles",
     }
     assert avec.status_code == 201
-    assert avec.json() | {"id": 0} == {
+    assert avec.json()["code"].startswith("ART-")  # donné par le serveur (M-16)
+    assert avec.json() | {"id": 0, "code": "X"} == {
         "id": 0,
-        "code": "RIZ50",
+        "code": "X",
         "nom": "Riz",
         "unite": "pièce",
         "archive": False,
     }
 
 
-def test_un_code_d_article_deja_pris_est_refuse_sur_le_champ_code():
-    Article.objects.create(code="RIZ50", nom="Riz")
-
+def test_un_code_d_article_envoye_a_la_creation_est_refuse_sur_le_champ_code():
     reponse = envoyer(
         connecte("referentiels.gerer_articles"), "post", "/articles", {"code": "RIZ50", "nom": "X"}
     )
 
     assert reponse.status_code == 422
-    assert reponse.json() == {
-        "detail": "« code » : Ce code existe déjà.",
-        "champs": {"code": "Ce code existe déjà."},
-    }
+    assert reponse.json()["champs"] == {"code": "Ce champ n'est pas permis."}
+    assert not Article.objects.exists()
 
 
 def test_un_nom_vide_ou_absent_est_refuse_en_francais_avec_le_champ():
@@ -219,7 +212,7 @@ def test_archiver_puis_desarchiver_un_client_par_la_modification():
 
 def test_archiver_un_article_qui_a_du_stock_est_refuse_en_422_avec_le_message_de_clean():
     m1 = magasin("M1")
-    riz = Article.objects.create(code="RIZ50", nom="Riz", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz", unite_id=unite("sac"))
     auteur = compte("chef", m1, droits=("stock.saisir_entree", "referentiels.gerer_articles"))
     saisir_entree(
         auteur, site=m1, date_reelle=timezone.now(), cle=uuid.uuid4(), lignes=[(riz.pk, "3")]

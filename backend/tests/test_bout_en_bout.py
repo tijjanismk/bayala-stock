@@ -63,7 +63,7 @@ from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.dates import FUSEAU
 from metier.erreurs import RefusMetier
-from referentiels.models import Article, Client, Site
+from referentiels.models import Article, Client, Site, Unite
 from stock.corrections import corriger_stock
 from stock.entrees import saisir_entree
 from stock.models import Mouvement, Nature, Operation, Solde
@@ -355,6 +355,7 @@ def importer_les_referentiels_et_les_stocks(w):
     8 h, chaque fois aperçu puis validation, comme l'écran."""
     chef = navigateur(w.chef)
     w.imports = {}
+    Unite.objects.create(nom="sac")  # ajoutée dans l'admin avant l'import (M-16)
     fichier = classeur(
         ("code", "nom", "unité"), ("RIZ50", "Riz brisé 50 kg", "sac"), ("MIL", "Mil 100 kg", "sac")
     )
@@ -928,7 +929,7 @@ def test_les_referentiels_et_les_stocks_initiaux_entrent_par_les_imports(scenari
         ("MIL", "Mil 100 kg", "sac"),
     ]
     assert apercu["erreurs"] == [] and (fait["crees"], fait["deja_connus"]) == (2, 0)
-    assert (w.riz.nom, w.riz.unite, w.mil.nom) == ("Riz brisé 50 kg", "sac", "Mil 100 kg")
+    assert (w.riz.nom, w.riz.unite_id, w.mil.nom) == ("Riz brisé 50 kg", "sac", "Mil 100 kg")
     apercu, fait = w.imports["clients"]
     assert [x["nom"] for x in apercu["a_creer"]] == ["Boutique Keita", "Quincaillerie Traoré"]
     assert (fait["crees"], fait["doublons"]) == (2, 0)

@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal as D
 
 import pytest
+from unites import unite
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
@@ -55,12 +56,12 @@ def magasin2():
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ", nom="Riz 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ", nom="Riz 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def sucre():
-    return Article.objects.create(code="SUC", nom="Sucre 1 kg", unite="carton")
+    return Article.objects.create(code="SUC", nom="Sucre 1 kg", unite_id=unite("carton"))
 
 
 @pytest.fixture
