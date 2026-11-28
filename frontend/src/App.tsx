@@ -16,6 +16,10 @@ import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Connexion } from "@/pages/Connexion";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
+import { PageRapports } from "@/rapports/PageRapports";
+import { RapportClient } from "@/rapports/RapportClient";
+import { RapportClients } from "@/rapports/RapportClients";
+import { RapportCommandes } from "@/rapports/RapportCommandes";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
 import { EnvoiTransfert } from "@/transferts/EnvoiTransfert";
@@ -58,6 +62,10 @@ const ECRANS: RouteObject[] = [
     path: "/transferts/:transfertId/retour",
     element: <ReceptionTransfert key="retour" retour />,
   }, // E-7
+  { path: "/rapports", element: <PageRapports /> }, // E-9
+  { path: "/rapports/commandes", element: <RapportCommandes /> }, // E-9
+  { path: "/rapports/client", element: <RapportClient /> }, // E-9
+  { path: "/rapports/clients", element: <RapportClients /> }, // E-9
 ];
 
 const FAITS = new Set(["/", ...ECRANS.map((ecran) => ecran.path)]);
