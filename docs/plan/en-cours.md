@@ -1,11 +1,11 @@
 # En cours — 2026-11-28
-Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans cette nuit (« on doit finir les écrans ce soir »)   Branche : main (fusion d'E-4 et la passation, non poussés)
-Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0 à E-4, E-1b, E-6 à E-9. ADR libre : 0015. T libres : T295, T296, T299, T313, T314, T323, T324, puis T340.
-Vérifié le 2026-11-28 vers 4 h 20 : « Tout est vert » sur bcbb0a2 (1268 tests du serveur, 484 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur ne l'a pas demandé.
-Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b, E-8 p2, A-12, E-2 p2, E-3, E-7, E-9 (T305 à T312), E-4 (bcbb0a2, `claude/strange-einstein-d21225`, T315 à T322).
+Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans cette nuit (« on doit finir les écrans ce soir »)   Branche : main (fusion d'E-10 et la passation, non poussés)
+Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0 à E-4, E-1b, E-6 à E-10. ADR libre : 0015. T libres : T295, T296, T299, T313, T314, T323, T324, T329 à T334, puis T340.
+Vérifié le 2026-11-28 vers 4 h 50 : « Tout est vert » sur 436de20 (1268 tests du serveur, 553 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur ne l'a pas demandé.
+Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b, E-8 p2, A-12, E-2 p2, E-3, E-7, E-9, E-4 (bcbb0a2, T315 à T322), E-10 (436de20, `claude/cool-edison-dbc97e`, T325 à T328).
 À ouvrir après E-10 et E-5 : H2 infirmée (commande servie dans le magasin et ses dépôts, choix proposé à l'article, une ligne sur plusieurs sites), ADR 0015 d'abord ; quantité vide (T298).
 `docs/hypotheses.md` : 132 lignes sur 150 après la validation en bloc de T293, T294, T297, T300 à T312 (« Oui, valide-les ») ; à surveiller à chaque fusion. Demandé, sans réponse : pousser main.
-Restent : E-10 (`claude/cool-edison-dbc97e`, d47668d) relue, un bloquant (légende de l'ordre), plan de corrections en attente du porteur chez elle. E-5 : carte proposée, pas démarrée (T335 à T339).
+Reste un écran : E-5 (retours), carte proposée, pas démarrée (T335 à T339) ; le porteur peut y renoncer cette nuit, les retours étant repris avec les dépôts (H2 infirmée).
 Sessions neuves : cartes démarrées par le porteur, depuis le main local, base contrôlée dans le brief (84874ce) ; Opus 5.5, effort moyen ; relecture par sous-agent avant fusion.
 Essai contre le vrai serveur : la connexion rendait 403 (relais de Vite, corrigé a589dc9, T293) ; rejouée avec un faux compte : 401, comme attendu. Connexion réelle par le porteur : non confirmée.
 Reste après E-1b : chronométrages d'E-3 et d'E-8, session expirée en cours d'usage (401 sans lien), déconnexion sans jeton CSRF, brancher les écrans sur le site courant.
