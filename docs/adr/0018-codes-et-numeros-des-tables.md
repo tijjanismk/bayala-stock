@@ -1,6 +1,6 @@
 # ADR 0018 — Codes et numéros de toutes les tables
 
-Statut : proposé le 2026-11-28 ; complète l'ADR 0017 (points 1 et 2), sans le remplacer
+Statut : accepté le 2026-11-28 (porteur, avec le code client) ; complète l'ADR 0017 (points 1 et 2), sans le remplacer
 
 Un ADR s'écrit avant la mise en œuvre, est numéroté dans l'ordre, et ne
 se réécrit jamais : pour changer d'avis, on écrit un nouvel ADR qui
@@ -30,7 +30,7 @@ Trois questions, chacune avec l'option retenue en premier.
 |---|---|---|---|
 | Où naît un code | le serveur, à l'insertion (séquence PostgreSQL) ; aucun champ dans un formulaire ni dans un corps d'API | l'écran propose un code modifiable | le porteur ne veut pas de champ ; deux saisies simultanées prendraient le même |
 | Numéros des documents (commande, opérations) | préfixe de trois lettres et la clé, calculé par le serveur, rendu dans un champ `numero` des réponses ; aucune colonne | un compteur sans trou par sorte et par an | un compteur se verrouille et ne sert qu'à la facturation, absente (H3, T24) |
-| Code des clients | **à trancher par le porteur** : `CLI-00001` (une colonne, une migration) | pas de code, comme aujourd'hui | voir « Question ouverte » |
+| Code des clients | `CLI-00001` (une colonne, une migration ; porteur, 2026-11-28) | pas de code, comme aujourd'hui | deux clients de même nom se confondent au comptoir |
 
 ## Décision
 
@@ -46,6 +46,7 @@ Trois questions, chacune avec l'option retenue en premier.
    | Article | `ART-00001` | code du fichier gardé à l'import |
    | Site, magasin | `MAG-001` | une séquence par nature |
    | Site, dépôt | `DEP-001` | |
+   | Client | `CLI-00001` | décidé par le porteur le 2026-11-28 ; H27 complétée |
    | Unité | aucun code | son nom est unique |
 
 3. **Documents** (aucune colonne : préfixe + clé primaire, T24 mis en œuvre) :
@@ -81,7 +82,7 @@ identiques à l'écran, à l'impression et dans Excel. Négatives : un champ `nu
 ajouter aux réponses de l'API et aux rapports (une tâche d'API et d'écrans) ; les
 anciens libellés « n° 42 » disparaissent des écrans et des tests.
 
-## Question ouverte, au porteur
+## Question ouverte, tranchée par le porteur le 2026-11-28 : oui
 
 Un code client `CLI-00001` aiderait au comptoir quand deux clients portent le même nom
 (Traoré, Coulibaly…), et servirait de clé à l'import des clients. Il demande une colonne

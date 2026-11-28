@@ -38,7 +38,7 @@ H2, H4, H11, H15, H20 ; pour le modèle de données (phase 3) : H35, H37, H38.
 | H24 | 2026-11-22 | — | Aucune opération validée ne se modifie ni ne se supprime ; une erreur se répare par une opération inverse tracée. | règle générale ; aucune suppression | à confirmer |
 | H25 | 2026-11-22 | 1 | Un seul client, le grossiste. Si le produit est vendu à d'autres, chacun a son installation et sa base ; jamais plusieurs entreprises dans une base. | pas de colonne entreprise | à confirmer |
 | H26 | 2026-11-22 | — | Les clients sont communs à tous les magasins ; un client peut commander dans n'importe lequel ; le rapport client les rassemble. | table des clients sans site | à confirmer |
-| H27 | 2026-11-22 | — | Un client se réduit au nom, au téléphone et au quartier. | table des clients ; données personnelles | à confirmer |
+| H27 | 2026-11-22 | — | Un client se réduit au nom, au téléphone et au quartier. | table des clients ; données personnelles | complétée par le porteur le 2026-11-28 : un code `CLI-00001` donné par le serveur s'ajoute (ADR 0018) |
 | H28 | 2026-11-22 | 10 | Tout est conservé sans purge ; sauvegarde quotidienne copiée hors du serveur. | sauvegarde ; ADR | à confirmer |
 | H29 | 2026-11-22 | — | Ni le livreur ni le véhicule ne sont suivis en V1 ; la livraison garde l'utilisateur qui la valide. | table des livraisons | à confirmer |
 | H30 | 2026-11-22 | — | Pas de saisie d'inventaire complète d'un site en V1 (comptage, écarts, corrections en lot) ; les corrections une à une suffisent. | ordre du plan | à confirmer |
