@@ -19,6 +19,11 @@ import {
   type Commande,
   articles,
 } from "@/pages/commandes/commandes";
+import {
+  cheminLivraison,
+  peutLivrer,
+  useDroits,
+} from "@/pages/commandes/livraison";
 import { avecUnite } from "@/pages/saisie";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 
@@ -44,15 +49,17 @@ function etat(commande: Commande): { titre: string; texte: string } {
 
 /**
  * Fiche d'une commande (E-3) : client, magasin, date, et par ligne le
- * commandé, le livré et le reste à livrer calculés par le serveur. La
- * livraison (E-4), l'annulation du non-livré et les retours (E-5) viendront
- * dans la barre du bas, à côté de « Modifier la commande ».
+ * commandé, le livré et le reste à livrer calculés par le serveur. Dans la
+ * barre du bas, « Livrer cette commande » (E-4, bouton principal) mène à la
+ * livraison et à l'annulation du non-livré ; les retours (E-5) viendront à
+ * côté.
  */
 export function FicheCommande() {
   const { commandeId } = useParams();
   const id = Number(commandeId);
   const { state } = useLocation() as { state: { message?: string } | null };
   const commande = useCommande(id);
+  const livrer = peutLivrer(useDroits());
   const titre =
     Number.isInteger(id) && id > 0 ? nomDeLaCommande(id) : "Commande";
 
@@ -156,13 +163,18 @@ export function FicheCommande() {
             <Link to="/commandes/nouvelle">Nouvelle commande</Link>
           </Button>
           {!lue.figee_le && (
-            <Button asChild>
+            <Button asChild variant="outline">
               <Link to={`/commandes/${lue.id}/modifier`}>
                 Modifier la commande
               </Link>
             </Button>
           )}
-          {/* E-4 : « Livrer cette commande » se pose ici, bouton principal. */}
+          {/* E-5 : les retours se posent ici, en bouton secondaire. */}
+          {!lue.soldee_le && livrer && (
+            <Button asChild>
+              <Link to={cheminLivraison(lue.id)}>Livrer cette commande</Link>
+            </Button>
+          )}
         </div>
       </BarreValidation>
     </Page>

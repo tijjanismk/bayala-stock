@@ -11,6 +11,8 @@ import { FicheClient } from "@/pages/clients/FicheClient";
 import { ListeClients } from "@/pages/clients/ListeClients";
 import { FicheCommande } from "@/pages/commandes/FicheCommande";
 import { ModifierCommande } from "@/pages/commandes/ModifierCommande";
+import { ListeALivrer } from "@/pages/commandes/ListeALivrer";
+import { LivrerCommande } from "@/pages/commandes/LivrerCommande";
 import { NouvelleCommande } from "@/pages/commandes/NouvelleCommande";
 import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Connexion } from "@/pages/Connexion";
@@ -40,6 +42,8 @@ const ECRANS: RouteObject[] = [
   { path: "/commandes/nouvelle", element: <NouvelleCommande /> }, // E-3
   { path: "/commandes/:commandeId", element: <FicheCommande /> }, // E-3
   { path: "/commandes/:commandeId/modifier", element: <ModifierCommande /> }, // E-3
+  { path: "/commandes/:commandeId/livraison", element: <LivrerCommande /> }, // E-4
+  { path: "/livrer", element: <ListeALivrer /> }, // E-4
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
   { path: "/transferts/envoi", element: <EnvoiTransfert /> }, // E-7
   {

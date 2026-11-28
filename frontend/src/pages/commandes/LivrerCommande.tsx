@@ -1,0 +1,505 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import {
+  BarreValidation,
+  BoutonsFiges,
+  DateDuGeste,
+  MessageEnvoi,
+} from "@/components/Saisie";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Page } from "@/coque/Page";
+import {
+  AnnulerNonLivre,
+  type Proposee,
+} from "@/pages/commandes/AnnulerNonLivre";
+import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
+import {
+  articles,
+  nomDeLaCommande,
+  type Commande,
+} from "@/pages/commandes/commandes";
+import {
+  aUnReste,
+  enGardantLeDetail,
+  lignesEnvoyees,
+  peutAnnuler,
+  posterAnnulation,
+  posterLivraison,
+  relireApresRefus,
+  SANS_DETAIL,
+  useCommandeALivrer,
+  useDroits,
+  type AnnulationSortie,
+  type CorpsAnnulation,
+  type CorpsLivraison,
+  type DetailRefus,
+  type LivraisonSortie,
+} from "@/pages/commandes/livraison";
+import {
+  avecUnite,
+  dateReelle,
+  jourABamako,
+  jourEnMots,
+  retenirEntree,
+} from "@/pages/saisie";
+import { useGeste } from "@/pages/useGeste";
+import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+
+/** « 3 articles livrés », « 1 article livré » : compté dans ce que la route rend. */
+function annonceLivraison(rendu: LivraisonSortie): string {
+  const n = rendu.lignes.length;
+  return `Livraison enregistrée : ${articles(n)} ${n > 1 ? "livrés" : "livré"}.`;
+}
+
+/** « 2 articles ne seront pas livrés » : compté dans ce que la route rend. */
+function annonceAnnulation(rendu: AnnulationSortie): string {
+  const n = rendu.lignes.length;
+  return `Annulation enregistrée : ${articles(n)} ne ${n > 1 ? "seront pas livrés" : "sera pas livré"}.`;
+}
+
+/**
+ * Écran « Livrer la commande » (E-4 ; H5, H59, T104) : tout le reste à livrer
+ * lu du serveur est proposé, une quantité changée livre en partie, une ligne
+ * vidée ne part pas. Quand le serveur refuse faute de stock, son message
+ * (disponible, manque) s'affiche sous chaque ligne ; au chef seul, l'écran
+ * propose d'annuler le non-livré, jamais d'office.
+ */
+export function LivrerCommande() {
+  const { commandeId } = useParams();
+  const id = Number(commandeId);
+  const valide = Number.isInteger(id) && id > 0;
+  const commande = useCommandeALivrer(id);
+  const queryClient = useQueryClient();
+  // Après une annulation, le formulaire repart du reste relu (nouvelle clé).
+  const [tour, setTour] = useState(0);
+  const [annonce, setAnnonce] = useState<string | null>(null);
+  const titre = valide ? `Livrer la commande n° ${id}` : "Livrer une commande";
+  const fil = [
+    { texte: "Accueil", chemin: "/" },
+    { texte: "Livrer", chemin: "/livrer" },
+    ...(valide
+      ? [{ texte: nomDeLaCommande(id), chemin: `/commandes/${id}` }]
+      : []),
+  ];
+
+  if (!valide || (commande.isError && !commande.data)) {
+    return (
+      <Page titre={titre} fil={fil}>
+        <LectureEnEchec erreur={commande.error} />
+      </Page>
+    );
+  }
+  if (!commande.data) {
+    return (
+      <Page titre={titre} fil={fil}>
+        <Alert>
+          <AlertDescription>Chargement de la commande…</AlertDescription>
+        </Alert>
+      </Page>
+    );
+  }
+
+  const lue = commande.data;
+  return (
+    <Page
+      titre={titre}
+      fil={fil}
+      sousTitre={`${lue.client_nom}. Commande du ${dateHeureLongue(lue.date_reelle)}, magasin ${lue.magasin_nom}.`}
+    >
+      {annonce && (
+        <Alert variant="succes">
+          <AlertTitle>{annonce}</AlertTitle>
+          <AlertDescription>
+            {lue.soldee_le
+              ? "La commande est soldée : plus rien n'est à livrer."
+              : "Le reste à livrer ci-dessous est relu du serveur."}
+          </AlertDescription>
+        </Alert>
+      )}
+      <FormulaireLivraison
+        key={tour}
+        commande={lue}
+        relire={() => void commande.refetch()}
+        onAnnulee={async (rendu) => {
+          await queryClient.invalidateQueries({ queryKey: ["commandes"] });
+          setAnnonce(annonceAnnulation(rendu));
+          setTour((avant) => avant + 1);
+        }}
+      />
+    </Page>
+  );
+}
+
+function FormulaireLivraison({
+  commande,
+  relire,
+  onAnnulee,
+}: {
+  commande: Commande;
+  relire: () => void;
+  onAnnulee: (rendu: AnnulationSortie) => Promise<void>;
+}) {
+  const id = useId();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const chef = peutAnnuler(useDroits());
+  const aujourdhui = jourABamako();
+  const lignes = commande.lignes.filter(aUnReste);
+
+  const [quantites, setQuantites] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      lignes.map((ligne) => [ligne.article_id, quantiteLisible(ligne.reste)]),
+    ),
+  );
+  const [jour, setJour] = useState<string | null>(null);
+  const [envoyes, setEnvoyes] = useState<number[]>([]);
+  const [detail, setDetail] = useState<DetailRefus>(SANS_DETAIL);
+  const [detailAnnulation, setDetailAnnulation] =
+    useState<DetailRefus>(SANS_DETAIL);
+  const [annulation, setAnnulation] = useState<{
+    ouverte: boolean;
+    tour: number;
+    proposees: Record<number, Proposee> | null;
+  }>({ ouverte: false, tour: 0, proposees: null });
+
+  const boutonAnnuler = useRef<HTMLButtonElement>(null);
+  const geste = useGeste(
+    enGardantLeDetail(
+      (corps: CorpsLivraison, cle: string) =>
+        posterLivraison(commande.id, corps, cle),
+      (lu, statut) => {
+        setDetail(lu);
+        if (relireApresRefus(statut)) relire();
+      },
+    ),
+  );
+  const gesteAnnulation = useGeste(
+    enGardantLeDetail(
+      (corps: CorpsAnnulation, cle: string) =>
+        posterAnnulation(commande.id, corps, cle),
+      setDetailAnnulation,
+    ),
+  );
+
+  const saisie = lignes.map((ligne) => ({
+    article: ligne.article_id,
+    quantite: quantites[ligne.article_id] ?? "",
+  }));
+  const aEnvoyer = lignesEnvoyees(saisie);
+
+  // Le refus du serveur, placé sous sa ligne : le rang compte les lignes envoyées.
+  const erreurs = new Map<number, string>();
+  for (const [rang, message] of geste.refus?.lignes ?? []) {
+    const article =
+      envoyes[rang - 1] ??
+      detail.lignes.find((ligne) => ligne.rang === rang)?.article;
+    if (article !== undefined && article !== null)
+      erreurs.set(article, message);
+  }
+  const manque = detail.lignes.some((ligne) => ligne.manque !== null);
+
+  const apresLivraison = async (rendu: LivraisonSortie) => {
+    await queryClient.invalidateQueries({ queryKey: ["commandes"] });
+    navigate(`/commandes/${commande.id}`, {
+      state: { message: annonceLivraison(rendu) },
+    });
+  };
+
+  const enregistrer = async (evenement: FormEvent) => {
+    evenement.preventDefault();
+    if (geste.figee || gesteAnnulation.figee) return;
+    setEnvoyes(aEnvoyer.envoyes);
+    const issue = await geste.envoyer(
+      {
+        site: commande.magasin_id,
+        date_reelle: dateReelle(jour),
+        lignes: aEnvoyer.lignes,
+      },
+      aEnvoyer.envoyes,
+    );
+    if (!issue) return;
+    if ("enregistre" in issue) await apresLivraison(issue.enregistre);
+  };
+
+  const ouvrirAnnulation = () => {
+    const proposees = detail.annulationPossible
+      ? Object.fromEntries(
+          detail.lignes
+            .filter((ligne) => ligne.article !== null && ligne.manque !== null)
+            .map((ligne) => [
+              ligne.article,
+              {
+                manque: quantiteLisible(ligne.manque!),
+                disponible: ligne.disponible,
+              },
+            ]),
+        )
+      : null;
+    setAnnulation((avant) => ({
+      ouverte: true,
+      // Une annulation figée garde sa saisie : même tour, même fenêtre.
+      tour: gesteAnnulation.figee ? avant.tour : avant.tour + 1,
+      proposees: gesteAnnulation.figee ? avant.proposees : proposees,
+    }));
+  };
+
+  if (lignes.length === 0) {
+    return (
+      <Card>
+        <p className="font-semibold">Plus rien n'est à livrer.</p>
+        <p>
+          <Link
+            to={`/commandes/${commande.id}`}
+            className="inline-block py-2 text-bleu underline underline-offset-4"
+          >
+            Voir la fiche de la commande
+          </Link>
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <form
+        onSubmit={(evenement) => void enregistrer(evenement)}
+        onKeyDown={retenirEntree}
+        className="space-y-4"
+        noValidate
+      >
+        <MessageEnvoi
+          refus={geste.refus}
+          figee={geste.figee}
+          abandonnee={geste.abandonnee}
+          geste="La livraison"
+          verifier="Vérifiez le reste à livrer sur la fiche de la commande avant de la refaire."
+        />
+        {manque && !geste.figee && (
+          <p className="font-semibold">
+            {chef && detail.annulationPossible
+              ? "Rien n'a été livré ni annulé. Corrigez les quantités pour livrer le disponible, ou annulez le non-livré de ces articles."
+              : "Rien n'a été livré. Livrez ce qui est disponible : corrigez les quantités, puis enregistrez. Le reste non livré demeure dans la commande ; seul le chef peut l'annuler."}
+          </p>
+        )}
+        {gesteAnnulation.figee && (
+          <Alert variant="attention">
+            <AlertTitle>Une annulation attend la réponse du serveur</AlertTitle>
+            <AlertDescription>
+              Rouvrez « Annuler le non-livré » pour réessayer le même envoi ou
+              l'abandonner avant de livrer.
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Card aria-labelledby={`${id}-titre`}>
+            <h2 id={`${id}-titre`} className="text-lg font-bold">
+              Quantités remises au client
+            </h2>
+            <p className="text-muted-foreground">
+              Tout le reste à livrer est proposé. Changez une quantité pour
+              livrer en partie ; videz-la pour ne pas livrer l'article.
+            </p>
+            <DateDuGeste
+              libelle="Date de la livraison"
+              jour={jour}
+              aujourdhui={aujourdhui}
+              onChange={setJour}
+            />
+            {/* Le champ qui prend le focus ne passe pas sous la barre du bas, haute
+              de trois lignes à 320 px quand le chef a deux boutons (comme T279). */}
+            <ul
+              aria-label="Articles à livrer"
+              className="[&_input]:scroll-mt-4 [&_input]:scroll-mb-48"
+            >
+              {lignes.map((ligne) => {
+                const champ = `${id}-q-${ligne.article_id}`;
+                const erreur = erreurs.get(ligne.article_id);
+                return (
+                  <li
+                    key={ligne.article_id}
+                    className="space-y-2 border-b border-input py-3 last:border-b-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="font-semibold">{ligne.article_nom}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {ligne.article_code}
+                        </p>
+                      </div>
+                      <dl className="flex gap-4 text-sm tabular-nums">
+                        <div>
+                          <dt className="text-muted-foreground">Commandé</dt>
+                          <dd>{quantiteLisible(ligne.quantite)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Déjà livré</dt>
+                          <dd>{quantiteLisible(ligne.livre)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Reste</dt>
+                          <dd className="font-semibold">
+                            {avecUnite(
+                              quantiteLisible(ligne.reste),
+                              ligne.unite,
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor={champ} className="text-sm">
+                          À livrer
+                          <span className="sr-only">
+                            {" "}
+                            : {ligne.article_nom}, en {ligne.unite}
+                          </span>
+                        </Label>
+                        <Input
+                          id={champ}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          className="w-28 text-right"
+                          disabled={geste.figee}
+                          value={quantites[ligne.article_id] ?? ""}
+                          aria-invalid={!!erreur}
+                          aria-describedby={
+                            erreur ? `${champ}-erreur` : undefined
+                          }
+                          onChange={(evenement) =>
+                            setQuantites((avant) => ({
+                              ...avant,
+                              [ligne.article_id]: evenement.target.value,
+                            }))
+                          }
+                        />
+                        <span className="text-sm">{ligne.unite}</span>
+                      </div>
+                    </div>
+                    {erreur && (
+                      <p
+                        id={`${champ}-erreur`}
+                        role="alert"
+                        className="text-sm font-semibold text-refus"
+                      >
+                        {erreur}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          <Card aria-labelledby={`${id}-recap`} className="h-fit">
+            <h2 id={`${id}-recap`} className="text-lg font-bold">
+              Récapitulatif
+            </h2>
+            <dl className="space-y-1">
+              <div>
+                <dt className="text-sm text-muted-foreground">Client</dt>
+                <dd>{commande.client_nom}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted-foreground">
+                  Sort du stock de
+                </dt>
+                <dd>Magasin {commande.magasin_nom}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted-foreground">Date</dt>
+                <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
+              </div>
+            </dl>
+            <ul className="space-y-1" aria-label="Quantités à livrer">
+              {lignes
+                .filter((ligne) => aEnvoyer.envoyes.includes(ligne.article_id))
+                .map((ligne) => (
+                  <li
+                    key={ligne.article_id}
+                    className="flex justify-between gap-2"
+                  >
+                    <span>{ligne.article_nom}</span>
+                    <span className="tabular-nums">
+                      {avecUnite(
+                        quantites[ligne.article_id] ?? "",
+                        ligne.unite,
+                      )}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+            <p className="text-sm text-muted-foreground">
+              Une livraison enregistrée ne se modifie plus. Une erreur se répare
+              par un retour.
+            </p>
+          </Card>
+        </div>
+        <BarreValidation
+          resume={
+            <>
+              <strong>{articles(aEnvoyer.envoyes.length)}</strong> à livrer
+            </>
+          }
+        >
+          {geste.figee ? (
+            <BoutonsFiges
+              envoi={geste.envoi}
+              onReessayer={() => {
+                void geste.reessayer().then((issue) => {
+                  if (issue && "enregistre" in issue)
+                    void apresLivraison(issue.enregistre);
+                });
+              }}
+              onAbandonner={() => {
+                geste.abandonner();
+                relire();
+              }}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {chef && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  ref={boutonAnnuler}
+                  onClick={ouvrirAnnulation}
+                >
+                  Annuler le non-livré…
+                </Button>
+              )}
+              <Button
+                type="submit"
+                disabled={geste.envoi || gesteAnnulation.figee}
+              >
+                {geste.envoi ? "Enregistrement…" : "Enregistrer la livraison"}
+              </Button>
+            </div>
+          )}
+        </BarreValidation>
+      </form>
+      {chef && (
+        <AnnulerNonLivre
+          key={annulation.tour}
+          ouverte={annulation.ouverte}
+          onOuverte={(ouverte) =>
+            setAnnulation((avant) => ({ ...avant, ouverte }))
+          }
+          commande={commande}
+          lignes={lignes}
+          proposees={annulation.proposees}
+          retour={boutonAnnuler}
+          relire={relire}
+          geste={gesteAnnulation}
+          detail={detailAnnulation}
+          onAnnulee={(rendu) => {
+            setAnnulation((avant) => ({ ...avant, ouverte: false }));
+            void onAnnulee(rendu);
+          }}
+        />
+      )}
+    </>
+  );
+}
