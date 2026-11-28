@@ -21,24 +21,28 @@ import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import {
   articles,
   nomDeLaCommande,
+  nomDuSite,
+  useEmplacements,
   type Commande,
 } from "@/pages/commandes/commandes";
 import {
   aUnReste,
+  cleDuChamp,
   enGardantLeDetail,
-  lignesEnvoyees,
+  envoisParSite,
+  manquesAProposer,
   peutAnnuler,
   posterAnnulation,
-  posterLivraison,
+  posterLivraisonSites,
   relireApresRefus,
   SANS_DETAIL,
   useCommandeALivrer,
   useDroits,
   type AnnulationSortie,
   type CorpsAnnulation,
-  type CorpsLivraison,
+  type CorpsLivraisonSites,
   type DetailRefus,
-  type LivraisonSortie,
+  type LivraisonsSortie,
 } from "@/pages/commandes/livraison";
 import {
   avecUnite,
@@ -50,11 +54,22 @@ import {
 import { useGeste } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 
-/** « 3 articles livrés », « 1 article livré » : compté dans ce que la route rend. */
-function annonceLivraison(rendu: LivraisonSortie): string {
-  const n = rendu.lignes.length;
-  return `Livraison enregistrée : ${articles(n)} ${n > 1 ? "livrés" : "livré"}.`;
+/**
+ * « 3 articles livrés », « 1 article livré, depuis 2 sites » : compté dans ce
+ * que la route rend, une livraison par site touché (A-13).
+ */
+function annonceLivraison(rendu: LivraisonsSortie): string {
+  const n = new Set(
+    rendu.livraisons.flatMap((livraison) =>
+      livraison.lignes.map((ligne) => ligne.article_id),
+    ),
+  ).size;
+  const sites = rendu.livraisons.length;
+  return `Livraison enregistrée : ${articles(n)} ${n > 1 ? "livrés" : "livré"}${sites > 1 ? `, depuis ${sites} sites` : ""}.`;
 }
+
+/** Un site où livrer un article, et son stock présent lu du serveur. */
+type SiteDeLaLigne = { id: number; nom: string; stock: string | null };
 
 /** « 2 articles ne seront pas livrés » : compté dans ce que la route rend. */
 function annonceAnnulation(rendu: AnnulationSortie): string {
@@ -63,11 +78,13 @@ function annonceAnnulation(rendu: AnnulationSortie): string {
 }
 
 /**
- * Écran « Livrer la commande » (E-4 ; H5, H59, T104) : tout le reste à livrer
- * lu du serveur est proposé, une quantité changée livre en partie, une ligne
- * vidée ne part pas. Quand le serveur refuse faute de stock, son message
- * (disponible, manque) s'affiche sous chaque ligne ; au chef seul, l'écran
- * propose d'annuler le non-livré, jamais d'office.
+ * Écran « Livrer la commande » (E-4 ; H5, H59, T104 ; E-12, ADR 0015) : chaque
+ * ligne a un champ par site, le magasin puis ses dépôts, avec le stock présent
+ * lu du serveur. Tout le reste à livrer est proposé depuis le magasin (T380) ;
+ * on le répartit entre les sites au clavier. Une quantité changée livre en
+ * partie, un champ vidé ne part pas. Quand le serveur refuse faute de stock,
+ * son message (disponible, manque) s'affiche sous le site en cause ; au chef
+ * seul, l'écran propose d'annuler le non-livré, jamais d'office.
  */
 export function LivrerCommande() {
   const { commandeId } = useParams();
@@ -89,7 +106,10 @@ export function LivrerCommande() {
   }, [annonce, tour]);
   const repartir = async () => {
     setRelecture(true);
-    await queryClient.invalidateQueries({ queryKey: ["commandes"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["commandes"] }),
+      queryClient.invalidateQueries({ queryKey: ["emplacements"] }),
+    ]);
     setTour((avant) => avant + 1);
     setRelecture(false);
   };
@@ -151,7 +171,11 @@ export function LivrerCommande() {
         key={tour}
         commande={lue}
         bloque={relecture}
-        relire={() => void commande.refetch()}
+        relire={() => {
+          // Le stock par site a pu bouger lui aussi : il se relit (E-12).
+          void commande.refetch();
+          void queryClient.invalidateQueries({ queryKey: ["emplacements"] });
+        }}
         onEnvoi={() => setAbandon(false)}
         onAbandon={() => {
           setAbandon(true);
@@ -191,13 +215,49 @@ function FormulaireLivraison({
   const aujourdhui = jourABamako();
   const lignes = commande.lignes.filter(aUnReste);
 
-  const [quantites, setQuantites] = useState<Record<number, string>>(() =>
+  // Le reste est proposé depuis le magasin, les dépôts vides : l'écran ne
+  // répartit rien de lui-même (T380).
+  const [quantites, setQuantites] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      lignes.map((ligne) => [ligne.article_id, quantiteLisible(ligne.reste)]),
+      lignes.map((ligne) => [
+        cleDuChamp(ligne.article_id, commande.magasin_id),
+        quantiteLisible(ligne.reste),
+      ]),
     ),
   );
+  const emplacements = useEmplacements(
+    commande.magasin_id,
+    lignes.map((ligne) => ligne.article_id),
+  );
+  // Sans le stock par site (lecture en échec ou en cours), seul le magasin.
+  const sitesDe = (article: number): SiteDeLaLigne[] => {
+    const lus = emplacements.data?.filter(
+      (site) => site.article_id === article,
+    );
+    return lus?.length
+      ? lus.map((site) => ({
+          id: site.site_id,
+          nom: nomDuSite(site),
+          stock: site.quantite,
+        }))
+      : [
+          {
+            id: commande.magasin_id,
+            nom: `Magasin ${commande.magasin_nom}`,
+            stock: null,
+          },
+        ];
+  };
+  const ordreDesSites = [
+    ...new Set([
+      commande.magasin_id,
+      ...(emplacements.data ?? []).map((site) => site.site_id),
+    ]),
+  ];
   const [jour, setJour] = useState<string | null>(null);
-  const [envoyes, setEnvoyes] = useState<number[]>([]);
+  const [envoyes, setEnvoyes] = useState<{ site: number; article: number }[]>(
+    [],
+  );
   const [detail, setDetail] = useState<DetailRefus>(SANS_DETAIL);
   const [detailAnnulation, setDetailAnnulation] =
     useState<DetailRefus>(SANS_DETAIL);
@@ -212,8 +272,8 @@ function FormulaireLivraison({
   const boutonAnnuler = useRef<HTMLButtonElement>(null);
   const geste = useGeste(
     enGardantLeDetail(
-      (corps: CorpsLivraison, cle: string) =>
-        posterLivraison(commande.id, corps, cle),
+      (corps: CorpsLivraisonSites, cle: string) =>
+        posterLivraisonSites(commande.id, corps, cle),
       (lu, statut) => {
         setDetail(lu);
         if (relireApresRefus(statut)) relire();
@@ -231,33 +291,50 @@ function FormulaireLivraison({
     ),
   );
 
-  const saisie = lignes.map((ligne) => ({
-    article: ligne.article_id,
-    quantite: quantites[ligne.article_id] ?? "",
-  }));
-  const aEnvoyer = lignesEnvoyees(saisie);
+  const saisie = lignes.flatMap((ligne) =>
+    sitesDe(ligne.article_id).map((site) => ({
+      site: site.id,
+      article: ligne.article_id,
+      quantite: quantites[cleDuChamp(ligne.article_id, site.id)] ?? "",
+    })),
+  );
+  const aEnvoyer = envoisParSite(saisie, ordreDesSites);
+  const articlesEnvoyes = new Set(
+    aEnvoyer.envoyes.map((envoye) => envoye.article),
+  ).size;
+  const nomsDesSites = new Map(
+    lignes.flatMap((ligne) =>
+      sitesDe(ligne.article_id).map((site) => [site.id, site.nom] as const),
+    ),
+  );
 
-  // Le refus du serveur, placé sous sa ligne : le rang compte les lignes envoyées.
-  const erreurs = new Map<number, string>();
+  // Le refus du serveur, placé sous son site : le site et l'article qu'il
+  // nomme, sinon le rang, qui compte les lignes envoyées dans l'ordre des
+  // envois (A-13).
+  const erreurs = new Map<string, string>();
   for (const [rang, message] of geste.refus?.lignes ?? []) {
-    const article =
-      envoyes[rang - 1] ??
-      detail.lignes.find((ligne) => ligne.rang === rang)?.article;
-    if (article !== undefined && article !== null)
-      erreurs.set(article, message);
+    const lue = detail.lignes.find((ligne) => ligne.rang === rang);
+    const envoye =
+      lue && lue.article !== null && lue.site !== null
+        ? { article: lue.article, site: lue.site }
+        : (envoyes[rang - 1] ?? {
+            article: lue?.article ?? null,
+            site: lue?.site ?? commande.magasin_id,
+          });
+    if (envoye.article !== null)
+      erreurs.set(cleDuChamp(envoye.article, envoye.site), message);
   }
   const manque = detail.lignes.some((ligne) => ligne.manque !== null);
-  // Un refus qui vise une ligne qui n'est plus affichée (livrée ailleurs
+  // Un refus qui vise un champ qui n'est plus affiché (ligne livrée ailleurs
   // entre-temps) se lit sous le message général (relecture d'E-4, point 5).
+  const affiches = new Set(saisie.map((l) => cleDuChamp(l.article, l.site)));
   const orphelins = [...erreurs]
-    .filter(
-      ([article]) => !lignes.some((ligne) => ligne.article_id === article),
-    )
+    .filter(([cle]) => !affiches.has(cle))
     .map(([, message]) => message);
 
   // L'écran part dès la réponse, sans attendre la relecture : la clé a déjà
   // changé, un second appui livrerait deux fois (T320, relecture d'E-4, point 1).
-  const apresLivraison = (rendu: LivraisonSortie) => {
+  const apresLivraison = (rendu: LivraisonsSortie) => {
     void queryClient.invalidateQueries({ queryKey: ["commandes"] });
     navigate(`/commandes/${commande.id}`, {
       state: { message: annonceLivraison(rendu) },
@@ -270,34 +347,28 @@ function FormulaireLivraison({
     onEnvoi();
     setEnvoyes(aEnvoyer.envoyes);
     const issue = await geste.envoyer(
-      {
-        site: commande.magasin_id,
-        date_reelle: dateReelle(jour),
-        lignes: aEnvoyer.lignes,
-      },
-      aEnvoyer.envoyes,
+      { date_reelle: dateReelle(jour), envois: aEnvoyer.envois },
+      aEnvoyer.envoyes.map((envoye) => envoye.article),
     );
     if (!issue) return;
     if ("enregistre" in issue) apresLivraison(issue.enregistre);
   };
 
   const ouvrirAnnulation = () => {
-    const proposees = detail.annulationPossible
+    const proposables = detail.annulationPossible
+      ? manquesAProposer(detail.lignes)
+      : [];
+    // Aucun article refusé sur un seul site : la fenêtre s'ouvre comme sans
+    // refus, toutes les lignes, rien de prérempli (T381).
+    const proposees = proposables.length
       ? Object.fromEntries(
-          detail.lignes
-            .filter(
-              (ligne) =>
-                ligne.article !== null &&
-                ligne.manque !== null &&
-                !ligne.presentSuffit,
-            )
-            .map((ligne) => [
-              ligne.article,
-              {
-                manque: quantiteLisible(ligne.manque!),
-                disponible: ligne.disponible,
-              },
-            ]),
+          proposables.map((ligne) => [
+            ligne.article,
+            {
+              manque: quantiteLisible(ligne.manque!),
+              disponible: ligne.disponible,
+            },
+          ]),
         )
       : null;
     setAnnulation((avant) => ({
@@ -369,9 +440,16 @@ function FormulaireLivraison({
               Quantités remises au client
             </h2>
             <p className="text-muted-foreground">
-              Tout le reste à livrer est proposé. Changez une quantité pour
-              livrer en partie ; videz-la pour ne pas livrer l'article.
+              Tout le reste à livrer est proposé depuis le magasin. Répartissez
+              une quantité entre le magasin et ses dépôts, changez-la pour
+              livrer en partie, videz-la pour ne pas livrer depuis ce site.
             </p>
+            {emplacements.isError && (
+              <p className="font-semibold">
+                Le stock par site ne se lit pas : seul le magasin est proposé.
+                Rechargez la page pour livrer depuis un dépôt.
+              </p>
+            )}
             <DateDuGeste
               libelle="Date de la livraison"
               jour={jour}
@@ -384,81 +462,105 @@ function FormulaireLivraison({
               aria-label="Articles à livrer"
               className="[&_input]:scroll-mt-4 [&_input]:scroll-mb-48"
             >
-              {lignes.map((ligne) => {
-                const champ = `${id}-q-${ligne.article_id}`;
-                const erreur = erreurs.get(ligne.article_id);
-                return (
-                  <li
-                    key={ligne.article_id}
-                    className="space-y-2 border-b border-input py-3 last:border-b-0"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <div className="min-w-0 flex-1 basis-40">
-                        <p className="font-semibold">{ligne.article_nom}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {ligne.article_code}
-                        </p>
-                      </div>
-                      <dl className="flex gap-4 text-sm tabular-nums">
-                        <div>
-                          <dt className="text-muted-foreground">Commandé</dt>
-                          <dd>{quantiteLisible(ligne.quantite)}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">Déjà livré</dt>
-                          <dd>{quantiteLisible(ligne.livre)}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">Reste</dt>
-                          <dd className="font-semibold">
-                            {avecUnite(
-                              quantiteLisible(ligne.reste),
-                              ligne.unite,
-                            )}
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="flex items-center gap-2">
-                        <Label htmlFor={champ} className="text-sm">
-                          À livrer
-                          <span className="sr-only">
-                            {" "}
-                            : {ligne.article_nom}, en {ligne.unite}
-                          </span>
-                        </Label>
-                        <Input
-                          id={champ}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          className="w-28 text-right"
-                          disabled={geste.figee}
-                          value={quantites[ligne.article_id] ?? ""}
-                          aria-invalid={!!erreur}
-                          aria-describedby={
-                            erreur ? `${champ}-erreur` : undefined
-                          }
-                          onChange={(evenement) =>
-                            setQuantites((avant) => ({
-                              ...avant,
-                              [ligne.article_id]: evenement.target.value,
-                            }))
-                          }
-                        />
-                        <span className="text-sm">{ligne.unite}</span>
-                      </div>
-                    </div>
-                    {erreur && (
-                      <p
-                        id={`${champ}-erreur`}
-                        role="alert"
-                        className="text-sm font-semibold text-refus"
-                      >
-                        {erreur}
+              {lignes.map((ligne) => (
+                <li
+                  key={ligne.article_id}
+                  className="space-y-2 border-b border-input py-3 last:border-b-0"
+                >
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="font-semibold">{ligne.article_nom}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {ligne.article_code}
                       </p>
-                    )}
-                  </li>
-                );
-              })}
+                    </div>
+                    <dl className="flex gap-4 text-sm tabular-nums">
+                      <div>
+                        <dt className="text-muted-foreground">Commandé</dt>
+                        <dd>{quantiteLisible(ligne.quantite)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Déjà livré</dt>
+                        <dd>{quantiteLisible(ligne.livre)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Reste</dt>
+                        <dd className="font-semibold">
+                          {avecUnite(quantiteLisible(ligne.reste), ligne.unite)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <ul
+                    aria-label={`Sites de ${ligne.article_nom}`}
+                    className="space-y-2"
+                  >
+                    {sitesDe(ligne.article_id).map((site) => {
+                      const cle = cleDuChamp(ligne.article_id, site.id);
+                      const champ = `${id}-q-${ligne.article_id}-${site.id}`;
+                      const erreur = erreurs.get(cle);
+                      return (
+                        <li key={site.id} className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <Label
+                              htmlFor={champ}
+                              className="min-w-0 flex-1 basis-32 text-sm"
+                            >
+                              <span className="sr-only">À livrer depuis </span>
+                              {site.nom}
+                              <span className="sr-only">
+                                {" "}
+                                : {ligne.article_nom}, en {ligne.unite}
+                              </span>
+                            </Label>
+                            {site.stock !== null && (
+                              <p className="text-sm tabular-nums">
+                                <span className="text-muted-foreground">
+                                  Stock{" "}
+                                </span>
+                                {avecUnite(
+                                  quantiteLisible(site.stock),
+                                  ligne.unite,
+                                )}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <Input
+                                id={champ}
+                                inputMode="decimal"
+                                autoComplete="off"
+                                className="w-28 text-right"
+                                disabled={geste.figee}
+                                value={quantites[cle] ?? ""}
+                                aria-invalid={!!erreur}
+                                aria-describedby={
+                                  erreur ? `${champ}-erreur` : undefined
+                                }
+                                onChange={(evenement) =>
+                                  setQuantites((avant) => ({
+                                    ...avant,
+                                    [cle]: evenement.target.value,
+                                  }))
+                                }
+                              />
+                              <span className="text-sm">{ligne.unite}</span>
+                            </div>
+                          </div>
+                          {erreur && (
+                            <p
+                              id={`${champ}-erreur`}
+                              role="alert"
+                              className="text-sm font-semibold text-refus"
+                            >
+                              {erreur}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
             </ul>
           </Card>
           <Card aria-labelledby={`${id}-recap`} className="h-fit">
@@ -471,34 +573,42 @@ function FormulaireLivraison({
                 <dd>{commande.client_nom}</dd>
               </div>
               <div>
-                <dt className="text-sm text-muted-foreground">
-                  Sort du stock de
-                </dt>
-                <dd>Magasin {commande.magasin_nom}</dd>
-              </div>
-              <div>
                 <dt className="text-sm text-muted-foreground">Date</dt>
                 <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
               </div>
             </dl>
-            <ul className="space-y-1" aria-label="Quantités à livrer">
-              {lignes
-                .filter((ligne) => aEnvoyer.envoyes.includes(ligne.article_id))
-                .map((ligne) => (
-                  <li
-                    key={ligne.article_id}
-                    className="flex justify-between gap-2"
-                  >
-                    <span>{ligne.article_nom}</span>
-                    <span className="tabular-nums">
-                      {avecUnite(
-                        quantites[ligne.article_id] ?? "",
-                        ligne.unite,
-                      )}
-                    </span>
-                  </li>
-                ))}
-            </ul>
+            {aEnvoyer.envois.map((envoi) => (
+              <section key={envoi.site} className="space-y-1">
+                <h3 className="font-semibold">
+                  Depuis {nomsDesSites.get(envoi.site)}
+                </h3>
+                <ul
+                  className="space-y-1"
+                  aria-label={`Quantités à livrer depuis ${nomsDesSites.get(envoi.site)}`}
+                >
+                  {lignes
+                    .filter((ligne) =>
+                      envoi.lignes.some((l) => l.article === ligne.article_id),
+                    )
+                    .map((ligne) => (
+                      <li
+                        key={ligne.article_id}
+                        className="flex justify-between gap-2"
+                      >
+                        <span>{ligne.article_nom}</span>
+                        <span className="tabular-nums">
+                          {avecUnite(
+                            quantites[
+                              cleDuChamp(ligne.article_id, envoi.site)
+                            ] ?? "",
+                            ligne.unite,
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ))}
             <p className="text-sm text-muted-foreground">
               Une livraison enregistrée ne se modifie plus. Une erreur se répare
               par un retour.
@@ -508,7 +618,10 @@ function FormulaireLivraison({
         <BarreValidation
           resume={
             <>
-              <strong>{articles(aEnvoyer.envoyes.length)}</strong> à livrer
+              <strong>{articles(articlesEnvoyes)}</strong> à livrer
+              {aEnvoyer.envois.length > 1
+                ? `, depuis ${aEnvoyer.envois.length} sites`
+                : ""}
             </>
           }
         >

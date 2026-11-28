@@ -21,9 +21,11 @@ import {
 } from "@/pages/commandes/commandes";
 import {
   cheminLivraison,
+  estVide,
   peutLivrer,
   useDroits,
 } from "@/pages/commandes/livraison";
+import { cheminRetours, peutRetourner } from "@/pages/commandes/retour";
 import { avecUnite } from "@/pages/saisie";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 
@@ -51,15 +53,17 @@ function etat(commande: Commande): { titre: string; texte: string } {
  * Fiche d'une commande (E-3) : client, magasin, date, et par ligne le
  * commandé, le livré et le reste à livrer calculés par le serveur. Dans la
  * barre du bas, « Livrer cette commande » (E-4, bouton principal) mène à la
- * livraison et à l'annulation du non-livré ; les retours (E-5) viendront à
- * côté.
+ * livraison et à l'annulation du non-livré ; « Enregistrer un retour » (E-5,
+ * secondaire) mène aux livraisons de la commande.
  */
 export function FicheCommande() {
   const { commandeId } = useParams();
   const id = Number(commandeId);
   const { state } = useLocation() as { state: { message?: string } | null };
   const commande = useCommande(id);
-  const livrer = peutLivrer(useDroits());
+  const droits = useDroits();
+  const livrer = peutLivrer(droits);
+  const retourner = peutRetourner(droits); // E-5
   const titre =
     Number.isInteger(id) && id > 0 ? nomDeLaCommande(id) : "Commande";
 
@@ -169,7 +173,11 @@ export function FicheCommande() {
               </Link>
             </Button>
           )}
-          {/* E-5 : les retours se posent ici, en bouton secondaire. */}
+          {retourner && lue.lignes.some((ligne) => !estVide(ligne.livre)) && (
+            <Button asChild variant="outline">
+              <Link to={cheminRetours(lue.id)}>Enregistrer un retour</Link>
+            </Button>
+          )}
           {!lue.soldee_le && livrer && (
             <Button asChild>
               <Link to={cheminLivraison(lue.id)}>Livrer cette commande</Link>
