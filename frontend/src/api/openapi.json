@@ -2018,6 +2018,57 @@
         ]
       }
     },
+    "/api/transferts/destinations": {
+      "get": {
+        "operationId": "destinations_d_un_envoi",
+        "summary": "Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014)",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Destination"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/transferts/{transfert_id}": {
       "get": {
         "operationId": "lire_transfert",
@@ -7369,6 +7420,10 @@
               }
             ],
             "title": "Retour Expediteur"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
           }
         },
         "required": [
@@ -7384,7 +7439,8 @@
           "date_saisie",
           "etat",
           "reception_id",
-          "retour_expediteur"
+          "retour_expediteur",
+          "articles"
         ],
         "title": "TransfertResume",
         "type": "object"
@@ -7401,6 +7457,10 @@
           },
           "nom": {
             "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
             "type": "string"
           },
           "envoye": {
@@ -7434,6 +7494,7 @@
           "article_id",
           "code",
           "nom",
+          "unite",
           "envoye",
           "recu",
           "ecart"
@@ -7565,6 +7626,10 @@
             ],
             "title": "Retour Expediteur"
           },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
           "lignes": {
             "items": {
               "$ref": "#/components/schemas/LigneTransfert"
@@ -7597,6 +7662,7 @@
           "etat",
           "reception_id",
           "retour_expediteur",
+          "articles",
           "lignes",
           "reception"
         ],
@@ -7640,6 +7706,39 @@
           "lignes"
         ],
         "title": "EnvoiSaisie",
+        "type": "object"
+      },
+      "Destination": {
+        "description": "Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature"
+        ],
+        "title": "Destination",
         "type": "object"
       },
       "ReceptionSaisie": {

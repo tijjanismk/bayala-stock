@@ -372,6 +372,7 @@ class LigneDeTransfert:
     article_id: int
     code: str
     nom: str
+    unite: str
     envoye: Decimal
     recu: Decimal | None
     ecart: Decimal | None  # envoyé − reçu (H37)
@@ -426,6 +427,7 @@ def lignes_du_transfert(transfert: Transfert) -> list[LigneDeTransfert]:
                 article_id=article_id,
                 code=mouvement.article.code,
                 nom=mouvement.article.nom,
+                unite=mouvement.article.unite,
                 envoye=mouvement.quantite,
                 recu=quantite_recue,
                 ecart=None if quantite_recue is None else mouvement.quantite - quantite_recue,

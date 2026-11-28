@@ -134,6 +134,7 @@ def test_envoi_puis_reception_avec_ecart(stock_a, a, b, riz):
             "article_id": riz.pk,
             "code": "RIZ",
             "nom": "Riz 50 kg",
+            "unite": "pièce",
             "envoye": "10.000",
             "recu": None,
             "ecart": None,
@@ -455,3 +456,85 @@ def test_un_recu_superieur_a_l_envoye_rend_422_avec_son_rang(envoi, b, riz):
     (ligne,) = reponse.json()["lignes"]
     assert ligne["rang"] == 1
     assert "dépasse l'envoyé" in ligne["message"]
+
+
+# A-12 : destinations d'un envoi (ADR 0014), unité et nombre d'articles (T263)
+
+
+def test_un_gestionnaire_d_un_seul_site_lit_toutes_les_destinations_ouvertes(a, b, c):
+    depot = Site.objects.create(code="DEPC", nom="Dépôt C", nature="depot", magasin=c)
+    Site.objects.create(code="FERME", nom="Fermé", nature="magasin", archive=True)
+    gestionnaire = connecte(compte(a, droits=[ENVOI]))
+
+    reponse = lire(gestionnaire, "/transferts/destinations")
+    perimetre = lire(gestionnaire, "/sites")
+
+    assert reponse.status_code == 200
+    # Tous les sites non archivés, l'origine comprise (l'écran la retire) ; rien d'autre
+    # d'un site non lu que son id, son code, son nom et sa nature (ADR 0014).
+    assert reponse.json() == [
+        {"id": depot.pk, "code": "DEPC", "nom": "Dépôt C", "nature": "depot"},
+        {"id": a.pk, "code": "MAGA", "nom": "Magasin A", "nature": "magasin"},
+        {"id": b.pk, "code": "MAGB", "nom": "Magasin B", "nature": "magasin"},
+        {"id": c.pk, "code": "MAGC", "nom": "Magasin C", "nature": "magasin"},
+    ]
+    assert [s["id"] for s in perimetre.json()] == [a.pk]  # le périmètre ne change pas
+
+
+def test_les_destinations_demandent_le_droit_d_envoyer(a):
+    sans_le_droit = connecte(compte(a, droits=[RECEPTION]))
+
+    refus = lire(sans_le_droit, "/transferts/destinations")
+    sans_session = lire(Navigateur(), "/transferts/destinations")
+
+    assert (refus.status_code, refus.json()["droit"]) == (403, ENVOI)
+    assert sans_session.status_code == 401
+
+
+def test_un_envoi_vers_une_destination_lue_ainsi_est_accepte(stock_a, a, b, riz):
+    gestionnaire = connecte(compte(a, droits=[ENVOI]))
+    (destination,) = [
+        s for s in lire(gestionnaire, "/transferts/destinations").json() if s["id"] != a.pk
+    ]
+
+    envoye = envoi_par_api(gestionnaire, a, Site.objects.get(pk=destination["id"]), riz, "3")
+
+    assert (envoye["destination_id"], envoye["destination_nom"]) == (b.pk, "Magasin B")
+
+
+def test_le_nombre_d_articles_d_un_envoi_dans_la_liste_et_le_detail(chef, a, b, riz):
+    huile = Article.objects.create(code="HUI", nom="Huile 20 L", unite="bidon")
+    saisir_entree(
+        chef,
+        site=a,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[(riz.pk, "10"), (huile.pk, "10")],
+    )
+    gestionnaire = connecte(compte(a, droits=[ENVOI]))
+    reponse = poster(
+        gestionnaire,
+        "/transferts",
+        {
+            "site": a.pk,
+            "site_destination": b.pk,
+            "lignes": [
+                {"article": riz.pk, "quantite": "2"},
+                {"article": huile.pk, "quantite": "1"},
+            ],
+        },
+    )
+    envoi_par_api(gestionnaire, a, b, riz, "1")
+
+    detail = reponse.json()
+    liste = lire(gestionnaire, "/transferts").json()["elements"]
+
+    assert reponse.status_code == 201
+    assert detail["articles"] == 2
+    assert sorted(t["articles"] for t in liste) == [1, 2]
+    assert {ligne["code"]: ligne["unite"] for ligne in detail["lignes"]} == {
+        "HUI": "bidon",
+        "RIZ": "pièce",
+    }
+    relu = lire(gestionnaire, f"/transferts/{detail['id']}").json()
+    assert (relu["articles"], len(relu["lignes"])) == (2, 2)

@@ -332,6 +332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transferts/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014) */
+        get: operations["destinations_d_un_envoi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transferts/{transfert_id}": {
         parameters: {
             query?: never;
@@ -1301,6 +1318,8 @@ export interface components {
             reception_id: number | null;
             /** Retour Expediteur */
             retour_expediteur: boolean | null;
+            /** Articles */
+            articles: number;
         };
         /** LigneTransfert */
         LigneTransfert: {
@@ -1310,6 +1329,8 @@ export interface components {
             code: string;
             /** Nom */
             nom: string;
+            /** Unite */
+            unite: string;
             /** Envoye */
             envoye: string;
             /** Recu */
@@ -1379,6 +1400,8 @@ export interface components {
             reception_id: number | null;
             /** Retour Expediteur */
             retour_expediteur: boolean | null;
+            /** Articles */
+            articles: number;
             /** Lignes */
             lignes: components["schemas"]["LigneTransfert"][];
             reception: components["schemas"]["ReceptionSortie"] | null;
@@ -1393,6 +1416,23 @@ export interface components {
             lignes: components["schemas"]["LigneSaisie"][];
             /** Date Reelle */
             date_reelle?: string | null;
+        };
+        /**
+         * Destination
+         * @description Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).
+         */
+        Destination: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
         };
         /** ReceptionSaisie */
         ReceptionSaisie: {
@@ -3629,6 +3669,44 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    destinations_d_un_envoi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
