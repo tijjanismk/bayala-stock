@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
-from referentiels.models import Article
+from referentiels.models import Article, Site
 from stock.entrees import saisir_entree
 from tests import balayage
 
@@ -79,6 +79,29 @@ def livrer(m: balayage.Monde) -> balayage.Appel:
     return balayage.Appel(f"/commandes/{commande}/livraisons", corps, _cle())
 
 
+def livrer_sites(m: balayage.Monde) -> balayage.Appel:
+    """A-13 : le magasin interdit et un de ses dépôts ; le compte du contrôle positif,
+    rattaché au seul magasin, livre aussi depuis le dépôt (ADR 0015)."""
+    commande = _commande(m)
+    code = f"BD{uuid.uuid4().hex[:6]}"
+    depot = Site.objects.create(code=code, nom=code, nature="depot", magasin=m.site_interdit)
+    for site in (m.site_interdit, depot):
+        saisir_entree(
+            _chef(),
+            site=site,
+            date_reelle=timezone.now(),
+            cle=uuid.uuid4(),
+            lignes=[(m.article.pk, "1")],
+        )
+    corps = {
+        "envois": [
+            {"site": site.pk, "lignes": [{"article": m.article.pk, "quantite": "1"}]}
+            for site in (m.site_interdit, depot)
+        ]
+    }
+    return balayage.Appel(f"/commandes/{commande}/livraisons/sites", corps, _cle())
+
+
 def annuler(m: balayage.Monde) -> balayage.Appel:
     corps = {"cause": "client", "motif": "Balayage", "toute_la_commande": True}
     return balayage.Appel(f"/commandes/{_commande(m)}/annulations", corps, _cle())
@@ -93,4 +116,8 @@ EXEMPLES = {
     ("POST", "/commandes/{commande_id}/lignes/{article_id}/retrait"): retirer,
     ("POST", "/commandes/{commande_id}/livraisons"): livrer,
     ("POST", "/commandes/{commande_id}/annulations"): annuler,
+    ("POST", "/commandes/{commande_id}/livraisons/sites"): livrer_sites,  # A-13
+    ("GET", "/magasins/{magasin_id}/emplacements"): lambda m: balayage.Appel(
+        f"/magasins/{m.site_interdit.pk}/emplacements?article={m.article.pk}"
+    ),  # A-13
 }

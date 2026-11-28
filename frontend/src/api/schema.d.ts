@@ -487,6 +487,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commandes/{commande_id}/livraisons/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)
+         * @description Une `Livraison` par site, dans une transaction (ADR 0015) ; un refus dit chaque
+         *     ligne refusée avec son rang dans le geste et son site, tous sites réunis (T360).
+         */
+        post: operations["livrer_depuis_sites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/magasins/{magasin_id}/emplacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock présent des articles dans le magasin et ses dépôts, pour la saisie
+         * @description Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
+         *     (ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403.
+         */
+        get: operations["emplacements_des_articles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commandes/{commande_id}/annulations": {
         parameters: {
             query?: never;
@@ -1658,6 +1700,10 @@ export interface components {
             operation_id: number;
             /** Site Id */
             site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
             /**
              * Date Reelle
              * Format: date-time
@@ -1713,6 +1759,10 @@ export interface components {
             operation_id: number;
             /** Site Id */
             site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
             /** Auteur */
             auteur: string;
             /**
@@ -1729,6 +1779,45 @@ export interface components {
             total: number;
             /** Elements */
             elements: components["schemas"]["LivraisonDetail"][];
+        };
+        /** LivraisonsSortie */
+        LivraisonsSortie: {
+            /** Livraisons */
+            livraisons: components["schemas"]["LivraisonSortie"][];
+        };
+        /** EnvoiDeLivraison */
+        EnvoiDeLivraison: {
+            /** Site */
+            site: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** LivraisonSitesSaisie */
+        LivraisonSitesSaisie: {
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Envois */
+            envois: components["schemas"]["EnvoiDeLivraison"][];
+        };
+        /** FiltreEmplacements */
+        FiltreEmplacements: {
+            /** Article */
+            article: number[];
+        };
+        /** Emplacement */
+        Emplacement: {
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Nature */
+            nature: string;
+            /** Article Id */
+            article_id: number;
+            /** Quantite */
+            quantite: string;
         };
         /** AnnulationSortie */
         AnnulationSortie: {
@@ -2067,6 +2156,8 @@ export interface components {
             reste: string;
             /** Soldee */
             soldee: boolean;
+            /** Sites Livraison */
+            sites_livraison: string;
         };
         /** PageCommandesRapport */
         PageCommandesRapport: {
@@ -4510,6 +4601,137 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    livrer_depuis_sites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LivraisonSitesSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivraisonsSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    emplacements_des_articles: {
+        parameters: {
+            query: {
+                article: number[];
+            };
+            header?: never;
+            path: {
+                magasin_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Emplacement"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

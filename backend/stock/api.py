@@ -164,7 +164,8 @@ def detailler(operation: Operation) -> dict:
 
 def operation_lisible(utilisateur, operation_id: int) -> Operation:
     """L'opération si son site est en lecture, ou, pour un transfert, si l'autre côté
-    l'est (ADR 0009, T190) ; sinon 404, inconnue ou d'un autre site (T183)."""
+    l'est (ADR 0009, T190), ou, pour une livraison ou un retour, si le magasin de la
+    commande l'est (ADR 0016) ; sinon 404, inconnue ou d'un autre site (T183)."""
     lisibles = sites_en_lecture(utilisateur).values("pk")
     operation = (
         Operation.objects.filter(pk=operation_id)
@@ -174,6 +175,9 @@ def operation_lisible(utilisateur, operation_id: int) -> Operation:
             | Q(nature=Nature.RECEPTION, reception__transfert__operation__site__in=lisibles)
             # Retour à l'expéditeur : la réception porte l'origine (H33) ; la destination la lit.
             | Q(nature=Nature.RECEPTION, reception__transfert__site_destination__in=lisibles)
+            # Livraison ou retour d'un dépôt pour une commande d'un magasin lu (ADR 0016).
+            | Q(nature=Nature.LIVRAISON, livraison__commande__magasin__in=lisibles)
+            | Q(nature=Nature.RETOUR, retour__livraison__commande__magasin__in=lisibles)
         )
         # La commande et le client d'une livraison ou d'un retour, dans la même requête.
         .select_related(

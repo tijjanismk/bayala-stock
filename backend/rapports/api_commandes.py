@@ -72,6 +72,7 @@ class LigneCommandeRapport(Schema):
     retourne: str  # retours du client seulement
     reste: str
     soldee: bool
+    sites_livraison: str  # codes des sites d'où la ligne est sortie, « MAG1, DEP1 » (A-13)
 
 
 class PageCommandesRapport(Page):

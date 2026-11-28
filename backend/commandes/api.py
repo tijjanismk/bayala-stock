@@ -19,30 +19,36 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   comme une inconnue (404, T183) ; saisie stricte (T201) ; sans date, l'heure du serveur,
   y compris pour une reprise, dont l'écran propose la date de la livraison (T203) ; les
   livraisons d'une commande se lisent avec le retournable de chaque ligne (T200).
+- Sites (A-13, ADR 0015, 0016) : `POST …/livraisons/sites` livre depuis le magasin et ses
+  dépôts en un geste ; `GET /magasins/{id}/emplacements` dit le stock présent des articles
+  dans le magasin et ses dépôts, sans rien réserver ; le retour revient au site livreur.
 """
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import Http404
 from ninja import Field, Query, Router, Schema, Status
 from pydantic import StrictInt, StrictStr
 
-from comptes.perimetre import sites_en_lecture
+from comptes.perimetre import SiteNonAutorise, sites_en_lecture
 from comptes.portes import OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination, paginer
 from metier.commandes import reste_a_livrer
+from metier.erreurs import RefusMetier
+from referentiels.models import Article, Site
 from stock.api import DateReelle
 from stock.api import LigneSaisie as LigneStricte
+from stock.models import Solde
 from stock.services import CleDejaUtilisee
 
 from .annulations import annuler_non_livre
-from .livraisons import livrer
+from .livraisons import livrer, livrer_depuis_sites
 from .models import Annulation, Commande, Livraison, Retour
 from .retours import DROIT as DROIT_RETOUR
 from .retours import recevoir_retour
@@ -127,8 +133,14 @@ class LivraisonSortie(Schema):
     commande_id: int
     operation_id: int
     site_id: int
+    site_code: str  # A-13 : le magasin ou l'un de ses dépôts (ADR 0015)
+    site_nom: str
     date_reelle: datetime
     lignes: list[LigneDuGeste]
+
+
+class LivraisonsSortie(Schema):
+    livraisons: list[LivraisonSortie]  # une par site, par id de site croissant (T340)
 
 
 class AnnulationSortie(Schema):
@@ -351,19 +363,116 @@ def livrer_commande(request, commande_id: int, saisie: LivraisonSaisie):
         cle=cle,
         lignes=paires(saisie.lignes),
     )
-    livraison: Livraison = faite.livraison
+    return Status(201, sortie_de_livraison(faite.livraison))
+
+
+def sortie_de_livraison(livraison: Livraison) -> dict:
     operation = livraison.operation
-    return Status(
-        201,
-        {
-            "id": livraison.pk,
-            "commande_id": livraison.commande_id,
-            "operation_id": operation.pk,
-            "site_id": operation.site_id,
-            "date_reelle": operation.date_reelle,
-            "lignes": lignes_du_geste(livraison),
-        },
+    return {
+        "id": livraison.pk,
+        "commande_id": livraison.commande_id,
+        "operation_id": operation.pk,
+        "site_id": operation.site_id,
+        "site_code": operation.site.code,
+        "site_nom": operation.site.nom,
+        "date_reelle": operation.date_reelle,
+        "lignes": lignes_du_geste(livraison),
+    }
+
+
+class EnvoiDeLivraison(Saisie):
+    site: int
+    lignes: list[LigneSaisie]
+
+
+class LivraisonSitesSaisie(Saisie):
+    date_reelle: datetime | None = None
+    envois: list[EnvoiDeLivraison]
+
+
+@router.post(
+    "/commandes/{commande_id}/livraisons/sites",
+    auth=porte("commandes.livrer", site=OBJET),
+    response={201: LivraisonsSortie, **ECRITURE},
+    operation_id="livrer_depuis_sites",
+    summary="Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)",
+)
+def livrer_sites(request, commande_id: int, saisie: LivraisonSitesSaisie):
+    """Une `Livraison` par site, dans une transaction (ADR 0015) ; un refus dit chaque
+    ligne refusée avec son rang dans le geste et son site, tous sites réunis (T360)."""
+    cle = lire_cle(request)
+    commande = commande_lue(request, commande_id)
+    faites = livrer_depuis_sites(
+        request.user,
+        commande.pk,
+        **dater(saisie.date_reelle),
+        cle=cle,
+        envois=[(envoi.site, paires(envoi.lignes)) for envoi in saisie.envois],
     )
+    if any(x.commande_id != commande.pk for x in faites.livraisons):
+        raise CleDejaUtilisee()  # la clé du geste d'une autre commande (T202, T362)
+    return Status(201, {"livraisons": [sortie_de_livraison(x) for x in faites.livraisons]})
+
+
+# Emplacements d'un article (A-13)
+
+
+class Emplacement(Schema):
+    site_id: int
+    site_code: str
+    site_nom: str
+    nature: str  # « magasin » ou « depot »
+    article_id: int
+    quantite: Decimal  # stock présent (`Solde`), zéro sans solde ; rien n'est réservé
+
+
+class FiltreEmplacements(Schema):
+    article: list[int] = Field(min_length=1, max_length=200)
+
+
+@router.get(
+    "/magasins/{magasin_id}/emplacements",
+    auth=porte("commandes.saisir_commande", site="magasin_id"),
+    response={200: list[Emplacement], **ERREURS},
+    operation_id="emplacements_des_articles",
+    summary="Stock présent des articles dans le magasin et ses dépôts, pour la saisie",
+)
+def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
+    """Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
+    (ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403."""
+    if (
+        not sites_en_lecture(request.user)
+        .filter(pk=magasin_id, nature=Site.Nature.MAGASIN)
+        .exists()
+    ):
+        raise SiteNonAutorise()
+    articles = set(filtre.article)
+    if Article.objects.filter(pk__in=articles).count() != len(articles):
+        raise RefusMetier("Article inconnu.")
+    sites = list(
+        Site.objects.filter(
+            Q(pk=magasin_id) | Q(magasin_id=magasin_id, nature=Site.Nature.DEPOT),
+            archive=False,
+        ).order_by("-nature", "code")  # « magasin » d'abord, puis ses dépôts
+    )
+    soldes = {
+        (site_id, article_id): quantite
+        for site_id, article_id, quantite in Solde.objects.filter(
+            site__in=sites, article_id__in=articles
+        ).values_list("site_id", "article_id", "quantite")
+    }
+    return [
+        {
+            "site_id": site.pk,
+            "site_code": site.code,
+            "site_nom": site.nom,
+            "nature": site.nature,
+            "article_id": article_id,
+            "quantite": soldes.get((site.pk, article_id), Decimal("0.000")),
+        }
+        for article_id in sorted(articles)
+        for site in sites
+    ]
 
 
 @router.post(
@@ -419,6 +528,8 @@ class LivraisonDetail(Schema):
     commande_id: int
     operation_id: int
     site_id: int
+    site_code: str  # A-13
+    site_nom: str
     auteur: str
     date_reelle: datetime  # l'écran la propose pour une reprise (T117, T203)
     lignes: list[LigneLivree]
@@ -456,6 +567,8 @@ def detailler_livraison(livraison: Livraison) -> dict:
         "commande_id": livraison.commande_id,
         "operation_id": livraison.operation_id,
         "site_id": livraison.operation.site_id,
+        "site_code": livraison.operation.site.code,
+        "site_nom": livraison.operation.site.nom,
         "auteur": livraison.operation.auteur.username,
         "date_reelle": livraison.operation.date_reelle,
         "lignes": [
@@ -494,7 +607,7 @@ def lister_livraisons(request, commande_id: int, pagination: Query[Pagination]):
     commande = commande_lue(request, commande_id)
     requete = (
         Livraison.objects.filter(commande=commande)
-        .select_related("operation__auteur")
+        .select_related("operation__auteur", "operation__site")
         .order_by("operation__date_reelle", "pk")
     )
     page = paginer(requete, pagination)
