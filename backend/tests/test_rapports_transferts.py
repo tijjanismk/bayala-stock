@@ -281,11 +281,15 @@ def test_le_fichier_porte_les_lignes_de_l_ecran(scenario, rapport, colonnes, fil
     assert len(lignes) == len(elements) + 1
     for ligne, element in zip(lignes[1:], elements, strict=True):
         valeurs = dict(zip([c.cle for c in colonnes], ligne, strict=True))
-        assert valeurs["transfert_id"] == element["transfert_id"]
+        # Le numéro du serveur, le même à l'écran et dans le fichier (ADR 0018, A-15).
+        assert valeurs["transfert_numero"] == element["transfert_numero"]
+        assert element["transfert_numero"] == f"ENV-{element['transfert_id']}"
         assert valeurs["article_code"] == element["article_code"]
         assert D(str(valeurs["envoye"])) == D(element["envoye"])
         if rapport == "ecarts":
             assert D(str(valeurs["ecart"])) == D(element["ecart"])
+            assert valeurs["reception_numero"] == element["reception_numero"]
+            assert element["reception_numero"] == f"REC-{element['reception_id']}"
             assert valeurs["retour_expediteur"] == (
                 "oui" if element["retour_expediteur"] else "non"
             )

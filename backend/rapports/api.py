@@ -74,6 +74,7 @@ class LigneJournal(Schema):
     nature: str
     nature_libelle: str
     operation_id: int
+    numero: str  # de l'opération, « COR-5 » (ADR 0018)
     auteur: str
     date_saisie: datetime
     motif: str

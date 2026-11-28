@@ -34,6 +34,7 @@ from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from metier.dates import jour_a_bamako
+from metier.numeros import numero_commande, numero_operation
 from metier.transferts import controler_site_de_reception
 from rapports import export
 from rapports.commun import FICHIER_XLSX, nom_de_fichier
@@ -100,6 +101,7 @@ class LigneOperation(Schema):
 
 class OperationSortie(Schema):
     id: int
+    numero: str  # « ENT-301 », préfixe de la nature (ADR 0018)
     nature: str
     site_id: int
     site_code: str
@@ -112,6 +114,7 @@ class OperationSortie(Schema):
     # Pourquoi (A-11, T259) : la commande et le client d'une livraison ou d'un retour,
     # vides sinon ; du client, le nom et le quartier, jamais le téléphone (T215).
     commande_id: int | None
+    commande_numero: str | None
     client_id: int | None
     client_nom: str | None
     client_quartier: str | None
@@ -134,6 +137,7 @@ def detailler(operation: Operation) -> dict:
     client = None if commande is None else commande.client
     return {
         "id": operation.pk,
+        "numero": numero_operation(operation.nature, operation.pk),
         "nature": operation.nature,
         "site_id": operation.site_id,
         "site_code": operation.site.code,
@@ -144,6 +148,7 @@ def detailler(operation: Operation) -> dict:
         "motif": operation.motif,
         "reference": operation.reference,
         "commande_id": None if commande is None else commande.pk,
+        "commande_numero": None if commande is None else numero_commande(commande.pk),
         "client_id": None if client is None else client.pk,
         "client_nom": None if client is None else client.nom,
         "client_quartier": None if client is None else client.quartier,
@@ -461,6 +466,7 @@ class LigneDeFiche(Schema):
     en_transit: bool
     date_reelle: datetime
     operation_id: int
+    numero: str  # de l'opération (ADR 0018)
     nature: str
     auteur: str
     date_saisie: datetime
@@ -502,7 +508,7 @@ COLONNES_FICHE = [
     Colonne("date_reelle", "Date du geste", "date_heure"),
     Colonne("site_nom", "Site", "texte"),
     Colonne("nature_libelle", "Geste", "texte", 22),
-    Colonne("operation_id", "Opération", "entier", 12),
+    Colonne("numero", "Numéro", "texte", 12),
     Colonne("quantite", "Quantité", "quantite"),
     Colonne("en_transit", "En transit", "oui_non", 11),
     Colonne("stock_apres", "Stock après", "quantite"),
@@ -532,6 +538,7 @@ def fiche_demandee(
     elements = [
         {
             **ligne.__dict__,
+            "numero": numero_operation(ligne.nature, ligne.operation_id),
             "quantite": quantite(ligne.quantite),
             "stock_apres": quantite(ligne.stock_apres),
         }
@@ -613,6 +620,7 @@ class ReceptionSaisie(Saisie):
 
 class TransfertResume(Schema):
     id: int  # celui de l'opération d'envoi
+    numero: str  # « ENV-88 » (ADR 0018)
     origine_id: int
     origine_code: str
     origine_nom: str
@@ -624,6 +632,7 @@ class TransfertResume(Schema):
     date_saisie: datetime
     etat: Literal["en_cours", "recu"]
     reception_id: int | None
+    reception_numero: str | None  # « REC-91 », sa propre clé
     retour_expediteur: bool | None  # vide tant que l'envoi n'est pas reçu
     articles: int  # nombre d'articles de l'envoi (A-12, T263)
 
@@ -640,6 +649,7 @@ class LigneTransfert(Schema):
 
 class ReceptionSortie(Schema):
     id: int
+    numero: str  # « REC-91 »
     site_id: int
     site_code: str
     site_nom: str
@@ -668,6 +678,7 @@ def resumer(transfert: Transfert, reception: Reception | None) -> dict:
     envoi = transfert.operation
     return {
         "id": transfert.pk,
+        "numero": numero_operation(envoi.nature, envoi.pk),
         "origine_id": envoi.site_id,
         "origine_code": envoi.site.code,
         "origine_nom": envoi.site.nom,
@@ -679,6 +690,9 @@ def resumer(transfert: Transfert, reception: Reception | None) -> dict:
         "date_saisie": envoi.date_saisie,
         "etat": "en_cours" if reception is None else "recu",
         "reception_id": None if reception is None else reception.pk,
+        "reception_numero": None
+        if reception is None
+        else numero_operation(reception.operation.nature, reception.pk),
         "retour_expediteur": None
         if reception is None
         else reception.operation.site_id == envoi.site_id,
@@ -706,6 +720,7 @@ def detailler_transfert(transfert: Transfert) -> dict:
         operation = reception.operation
         sortie["reception"] = {
             "id": operation.pk,
+            "numero": numero_operation(operation.nature, operation.pk),
             "site_id": operation.site_id,
             "site_code": operation.site.code,
             "site_nom": operation.site.nom,

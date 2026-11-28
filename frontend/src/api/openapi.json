@@ -2474,7 +2474,7 @@
     "/api/commandes": {
       "get": {
         "operationId": "lister_commandes",
-        "summary": "Commandes des magasins lus, les plus récentes d'abord ; par magasin, client, état",
+        "summary": "Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro",
         "parameters": [
           {
             "in": "query",
@@ -2543,6 +2543,23 @@
               ],
               "title": "Etat",
               "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "numero",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Numero"
             },
             "required": false
           }
@@ -7858,6 +7875,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "nature": {
             "title": "Nature",
             "type": "string"
@@ -7907,6 +7928,17 @@
             ],
             "title": "Commande Id"
           },
+          "commande_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Numero"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -7950,6 +7982,7 @@
         },
         "required": [
           "id",
+          "numero",
           "nature",
           "site_id",
           "site_code",
@@ -7960,6 +7993,7 @@
           "motif",
           "reference",
           "commande_id",
+          "commande_numero",
           "client_id",
           "client_nom",
           "client_quartier",
@@ -8346,6 +8380,10 @@
             "title": "Operation Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "nature": {
             "title": "Nature",
             "type": "string"
@@ -8454,6 +8492,7 @@
           "en_transit",
           "date_reelle",
           "operation_id",
+          "numero",
           "nature",
           "auteur",
           "date_saisie",
@@ -8632,6 +8671,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "origine_id": {
             "title": "Origine Id",
             "type": "integer"
@@ -8689,6 +8732,17 @@
             ],
             "title": "Reception Id"
           },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
           "retour_expediteur": {
             "anyOf": [
               {
@@ -8707,6 +8761,7 @@
         },
         "required": [
           "id",
+          "numero",
           "origine_id",
           "origine_code",
           "origine_nom",
@@ -8718,6 +8773,7 @@
           "date_saisie",
           "etat",
           "reception_id",
+          "reception_numero",
           "retour_expediteur",
           "articles"
         ],
@@ -8787,6 +8843,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "site_id": {
             "title": "Site Id",
             "type": "integer"
@@ -8820,6 +8880,7 @@
         },
         "required": [
           "id",
+          "numero",
           "site_id",
           "site_code",
           "site_nom",
@@ -8836,6 +8897,10 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
           },
           "origine_id": {
             "title": "Origine Id",
@@ -8894,6 +8959,17 @@
             ],
             "title": "Reception Id"
           },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
           "retour_expediteur": {
             "anyOf": [
               {
@@ -8929,6 +9005,7 @@
         },
         "required": [
           "id",
+          "numero",
           "origine_id",
           "origine_code",
           "origine_nom",
@@ -8940,6 +9017,7 @@
           "date_saisie",
           "etat",
           "reception_id",
+          "reception_numero",
           "retour_expediteur",
           "articles",
           "lignes",
@@ -9111,6 +9189,18 @@
             ],
             "title": "Etat",
             "type": "string"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
           }
         },
         "title": "FiltresCommandes",
@@ -9121,6 +9211,10 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
           },
           "client_id": {
             "title": "Client Id",
@@ -9179,6 +9273,7 @@
         },
         "required": [
           "id",
+          "numero",
           "client_id",
           "client_nom",
           "magasin_id",
@@ -9218,6 +9313,10 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
           },
           "client_id": {
             "title": "Client Id",
@@ -9283,6 +9382,7 @@
         },
         "required": [
           "id",
+          "numero",
           "client_id",
           "client_nom",
           "magasin_id",
@@ -9452,9 +9552,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "commande_id": {
             "title": "Commande Id",
             "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
           },
           "operation_id": {
             "title": "Operation Id",
@@ -9487,7 +9595,9 @@
         },
         "required": [
           "id",
+          "numero",
           "commande_id",
+          "commande_numero",
           "operation_id",
           "site_id",
           "site_code",
@@ -9595,9 +9705,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "commande_id": {
             "title": "Commande Id",
             "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
           },
           "operation_id": {
             "title": "Operation Id",
@@ -9634,7 +9752,9 @@
         },
         "required": [
           "id",
+          "numero",
           "commande_id",
+          "commande_numero",
           "operation_id",
           "site_id",
           "site_code",
@@ -9796,9 +9916,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "commande_id": {
             "title": "Commande Id",
             "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
           },
           "operation_id": {
             "title": "Operation Id",
@@ -9827,7 +9955,9 @@
         },
         "required": [
           "id",
+          "numero",
           "commande_id",
+          "commande_numero",
           "operation_id",
           "date_reelle",
           "cause",
@@ -9900,13 +10030,25 @@
             "title": "Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "livraison_id": {
             "title": "Livraison Id",
             "type": "integer"
           },
+          "livraison_numero": {
+            "title": "Livraison Numero",
+            "type": "string"
+          },
           "commande_id": {
             "title": "Commande Id",
             "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
           },
           "operation_id": {
             "title": "Operation Id",
@@ -9939,8 +10081,11 @@
         },
         "required": [
           "id",
+          "numero",
           "livraison_id",
+          "livraison_numero",
           "commande_id",
+          "commande_numero",
           "operation_id",
           "site_id",
           "date_reelle",
@@ -10158,6 +10303,10 @@
             "title": "Operation Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "auteur": {
             "title": "Auteur",
             "type": "string"
@@ -10190,6 +10339,7 @@
           "nature",
           "nature_libelle",
           "operation_id",
+          "numero",
           "auteur",
           "date_saisie",
           "motif",
@@ -10809,6 +10959,10 @@
             "title": "Commande Id",
             "type": "integer"
           },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
+          },
           "date_reelle": {
             "format": "date-time",
             "title": "Date Reelle",
@@ -10885,6 +11039,7 @@
         },
         "required": [
           "commande_id",
+          "commande_numero",
           "date_reelle",
           "magasin_id",
           "magasin_code",
@@ -11578,6 +11733,10 @@
             "title": "Transfert Id",
             "type": "integer"
           },
+          "transfert_numero": {
+            "title": "Transfert Numero",
+            "type": "string"
+          },
           "date_envoi": {
             "format": "date-time",
             "title": "Date Envoi",
@@ -11634,6 +11793,7 @@
         },
         "required": [
           "transfert_id",
+          "transfert_numero",
           "date_envoi",
           "origine_id",
           "origine_code",
@@ -11704,6 +11864,10 @@
             "title": "Transfert Id",
             "type": "integer"
           },
+          "transfert_numero": {
+            "title": "Transfert Numero",
+            "type": "string"
+          },
           "date_envoi": {
             "format": "date-time",
             "title": "Date Envoi",
@@ -11769,6 +11933,10 @@
             "title": "Reception Id",
             "type": "integer"
           },
+          "reception_numero": {
+            "title": "Reception Numero",
+            "type": "string"
+          },
           "date_reception": {
             "format": "date-time",
             "title": "Date Reception",
@@ -11793,6 +11961,7 @@
         },
         "required": [
           "transfert_id",
+          "transfert_numero",
           "date_envoi",
           "origine_id",
           "origine_code",
@@ -11809,6 +11978,7 @@
           "recu",
           "ecart",
           "reception_id",
+          "reception_numero",
           "date_reception",
           "site_reception_code",
           "retour_expediteur",

@@ -63,6 +63,7 @@ function commande(
 ): Commande {
   return {
     id,
+    numero: `CMD-${id}`,
     client_id: CLIENT.id,
     client_nom: CLIENT.nom,
     magasin_id: MAGASIN.id,

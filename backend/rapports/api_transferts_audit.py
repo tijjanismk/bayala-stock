@@ -42,6 +42,7 @@ class PageTransfertsFiltres(FiltresTransferts, Pagination):
 
 class LigneTransit(Schema):
     transfert_id: int
+    transfert_numero: str  # « ENV-88 » (ADR 0018)
     date_envoi: datetime
     origine_id: int
     origine_code: str
@@ -61,6 +62,7 @@ class LigneEcart(LigneTransit):
     recu: str
     ecart: str  # envoyé − reçu (H37)
     reception_id: int
+    reception_numero: str  # « REC-91 »
     date_reception: datetime
     site_reception_code: str
     retour_expediteur: bool  # reçu par l'origine (H33)

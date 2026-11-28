@@ -57,6 +57,7 @@ function ligne(
 function commande(changes: Partial<Commande> = {}): Commande {
   return {
     id: 42,
+    numero: "CMD-42",
     client_id: 7,
     client_nom: "Boutique Sidibé",
     magasin_id: MAGASIN.id,

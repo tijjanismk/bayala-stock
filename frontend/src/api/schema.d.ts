@@ -425,7 +425,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Commandes des magasins lus, les plus récentes d'abord ; par magasin, client, état */
+        /** Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro */
         get: operations["lister_commandes"];
         put?: never;
         /** Crée une commande (en-tête Idempotency-Key) */
@@ -1318,6 +1318,8 @@ export interface components {
         OperationSortie: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Nature */
             nature: string;
             /** Site Id */
@@ -1344,6 +1346,8 @@ export interface components {
             reference: string;
             /** Commande Id */
             commande_id: number | null;
+            /** Commande Numero */
+            commande_numero: string | null;
             /** Client Id */
             client_id: number | null;
             /** Client Nom */
@@ -1501,6 +1505,8 @@ export interface components {
             date_reelle: string;
             /** Operation Id */
             operation_id: number;
+            /** Numero */
+            numero: string;
             /** Nature */
             nature: string;
             /** Auteur */
@@ -1572,6 +1578,8 @@ export interface components {
         TransfertResume: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Origine Id */
             origine_id: number;
             /** Origine Code */
@@ -1603,6 +1611,8 @@ export interface components {
             etat: "en_cours" | "recu";
             /** Reception Id */
             reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
             /** Retour Expediteur */
             retour_expediteur: boolean | null;
             /** Articles */
@@ -1629,6 +1639,8 @@ export interface components {
         ReceptionSortie: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Site Id */
             site_id: number;
             /** Site Code */
@@ -1654,6 +1666,8 @@ export interface components {
         TransfertDetail: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Origine Id */
             origine_id: number;
             /** Origine Code */
@@ -1685,6 +1699,8 @@ export interface components {
             etat: "en_cours" | "recu";
             /** Reception Id */
             reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
             /** Retour Expediteur */
             retour_expediteur: boolean | null;
             /** Articles */
@@ -1759,11 +1775,15 @@ export interface components {
              * @enum {string}
              */
             etat: "ouvertes" | "soldees" | "toutes";
+            /** Numero */
+            numero?: string | null;
         };
         /** CommandeResume */
         CommandeResume: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Client Id */
             client_id: number;
             /** Client Nom */
@@ -1800,6 +1820,8 @@ export interface components {
         CommandeDetail: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Client Id */
             client_id: number;
             /** Client Nom */
@@ -1888,8 +1910,12 @@ export interface components {
         LivraisonSortie: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Commande Id */
             commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
             /** Operation Id */
             operation_id: number;
             /** Site Id */
@@ -1947,8 +1973,12 @@ export interface components {
         LivraisonDetail: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Commande Id */
             commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
             /** Operation Id */
             operation_id: number;
             /** Site Id */
@@ -2017,8 +2047,12 @@ export interface components {
         AnnulationSortie: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Commande Id */
             commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
             /** Operation Id */
             operation_id: number;
             /**
@@ -2056,10 +2090,16 @@ export interface components {
         RetourSortie: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
             /** Livraison Id */
             livraison_id: number;
+            /** Livraison Numero */
+            livraison_numero: string;
             /** Commande Id */
             commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
             /** Operation Id */
             operation_id: number;
             /** Site Id */
@@ -2148,6 +2188,8 @@ export interface components {
             nature_libelle: string;
             /** Operation Id */
             operation_id: number;
+            /** Numero */
+            numero: string;
             /** Auteur */
             auteur: string;
             /**
@@ -2313,6 +2355,8 @@ export interface components {
         LigneCommandeRapport: {
             /** Commande Id */
             commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
             /**
              * Date Reelle
              * Format: date-time
@@ -2549,6 +2593,8 @@ export interface components {
         LigneTransit: {
             /** Transfert Id */
             transfert_id: number;
+            /** Transfert Numero */
+            transfert_numero: string;
             /**
              * Date Envoi
              * Format: date-time
@@ -2594,6 +2640,8 @@ export interface components {
         LigneEcart: {
             /** Transfert Id */
             transfert_id: number;
+            /** Transfert Numero */
+            transfert_numero: string;
             /**
              * Date Envoi
              * Format: date-time
@@ -2629,6 +2677,8 @@ export interface components {
             ecart: string;
             /** Reception Id */
             reception_id: number;
+            /** Reception Numero */
+            reception_numero: string;
             /**
              * Date Reception
              * Format: date-time
@@ -4523,6 +4573,7 @@ export interface operations {
                 magasin?: number | null;
                 client?: number | null;
                 etat?: "ouvertes" | "soldees" | "toutes";
+                numero?: string | null;
             };
             header?: never;
             path?: never;
