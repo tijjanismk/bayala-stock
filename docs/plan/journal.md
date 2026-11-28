@@ -591,3 +591,26 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   `hypotheses.md` et `taches.md` seulement, résolus en gardant les deux côtés.
 - E-7 reçoit un brief unique : corrections, fusion de `main`, branchement sur A-12, accords
   de `MessageEnvoi`. E-4, E-5, E-9, E-10 attendent le push de `main`, non autorisé encore.
+
+## 2026-11-28, vers 4 h 30 — le porteur infirme H2 : la commande se sert dans les dépôts du magasin
+
+- Pendant les dernières fusions (E-9 puis E-4 dans `main`, un `verifier` vert chacune ;
+  E-10 relue, en correction ; E-5 proposée), le porteur écrit : « les articles sont dans
+  les depot qui lie a un magasin (boutique) les transfert seront lie a des depots mais si
+  on fait une commande on peut choisir les articles des depots du magasin seul on vend
+  les fers et si on utiliser les piece comme quantite dans la plupart des cas (fers pour
+  la constructions) et les portes et fenetres les isoplene les toles ».
+- H2 disait : seul le magasin livre, depuis son propre stock ; un dépôt ne livre pas. Elle
+  est infirmée : « on ne vend que celui du magasin » voulait dire le stock du magasin et
+  de ses dépôts, pas celui des autres magasins.
+- Ses quatre réponses, mot pour mot :
+  - le magasin garde-t-il de la marchandise : « magasin et depot parceque c'est possible
+    dans des magasin (boutique) » ;
+  - quand choisit-on le dépôt : « si on choisit un article on nous propose le choix » ;
+  - une ligne peut-elle sortir de plusieurs dépôts : « Oui, plusieurs dépôts » ;
+  - quand le faire : « Après E-10 et E-5 ».
+- Ce que cela touche, à écrire dans l'ADR 0015 avant tout code : le site d'où sort chaque
+  quantité d'une ligne (une ligne, plusieurs sites), le contrôle du stock site par site à
+  la livraison, les droits des postes de dépôt, les écrans de commande (E-3) et de
+  livraison (E-4, E-5), les rapports. Rien n'est commencé. Marchandise : fers à béton à la
+  pièce surtout, portes, fenêtres, isoplène, tôles.
