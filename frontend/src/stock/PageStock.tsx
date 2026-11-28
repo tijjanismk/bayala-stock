@@ -21,6 +21,7 @@ import { BoutonImprimer } from "./BoutonImprimer";
 import {
   appelerApi,
   CLASSES_CHOIX,
+  lienExcel,
   nomDuSite,
   PAR_PAGE,
   siteDeLAdresse,
@@ -30,19 +31,53 @@ import {
   type Site,
 } from "./donnees";
 import { jourLisible, nombreLisible, quantiteLisible } from "./formats";
+import { LienExcel } from "./LienExcel";
 import { OptionsSites } from "./OptionsSites";
 import { Suite } from "./Suite";
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
-function lirePage(site: string, jour: string, page: number) {
-  const query = { page, par_page: PAR_PAGE, jour: jour || undefined };
+type Filtres = { site: string; jour: string; recherche: string };
+
+/** Les filtres de l'écran, tels que le JSON et l'Excel les reçoivent. */
+function requeteStock({ jour, recherche }: Filtres) {
+  return { jour: jour || undefined, recherche: recherche || undefined };
+}
+
+function cheminStock(site: string) {
+  return site === TOUS ? "/api/stock/total" : `/api/stock/sites/${site}`;
+}
+
+function lirePage(filtres: Filtres, page: number) {
+  const query = { page, par_page: PAR_PAGE, ...requeteStock(filtres) };
   return appelerApi(() =>
-    site === TOUS
+    filtres.site === TOUS
       ? api.GET("/api/stock/total", { params: { query } })
       : api.GET("/api/stock/sites/{site_id}", {
-          params: { path: { site_id: Number(site) }, query },
+          params: { path: { site_id: Number(filtres.site) }, query },
         }),
+  );
+}
+
+function Carte({
+  titre,
+  valeur,
+  detail,
+}: {
+  titre: string;
+  valeur: number;
+  detail?: string;
+}) {
+  return (
+    <li>
+      <Card className="h-full gap-1">
+        <span className="text-muted-foreground">{titre}</span>
+        <span className="text-2xl font-bold">{nombreLisible(valeur)}</span>
+        {detail && (
+          <span className="text-sm text-muted-foreground">{detail}</span>
+        )}
+      </Card>
+    </li>
   );
 }
 
@@ -54,12 +89,14 @@ export function PageStock() {
   const site = siteChoisi ?? siteParDefaut(sites.data);
   const jourAdresse = parametres.get("jour") ?? "";
   const jour = JOUR.test(jourAdresse) ? jourAdresse : "";
+  const recherche = (parametres.get("recherche") ?? "").trim();
+  const filtres: Filtres = { site, jour, recherche };
   // sans site valable dans l'adresse, on attend la liste des sites (T250)
   const pret = siteChoisi !== null || !sites.isPending;
 
   const stock = useInfiniteQuery({
-    queryKey: ["stock", site, jour],
-    queryFn: ({ pageParam }) => lirePage(site, jour, pageParam),
+    queryKey: ["stock", site, jour, recherche],
+    queryFn: ({ pageParam }) => lirePage(filtres, pageParam),
     initialPageParam: 1,
     getNextPageParam: (derniere, pages) =>
       pages.length * PAR_PAGE < derniere.total ? pages.length + 1 : undefined,
@@ -67,7 +104,8 @@ export function PageStock() {
   });
 
   const lignes = stock.data?.pages.flatMap((p) => p.elements) ?? [];
-  const total = stock.data?.pages[0]?.total ?? null;
+  const premiere = stock.data?.pages[0];
+  const total = premiere?.total ?? null;
   const jourServeur = stock.data?.pages[0]?.jour;
   const nomSite =
     site === TOUS ? "Tous mes sites" : nomDuSite(sites.data, Number(site));
@@ -84,18 +122,27 @@ export function PageStock() {
       <div className="impression-stock space-y-4">
         <div className="flex flex-wrap gap-2">
           <BoutonImprimer />
+          {pret && (
+            <LienExcel
+              href={lienExcel(cheminStock(site), requeteStock(filtres))}
+            />
+          )}
         </div>
 
-        {total !== null && (
+        {premiere && (
+          // Les compteurs tels que le serveur les rend (A-11), sans les réinterpréter.
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <li>
-              <Card className="gap-1">
-                <span className="text-muted-foreground">Articles listés</span>
-                <span className="text-2xl font-bold">
-                  {nombreLisible(total)}
-                </span>
-              </Card>
-            </li>
+            <Carte titre="Articles en stock" valeur={premiere.en_stock} />
+            <Carte
+              titre={
+                site === TOUS
+                  ? "Articles en transit"
+                  : "Articles en transit vers ce site"
+              }
+              valeur={premiere.en_transit}
+              detail={`dans ${nombreLisible(premiere.envois)} ${premiere.envois > 1 ? "envois" : "envoi"}`}
+            />
+            <Carte titre="Articles à zéro" valeur={premiere.a_zero} />
           </ul>
         )}
 
@@ -111,6 +158,7 @@ export function PageStock() {
           sites={sites.data}
           site={site}
           jour={jour}
+          recherche={recherche}
           onAfficher={(choix) => setParametres(choix)}
         />
 
@@ -136,6 +184,7 @@ export function PageStock() {
                 <TableHead className="text-right">Disponible</TableHead>
                 <TableHead className="text-right">En transit</TableHead>
                 <TableHead className="text-right">Total</TableHead>
+                <TableHead>Unité</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -159,6 +208,7 @@ export function PageStock() {
                   <TableCell className="text-right font-semibold whitespace-nowrap">
                     {quantiteLisible(ligne.total)}
                   </TableCell>
+                  <TableCell>{ligne.unite}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -184,36 +234,41 @@ function FiltresStock({
   sites,
   site,
   jour,
+  recherche,
   onAfficher,
 }: {
   sites: Site[] | undefined;
   site: string;
   jour: string;
+  recherche: string;
   onAfficher: (choix: Record<string, string>) => void;
 }) {
   // Le formulaire suit l'adresse (retour arrière du navigateur) sans être
   // remonté, pour que le focus reste sur « Afficher ».
-  const cle = `${site}|${jour}`;
+  const cle = `${site}|${jour}|${recherche}`;
   const [suivi, setSuivi] = useState(cle);
   const [choixSite, setChoixSite] = useState(site);
   const [choixJour, setChoixJour] = useState(jour);
+  const [choixRecherche, setChoixRecherche] = useState(recherche);
   if (suivi !== cle) {
     setSuivi(cle);
     setChoixSite(site);
     setChoixJour(jour);
+    setChoixRecherche(recherche);
   }
 
   function afficher(evenement: FormEvent) {
     evenement.preventDefault();
-    onAfficher(
-      choixJour ? { site: choixSite, jour: choixJour } : { site: choixSite },
-    );
+    const choix: Record<string, string> = { site: choixSite };
+    if (choixJour) choix.jour = choixJour;
+    if (choixRecherche.trim()) choix.recherche = choixRecherche.trim();
+    onAfficher(choix);
   }
 
   return (
     <form
       onSubmit={afficher}
-      className="pas-a-l-impression grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
+      className="pas-a-l-impression grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
     >
       <div className="space-y-1">
         <Label htmlFor="stock-site">Site</Label>
@@ -239,7 +294,20 @@ function FiltresStock({
           Vide : le stock présent.
         </p>
       </div>
-      <Button type="submit" className="sm:mt-7">
+      <div className="space-y-1">
+        <Label htmlFor="stock-recherche">Chercher un article</Label>
+        <Input
+          id="stock-recherche"
+          type="search"
+          value={choixRecherche}
+          onChange={(e) => setChoixRecherche(e.target.value)}
+          aria-describedby="stock-recherche-aide"
+        />
+        <p id="stock-recherche-aide" className="text-sm text-muted-foreground">
+          Code ou nom ; vide : tous les articles.
+        </p>
+      </div>
+      <Button type="submit" className="lg:mt-7">
         Afficher
       </Button>
     </form>

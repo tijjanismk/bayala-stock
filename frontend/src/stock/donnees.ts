@@ -82,3 +82,21 @@ export function siteDeLAdresse(texte: string | null): string | null {
   const id = entierPositif(texte);
   return id === null ? null : String(id);
 }
+
+/** Valeurs d'une requête de liste : celles qui manquent ne s'envoient pas. */
+export type Requete = Record<string, string | number | undefined>;
+
+/**
+ * Le lien du fichier Excel d'une liste : le chemin de la route JSON suivi de
+ * `.xlsx`, avec les mêmes filtres que l'écran, sans la pagination (le fichier
+ * a toutes les lignes). Le serveur le produit (`CONTEXT.md`, Interface).
+ */
+export function lienExcel(chemin: string, requete: Requete): string {
+  const parametres = new URLSearchParams();
+  for (const [nom, valeur] of Object.entries(requete)) {
+    if (valeur !== undefined && valeur !== "")
+      parametres.set(nom, String(valeur));
+  }
+  const texte = parametres.toString();
+  return `${chemin}.xlsx${texte ? `?${texte}` : ""}`;
+}

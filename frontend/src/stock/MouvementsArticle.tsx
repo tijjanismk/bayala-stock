@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { BoutonImprimer } from "./BoutonImprimer";
 import {
   appelerApi,
   CLASSES_CHOIX,
+  lienExcel,
   nomDuSite,
   PAR_PAGE,
   siteDeLAdresse,
@@ -34,6 +36,7 @@ import {
   nombreLisible,
   quantiteLisible,
 } from "./formats";
+import { LienExcel } from "./LienExcel";
 import { OptionsSites } from "./OptionsSites";
 import { Suite } from "./Suite";
 
@@ -43,22 +46,56 @@ const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 const jourValable = (texte: string | null) =>
   texte && JOUR.test(texte) ? texte : "";
 
+/**
+ * Les filtres de la fiche, tels que le JSON et l'Excel les reçoivent. Sans
+ * période, le serveur choisit (T189) ; l'écran n'invente aucune date.
+ */
+function requeteFiche(filtres: Filtres) {
+  return {
+    site: filtres.site === TOUS ? undefined : Number(filtres.site),
+    depuis: filtres.depuis || undefined,
+    jusqua: filtres.jusqua || undefined,
+  };
+}
+
 function lirePage(articleId: number, filtres: Filtres, page: number) {
-  // Sans période, le serveur choisit (T189) ; l'écran n'invente aucune date.
   return appelerApi(() =>
     api.GET("/api/stock/articles/{article_id}", {
       params: {
         path: { article_id: articleId },
-        query: {
-          page,
-          par_page: PAR_PAGE,
-          site: filtres.site === TOUS ? undefined : Number(filtres.site),
-          depuis: filtres.depuis || undefined,
-          jusqua: filtres.jusqua || undefined,
-        },
+        query: { page, par_page: PAR_PAGE, ...requeteFiche(filtres) },
       },
     }),
   );
+}
+
+type LigneDeFiche = components["schemas"]["LigneDeFiche"];
+
+/**
+ * Les lignes des pages chargées, sans doublon (T272, porteur : « Dédoublonner
+ * dans l'écran ») : la fiche va du plus récent au plus ancien, paginée par
+ * décalage ; un mouvement saisi pendant la lecture repousse d'un rang la
+ * page suivante, qui rend alors une ligne déjà affichée. Le mouvement nouveau
+ * apparaît au prochain chargement de la fiche.
+ */
+function sansDoublon(pages: { elements: LigneDeFiche[] }[]) {
+  const vus = new Set<number>();
+  return pages
+    .flatMap((page) => page.elements)
+    .filter((ligne) => {
+      if (vus.has(ligne.mouvement_id)) return false;
+      vus.add(ligne.mouvement_id);
+      return true;
+    });
+}
+
+/** « Pour ou depuis » : le client d'une livraison ou d'un retour, l'autre site d'un transfert. */
+function pourOuDepuis(ligne: LigneDeFiche): string {
+  if (ligne.client_nom)
+    return ligne.client_quartier
+      ? `${ligne.client_nom}, ${ligne.client_quartier}`
+      : ligne.client_nom;
+  return ligne.autre_site_nom ?? "";
 }
 
 function periodeLisible(depuis?: string | null, jusqua?: string | null) {
@@ -101,7 +138,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
   });
 
   const premiere = fiche.data?.pages[0];
-  const lignes = fiche.data?.pages.flatMap((p) => p.elements) ?? [];
+  const lignes = sansDoublon(fiche.data?.pages ?? []);
   const total = premiere?.total ?? null;
   const ou =
     filtres.site === TOUS
@@ -121,7 +158,15 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
         <h2 id="titre-mouvements" className="text-lg font-bold">
           Mouvements et stock après
         </h2>
-        <BoutonImprimer />
+        <div className="flex flex-wrap gap-2">
+          <BoutonImprimer />
+          <LienExcel
+            href={lienExcel(
+              `/api/stock/articles/${articleId}`,
+              requeteFiche(filtres),
+            )}
+          />
+        </div>
       </div>
 
       {sites.isError && (
@@ -163,7 +208,8 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
       {premiere && lignes.length > 0 && (
         <Table aria-labelledby="legende-fiche">
           <TableCaption id="legende-fiche">
-            Mouvements de {premiere.nom} ({premiere.code}) {ou},{" "}
+            Mouvements de {premiere.nom} ({premiere.code}, compté en{" "}
+            {premiere.unite}) {ou}, du plus récent au plus ancien,{" "}
             {nombreLisible(premiere.total)} au total
           </TableCaption>
           <TableHeader>
@@ -174,6 +220,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
               <TableHead className="text-right">Quantité</TableHead>
               <TableHead className="text-right">Stock après</TableHead>
               <TableHead>Par</TableHead>
+              <TableHead>Pour ou depuis</TableHead>
               <TableHead>Motif ou référence</TableHead>
             </TableRow>
           </TableHeader>
@@ -193,7 +240,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
                   </Link>
                 </TableCell>
                 <TableCell>
-                  {nomDuSite(sites.data, ligne.site_id)}
+                  {ligne.site_nom}
                   {ligne.en_transit && (
                     <span className="block text-sm">en transit</span>
                   )}
@@ -214,6 +261,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
                   )}
                 </TableCell>
                 <TableCell>{ligne.auteur}</TableCell>
+                <TableCell>{pourOuDepuis(ligne)}</TableCell>
                 <TableCell>
                   {[ligne.motif, ligne.reference].filter(Boolean).join(" ; ")}
                 </TableCell>
