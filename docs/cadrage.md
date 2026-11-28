@@ -21,8 +21,8 @@ pourquoi. Elle est indépendante de Gescom et de tout autre logiciel.
 
 | Rôle | Ce qu'il veut | Ce qu'il fait |
 |---|---|---|
-| Gestionnaire de magasin | servir ses clients sans promettre ce qu'il n'a pas | saisit les commandes, livre, annule le non-livré, reçoit les retours (H2, H5) |
-| Gestionnaire de dépôt | savoir ce qu'il détient et ce qui part | enregistre les entrées, envoie et reçoit les transferts (H2, H11) |
+| Gestionnaire de magasin | servir ses clients sans promettre ce qu'il n'a pas | saisit les commandes, livre depuis le magasin et ses dépôts rattachés, annule le non-livré, reçoit les retours (H2, H5, ADR 0015) |
+| Gestionnaire de dépôt | savoir ce qu'il détient et ce qui part | enregistre les entrées, envoie et reçoit les transferts (H2, H11) ; ne livre pas lui-même (ADR 0015) |
 | Chef | tout superviser | voit tous les sites, tous les rapports ; corrige le stock (H9) |
 | Administrateur | donner à chacun juste ce qu'il faut | crée les comptes, les groupes de droits, rattache aux sites (H17) |
 

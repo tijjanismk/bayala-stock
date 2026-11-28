@@ -94,8 +94,8 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Terme | Sens | Modèle |
 |---|---|---|
 | Site | lieu qui détient du stock : magasin ou dépôt (H1) | `referentiels.Site` |
-| Magasin | site qui livre les clients depuis son propre stock (H2) | `Site`, nature `magasin` |
-| Dépôt | site rattaché à un magasin ; reçoit, transfère, ne livre pas (H1, H2) | `Site`, nature `depot` |
+| Magasin | site qui livre les clients, depuis son propre stock et celui de ses dépôts (H2, ADR 0015) | `Site`, nature `magasin` |
+| Dépôt | site rattaché à un magasin ; reçoit, transfère, livré par le magasin, ne livre pas lui-même (H1, H2, ADR 0015) | `Site`, nature `depot` |
 | Article | marchandise suivie : code, nom, une seule unité (H14) | `referentiels.Article` |
 | Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | `referentiels.Client` |
 | Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | `commandes.Commande` |

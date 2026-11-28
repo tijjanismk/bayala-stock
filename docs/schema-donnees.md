@@ -352,13 +352,15 @@ Unique (commande, article) (H36). Même déclencheur que la commande.
 
 ### 13. `commandes.Livraison` — détail d'une livraison
 
-Marchandise remise au client ; plusieurs par commande. L'opération porte le
-magasin, l'auteur (H29) et les dates. Insertion seule.
+Marchandise remise au client ; plusieurs par commande, et un seul geste
+de l'écran peut en créer plusieurs d'un coup (une par site touché), dans
+la même transaction (ADR 0015). L'opération porte le site, l'auteur
+(H29) et les dates. Insertion seule.
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | operation | → Operation (nature `livraison`) | clé primaire, un-à-un | T25 |
-| commande | → Commande | le site de l'opération est le magasin de la commande (service) | H2 |
+| commande | → Commande | le site de l'opération est le magasin de la commande ou l'un de ses dépôts rattachés (service) | H2, ADR 0015 |
 
 ### 14. `commandes.LigneLivraison` — quantité livrée d'une ligne
 

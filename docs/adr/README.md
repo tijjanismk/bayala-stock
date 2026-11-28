@@ -21,3 +21,4 @@ Gabarit : [0000-modele.md](0000-modele.md) ; un nouvel ADR vise 120 lignes au pl
 | [0012](0012-compteur-d-echecs-de-connexion.md) | Compteur d'échecs de connexion : table `comptes.EchecConnexion`, empreinte de l'identifiant, 5 échecs en 15 min bloquent 15 min, API et `/admin` ; complète 0010 | S-9, D-7, D-8 |
 | [0013](0013-dependances-des-composants-shadcn.md) | Composants shadcn : `radix-ui` et `class-variance-authority`, sans `lucide-react` (icônes des maquettes) ; complète 0001 | E-1 et tout écran |
 | [0014](0014-destinations-d-un-envoi.md) | Destinations d'un envoi : qui a `stock.envoyer_transfert` lit les sites non archivés (id, code, nom, nature) par `GET /api/transferts/destinations` ; complète 0009 | A-12, E-7 |
+| [0015](0015-commande-magasin-et-depots.md) | Une commande se sert dans le magasin et ses dépôts ; site porté par `LigneLivraison`, sans réservation ; le magasin livre depuis ses dépôts avec son propre droit | M-14, M-15, A-13, E-12 |
