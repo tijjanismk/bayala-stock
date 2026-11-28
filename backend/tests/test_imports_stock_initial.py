@@ -290,6 +290,7 @@ def test_l_import_ecrit_le_stock_initial_et_le_rapport_compare_au_fichier(magasi
     corps = reponse.json()
     operation = Operation.objects.get(pk=corps["operation_id"])
     assert operation.nature == Nature.STOCK_INITIAL and operation.site == magasin
+    assert corps["numero"] == f"SIN-{operation.pk}"
     assert operation.reference.startswith("inventaire.xlsx (SHA-256 ")
     assert sorted(
         (m.article.code, m.quantite) for m in Mouvement.objects.filter(operation=operation)

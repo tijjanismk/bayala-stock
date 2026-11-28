@@ -17,6 +17,7 @@ from config.erreurs import Erreur
 from config.idempotence import lire_cle
 from imports import articles, clients, stock_initial
 from imports.lecture import recevoir
+from metier.numeros import numero_operation
 from rapports.commun import FICHIER_XLSX
 from rapports.export import TYPE_XLSX
 
@@ -231,6 +232,7 @@ class EnregistreStockInitial(Schema):
 
 class ResultatImportStockInitial(Schema):
     operation_id: int
+    numero: str  # ADR 0018 : « SIN-12 »
     site: SiteImporte
     deja_enregistree: bool
     fichier: ControleStockInitial
@@ -309,6 +311,7 @@ def importer_stock_initial(request, site_id: int, fichier: File[UploadedFile]):
         201,
         {
             "operation_id": resultat.operation_id,
+            "numero": numero_operation("stock_initial", resultat.operation_id),
             "site": {"id": resultat.site.pk, "nom": resultat.site.nom},
             "deja_enregistree": resultat.deja_enregistree,
             "fichier": controle_en_json(resultat.fichier),

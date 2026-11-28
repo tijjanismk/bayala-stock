@@ -2947,6 +2947,8 @@ export interface components {
         ResultatImportStockInitial: {
             /** Operation Id */
             operation_id: number;
+            /** Numero */
+            numero: string;
             site: components["schemas"]["SiteImporte"];
             /** Deja Enregistree */
             deja_enregistree: boolean;

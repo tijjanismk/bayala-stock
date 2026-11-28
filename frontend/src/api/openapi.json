@@ -12818,6 +12818,10 @@
             "title": "Operation Id",
             "type": "integer"
           },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
           "site": {
             "$ref": "#/components/schemas/SiteImporte"
           },
@@ -12838,6 +12842,7 @@
         },
         "required": [
           "operation_id",
+          "numero",
           "site",
           "deja_enregistree",
           "fichier",

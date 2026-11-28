@@ -24,7 +24,7 @@ from comptes.models import SiteAutorise, Utilisateur
 from config.api import api
 from metier.numeros import PREFIXES, numero_commande, numero_operation
 from rapports.commun import numero_d_operation, numero_de_commande
-from referentiels.models import Article, Client, Site
+from referentiels.models import Article, Client, Site, Unite
 from stock.corrections import corriger_stock
 from stock.entrees import saisir_entree
 from stock.models import Nature
@@ -65,7 +65,8 @@ def monde():
 
     magasin = Site.objects.create(code="MAG1", nom="Magasin 1", nature="magasin")
     depot = Site.objects.create(code="DEP1", nom="Dépôt 1", nature="depot", magasin=magasin)
-    riz = Article.objects.create(code="RIZ", nom="Riz 50 kg", unite="sac")
+    sac, _ = Unite.objects.get_or_create(nom="sac")
+    riz = Article.objects.create(code="RIZ", nom="Riz 50 kg", unite=sac)
     client = Client.objects.create(nom="Kiosque Coulibaly", telephone="76000000", quartier="Badala")
     chef = Utilisateur.objects.create_superuser(username="chef")
     commun = {"maintenant": maintenant}
