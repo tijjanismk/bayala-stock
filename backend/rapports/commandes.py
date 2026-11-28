@@ -9,6 +9,7 @@ Cumuls d'une ligne de commande : les sous-requêtes de `commandes/services.py` (
 cumul, jamais deux `Sum` sur deux relations inverses dans un même `annotate`).
 - livré : livré moins repris pour erreur (B12, H42) ; une reprise n'est pas un retour ;
 - retourné : retours de cause `client` seulement ;
+- sites de livraison : codes des sites d'où la ligne est sortie (ADR 0015, A-13) ;
 - reste : commandé − livré − annulé, soit commandé − livré brut − annulé + repris (consigne
   « Gestes », la même formule que `restes_a_livrer`, comparée par un test).
 Période (T212) : la date réelle de la commande, jours compris à Bamako ; ses gestes
@@ -21,19 +22,22 @@ le nom et le quartier, jamais le téléphone (T215).
 from datetime import date
 
 from django.db.models import (
+    CharField,
     Count,
     DecimalField,
     F,
     Max,
+    OuterRef,
     Q,
     QuerySet,
     StringAgg,
+    Subquery,
     Sum,
     Value,
 )
-from django.db.models.functions import Cast
+from django.db.models.functions import Cast, Coalesce
 
-from commandes.models import LigneCommande, LigneRetour, Retour
+from commandes.models import LigneCommande, LigneLivraison, LigneRetour, Retour
 from commandes.services import (
     _annule_par_ligne,
     _livre_par_ligne,
@@ -131,7 +135,27 @@ def commandes_et_restes(
         unite=F("article__unite"),
         commandee=F("quantite"),
         soldee=Q(commande__soldee_le__isnull=False),
+        sites_livraison=Coalesce(_sites_de_livraison(), Value("")),
     )
+
+
+def _sites_de_livraison() -> Subquery:
+    """Codes des sites d'où la ligne a été livrée, « MAG1, DEP1 » (ADR 0015, A-13) : une
+    sous-requête corrélée, pour ne pas multiplier les lignes des cumuls."""
+    codes = (
+        LigneLivraison.objects.filter(ligne_commande=OuterRef("pk"))
+        .values("ligne_commande")
+        .annotate(
+            codes=StringAgg(
+                "livraison__operation__site__code",
+                Value(", "),
+                distinct=True,
+                order_by="livraison__operation__site__code",
+            )
+        )
+        .values("codes")
+    )
+    return Subquery(codes, output_field=CharField())
 
 
 def rapport_client(
@@ -220,6 +244,7 @@ COLONNES_COMMANDES = [
     Colonne("article_nom", "Nom de l'article", "texte", 30),
     Colonne("unite", "Unité", "texte", 10),
     *COLONNES_QUANTITES,
+    Colonne("sites_livraison", "Livré depuis", "texte", 16),
     Colonne("soldee", "Soldée", "oui_non", 8),
 ]
 

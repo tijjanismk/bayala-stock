@@ -8,11 +8,16 @@ Seul endroit qui le dit. Toute route et tout service passent par ici :
 - `exiger_site` : refuse l'écriture sur un site hors de `sites_en_ecriture` ;
   un site archivé que l'auteur lit reçoit un message à part (`SiteArchive`).
 
+- `sites_de_livraison`, `exiger_site_de_livraison` : écart ciblé de l'ADR 0015 (B1) et
+  de l'ADR 0016 : qui écrit sur un magasin agit aussi sur ses dépôts non archivés, pour
+  la livraison d'une commande de ce magasin et le retour d'une telle livraison, jamais
+  pour un autre geste ; jamais un dépôt d'un autre magasin.
+
 Le droit `voir_stock_tous_sites` n'élargit pas `sites_en_lecture` : il ne
 donne que les quantités, à lire par les requêtes du stock (H46, T48).
 """
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from referentiels.models import Site
 
@@ -80,3 +85,44 @@ def exiger_site(utilisateur, site: Site | int) -> Site:
     if trouve.archive:
         raise SiteArchive()
     return trouve
+
+
+def sites_de_livraison(utilisateur, magasin: Site | int) -> QuerySet[Site]:
+    """Sites d'où l'utilisateur livre une commande du magasin (ADR 0015) : le magasin et
+    ses dépôts non archivés, s'il écrit sur le magasin ; aucun sinon.
+
+    Pour la livraison et son retour seulement (ADR 0016) : aucun autre geste ne
+    l'appelle (`stock.services.enregistrer_operation` le garde par la nature).
+    """
+    magasin_id = magasin.pk if isinstance(magasin, Site) else magasin
+    try:
+        permis = (
+            sites_en_ecriture(utilisateur)
+            .filter(pk=magasin_id, nature=Site.Nature.MAGASIN)
+            .exists()
+        )
+    except TypeError, ValueError:
+        return Site.objects.none()
+    if not permis:
+        return Site.objects.none()
+    return Site.objects.filter(
+        Q(pk=magasin_id) | Q(magasin_id=magasin_id, nature=Site.Nature.DEPOT), archive=False
+    )
+
+
+def exiger_site_de_livraison(utilisateur, magasin: Site | int, site: Site | int) -> Site:
+    """Rend le site s'il est dans `sites_de_livraison` ; sinon `SiteArchive` pour un dépôt
+    archivé de ce magasin (l'auteur le connaît), `SiteNonAutorise` pour tout le reste (T49)."""
+    site_id = site.pk if isinstance(site, Site) else site
+    if not isinstance(site_id, int) or isinstance(site_id, bool):
+        raise SiteNonAutorise()
+    trouve = sites_de_livraison(utilisateur, magasin).filter(pk=site_id).first()
+    if trouve is not None:
+        return trouve
+    magasin_id = magasin.pk if isinstance(magasin, Site) else magasin
+    if (
+        sites_en_ecriture(utilisateur).filter(pk=magasin_id).exists()
+        and Site.objects.filter(pk=site_id, magasin_id=magasin_id, archive=True).exists()
+    ):
+        raise SiteArchive()
+    raise SiteNonAutorise()

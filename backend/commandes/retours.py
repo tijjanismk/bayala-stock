@@ -1,5 +1,6 @@
 """Geste « retour » : marchandise rendue, rattachée à une livraison, remise en stock du
-magasin qui a livré (M-9 ; H13, H32, H42, B12 ; ADR 0003, 0007, 0008).
+site qui a livré, le magasin ou l'un de ses dépôts (M-9 ; H13, H32, H42, B12 ; ADR 0003,
+0007, 0008, 0016).
 
 Ordre (T116, comme `livrer`, T100, et `annuler_non_livre`, T105) :
 1. clé déjà connue (`stock.gestes.rejeu`, nature `retour`) : même auteur, le retour est
@@ -22,7 +23,8 @@ Ordre (T116, comme `livrer`, T100, et `annuler_non_livre`, T105) :
      archivage simultané attend, puis voit la commande rouverte, T83), refusée s'il est
      archivé (H57) ; ordre global : commande, client, puis sites, articles, soldes ;
    - un seul appel à `enregistrer_operation` (nature `retour`, site = celui de la
-     livraison, +q par ligne, motif), qui juge date, périmètre et archivage ;
+     livraison, +q par ligne, motif), qui juge date, périmètre et archivage ; le
+     périmètre est celui de la livraison : le magasin ou l'un de ses dépôts (ADR 0016) ;
    - détail `Retour` et `LigneRetour`, puis `figer_et_solder` : une reprise rouvre le
      reste et remet `soldee_le` à nulle (B12, T33) ; un retour `client` ne change rien.
 """
@@ -116,6 +118,7 @@ def recevoir_retour(
             ],
             motif=motif.strip(),
             maintenant=maintenant,
+            magasin_de_la_commande=commande.magasin_id,  # dépôt de la livraison (ADR 0016)
         )
         if enregistrement.deja_enregistree:  # même clé en même temps pour une autre commande
             return _relu(enregistrement)

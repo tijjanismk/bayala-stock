@@ -26,7 +26,9 @@ Ordre (T100, M-15) :
      confondus, au plus égales au reste lu sous le verrou (`restes_a_livrer`) ;
    - un appel à `enregistrer_operation` par site, par id de site croissant : les
      soldes sont verrouillés triés (site, article) sur tout le geste (T70) ; il juge
-     périmètre, date, archivage et stock ; stock insuffisant : son refus est relevé
+     périmètre (le magasin et ses dépôts, `exiger_site_de_livraison`), date, archivage
+     et stock, chaque site dans son point de reprise : les refus de tous les sites sont
+     réunis en un seul (A-13, T360) ; stock insuffisant : son refus est relevé
      avec le manque de chaque ligne et, pour un manque réel, dit à qui a
      `commandes.annuler_non_livre` (le chef, H59) que l'annulation du non-livré est
      possible, sans rien annuler ni figer (H5, H43, T104, T171) ;
@@ -167,30 +169,39 @@ def livrer_depuis_sites(
         servies = lignes_par_site_dans_le_reste(commande, groupes, controler_livraison)
         rangs = {g.site_id: g.rang_depart for g in groupes}
 
-        livraisons = []
+        livraisons, refus = [], []
         for rang_du_site, site_id in enumerate(sorted(servies)):
             lignes = servies[site_id]
-            enregistrement = _enregistrer(
-                utilisateur,
-                site_id,
-                rangs[site_id],
-                date_reelle=date_reelle,
-                cle=cle_du_site(cle, site_id, premier=rang_du_site == 0),
-                servies=lignes,
-                maintenant=maintenant,
-            )
-            if enregistrement.deja_enregistree:
-                if rang_du_site == 0:  # même clé en même temps pour une autre commande
-                    return _relues(utilisateur, enregistrement)
-                raise CleDejaUtilisee()  # clé dérivée déjà prise : rien n'est gardé
-            livraison = Livraison.objects.create(
-                operation=enregistrement.operation, commande=commande
-            )
-            LigneLivraison.objects.bulk_create(
-                LigneLivraison(livraison=livraison, ligne_commande=ligne, quantite=q)
-                for ligne, q in lignes
-            )
-            livraisons.append(livraison.pk)
+            try:
+                with transaction.atomic():  # un point de reprise par site (A-13)
+                    enregistrement = _enregistrer(
+                        utilisateur,
+                        site_id,
+                        rangs[site_id],
+                        magasin_id=commande.magasin_id,
+                        date_reelle=date_reelle,
+                        cle=cle_du_site(cle, site_id, premier=rang_du_site == 0),
+                        servies=lignes,
+                        maintenant=maintenant,
+                    )
+                    if enregistrement.deja_enregistree:
+                        if rang_du_site == 0:  # même clé en même temps, autre commande
+                            return _relues(utilisateur, enregistrement)
+                        raise CleDejaUtilisee()  # clé dérivée déjà prise : rien n'est gardé
+                    livraison = Livraison.objects.create(
+                        operation=enregistrement.operation, commande=commande
+                    )
+                    LigneLivraison.objects.bulk_create(
+                        LigneLivraison(livraison=livraison, ligne_commande=ligne, quantite=q)
+                        for ligne, q in lignes
+                    )
+                    livraisons.append(livraison.pk)
+            except RefusMetier as erreur:
+                if not erreur.details.get("lignes"):
+                    raise
+                refus.append(erreur)  # les autres sites sont jugés aussi (A-13, T360)
+        if refus:
+            raise _reunir(refus)  # rien n'est gardé : la transaction est défaite
         figer_et_solder(commande, maintenant=maintenant)
         relues = Livraison.objects.in_bulk(livraisons)
         return LivraisonsFaites(tuple(relues[pk] for pk in livraisons), deja_enregistree=False)
@@ -223,8 +234,23 @@ def _lire_groupes(envois: list[tuple[int | None, list]]) -> list[GroupeDeLignes]
     return groupes
 
 
+def _reunir(refus: list[RefusMetier]) -> RefusMetier:
+    """Les refus de plusieurs sites en un seul : toutes leurs lignes, chacune avec son
+    rang dans le geste et son site (A-13, T360)."""
+    if len(refus) == 1:
+        return refus[0]
+    lignes = [ligne for erreur in refus for ligne in erreur.details["lignes"]]
+    possible = any(erreur.details.get("annulation_possible") for erreur in refus)
+    message = f"{len(lignes)} lignes refusées, sur {len(refus)} sites."
+    if possible:
+        return RefusMetier(
+            f"{message} {ANNULATION_POSSIBLE}", lignes=lignes, annulation_possible=True
+        )
+    return RefusMetier(message, lignes=lignes)
+
+
 def _enregistrer(
-    utilisateur, site_id, rang_depart, *, date_reelle, cle, servies, maintenant
+    utilisateur, site_id, rang_depart, *, magasin_id, date_reelle, cle, servies, maintenant
 ) -> Enregistrement:
     """L'opération d'un site ; un refus de stock garde le rang de la ligne dans le geste."""
     try:
@@ -236,6 +262,7 @@ def _enregistrer(
             cle=cle,
             lignes=[Ligne(article=ligne.article_id, quantite=-q) for ligne, q in servies],
             maintenant=maintenant,
+            magasin_de_la_commande=magasin_id,  # le magasin ou ses dépôts (ADR 0015)
         )
     except RefusMetier as refus:
         refusees = [

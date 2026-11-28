@@ -3087,6 +3087,200 @@
         ]
       }
     },
+    "/api/commandes/{commande_id}/livraisons/sites": {
+      "post": {
+        "operationId": "livrer_depuis_sites",
+        "summary": "Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivraisonsSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "description": "Une `Livraison` par site, dans une transaction (ADR 0015) ; un refus dit chaque\nligne refusée avec son rang dans le geste et son site, tous sites réunis (T360).",
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LivraisonSitesSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/magasins/{magasin_id}/emplacements": {
+      "get": {
+        "operationId": "emplacements_des_articles",
+        "summary": "Stock présent des articles dans le magasin et ses dépôts, pour la saisie",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "magasin_id",
+            "schema": {
+              "title": "Magasin Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Article",
+              "type": "array"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Emplacement"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403.",
+        "tags": [
+          "commandes"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/commandes/{commande_id}/annulations": {
       "post": {
         "operationId": "annuler_non_livre",
@@ -8399,6 +8593,14 @@
             "title": "Site Id",
             "type": "integer"
           },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
           "date_reelle": {
             "format": "date-time",
             "title": "Date Reelle",
@@ -8417,6 +8619,8 @@
           "commande_id",
           "operation_id",
           "site_id",
+          "site_code",
+          "site_nom",
           "date_reelle",
           "lignes"
         ],
@@ -8532,6 +8736,14 @@
             "title": "Site Id",
             "type": "integer"
           },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
           "auteur": {
             "title": "Auteur",
             "type": "string"
@@ -8554,6 +8766,8 @@
           "commande_id",
           "operation_id",
           "site_id",
+          "site_code",
+          "site_nom",
           "auteur",
           "date_reelle",
           "lignes"
@@ -8580,6 +8794,129 @@
           "elements"
         ],
         "title": "PageLivraisons",
+        "type": "object"
+      },
+      "LivraisonsSortie": {
+        "properties": {
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonSortie"
+            },
+            "title": "Livraisons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "livraisons"
+        ],
+        "title": "LivraisonsSortie",
+        "type": "object"
+      },
+      "EnvoiDeLivraison": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "site",
+          "lignes"
+        ],
+        "title": "EnvoiDeLivraison",
+        "type": "object"
+      },
+      "LivraisonSitesSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "envois": {
+            "items": {
+              "$ref": "#/components/schemas/EnvoiDeLivraison"
+            },
+            "title": "Envois",
+            "type": "array"
+          }
+        },
+        "required": [
+          "envois"
+        ],
+        "title": "LivraisonSitesSaisie",
+        "type": "object"
+      },
+      "FiltreEmplacements": {
+        "properties": {
+          "article": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Article",
+            "type": "array"
+          }
+        },
+        "required": [
+          "article"
+        ],
+        "title": "FiltreEmplacements",
+        "type": "object"
+      },
+      "Emplacement": {
+        "properties": {
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "nature": {
+            "title": "Nature",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_code",
+          "site_nom",
+          "nature",
+          "article_id",
+          "quantite"
+        ],
+        "title": "Emplacement",
         "type": "object"
       },
       "AnnulationSortie": {
@@ -9669,6 +10006,10 @@
           "soldee": {
             "title": "Soldee",
             "type": "boolean"
+          },
+          "sites_livraison": {
+            "title": "Sites Livraison",
+            "type": "string"
           }
         },
         "required": [
@@ -9689,7 +10030,8 @@
           "annule",
           "retourne",
           "reste",
-          "soldee"
+          "soldee",
+          "sites_livraison"
         ],
         "title": "LigneCommandeRapport",
         "type": "object"

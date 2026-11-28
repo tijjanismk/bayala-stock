@@ -45,7 +45,12 @@ from uuid import UUID
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
-from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
+from comptes.perimetre import (
+    SiteArchive,
+    SiteNonAutorise,
+    exiger_site,
+    exiger_site_de_livraison,
+)
 from metier.dates import controler_date_reelle, controler_date_saisie, controler_ordre
 from metier.disponibilite import controler_retrait
 from metier.erreurs import RefusMetier
@@ -57,6 +62,7 @@ from .models import AVEC_MOTIF, Mouvement, Nature, Operation
 
 CONTRAINTE_CLE = "stock_operation_cle_unique"
 AVEC_TRANSIT = (Nature.ENVOI, Nature.RECEPTION)  # natures qui écrivent du transit (T73, M-10)
+PAR_SITE_DE_LIVRAISON = (Nature.LIVRAISON, Nature.RETOUR)  # ADR 0015, 0016
 CONTRAINTE_STOCK_INITIAL = "stock_operation_un_stock_initial_par_site"
 CONTRAINTE_EMPREINTE = "stock_operation_empreinte_unique"  # index de `stock/0005` (H61, T165)
 
@@ -115,6 +121,7 @@ def enregistrer_operation(
     reference: str = "",
     maintenant: datetime | None = None,
     date_saisie: datetime | None = None,
+    magasin_de_la_commande: Site | int | None = None,
 ) -> Enregistrement:
     """Enregistre l'opération et ses mouvements, ou lève l'erreur qui dit pourquoi.
 
@@ -123,9 +130,15 @@ def enregistrer_operation(
     la passe (H58, T164). Sans elle, la base pose l'heure de l'insertion, et elle
     remplace celle d'un autre auteur même en SQL brut (`stock/0005`).
 
+    `magasin_de_la_commande` : livraison et retour seulement (ADR 0015, 0016) ; le site se
+    juge alors par `exiger_site_de_livraison` (le magasin ou l'un de ses dépôts) au lieu
+    d'`exiger_site`. Pour toute autre nature, `RuntimeError` : erreur de programme.
+
     Erreurs : `SiteNonAutorise` (403), `CleDejaUtilisee` (409), `RefusMetier`
     (saisie refusée ; `details["lignes"]` liste les lignes refusées).
     """
+    if magasin_de_la_commande is not None and nature not in PAR_SITE_DE_LIVRAISON:
+        raise RuntimeError("Seules la livraison et le retour se jugent par le magasin.")
     if not isinstance(cle, UUID):
         raise RefusMetier("La clé d'un geste est un UUID.")
     if nature not in Nature.values:
@@ -137,7 +150,10 @@ def enregistrer_operation(
     if deja is not None:
         return deja
 
-    site_operation = exiger_site(utilisateur, site)
+    if magasin_de_la_commande is None:
+        site_operation = exiger_site(utilisateur, site)
+    else:
+        site_operation = exiger_site_de_livraison(utilisateur, magasin_de_la_commande, site)
     maintenant = maintenant or timezone.now()
     controler_date_reelle(
         date_reelle,
