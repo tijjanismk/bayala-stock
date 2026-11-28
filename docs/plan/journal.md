@@ -547,3 +547,25 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   modifier les aides de saisie d'E-6. E-9 et E-10 se suivront ; E-4 et E-5 après E-3.
 - E-8 signale trois passages de tests rouges par dépassement de délai, processeur à
   100 % : la charge du poste borne le nombre de sessions qui tournent ensemble.
+
+## 2026-11-27, soir — troisième vague, aide générique, passation avant d'effacer le parent
+
+- Le porteur demande « les E restant » : E-1b, E-3 et E-7 lancées (Opus 5.5, effort
+  moyen) ; E-9, E-10, E-4 et E-5 gardées pour après, le poste étant saturé par cinq
+  sessions (E-8 a vu ses tests rouges par dépassement de délai).
+- E-7 bute sur `useGeste`, typé sur une opération. Le porteur : « Oui, fais-le » ; le
+  parent le rend générique sur `main` (61d01f1). Le `verifier` suivant est rouge sur
+  quatre tests du navigateur, verts seuls : délais élargis (T289, b1582e3), puis vert,
+  1264 et 266 tests.
+- E-7 relève deux manques d'API (destinations d'un envoi hors du périmètre en lecture,
+  unité des lignes). Le porteur : « Oui, à A-11 » ; la session d'A-11 reçoit A-12 et
+  confirme le premier manque : un gestionnaire d'un seul site ne voit aucune destination.
+- Les cinq sessions finissent leur travail. Le porteur : « Oui, qu'elles commitent ».
+  E-2 (e8a2073), E-8 (5ad40a2) et E-3 (b10e3ee) commitent ; E-1b et E-7 voient leur
+  `git commit` refusé par leurs permissions, l'accord venant d'une autre session : le
+  porteur doit le dire chez elles.
+  Il le fait : E-1b 4004efe, E-7 8cd0233. A-12 écrit l'ADR 0014 « proposé » et attend
+  son acceptation.
+- Clôture à 0 h 45 : un test du serveur rouge par l'heure
+  (`test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte` : « il y a une
+  heure » tombe la veille, le refus d'antidater passe devant) ; le reste est vert.
