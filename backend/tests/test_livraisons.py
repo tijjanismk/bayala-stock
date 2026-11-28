@@ -169,7 +169,8 @@ def verifier_invariants_des_livraisons():
     assert not Operation.objects.filter(nature=Nature.LIVRAISON, livraison__isnull=True).exists()
     for faite in Livraison.objects.select_related("operation", "commande"):
         assert faite.operation.nature == Nature.LIVRAISON
-        assert faite.operation.site_id == faite.commande.magasin_id
+        site = faite.operation.site  # le magasin de la commande ou un de ses dépôts (ADR 0015)
+        assert faite.commande.magasin_id in (site.pk, site.magasin_id)
         detail = {}
         for ligne in faite.lignes.select_related("ligne_commande"):
             assert ligne.ligne_commande.commande_id == faite.commande_id
@@ -277,9 +278,9 @@ def test_une_livraison_par_un_autre_site_est_refusee(
 ):
     entree(chef, autre_magasin, (riz, "20"))
 
-    with pytest.raises(RefusMetier, match="Seul le magasin de la commande"):
+    with pytest.raises(RefusMetier, match="Seuls le magasin de la commande"):
         livraison(gestionnaire, commande, (riz, "1"), site=autre_magasin.pk)
-    with pytest.raises(RefusMetier, match="Seul le magasin de la commande"):
+    with pytest.raises(RefusMetier, match="Seuls le magasin de la commande"):
         livraison(gestionnaire, commande, (riz, "1"), site=True)  # jamais un id
 
     assert comptes() == (0, 0, 0)

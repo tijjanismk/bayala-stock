@@ -86,6 +86,8 @@ __all__ = [
     "figer_et_solder",
     "lignes_dans_la_livraison",
     "lignes_dans_le_reste",
+    "lignes_par_site_dans_le_reste",
+    "GroupeDeLignes",
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
@@ -542,23 +544,52 @@ def lignes_dans_le_reste(
     commande, quantité) ; tous les refus réunis à la forme de T74 (article hors de la
     commande, quantité refusée par `controler(reste, quantité)`, reste lu sous le verrou
     par `restes_a_livrer`)."""
+    return lignes_par_site_dans_le_reste(
+        commande, [GroupeDeLignes(commande.magasin_id, 1, lues)], controler
+    )[commande.magasin_id]
+
+
+@dataclass(frozen=True)
+class GroupeDeLignes:
+    """Les lignes d'un geste qui touchent un même site ; `rang_depart` : rang de sa
+    première ligne dans la saisie du geste (T74)."""
+
+    site_id: int
+    rang_depart: int
+    lues: list
+
+
+def lignes_par_site_dans_le_reste(
+    commande: Commande, groupes: list[GroupeDeLignes], controler: Callable[[Decimal, Decimal], None]
+) -> dict[int, list[tuple[LigneCommande, Decimal]]]:
+    """Comme `lignes_dans_le_reste`, pour un geste qui touche plusieurs sites (M-15, ADR
+    0015) : un article servi par deux sites est contrôlé sur la somme de ses quantités,
+    contre le reste lu une seule fois sous le verrou. Rend {site : [(ligne, quantité)]} ;
+    tous les refus réunis, avec leur rang dans le geste et le site de leur ligne."""
     par_article = {ligne.article_id: ligne for ligne in commande.lignes.all()}
-    articles = Article.objects.in_bulk({demandee.article for demandee in lues})
+    articles = Article.objects.in_bulk(
+        {demandee.article for groupe in groupes for demandee in groupe.lues}
+    )
     restes = restes_a_livrer(commande)
+    pris: dict[int, Decimal] = {}
     refus: list[dict] = []
-    retenues = []
-    for rang, demandee in enumerate(lues, start=1):
-        article = articles[demandee.article]  # existe : lu par `lire_lignes`
-        ligne = par_article.get(demandee.article)
-        try:
-            if ligne is None:
-                raise RefusMetier("cet article n'est pas dans la commande.")
-            controler(restes[demandee.article], demandee.quantite)
-        except RefusMetier as erreur:
-            message = RefusMetier(f"{article} : {erreur.message}")
-            refus.append(_refus_de_ligne(rang, article, commande.magasin_id, message))
-        else:
-            retenues.append((ligne, demandee.quantite))
+    retenues: dict[int, list[tuple[LigneCommande, Decimal]]] = {}
+    for groupe in groupes:
+        retenues[groupe.site_id] = []
+        for rang, demandee in enumerate(groupe.lues, start=groupe.rang_depart):
+            article = articles[demandee.article]  # existe : lu par `lire_lignes`
+            ligne = par_article.get(demandee.article)
+            try:
+                if ligne is None:
+                    raise RefusMetier("cet article n'est pas dans la commande.")
+                deja = pris.get(demandee.article, Decimal(0))
+                controler(restes[demandee.article] - deja, demandee.quantite)
+            except RefusMetier as erreur:
+                message = RefusMetier(f"{article} : {erreur.message}")
+                refus.append(_refus_de_ligne(rang, article, groupe.site_id, message))
+            else:
+                pris[demandee.article] = deja + demandee.quantite
+                retenues[groupe.site_id].append((ligne, demandee.quantite))
     _lever(refus)
     return retenues
 

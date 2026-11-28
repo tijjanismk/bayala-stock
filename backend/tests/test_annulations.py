@@ -777,7 +777,7 @@ def test_verifier_soldes_signale_un_detail_d_une_autre_nature_ou_d_un_autre_site
 
     nature = "Livraison ou Annulation liée à une opération d'une autre nature"
     assert f"{nature} (opération n° {entree_brute.pk}) : site M1" in sortie
-    hors = "Livraison ou Annulation hors du magasin de sa commande"
+    hors = "Livraison ou Annulation hors des sites de sa commande"
     assert f"{hors} (opération n° {ailleurs.pk}) : site M2" in sortie
 
 

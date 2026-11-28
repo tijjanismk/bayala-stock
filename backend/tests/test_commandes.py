@@ -308,7 +308,10 @@ DECLENCHEURS_ATTENDUS = {
         "t_commandes_lignecommande_figee",
         "t_commandes_lignecommande_audit",
     },
-    "commandes_livraison": {"t_commandes_livraison_insertion_seule"},  # M-7 (ADR 0003)
+    "commandes_livraison": {
+        "t_commandes_livraison_insertion_seule",  # M-7 (ADR 0003)
+        "t_commandes_livraison_site",  # M-15 : le magasin ou ses dépôts (ADR 0015)
+    },
     "commandes_lignelivraison": {"t_commandes_lignelivraison_insertion_seule"},
     "commandes_annulation": {"t_commandes_annulation_insertion_seule"},  # M-8 (ADR 0003)
     "commandes_ligneannulation": {"t_commandes_ligneannulation_insertion_seule"},

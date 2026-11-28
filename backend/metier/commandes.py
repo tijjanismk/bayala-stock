@@ -160,13 +160,30 @@ def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
         )
 
 
-# Livraison (M-7) : le magasin de la commande livre, depuis son propre stock (H2).
+# Livraison (M-7, M-15) : le magasin de la commande livre, depuis son propre stock et
+# celui de ses dépôts, jamais d'un autre magasin (H2 révisée, ADR 0015).
 
 
-def controler_site_de_livraison(site_id: int, magasin_id: int, libelle_magasin: str) -> None:
-    """Seul le magasin de la commande la livre (H2, schéma, table 13)."""
-    if site_id != magasin_id:
+def controler_site_de_livraison(
+    site_id: object, rattachement_id: int | None, magasin_id: int, libelle_magasin: str
+) -> None:
+    """Le site qui livre est le magasin de la commande ou l'un de ses dépôts (ADR 0015,
+    schéma, table 13). `rattachement_id` : le magasin de rattachement du site, `None`
+    pour un magasin ou un site inconnu. Un id mal formé n'est jamais égal (T102)."""
+    if not isinstance(site_id, int) or isinstance(site_id, bool):
+        site_id = None
+    if site_id is None or (site_id != magasin_id and rattachement_id != magasin_id):
         raise RefusMetier(
-            f"Seul le magasin de la commande, « {libelle_magasin} », la livre (H2).",
+            f"Seuls le magasin de la commande, « {libelle_magasin} », et ses dépôts "
+            "la livrent (ADR 0015).",
             magasin_id=magasin_id,
         )
+
+
+def controler_sites_du_geste(site_ids: list[object]) -> None:
+    """Un geste de livraison touche au moins un site, chacun une seule fois (ADR 0015) :
+    une `Livraison` par site touché."""
+    if not site_ids:
+        raise RefusMetier("Une livraison porte au moins un article.")
+    if len(set(site_ids)) != len(site_ids):
+        raise RefusMetier("Un site ne figure qu'une fois dans un geste de livraison.")

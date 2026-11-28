@@ -105,10 +105,12 @@ class LigneCommande(models.Model):
 
 
 class Livraison(models.Model):
-    """Marchandise remise au client pour une commande ; plusieurs par commande (M-7).
+    """Marchandise remise au client pour une commande ; plusieurs par commande (M-7), et
+    un geste peut en écrire une par site touché (M-15, ADR 0015).
 
-    L'opération (nature `livraison`) porte le magasin, l'auteur et les dates ; le
-    geste garantit sa nature et que son site est le magasin de la commande (T102).
+    L'opération (nature `livraison`) porte le site, l'auteur et les dates ; le geste
+    garantit sa nature ; son site est le magasin de la commande ou l'un de ses dépôts,
+    jugé par le geste et par la base (`commandes/0006`).
     Insertion seule : la base refuse UPDATE et DELETE (ADR 0003)."""
 
     operation = models.OneToOneField(
