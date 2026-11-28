@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import {
@@ -16,6 +17,18 @@ import { Page } from "@/coque/Page";
 import { BoutonImprimer } from "./BoutonImprimer";
 import { appelerApi, entierPositif, nomDuSite, useSites } from "./donnees";
 import { dateHeureLongue, mouvementLisible, natureLisible } from "./formats";
+
+type Operation = components["schemas"]["OperationSortie"];
+
+/** La commande et le client d'une livraison, d'une annulation ou d'un retour. */
+function pourquoi(op: Operation): string {
+  const client = op.client_nom
+    ? `${op.client_nom}${op.client_quartier ? `, ${op.client_quartier}` : ""}`
+    : "";
+  if (op.commande_id !== null)
+    return `Commande n° ${op.commande_id}${client ? ` de ${client}` : ""}`;
+  return client || "Aucune commande";
+}
 
 /** Le chemin de la fiche d'où l'on vient, filtres compris, s'il est sûr. */
 function retourVersLaFiche(etat: unknown, articleId: number): string {
@@ -112,6 +125,8 @@ export function PageOperation() {
                 <dd>{dateHeureLongue(op.date_reelle)}</dd>
                 <dt className="font-semibold">Quand, date de la saisie</dt>
                 <dd>{dateHeureLongue(op.date_saisie)}</dd>
+                <dt className="font-semibold">Pourquoi</dt>
+                <dd>{pourquoi(op)}</dd>
                 <dt className="font-semibold">Motif</dt>
                 <dd>{op.motif || "Aucun"}</dd>
                 <dt className="font-semibold">Référence</dt>
@@ -128,6 +143,7 @@ export function PageOperation() {
                   <TableHead>Code</TableHead>
                   <TableHead>Site</TableHead>
                   <TableHead className="text-right">Quantité</TableHead>
+                  <TableHead>Unité</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -148,6 +164,7 @@ export function PageOperation() {
                     <TableCell className="text-right whitespace-nowrap">
                       {mouvementLisible(ligne.quantite)}
                     </TableCell>
+                    <TableCell>{ligne.unite}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -6,15 +6,17 @@ export type EntreeMenu = {
   texte: string;
   chemin: string;
   icone: NomIcone;
+  /** Droit (`app.codename`) sans lequel l'entrée est masquée ; absent : pour tous. */
+  droit?: string;
 };
 
 /** Un groupe du menu, avec son titre (sauf l'accueil). */
 export type GroupeMenu = { titre: string | null; entrees: EntreeMenu[] };
 
 // Même menu, mêmes mots, mêmes places partout (règle 8 de docs/interface.md),
-// dans l'ordre des maquettes. E-1b le filtre par les droits de /api/moi et le
-// passe à la coque (T228) ; tant qu'un écran n'est pas fait, il mène à
-// « À venir ».
+// dans l'ordre des maquettes. Filtré par les droits de /api/moi (E-1b, T268),
+// avec les tuiles de l'accueil ; tant qu'un écran n'est pas fait, il mène à
+// « À venir ». L'écran masque, il ne protège rien : le serveur juge.
 export const MENU: GroupeMenu[] = [
   {
     titre: null,
@@ -30,33 +32,55 @@ export const MENU: GroupeMenu[] = [
         texte: "Nouvelle commande",
         chemin: "/commandes/nouvelle",
         icone: "commande",
+        droit: "commandes.saisir_commande",
       },
-      { id: "livrer", texte: "Livrer", chemin: "/livrer", icone: "livrer" },
-      { id: "retours", texte: "Retours", chemin: "/retours", icone: "retour" },
+      {
+        id: "livrer",
+        texte: "Livrer",
+        chemin: "/livrer",
+        icone: "livrer",
+        droit: "commandes.livrer",
+      },
+      {
+        id: "retours",
+        texte: "Retours",
+        chemin: "/retours",
+        icone: "retour",
+        droit: "commandes.recevoir_retour",
+      },
     ],
   },
   {
     titre: "Marchandise",
     entrees: [
       { id: "stock", texte: "Stock", chemin: "/stock", icone: "stock" },
-      { id: "entree", texte: "Entrée", chemin: "/entree", icone: "entree" },
+      {
+        id: "entree",
+        texte: "Entrée",
+        chemin: "/entree",
+        icone: "entree",
+        droit: "stock.saisir_entree",
+      },
       {
         id: "envoyer",
         texte: "Envoyer un transfert",
         chemin: "/transferts/envoi",
         icone: "envoyer",
+        droit: "stock.envoyer_transfert",
       },
       {
         id: "recevoir",
         texte: "Recevoir un transfert",
         chemin: "/transferts/arrivees",
         icone: "recevoir",
+        droit: "stock.recevoir_transfert",
       },
       {
         id: "correction",
         texte: "Correction",
         chemin: "/correction",
         icone: "correction",
+        droit: "stock.corriger_stock",
       },
     ],
   },
@@ -69,7 +93,13 @@ export const MENU: GroupeMenu[] = [
         chemin: "/articles",
         icone: "article",
       },
-      { id: "clients", texte: "Clients", chemin: "/clients", icone: "client" },
+      {
+        id: "clients",
+        texte: "Clients",
+        chemin: "/clients",
+        icone: "client",
+        droit: "referentiels.gerer_clients",
+      },
     ],
   },
   {
@@ -84,3 +114,20 @@ export const MENU: GroupeMenu[] = [
     ],
   },
 ];
+
+/** Vrai si l'entrée `id` du menu est permise avec ces droits (T268). */
+export function estPermise(id: string, droits: readonly string[]): boolean {
+  const entree = MENU.flatMap((groupe) => groupe.entrees).find(
+    (e) => e.id === id,
+  );
+  if (!entree) return false;
+  return !entree.droit || droits.includes(entree.droit);
+}
+
+/** Le menu sans les entrées non permises, ni les groupes vidés. */
+export function menuPermis(droits: readonly string[]): GroupeMenu[] {
+  return MENU.map((groupe) => ({
+    ...groupe,
+    entrees: groupe.entrees.filter((e) => estPermise(e.id, droits)),
+  })).filter((groupe) => groupe.entrees.length > 0);
+}

@@ -37,6 +37,10 @@ function pageStock(jour: string, total: number, debut = 0, nombre = total) {
   return {
     jour,
     total,
+    en_stock: 1240,
+    en_transit: 5,
+    envois: 2,
+    a_zero: 37,
     elements: Array.from({ length: nombre }, (_, i) => ({
       article_id: debut + i + 1,
       code: `ART-${String(debut + i + 1).padStart(3, "0")}`,
@@ -44,6 +48,7 @@ function pageStock(jour: string, total: number, debut = 0, nombre = total) {
       disponible: "240.000",
       transit: "60.500",
       total: "300.500",
+      unite: "sac",
     })),
   };
 }
@@ -101,7 +106,7 @@ test("ouvre sur le premier site lu, au jour présent, avec ses quantités", asyn
     within(ligne)
       .getAllByRole("cell")
       .map((c) => c.textContent),
-  ).toEqual(["Article 1", "ART-001", "240", "60,5", "300,5"]);
+  ).toEqual(["Article 1", "ART-001", "240", "60,5", "300,5", "sac"]);
   expect(
     within(ligne).getByRole("link", { name: "Article 1" }).getAttribute("href"),
   ).toBe("/articles/1");
@@ -305,4 +310,72 @@ test("le retour arrière du navigateur remet le formulaire sur l'adresse", async
       "3",
     ),
   );
+});
+
+test("les cartes de chiffres disent les compteurs du serveur tels quels", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock");
+  await screen.findByText("Article 1");
+
+  const cartes = screen
+    .getAllByRole("listitem")
+    .map((li) => li.textContent)
+    .filter((texte) => texte?.startsWith("Articles "));
+  expect(cartes).toEqual([
+    "Articles en stock1\u202f240",
+    "Articles en transit vers ce site5dans 2 envois",
+    "Articles à zéro37",
+  ]);
+});
+
+test("recherche, jour et site : l'export Excel reprend les filtres de la requête", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+    "/api/stock/total": () => pageStock("2026-10-31", 1),
+  });
+  afficher("/stock");
+  await screen.findByText("Article 1");
+
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: "tous" },
+  });
+  fireEvent.change(screen.getByLabelText("Stock à la fin du jour"), {
+    target: { value: "2026-10-31" },
+  });
+  fireEvent.change(screen.getByLabelText("Chercher un article"), {
+    target: { value: " riz " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+
+  await screen.findByText("Tous mes sites, au 31/10/2026");
+  const json = requetes
+    .filter((u) => u.pathname === "/api/stock/total")
+    .at(-1)!;
+  expect(json.searchParams.get("recherche")).toBe("riz");
+  const lien = screen.getByRole("link", { name: "Exporter en Excel" });
+  const excel = new URL(lien.getAttribute("href")!, "http://exemple.test");
+  expect(excel.pathname).toBe("/api/stock/total.xlsx");
+  const attendu = new URLSearchParams(json.searchParams);
+  attendu.delete("page");
+  attendu.delete("par_page");
+  expect([...excel.searchParams].sort()).toEqual([...attendu].sort());
+});
+
+test("l'export du stock d'un site sans filtre est le fichier du site", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+  });
+  afficher("/stock");
+  await screen.findByText("Article 1");
+
+  expect(
+    screen
+      .getByRole("link", { name: "Exporter en Excel" })
+      .getAttribute("href"),
+  ).toBe("/api/stock/sites/3.xlsx");
 });

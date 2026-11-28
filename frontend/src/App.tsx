@@ -1,12 +1,14 @@
 import type { RouteObject } from "react-router";
 import { Coque } from "@/coque/Coque";
 import { MENU } from "@/coque/menu";
+import { Session } from "@/coque/Session";
 import { Accueil } from "@/pages/Accueil";
 import { ListeArticles } from "@/pages/articles/ListeArticles";
 import { NouvelArticle } from "@/pages/articles/NouvelArticle";
 import { AVenir, Introuvable } from "@/pages/AVenir";
 import { ListeClients } from "@/pages/clients/ListeClients";
 import { NouveauClient } from "@/pages/clients/NouveauClient";
+import { Connexion } from "@/pages/Connexion";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
 import { PageOperation } from "@/stock/PageOperation";
@@ -63,4 +65,14 @@ export const routes: RouteObject[] = [
       { path: "*", element: <Introuvable /> },
     ],
   },
+];
+
+/**
+ * L'application montée par main.tsx (E-1b, T265) : l'écran de connexion, et
+ * les routes derrière la garde de session (`/api/moi`). `routes` reste sans
+ * garde pour les tests des écrans.
+ */
+export const application: RouteObject[] = [
+  { path: "/connexion", element: <Connexion /> },
+  { element: <Session />, children: routes },
 ];

@@ -699,8 +699,11 @@ def test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte(awa, magas
     awa = donner_droit(awa, "saisir_entree")
     avant = Operation.objects.count()
 
+    # Date réelle « maintenant » : avec « maintenant − 2 h », entre 00 h et 02 h à Bamako,
+    # le geste tombait la veille et le refus « antidater » passait devant celui-ci.
+    maintenant = timezone.now()
     with pytest.raises(RefusMetier, match="Seul un superutilisateur"):
-        entree_datee(awa, magasin, riz, timezone.now() - timedelta(hours=1))
+        entree_datee(awa, magasin, riz, maintenant - timedelta(hours=1), date_reelle=maintenant)
 
     assert Operation.objects.count() == avant
 

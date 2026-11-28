@@ -1,0 +1,229 @@
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  chef,
+  depot,
+  magasin,
+  json,
+  monter,
+  nonConnecte,
+  poserCookieCsrf,
+  simuler,
+} from "@/coque/essais";
+import type { Moi } from "@/coque/moi";
+
+// Garde de session, en-tête et menu selon les droits (E-1b ; T244, T265 à T269).
+
+beforeEach(() => {
+  poserCookieCsrf("jeton");
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  cleanup();
+  poserCookieCsrf(null);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function accueilDe(moi: Moi) {
+  simuler({ "GET /api/moi": () => json(200, moi) });
+  const monte = monter("/");
+  await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+  return monte;
+}
+
+function entreesDuMenu() {
+  const barre = screen.getByRole("navigation", { name: "Menu principal" });
+  return within(barre)
+    .getAllByRole("link")
+    .map((lien) => lien.textContent);
+}
+
+function tuiles() {
+  const gestes = screen.getByRole("navigation", { name: "Gestes" });
+  return within(gestes)
+    .getAllByRole("link")
+    .map((lien) => lien.querySelector(".font-bold")?.textContent);
+}
+
+test("sans session, l'application renvoie à l'écran de connexion", async () => {
+  simuler({ "GET /api/moi": nonConnecte });
+  const { routeur } = monter("/stock");
+
+  await screen.findByRole("heading", { name: "Connexion" });
+  expect(routeur.state.location.pathname).toBe("/connexion");
+  expect(
+    screen.queryByRole("navigation", { name: "Menu principal" }),
+  ).toBeNull();
+});
+
+test("un serveur qui ne répond pas comme prévu se dit, et se réessaie", async () => {
+  let essais = 0;
+  simuler({
+    "GET /api/moi": () =>
+      ++essais === 1
+        ? new Response("<h1>Server Error (500)</h1>", { status: 500 })
+        : json(200, magasin),
+  });
+  monter("/");
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /serveur ne répond pas comme prévu/,
+  );
+  // Aucune session inventée : ni menu ni tuiles.
+  expect(
+    screen.queryByRole("navigation", { name: "Menu principal" }),
+  ).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+  await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+});
+
+test("l'en-tête montre la personne connectée et le site courant", async () => {
+  await accueilDe(magasin);
+
+  const entete = screen.getByRole("banner");
+  expect(within(entete).getByText("Awa Diarra")).toBeDefined();
+  expect(within(entete).getByText("awa.diarra")).toBeDefined();
+  // Le premier site écrivable non archivé, pas le premier lu (T267).
+  expect(within(entete).getByText("Magasin Médine")).toBeDefined();
+  expect(within(entete).getByText("Site courant :")).toBeDefined();
+});
+
+describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
+  test("gestionnaire de magasin : ni Correction (T244)", async () => {
+    await accueilDe(magasin);
+
+    expect(entreesDuMenu()).toEqual([
+      "Accueil",
+      "Nouvelle commande",
+      "Livrer",
+      "Retours",
+      "Stock",
+      "Entrée",
+      "Envoyer un transfert",
+      "Recevoir un transfert",
+      "Articles",
+      "Clients",
+      "Rapports",
+    ]);
+    expect(tuiles()).toEqual([
+      "Nouvelle commande",
+      "Livrer",
+      "Recevoir un transfert",
+      "Envoyer un transfert",
+      "Entrée",
+      "Retour",
+      "Stock",
+      "Rapports",
+    ]);
+    expect(screen.queryByRole("link", { name: /Correction/ })).toBeNull();
+  });
+
+  test("gestionnaire de dépôt : ni commandes, ni retours, ni clients ; Entrée en tête", async () => {
+    await accueilDe(depot);
+
+    expect(entreesDuMenu()).toEqual([
+      "Accueil",
+      "Stock",
+      "Entrée",
+      "Envoyer un transfert",
+      "Recevoir un transfert",
+      "Articles",
+      "Rapports",
+    ]);
+    expect(screen.queryByText("Commandes")).toBeNull();
+    expect(tuiles()).toEqual([
+      "Entrée",
+      "Recevoir un transfert",
+      "Envoyer un transfert",
+      "Stock",
+      "Rapports",
+    ]);
+    const principale = screen
+      .getByRole("navigation", { name: "Gestes" })
+      .querySelector("li");
+    expect(principale?.className).toContain("col-span-2");
+    expect(principale?.textContent).toMatch(/^Entrée/);
+  });
+
+  test("chef : Correction dans le menu et en tuile, avec le droit (T244)", async () => {
+    await accueilDe(chef);
+
+    expect(entreesDuMenu()).toContain("Correction");
+    expect(tuiles()).toEqual([
+      "Nouvelle commande",
+      "Livrer",
+      "Recevoir un transfert",
+      "Envoyer un transfert",
+      "Entrée",
+      "Retour",
+      "Correction",
+      "Stock",
+      "Rapports",
+    ]);
+  });
+});
+
+test("la déconnexion ferme la session, vide le cache et ramène à l'écran de connexion", async () => {
+  let connecte = true;
+  const reseau = simuler({
+    "GET /api/moi": () => (connecte ? json(200, chef) : nonConnecte()),
+    "POST /api/deconnexion": () => {
+      connecte = false;
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { routeur, requetes } = monter("/");
+  await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+  await screen.findByText("Serveur et base en ligne");
+
+  fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
+
+  await screen.findByRole("heading", { name: "Connexion" });
+  expect(routeur.state.location.pathname).toBe("/connexion");
+  expect(
+    reseau.pour("POST /api/deconnexion")[0].headers.get("X-CSRFToken"),
+  ).toBe("jeton");
+  // Plus rien de la personne précédente : la sonde n'est plus en cache,
+  // /api/moi a été relu.
+  expect(requetes.getQueryData(["sante"])).toBeUndefined();
+  await waitFor(() => expect(reseau.pour("GET /api/moi")).toHaveLength(2));
+  expect(screen.queryByText("Moussa Keïta")).toBeNull();
+});
+
+test("le tiroir du téléphone porte aussi « Se déconnecter »", async () => {
+  await accueilDe(magasin);
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+
+  expect(within(tiroir).getByText("Awa Diarra")).toBeDefined();
+  expect(
+    within(tiroir).getByRole("button", { name: "Se déconnecter" }),
+  ).toBeDefined();
+});
+
+test("une déconnexion qui échoue le dit, et la session reste ouverte", async () => {
+  simuler({
+    "GET /api/moi": () => json(200, magasin),
+    "POST /api/deconnexion": () =>
+      new Response("<h1>Server Error (500)</h1>", { status: 500 }),
+  });
+  const { routeur } = monter("/");
+  await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "La déconnexion n'a pas abouti. Réessayez.",
+  );
+  expect(routeur.state.location.pathname).toBe("/");
+});

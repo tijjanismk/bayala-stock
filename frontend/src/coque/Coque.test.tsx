@@ -131,7 +131,7 @@ test("la coque affiche l'utilisateur, le site et le menu qu'on lui donne (T228)"
         <Coque
           utilisateur={{
             nom: "Awa Diarra",
-            fonction: "Gestionnaire de magasin",
+            detail: "awa.diarra",
           }}
           site="Magasin Médine"
           menu={menu}
@@ -156,7 +156,7 @@ test("la coque affiche l'utilisateur, le site et le menu qu'on lui donne (T228)"
 
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));
   const tiroir = await screen.findByRole("dialog", { name: "Menu" });
-  expect(within(tiroir).getByText("Gestionnaire de magasin")).toBeDefined();
+  expect(within(tiroir).getByText("awa.diarra")).toBeDefined();
 });
 
 test("le logo du tiroir mène à l'accueil et ferme le tiroir", async () => {

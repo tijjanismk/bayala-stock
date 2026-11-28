@@ -54,6 +54,14 @@ const LIVRAISON = {
   motif: "",
   reference: "",
   stock_apres: "240.000",
+  site_code: "MED",
+  site_nom: "Magasin Médine",
+  client_id: 8,
+  client_nom: "Kiosque Coulibaly",
+  client_quartier: "Hamdallaye",
+  autre_site_id: null,
+  autre_site_code: null,
+  autre_site_nom: null,
 };
 
 const ENVOI_VU_DE_L_AUTRE_SITE = {
@@ -65,6 +73,14 @@ const ENVOI_VU_DE_L_AUTRE_SITE = {
   nature: "envoi",
   reference: "BL 12",
   stock_apres: null,
+  site_code: "KAL",
+  site_nom: "Magasin Kalaban",
+  client_id: null,
+  client_nom: null,
+  client_quartier: null,
+  autre_site_id: 4,
+  autre_site_code: "DM1",
+  autre_site_nom: "Dépôt Médine 1",
 };
 
 const RECEPTION_EN_TRANSIT = {
@@ -76,6 +92,14 @@ const RECEPTION_EN_TRANSIT = {
   operation_id: 90032,
   nature: "envoi",
   stock_apres: null,
+  site_code: "DM1",
+  site_nom: "Dépôt Médine 1",
+  client_id: null,
+  client_nom: null,
+  client_quartier: null,
+  autre_site_id: 7,
+  autre_site_code: "KAL",
+  autre_site_nom: "Magasin Kalaban",
 };
 
 type Reponse = { statut: number; corps: unknown };
@@ -86,7 +110,12 @@ function fiche(url: URL): Reponse {
   const page = url.searchParams.get("page");
   const elements =
     page === "2"
-      ? [{ ...LIVRAISON, mouvement_id: 600, operation_id: 90300 }]
+      ? // décalage : un mouvement saisi entre-temps repousse la dernière
+        // ligne de la page 1 en tête de la page 2 (T272)
+        [
+          RECEPTION_EN_TRANSIT,
+          { ...LIVRAISON, mouvement_id: 600, operation_id: 90300 },
+        ]
       : [LIVRAISON, ENVOI_VU_DE_L_AUTRE_SITE, RECEPTION_EN_TRANSIT];
   return {
     statut: 200,
@@ -95,6 +124,7 @@ function fiche(url: URL): Reponse {
       article_id: 12,
       code: "RIZ-050",
       nom: "Riz brisé 50 kg",
+      unite: "sac",
       site_id: site ? Number(site) : null,
       // le serveur pose les trois derniers mois sans site ni période (T189)
       depuis: depuis ?? (site ? null : "2026-08-27"),
@@ -115,6 +145,10 @@ const OPERATION = {
   date_saisie: "2026-11-26T09:52:00Z",
   motif: "",
   reference: "",
+  commande_id: 18350,
+  client_id: 8,
+  client_nom: "Kiosque Coulibaly",
+  client_quartier: "Hamdallaye",
   lignes: [
     {
       article_id: 12,
@@ -123,6 +157,7 @@ const OPERATION = {
       site_id: 3,
       quantite: "-12.000",
       en_transit: false,
+      unite: "sac",
     },
   ],
 };
@@ -239,7 +274,9 @@ test("filtre par site ; un site pour lequel le serveur n'a pas borné la périod
   fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
 
   expect(
-    await screen.findByText(/au site Magasin Médine, 4 au total/),
+    await screen.findByText(
+      /au site Magasin Médine, du plus récent au plus ancien, 4 au total/,
+    ),
   ).toBeDefined();
   expect(
     screen.getByText("Période : depuis le premier mouvement."),
@@ -265,6 +302,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
     "sort 12",
     "240",
     "adiarra",
+    "Kiosque Coulibaly, Hamdallaye",
     "",
   ]);
 
@@ -272,12 +310,13 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
     .getByRole("link", { name: "Envoi n° 90031" })
     .closest("tr")!;
   const cellules = within(envoi).getAllByRole("cell");
-  expect(cellules[2].textContent).toBe("Site n° 7");
+  expect(cellules[2].textContent).toBe("Magasin Kalaban");
   expect(cellules[3].textContent).toBe("sort 100");
   expect(cellules[4].textContent).toBe(
     "—non calculé : ligne vue depuis un autre site",
   );
-  expect(cellules[6].textContent).toBe("BL 12");
+  expect(cellules[6].textContent).toBe("Dépôt Médine 1");
+  expect(cellules[7].textContent).toBe("BL 12");
 
   const transit = screen
     .getByRole("link", { name: "Envoi n° 90032" })
@@ -390,6 +429,8 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
     "jeudi 26 novembre 2026 à 09 h 50",
     "Quand, date de la saisie",
     "jeudi 26 novembre 2026 à 09 h 52",
+    "Pourquoi",
+    "Commande n° 18350 de Kiosque Coulibaly, Hamdallaye",
     "Motif",
     "Aucun",
     "Référence",
@@ -461,4 +502,80 @@ test("une annulation du non-livré porte son nom", async () => {
       name: "Annulation du non-livré n° 90211",
     }),
   ).toBeDefined();
+});
+
+test("« Afficher les suivants » écarte une ligne déjà affichée (T272)", async () => {
+  simuler({
+    "/api/stock/articles/12": (url) => {
+      const { corps } = fiche(url) as { corps: Record<string, unknown> };
+      return { statut: 200, corps: { ...corps, total: 51 } };
+    },
+  });
+  afficher();
+  await screen.findByText("3 mouvements affichés sur 51.");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Afficher les suivants" }),
+  );
+
+  await screen.findByRole("link", { name: "Livraison n° 90300" });
+  expect(screen.getAllByRole("link", { name: "Envoi n° 90032" })).toHaveLength(
+    1,
+  );
+  expect(screen.getByText("4 mouvements affichés sur 51.")).toBeDefined();
+});
+
+test("l'export Excel reprend exactement les filtres de la requête de l'écran", async () => {
+  const requetes = simuler();
+  afficher("/articles/12?site=3&depuis=2026-01-01&jusqua=2026-03-31");
+
+  const lien = await screen.findByRole("link", { name: "Exporter en Excel" });
+  const excel = new URL(lien.getAttribute("href")!, "http://exemple.test");
+  expect(excel.pathname).toBe("/api/stock/articles/12.xlsx");
+  const json = new URLSearchParams(fichesDemandees(requetes)[0].searchParams);
+  json.delete("page");
+  json.delete("par_page");
+  expect([...excel.searchParams].sort()).toEqual([...json].sort());
+  expect(excel.searchParams.get("site")).toBe("3");
+});
+
+test("tous sites : l'export ne demande pas de période, comme l'écran", async () => {
+  simuler();
+  afficher();
+
+  const lien = await screen.findByRole("link", { name: "Exporter en Excel" });
+  expect(lien.getAttribute("href")).toBe("/api/stock/articles/12.xlsx");
+});
+
+test("la légende dit l'unité de l'article", async () => {
+  simuler();
+  afficher();
+
+  expect(
+    await screen.findByText(/Riz brisé 50 kg \(RIZ-050, compté en sac\)/),
+  ).toBeDefined();
+});
+
+test("une opération sans commande le dit ; ses lignes portent l'unité", async () => {
+  simuler({
+    "/api/operations/90211": () => ({
+      statut: 200,
+      corps: {
+        ...OPERATION,
+        nature: "entree",
+        commande_id: null,
+        client_id: null,
+        client_nom: null,
+        client_quartier: null,
+        reference: "Conteneur MSKU 448 201",
+      },
+    }),
+  });
+  afficher("/operations/90211");
+
+  await screen.findByRole("heading", { level: 1, name: "Entrée n° 90211" });
+  const details = screen.getByText("Pourquoi").closest("dl")!;
+  expect(within(details).getByText("Aucune commande")).toBeDefined();
+  const ligne = screen.getByText("RIZ-050").closest("tr")!;
+  expect(within(ligne).getAllByRole("cell").at(-1)!.textContent).toBe("sac");
 });
