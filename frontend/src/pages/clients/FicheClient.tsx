@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Page } from "@/coque/Page";
@@ -10,6 +10,7 @@ import {
 import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
 import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
+import { entierPositif } from "@/stock/donnees";
 
 const FIL = [
   { texte: "Accueil", chemin: "/" },
@@ -22,6 +23,7 @@ const FIL = [
  */
 export function FicheClientContenu({ client }: { client: Client }) {
   const naviguer = useNavigate();
+  const ici = useLocation();
   const requetes = useQueryClient();
 
   return (
@@ -39,7 +41,8 @@ export function FicheClientContenu({ client }: { client: Client }) {
         key={client.id}
         client={client}
         onEnregistre={(enregistre) =>
-          naviguer(".", {
+          // Garde les filtres de l'adresse (`?site=…&depuis=…`).
+          naviguer(ici, {
             replace: true,
             state: {
               succes: { titre: `Client ${enregistre.nom} enregistré.` },
@@ -86,24 +89,23 @@ export function FicheClientContenu({ client }: { client: Client }) {
  * enregistrement ou un archivage la rafraîchit.
  */
 export function FicheClient() {
-  const id = Number(useParams().id);
+  const id = entierPositif(useParams().id);
   const lecture = useQuery({
     queryKey: ["clients", "fiche", id],
     queryFn: () =>
       exiger(
         api.GET("/api/clients/{client_id}", {
-          params: { path: { client_id: id } },
+          params: { path: { client_id: id ?? 0 } },
         }),
       ),
-    enabled: Number.isInteger(id) && id > 0,
+    enabled: id !== null,
     // Le serveur a répondu (404, 403…) : relire ne changerait rien.
     retry: (essais, erreur) => enRefus(erreur).statut === null && essais < 3,
   });
 
   if (lecture.data) return <FicheClientContenu client={lecture.data} />;
   const introuvable =
-    !(Number.isInteger(id) && id > 0) ||
-    (lecture.error && enRefus(lecture.error).statut === 404);
+    id === null || (lecture.error && enRefus(lecture.error).statut === 404);
   return (
     <Page titre={introuvable ? "Client inconnu" : "Fiche"} fil={FIL}>
       {introuvable ? (

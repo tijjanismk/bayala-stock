@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useEnvoi } from "@/pages/referentiels/envoi";
 import { exiger } from "@/pages/referentiels/erreurs";
+import { useSaisie } from "@/pages/referentiels/saisie";
 import {
   BarreValidation,
   ChampTexte,
@@ -35,16 +36,20 @@ export function FormulaireClient({
   prefixe?: string;
   boutons?: (envoiEnCours: boolean) => ReactNode;
 }) {
-  const [nom, setNom] = useState(client?.nom ?? "");
-  const [telephone, setTelephone] = useState(client?.telephone ?? "");
-  const [quartier, setQuartier] = useState(client?.quartier ?? "");
+  const {
+    saisie,
+    changes: modifies,
+    changer,
+  } = useSaisie({
+    nom: client?.nom ?? "",
+    telephone: client?.telephone ?? "",
+    quartier: client?.quartier ?? "",
+  });
+  const { nom, telephone, quartier } = saisie;
   const [inchange, setInchange] = useState(false);
   const requetes = useQueryClient();
-  const changes = client && {
-    ...(nom !== client.nom && { nom }),
-    ...(telephone !== client.telephone && { telephone }),
-    ...(quartier !== client.quartier && { quartier }),
-  };
+  // Seuls les champs changés depuis le chargement partent (T294).
+  const changes = client && modifies;
 
   const { refus, enCours, envoyer } = useEnvoi({
     cle: ["clients", prefixe],
@@ -83,7 +88,7 @@ export function FormulaireClient({
         id={`${prefixe}-nom`}
         libelle="Nom"
         value={nom}
-        onChange={(e) => setNom(e.target.value)}
+        onChange={(e) => changer("nom", e.target.value)}
         autoComplete="off"
         erreur={refus?.champs.nom}
       />
@@ -91,7 +96,7 @@ export function FormulaireClient({
         id={`${prefixe}-telephone`}
         libelle="Téléphone"
         value={telephone}
-        onChange={(e) => setTelephone(e.target.value)}
+        onChange={(e) => changer("telephone", e.target.value)}
         inputMode="tel"
         autoComplete="off"
         erreur={refus?.champs.telephone}
@@ -100,7 +105,7 @@ export function FormulaireClient({
         id={`${prefixe}-quartier`}
         libelle="Quartier"
         value={quartier}
-        onChange={(e) => setQuartier(e.target.value)}
+        onChange={(e) => changer("quartier", e.target.value)}
         autoComplete="off"
         erreur={refus?.champs.quartier}
       />

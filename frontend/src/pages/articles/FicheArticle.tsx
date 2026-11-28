@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Page } from "@/coque/Page";
@@ -10,6 +10,7 @@ import {
 import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
 import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
+import { entierPositif } from "@/stock/donnees";
 import { MouvementsArticle } from "@/stock/MouvementsArticle";
 
 const FIL = [
@@ -23,6 +24,7 @@ const FIL = [
  */
 export function FicheArticleContenu({ article }: { article: Article }) {
   const naviguer = useNavigate();
+  const ici = useLocation();
   const requetes = useQueryClient();
 
   return (
@@ -43,14 +45,20 @@ export function FicheArticleContenu({ article }: { article: Article }) {
       <FormulaireArticle
         key={article.id}
         article={article}
-        onEnregistre={(enregistre) =>
-          naviguer(".", {
+        onEnregistre={(enregistre) => {
+          // La légende des mouvements (E-8, clé `["fiche", id]`) reprend le
+          // nom : elle se relit aussi.
+          void requetes.invalidateQueries({
+            queryKey: ["fiche", enregistre.id],
+          });
+          // Garde les filtres de l'adresse (`?site=…&depuis=…`).
+          naviguer(ici, {
             replace: true,
             state: {
               succes: { titre: `Article ${enregistre.code} enregistré.` },
             },
-          })
-        }
+          });
+        }}
       />
       {!article.archive && (
         <DialogueArchivage
@@ -93,24 +101,23 @@ export function FicheArticleContenu({ article }: { article: Article }) {
  * enregistrement ou un archivage la rafraîchit.
  */
 export function FicheArticle() {
-  const id = Number(useParams().id);
+  const id = entierPositif(useParams().id);
   const lecture = useQuery({
     queryKey: ["articles", "fiche", id],
     queryFn: () =>
       exiger(
         api.GET("/api/articles/{article_id}", {
-          params: { path: { article_id: id } },
+          params: { path: { article_id: id ?? 0 } },
         }),
       ),
-    enabled: Number.isInteger(id) && id > 0,
+    enabled: id !== null,
     // Le serveur a répondu (404, 403…) : relire ne changerait rien.
     retry: (essais, erreur) => enRefus(erreur).statut === null && essais < 3,
   });
 
   if (lecture.data) return <FicheArticleContenu article={lecture.data} />;
   const introuvable =
-    !(Number.isInteger(id) && id > 0) ||
-    (lecture.error && enRefus(lecture.error).statut === 404);
+    id === null || (lecture.error && enRefus(lecture.error).statut === 404);
   return (
     <Page titre={introuvable ? "Article inconnu" : "Fiche"} fil={FIL}>
       {introuvable ? (
