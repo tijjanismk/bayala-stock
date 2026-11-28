@@ -11,6 +11,9 @@ import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
+import { EnvoiTransfert } from "@/transferts/EnvoiTransfert";
+import { ListeTransferts } from "@/transferts/ListeTransferts";
+import { ReceptionTransfert } from "@/transferts/ReceptionTransfert";
 
 /**
  * Les écrans faits, une ligne par route. Une entrée du menu qui n'a pas sa
@@ -26,6 +29,20 @@ const ECRANS: RouteObject[] = [
   { path: "/correction", element: <Correction /> }, // E-6
   { path: "/stock", element: <PageStock /> }, // E-8
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
+  { path: "/transferts/envoi", element: <EnvoiTransfert /> }, // E-7
+  { path: "/transferts/envois", element: <ListeTransferts sens="envois" /> }, // E-7
+  {
+    path: "/transferts/arrivees",
+    element: <ListeTransferts sens="arrivees" />,
+  }, // E-7
+  {
+    path: "/transferts/:transfertId/reception",
+    element: <ReceptionTransfert retour={false} />,
+  }, // E-7
+  {
+    path: "/transferts/:transfertId/retour",
+    element: <ReceptionTransfert retour />,
+  }, // E-7
 ];
 
 const FAITS = new Set(["/", ...ECRANS.map((ecran) => ecran.path)]);
