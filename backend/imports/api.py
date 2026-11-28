@@ -13,7 +13,7 @@ from ninja import File, Router, Schema, Status, UploadedFile
 
 from comptes.portes import GLOBALE, porte
 from config.erreurs import Erreur
-from imports import articles
+from imports import articles, clients
 from imports.lecture import recevoir
 from rapports.commun import FICHIER_XLSX
 from rapports.export import TYPE_XLSX
@@ -101,4 +101,82 @@ def importer_articles(request, fichier: File[UploadedFile]):
 def gabarit_articles(request):
     reponse = HttpResponse(articles.gabarit(), content_type=TYPE_XLSX)
     reponse["Content-Disposition"] = 'attachment; filename="gabarit_articles.xlsx"'
+    return reponse
+
+
+# I-2 : clients ------------------------------------------------------------------------
+
+
+class ClientApercu(Schema):
+    ligne: int
+    nom: str
+    telephone: str
+    quartier: str
+
+
+class DoublonApercu(Schema):
+    ligne: int
+    nom: str
+    telephone: str
+    deja_ligne: int | None  # ligne du fichier qui le porte déjà ; `None` : déjà en base
+
+
+class ApercuClients(Schema):
+    nom_fichier: str
+    empreinte: str
+    deja_importe_le: datetime | None
+    a_creer: list[ClientApercu]
+    doublons: list[DoublonApercu]
+    erreurs: list[ErreurImport]
+    colonnes_ignorees: list[str]
+
+
+class ResultatImportClients(Schema):
+    crees: int
+    doublons: int
+    fichier_conserve: bool
+
+
+@router.post(
+    "/imports/clients/apercu",
+    auth=porte(DROIT, site=GLOBALE),
+    response={200: ApercuClients, **ERREURS},
+    operation_id="apercu_import_clients",
+    summary="Aperçu d'un fichier de clients : à créer, doublons, erreurs ; rien n'est écrit",
+)
+def apercu_clients(request, fichier: File[UploadedFile]):
+    examen = clients.examiner(recevoir(fichier))
+    return {
+        "nom_fichier": examen.fichier.nom,
+        "empreinte": examen.fichier.empreinte,
+        "deja_importe_le": examen.deja_importe_le,
+        "a_creer": examen.resultat.a_creer,
+        "doublons": examen.resultat.doublons,
+        "erreurs": examen.erreurs(),
+        "colonnes_ignorees": examen.lecture.colonnes_ignorees,
+    }
+
+
+@router.post(
+    "/imports/clients",
+    auth=porte(DROIT, site=GLOBALE),
+    response={201: ResultatImportClients, **ERREURS},
+    operation_id="importer_clients",
+    summary="Importe les clients d'un fichier : tout ou rien, doublons non créés",
+)
+def importer_clients(request, fichier: File[UploadedFile]):
+    return Status(201, clients.importer(recevoir(fichier)))
+
+
+@router.get(
+    "/imports/clients/gabarit.xlsx",
+    auth=porte(DROIT, site=GLOBALE),
+    response=ERREURS,
+    openapi_extra=FICHIER_XLSX,
+    operation_id="gabarit_import_clients",
+    summary="Gabarit Excel de l'import des clients",
+)
+def gabarit_clients(request):
+    reponse = HttpResponse(clients.gabarit(), content_type=TYPE_XLSX)
+    reponse["Content-Disposition"] = 'attachment; filename="gabarit_clients.xlsx"'
     return reponse

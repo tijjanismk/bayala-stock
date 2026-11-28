@@ -163,6 +163,10 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("POST", "/imports/articles/apercu"): lambda m: Appel("/imports/articles/apercu"),
     ("POST", "/imports/articles"): lambda m: Appel("/imports/articles"),
     ("GET", "/imports/articles/gabarit.xlsx"): lambda m: Appel("/imports/articles/gabarit.xlsx"),
+    # I-2 : imports des clients, même porte
+    ("POST", "/imports/clients/apercu"): lambda m: Appel("/imports/clients/apercu"),
+    ("POST", "/imports/clients"): lambda m: Appel("/imports/clients"),
+    ("GET", "/imports/clients/gabarit.xlsx"): lambda m: Appel("/imports/clients/gabarit.xlsx"),
 }
 
 

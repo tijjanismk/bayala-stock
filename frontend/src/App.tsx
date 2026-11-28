@@ -19,6 +19,7 @@ import { Connexion } from "@/pages/Connexion";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
 import { ImportArticles } from "@/pages/imports/ImportArticles";
+import { ImportClients } from "@/pages/imports/ImportClients";
 import { JournalAudit } from "@/rapports/JournalAudit";
 import { JournalMouvements } from "@/rapports/JournalMouvements";
 import { PageRapports } from "@/rapports/PageRapports";
@@ -91,6 +92,7 @@ const ECRANS: RouteObject[] = [
   { path: "/rapports/ecarts", element: <RapportEcarts /> }, // E-10
   { path: "/rapports/audit", element: <JournalAudit /> }, // E-10
   { path: "/imports/articles", element: <ImportArticles /> }, // I-1
+  { path: "/imports/clients", element: <ImportClients /> }, // I-2
 ];
 
 const FAITS = new Set(["/", ...ECRANS.map((ecran) => ecran.path)]);
