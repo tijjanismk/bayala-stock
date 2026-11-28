@@ -1,0 +1,103 @@
+/* Admin de Django à l'allure de Bayala Stock (E-14).
+
+   Redéfinit les variables de l'admin (base.css, dark_mode.css de Django 6.1)
+   avec les jetons du thème de l'application (frontend/src/index.css,
+   docs/interface.md) : chaque hexadécimal ci-dessous en est un. L'application
+   n'a pas de thème sombre : l'admin reste clair (T405). Le même bloc vaut donc
+   pour :root (y compris sous prefers-color-scheme: dark) et pour les deux
+   valeurs de data-theme ; chargée après dark_mode.css, à spécificité égale,
+   cette feuille l'emporte. backend/tests/test_admin_allure.py calcule chaque
+   contraste (7:1 pour le texte, 3:1 pour bords et focus). */
+
+:root,
+html[data-theme="light"],
+html[data-theme="dark"] {
+    --primary: #1a3fa8; /* bleu : sélecteurs, calendrier */
+    --secondary: #16378f; /* bleu-fonce */
+    --accent: #f5b301; /* ocre : nom du site dans l'en-tête */
+    --primary-fg: #ffffff;
+
+    --body-fg: #111a2e; /* encre */
+    --body-bg: #ffffff;
+    --body-quiet-color: #3f4a63; /* encre-douce */
+    --body-medium-color: #3f4a63;
+    --body-loud-color: #111a2e;
+
+    --header-color: #c9d6f7; /* bleu-ciel */
+    --header-branding-color: #f5b301;
+    --header-bg: #0e1e4a; /* bleu-nuit */
+    --header-link-color: #ffffff;
+
+    --breadcrumbs-fg: #ffffff;
+    --breadcrumbs-link-fg: #ffffff;
+    --breadcrumbs-bg: #16378f;
+
+    --link-fg: #1a3fa8;
+    --link-hover-color: #16378f;
+    --link-selected-fg: #16378f;
+
+    --hairline-color: #d0d7e6; /* trait, décoratif */
+    --border-color: #6b7791; /* bord : champs, 3:1 */
+
+    --error-fg: #8a1c1c; /* refus */
+
+    --message-debug-bg: #f2f5fb; /* fond */
+    --message-info-bg: #e3eafa; /* bleu-pale */
+    --message-success-bg: #e2f3e9; /* succes-fond */
+    --message-warning-bg: #fdf0d3; /* attention-fond */
+    --message-error-bg: #fdeaea; /* refus-fond */
+    /* Icônes du thème clair, que dark_mode.css remplace sinon. */
+    --message-debug-icon: url(../admin/img/icon-debug.svg);
+    --message-info-icon: url(../admin/img/icon-info.svg);
+    --message-success-icon: url(../admin/img/icon-yes.svg);
+    --message-warning-icon: url(../admin/img/icon-alert.svg);
+    --message-error-icon: url(../admin/img/icon-no.svg);
+
+    --darkened-bg: #f2f5fb;
+    --selected-bg: #e3eafa;
+    --selected-row: #e3eafa;
+
+    --button-fg: #ffffff;
+    --button-bg: #1a3fa8;
+    --button-hover-bg: #16378f;
+    --default-button-bg: #1a3fa8;
+    --default-button-hover-bg: #16378f;
+    --close-button-bg: #3f4a63;
+    --close-button-hover-bg: #111a2e;
+    --delete-button-bg: #a32020; /* danger */
+    --delete-button-hover-bg: #8a1c1c;
+
+    --object-tools-fg: #ffffff;
+    --object-tools-bg: #3f4a63;
+    --object-tools-hover-bg: #111a2e;
+
+    --focus: #1a3fa8; /* contour du focus sur fond clair */
+    --focus-sur-sombre: #ffffff; /* sur l'en-tête et le fil d'Ariane */
+
+    --font-family-primary:
+        "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", system-ui,
+        sans-serif;
+
+    color-scheme: light;
+}
+
+/* Django écrit #333 sur --accent (6,8:1 sur l'ocre) : l'encre passe 7:1. */
+.calendar caption,
+.calendarbox h2 {
+    color: var(--body-fg);
+}
+
+/* Sans thème sombre, la bascule du thème ne sert plus. */
+.theme-toggle {
+    display: none;
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+#header :focus-visible,
+.breadcrumbs :focus-visible {
+    outline-color: var(--focus-sur-sombre);
+}
