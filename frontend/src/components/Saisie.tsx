@@ -222,22 +222,26 @@ export function MessageEnvoi({
   figee,
   abandonnee,
   geste,
-  verifier = "Vérifiez au stock avant de la refaire.",
+  masculin = false,
+  verifier = `Vérifiez au stock avant de ${masculin ? "le" : "la"} refaire.`,
 }: {
   refus: Refus | null;
   figee: boolean;
   abandonnee: boolean;
-  /** « L'entrée », « La correction ». */
+  /** « L'entrée », « La correction », « L'envoi ». */
   geste: string;
+  /** Le geste est un nom masculin (« L'envoi », « Le retour », E-7) : les accords suivent. */
+  masculin?: boolean;
   /** Où vérifier après un abandon (E-3 : la liste des commandes du client). */
   verifier?: string;
 }) {
+  const enregistre = masculin ? "enregistré" : "enregistrée";
   if (abandonnee) {
     return (
       <Alert>
         <AlertTitle>Saisie abandonnée</AlertTitle>
         <AlertDescription>
-          {geste} est peut-être enregistrée. {verifier}
+          {geste} est peut-être {enregistre}. {verifier}
         </AlertDescription>
       </Alert>
     );
@@ -251,7 +255,7 @@ export function MessageEnvoi({
       </AlertTitle>
       <AlertDescription>
         {refus === COUPURE ? "" : `${refus.detail} `}
-        {geste} est peut-être déjà enregistrée. La saisie est figée : réessayez
+        {geste} est peut-être déjà {enregistre}. La saisie est figée : réessayez
         le même envoi, il ne s'enregistrera qu'une fois.
       </AlertDescription>
     </Alert>
