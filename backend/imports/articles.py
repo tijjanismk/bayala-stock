@@ -4,7 +4,9 @@ La validation relit le fichier et refait tous les contrôles : l'aperçu ne lais
 au serveur. Refus, dans l'ordre : fichier déjà importé (empreinte, T350), erreurs de
 lignes (rien n'est écrit), aucun article à créer. Les articles se créent par
 `bulk_create` : le déclencheur d'audit, ligne par ligne, journalise chacun avec
-l'auteur de la session (ADR 0005). Le fichier est gardé après l'enregistrement.
+l'auteur de la session (ADR 0005). Une ligne sans code reçoit un code de la séquence
+(`ART-00001`, ADR 0017) ; un code du fichier est gardé. Le fichier est gardé après
+l'enregistrement.
 """
 
 import logging
@@ -27,11 +29,11 @@ from imports.lecture import (
 )
 from metier.erreurs import RefusMetier
 from metier.imports import UNITE_PAR_DEFAUT, ExamenArticles, examiner_articles
-from referentiels.models import Article
+from referentiels.models import Article, Unite, tirer_codes
 
 NATURE = "articles"
 COLONNES = (
-    ColonneAttendue("code", "code"),
+    ColonneAttendue("code", "code", obligatoire=False),
     ColonneAttendue("nom", "nom"),
     ColonneAttendue("unite", "unité", obligatoire=False),
 )
@@ -70,7 +72,9 @@ def examiner(recu: FichierRecu) -> Examen:
     return Examen(
         recu,
         lecture,
-        examiner_articles(lignes, connus),
+        examiner_articles(
+            lignes, connus, Unite.objects.filter(archive=False).values_list("nom", flat=True)
+        ),
         conservation.importe_le(NATURE, recu.empreinte),
     )
 
@@ -93,8 +97,9 @@ def importer(recu: FichierRecu) -> Resultat:
         raise RefusMetier(MESSAGE_RIEN_A_CREER)
     try:
         with transaction.atomic():
+            neufs = iter(tirer_codes("referentiels_code_article", sum(not a.code for a in a_creer)))
             Article.objects.bulk_create(
-                Article(code=a.code, nom=a.nom, unite=a.unite) for a in a_creer
+                Article(code=a.code or next(neufs), nom=a.nom, unite_id=a.unite) for a in a_creer
             )
     except IntegrityError as erreur:  # deux validations en même temps : codes uniques
         raise RefusMetier(MESSAGE_CONCURRENCE) from erreur
@@ -122,9 +127,11 @@ def gabarit() -> bytes:
     aide = livre.create_sheet("Aide")
     for ligne in (
         "Une ligne par article, à partir de la ligne 2 de la feuille « Articles ».",
-        "code : obligatoire, 30 caractères au plus, une seule fois dans le fichier.",
+        "code : facultatif ; vide, le serveur en donne un (ART-00001). Un code rempli est gardé :",
+        "  30 caractères au plus, une seule fois dans le fichier, jamais de la forme ART-123.",
         "nom : obligatoire, 200 caractères au plus.",
-        f"unité : facultative, 20 caractères au plus ; vide, elle vaut « {UNITE_PAR_DEFAUT} ».",
+        f"unité : facultative ; vide, elle vaut « {UNITE_PAR_DEFAUT} ». Sinon, une unité connue",
+        "  (liste dans l'admin), majuscules et minuscules indifférentes.",
         "Un code déjà connu est signalé et ignoré : l'article existant ne change pas.",
     ):
         aide.append([ligne])

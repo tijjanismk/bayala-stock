@@ -16,6 +16,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client as Navigateur
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
+from unites import unite
 
 from comptes.models import SiteAutorise, Utilisateur
 from imports import stock_initial
@@ -49,9 +50,9 @@ def depot(magasin):
 @pytest.fixture(autouse=True)
 def articles():
     return [
-        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac"),
-        Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac"),
-        Article.objects.create(code="007", nom="Huile 20 l", unite="bidon"),
+        Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac")),
+        Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac")),
+        Article.objects.create(code="007", nom="Huile 20 l", unite_id=unite("bidon")),
     ]
 
 
@@ -148,7 +149,7 @@ def test_un_code_vide_ou_en_double_est_une_erreur_de_sa_ligne(magasin):
 def test_un_code_tape_en_nombre_retrouve_son_article(magasin):
     """« 007 » tapé 7 dans Excel deviendrait « 7 » : le code se lit en texte (`en_texte`)."""
     navigateur = compte(magasin)
-    Article.objects.create(code="12", nom="Sucre", unite="sac")
+    Article.objects.create(code="12", nom="Sucre", unite_id=unite("sac"))
 
     vu = apercu(navigateur, magasin, classeur((12, 4), ("007", 1))).json()
 
@@ -197,7 +198,7 @@ def test_le_bruit_d_un_flottant_est_arrondi_et_quatre_decimales_sont_refusees(ma
             "ligne": 2,
             "colonne": "B",
             "champ": "quantite",
-            "message": "Une quantité a trois décimales au plus.",
+            "message": "Une quantité a deux décimales au plus.",
         }
     ]
 

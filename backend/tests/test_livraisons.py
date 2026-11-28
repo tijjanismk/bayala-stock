@@ -17,6 +17,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from audit.models import JournalAudit
 from commandes.annulations import annuler_non_livre
@@ -60,12 +61,12 @@ def autre_magasin():
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -265,7 +266,7 @@ def test_une_quantite_au_dela_du_reste_est_refusee(gestionnaire, commande, riz, 
     livraison(gestionnaire, commande, (riz, "6"))
 
     with pytest.raises(RefusMetier) as refus:
-        livraison(gestionnaire, commande, (riz, "4.001"), (mil, "5"))
+        livraison(gestionnaire, commande, (riz, "4.01"), (mil, "5"))
 
     lignes = refus.value.details["lignes"]
     assert [(x["rang"], x["article_id"]) for x in lignes] == [(1, riz.pk), (2, mil.pk)]
@@ -352,7 +353,7 @@ def test_une_livraison_datee_avant_sa_commande_est_refusee(gestionnaire, command
 
 
 def test_lignes_mal_formees_refusees_ensemble(gestionnaire, commande, chef, riz, magasin):
-    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite="sac")
+    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite_id=unite("sac"))
     entree(chef, magasin, (sorgho, "5"))
 
     with pytest.raises(RefusMetier, match="au moins un article"):

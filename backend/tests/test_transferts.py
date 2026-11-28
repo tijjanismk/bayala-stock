@@ -18,6 +18,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
@@ -53,12 +54,12 @@ def tiers():
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -371,7 +372,7 @@ def test_un_ecart_sans_motif_est_refuse(envoi, dia, depot, riz, mil):
 def test_une_reception_qui_porte_un_article_absent_de_l_envoi_est_refusee(
     envoi, dia, depot, riz, mil
 ):
-    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite="sac")
+    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite_id=unite("sac"))
 
     with pytest.raises(RefusMetier) as refus:
         recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"), (sorgho, "1"))
@@ -685,7 +686,7 @@ def test_verifier_soldes_signale_un_envoi_recu_dont_le_transit_ne_s_annule_pas(
     ecart_provoque, envoi, dia, depot, riz, mil, capsys
 ):
     resultat = recevoir(dia, envoi, depot, (riz, "10"), (mil, "4"))
-    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite="sac")
+    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite_id=unite("sac"))
     mouvement_brut(resultat.operation, depot, sorgho, "1")
 
     sortie = ecarts_signales(capsys)
@@ -723,7 +724,7 @@ def test_verifier_soldes_signale_un_transit_hors_envoi_ou_reception(
 def test_verifier_soldes_signale_un_envoi_dont_la_somme_n_est_pas_nulle(
     ecart_provoque, envoi, depot, capsys
 ):
-    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite="sac")
+    sorgho = Article.objects.create(code="SORGHO", nom="Sorgho", unite_id=unite("sac"))
     mouvement_brut(envoi.operation, depot, sorgho, "1")  # transit sans sortie de l'origine
 
     sortie = ecarts_signales(capsys)

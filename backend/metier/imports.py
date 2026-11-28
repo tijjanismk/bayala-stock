@@ -4,19 +4,25 @@ Une ligne = son numéro dans Excel, le code, le nom et l'unité déjà lus en te
 (`None` pour une case vide). Le résultat sépare les articles à créer, les codes
 déjà connus (signalés, ignorés) et les erreurs, chacune avec sa ligne et son champ.
 Un code présent deux fois dans le fichier est une erreur qui bloque tout le fichier
-(décision du porteur, 2026-11-28). Aucune lecture de fichier ni de base ici.
+(décision du porteur, 2026-11-28). Le code est facultatif (ADR 0017, point 2) : une case
+vide recevra un code généré à l'enregistrement ; un code de la forme `ART-<chiffres>`,
+réservé à la séquence, est refusé. L'unité est choisie parmi les unités non archivées,
+sans égard à la casse ni aux espaces en trop. Aucune lecture de fichier ni de base ici.
 """
 
 import math
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .erreurs import RefusMetier
-from .quantites import lire_quantite_ou_zero
+from .quantites import DECIMALES, MESSAGE_DECIMALES, lire_quantite_ou_zero
 
 UNITE_PAR_DEFAUT = "pièce"
 LONGUEURS = {"code": 30, "nom": 200, "unite": 20}  # colonnes de `referentiels.Article`
+CODE_RESERVE = re.compile(r"ART-[0-9]+", re.IGNORECASE)
+MESSAGE_CODE_RESERVE = "Un code de la forme ART-… est donné par le serveur : laissez la case vide."
 
 
 @dataclass(frozen=True)
@@ -29,9 +35,9 @@ class ErreurDeLigne:
 @dataclass(frozen=True)
 class ArticleLu:
     ligne: int
-    code: str
+    code: str  # vide : un code sera généré à l'enregistrement
     nom: str
-    unite: str
+    unite: str  # nom de l'unité, tel qu'il est en base
 
 
 @dataclass(frozen=True)
@@ -47,12 +53,19 @@ class ExamenArticles:
     erreurs: list[ErreurDeLigne] = field(default_factory=list)
 
 
+def cle_d_unite(nom: str) -> str:
+    """Le nom d'une unité sans casse ni espaces en trop : « Pièce  » et « pièce » se valent."""
+    return " ".join(nom.split()).casefold()
+
+
 def controler_champs(ligne: int, valeurs: dict[str, str | None]) -> list[ErreurDeLigne]:
-    """Champs obligatoires (code, nom) et longueurs ; l'unité vide prend « pièce »."""
+    """Nom obligatoire, longueurs, code réservé à la séquence ; l'unité vide prend « pièce »."""
     erreurs = []
-    for champ in ("code", "nom"):
-        if not valeurs.get(champ):
-            erreurs.append(ErreurDeLigne(ligne, champ, "Cette case ne peut pas être vide."))
+    if not valeurs.get("nom"):
+        erreurs.append(ErreurDeLigne(ligne, "nom", "Cette case ne peut pas être vide."))
+    code = valeurs.get("code")
+    if code and CODE_RESERVE.fullmatch(code):
+        erreurs.append(ErreurDeLigne(ligne, "code", MESSAGE_CODE_RESERVE))
     for champ, plafond in LONGUEURS.items():
         valeur = valeurs.get(champ)
         if valeur and len(valeur) > plafond:
@@ -65,12 +78,22 @@ def controler_champs(ligne: int, valeurs: dict[str, str | None]) -> list[ErreurD
 def examiner_articles(
     lignes: Iterable[tuple[int, str | None, str | None, str | None]],
     codes_connus: set[str],
+    unites: Iterable[str],
 ) -> ExamenArticles:
-    """Juge les lignes `(numéro, code, nom, unité)` d'un fichier, face aux codes déjà connus."""
+    """Juge les lignes `(numéro, code, nom, unité)` d'un fichier, face aux codes déjà connus
+    et aux noms des unités non archivées (`unites`)."""
     examen = ExamenArticles()
+    unite_de_la_cle = {cle_d_unite(nom): nom for nom in unites}
     premiere_ligne_du_code: dict[str, int] = {}
     for ligne, code, nom, unite in lignes:
         erreurs = controler_champs(ligne, {"code": code, "nom": nom, "unite": unite})
+        unite_en_base = unite_de_la_cle.get(cle_d_unite(unite or UNITE_PAR_DEFAUT))
+        if unite_en_base is None and not any(e.champ == "unite" for e in erreurs):
+            message = (
+                f"Unité inconnue ou archivée : « {unite or UNITE_PAR_DEFAUT} » ; "
+                "ajoutez-la dans l'admin ou corrigez la case."
+            )
+            erreurs.append(ErreurDeLigne(ligne, "unite", message))
         if code and code in premiere_ligne_du_code:
             erreurs.append(
                 ErreurDeLigne(
@@ -83,10 +106,10 @@ def examiner_articles(
             premiere_ligne_du_code[code] = ligne
         if erreurs:
             examen.erreurs += erreurs
-        elif code in codes_connus:
+        elif code and code in codes_connus:
             examen.deja_connus.append(CodeConnu(ligne, code))
         else:
-            examen.a_creer.append(ArticleLu(ligne, code, nom, unite or UNITE_PAR_DEFAUT))
+            examen.a_creer.append(ArticleLu(ligne, code or "", nom, unite_en_base))
     return examen
 
 
@@ -165,15 +188,14 @@ def examiner_clients(
 # un texte). Une case vide vaut zéro et se compte à part (H61) ; une ligne à zéro reste
 # lue (son article doit exister), le service l'ignorera (T93).
 
-ECART_FLOTTANT = 1e-9  # bruit d'un flottant d'Excel : 12.299999999999999 vaut 12.300 (T376)
+ECART_FLOTTANT = 1e-9  # bruit d'un flottant d'Excel : 12.299999999999999 vaut 12.30 (T376)
 MESSAGE_VIRGULE = "Une quantité s'écrit avec un point (12.5), ou la case se met au format nombre."
-MESSAGE_DECIMALES = "Une quantité a trois décimales au plus."
 
 
 def quantite_de_case(valeur: object) -> Decimal | None:
     """La quantité d'une case lue par openpyxl, `None` pour une case vide, ou `RefusMetier`.
 
-    Un flottant est arrondi à trois décimales s'il en est à moins de `ECART_FLOTTANT`,
+    Un flottant est arrondi à deux décimales (ADR 0017) s'il en est à moins de `ECART_FLOTTANT`,
     refusé sinon (T376) ; un texte avec une virgule est refusé (T375) ; le reste
     (entier, texte « 12.5 ») est jugé par `lire_quantite_ou_zero`, comme une saisie."""
     if valeur is None:
@@ -181,7 +203,7 @@ def quantite_de_case(valeur: object) -> Decimal | None:
     if isinstance(valeur, float):
         if not math.isfinite(valeur):
             raise RefusMetier("Une quantité doit être un nombre fini.")
-        arrondi = round(valeur, 3)
+        arrondi = round(valeur, DECIMALES)
         if abs(valeur - arrondi) >= ECART_FLOTTANT:
             raise RefusMetier(MESSAGE_DECIMALES)
         # Sans `quantize` ici : un très grand nombre est refusé par le plafond, pas par

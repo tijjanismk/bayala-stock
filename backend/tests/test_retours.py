@@ -17,6 +17,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from audit.models import JournalAudit
 from commandes.livraisons import livrer
@@ -59,12 +60,12 @@ def autre_magasin():
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -329,7 +330,7 @@ def test_au_dela_du_livre_moins_deja_retourne_est_refuse_toutes_causes_confondue
 
     for cause in CAUSES_RETOUR:
         with pytest.raises(RefusMetier, match=r"dépasse ce qui reste à rendre \(2\)") as refus:
-            retour(gestionnaire, livree, (riz, "2.001"), cause=cause)
+            retour(gestionnaire, livree, (riz, "2.01"), cause=cause)
         ligne = refus.value.details["lignes"][0]
         assert (ligne["rang"], ligne["article_id"], ligne["site_id"]) == (1, riz.pk, magasin.pk)
     assert comptes() == (2, 2, 2)
@@ -424,7 +425,7 @@ def test_un_article_hors_de_la_livraison_est_refuse(
     gestionnaire, chef, client_awa, magasin, riz, mil
 ):
     """Le mil est dans la commande, pas dans cette livraison ; le sucre nulle part."""
-    sucre = Article.objects.create(code="SUC", nom="Sucre 50 kg", unite="sac")
+    sucre = Article.objects.create(code="SUC", nom="Sucre 50 kg", unite_id=unite("sac"))
     entree(chef, magasin, (riz, "5"))
     commande = commander(gestionnaire, client_awa, magasin, (riz, "5"), (mil, "2"))
     livree = livraison(gestionnaire, commande, (riz, "5"))

@@ -27,7 +27,8 @@ et T34.
 - Clé primaire `id` en `bigint` (BigAutoField). Le numéro affiché est la clé
   précédée d'un préfixe de nature, sans compteur annuel (T24).
 - Quantités en `numeric(12,3)` (H15, T22) : `> 0` sur toute ligne, `<> 0` sur
-  un mouvement, qui est signé.
+  un mouvement, qui est signé ; deux décimales au plus à la saisie, à l'import et
+  dans l'API (règle de `metier/quantites.py`, ADR 0017), la colonne garde trois.
 - Dates en `timestamptz`, stockées en UTC et affichées à Bamako. Chaque
   opération et chaque commande porte `date_reelle` (le geste) et
   `date_saisie` (posée par la base, `now()`) (H21, T23).
@@ -43,7 +44,11 @@ et T34.
   non nul, de la marchandise en transit ou un reste à livrer, ni un client
   qui a une commande non soldée. Le contrôle vit dans le modèle, pour valoir
   aussi dans l'admin, et dans la base (déclencheur, T54).
-- Codes métier (site, article) saisis une fois ; un déclencheur refuse leur
+- Codes métier (site, article, client) donnés par le serveur, jamais saisis
+  (ADR 0017, 0018) : une séquence PostgreSQL par sorte (`ART-00001`, `MAG-001`,
+  `DEP-001`, `CLI-00001`), tirée par une fonction `referentiels_code_*()` juste avant
+  l'insertion ; jamais réutilisé, un trou possible. Seul l'import des articles garde le
+  code du fichier (jamais de la forme `ART-<chiffres>`). Un déclencheur refuse leur
   modification.
 - Clé d'idempotence (B6, ADR 0007) : opérations et commandes portent une
   `cle` unique, créée par l'écran ; la renvoyer n'écrit pas deux fois.
@@ -62,6 +67,7 @@ erDiagram
   Site ||--o{ Operation : "porte"
   Utilisateur ||--o{ Operation : "auteur"
   Operation ||--o{ Mouvement : "écrit"
+  Unite ||--o{ Article : "mesure"
   Article ||--o{ Mouvement : "bouge"
   Site ||--o{ Solde : "détient"
   Article ||--o{ Solde : "compté"
@@ -94,6 +100,7 @@ avoir.
 | Site | `referentiels.Site` | H1 |
 | Magasin, Dépôt | `Site.nature` (et `Site.magasin` pour un dépôt) | même rôle de détenteur de stock ; seule la livraison les distingue (H2) |
 | Article, Client | `referentiels.Article`, `referentiels.Client` | H14, H26, H27 |
+| Unité (d'un article) | `referentiels.Unite`, choisie par son nom | ADR 0017 ; table de valeurs, pas un terme du métier à part |
 | Commande, Ligne de commande | `commandes.Commande`, `commandes.LigneCommande` | H3, H6 |
 | Livraison | `commandes.Livraison`, `LigneLivraison` + opération `livraison` | ADR 0003 |
 | Annulation du non-livré | `commandes.Annulation`, `LigneAnnulation` + opération `annulation` | H5 |
@@ -142,7 +149,7 @@ dans l'admin (H38).
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire | conventions |
-| code | varchar(10) | unique, non vide, immuable (déclencheur) | identifiant court, imprimé dans les rapports |
+| code | varchar(10) | unique, non vide, immuable (déclencheur) ; donné par le serveur : `MAG-001` pour un magasin, `DEP-001` pour un dépôt, une séquence par nature | identifiant court, imprimé dans les rapports ; ADR 0017 |
 | nom | varchar(100) | unique, non vide | H1 |
 | nature | varchar(10) | `magasin` ou `depot` (CHECK) ; immuable (déclencheur, B2) | H1, H2 |
 | magasin | → Site | nul pour un magasin, obligatoire pour un dépôt (CHECK) ; le parent est un magasin (déclencheur, B2) | H1 |
@@ -157,25 +164,39 @@ s'écrivent dans l'admin, hors de nos services (B2, H38).
 
 Moins de 5 000 lignes (H16), une seule unité (H14), créé à la main ou
 importé (H23). Pas d'index de recherche : 5 000 lignes se parcourent en
-quelques millisecondes.
+quelques millisecondes. Deux formes de codes coexistent : ceux des fichiers
+importés (« 12FER ») et ceux de la séquence (`ART-00001`), ADR 0017.
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire | conventions |
-| code | varchar(30) | unique, non vide, immuable (déclencheur) | clé de l'import (H23) |
+| code | varchar(30) | unique, non vide, immuable (déclencheur) ; `ART-00001` (séquence, cinq chiffres au moins) à la création, celui du fichier à l'import | clé de l'import (H23) ; ADR 0017 |
 | nom | varchar(200) | non vide | |
-| unite | varchar(20) | non vide, défaut « pièce » ; figée dès le premier mouvement de l'article (déclencheur, B1) | H14, confirmée |
+| unite | → Unite.nom (PROTECT ; la colonne `unite` garde le nom, T415) | défaut « pièce » ; une unité archivée ne se choisit plus ; figée dès le premier mouvement de l'article (déclencheur, B1) | H14, ADR 0017 |
 | archive | boolean | défaut faux | pas de suppression (conventions) |
+
+### 2 bis. `referentiels.Unite` — unité d'un article
+
+Gérée dans l'admin par les superutilisateurs (ADR 0010, 0017), suivie par le
+journal d'audit. « pièce » et « carton » sont créées par la migration
+(`referentiels/0002`), avec chaque texte d'unité déjà employé. Quelques lignes.
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| id | bigint | clé primaire | conventions |
+| nom | varchar(20) | unique, non vide, immuable (déclencheur) : les articles le portent | ADR 0017 |
+| archive | boolean | défaut faux ; archivée, elle n'est plus proposée | pas de suppression |
 
 ### 3. `referentiels.Client` — revendeur
 
 Commun à tous les magasins (H26). Données personnelles réduites au nom, au
-téléphone et au quartier (H27), sans autre colonne personnelle. Pas de code
-(T27).
+téléphone et au quartier (H27), sans autre colonne personnelle. Un code
+donné par le serveur (ADR 0018).
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire | conventions |
+| code | varchar(20) | unique, non vide, immuable (déclencheur) ; `CLI-00001` (séquence) à la création et à l'import, jamais reçu | ADR 0018 |
 | nom | varchar(200) | non vide | H27 |
 | telephone | varchar(30) | peut être vide | H27 |
 | quartier | varchar(100) | peut être vide | H27 |
@@ -515,9 +536,11 @@ ceux de la base.
 | solde tenu à chaque insertion | Mouvement → Solde | ADR 0004 |
 | date de saisie = heure de l'insertion, sauf auteur superutilisateur | Operation | H58, T163 ; `stock/0005` (M-12) |
 | date réelle d'un mouvement = celle de son opération | Mouvement | ADR 0003 ; `stock/0005` (M-12) |
-| journal d'audit | Site, Article, Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
+| journal d'audit | Site, Article, Unite (M-16), Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
 | code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
-| refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client | T46, décision du porteur du 2026-11-23 |
+| code immuable | Client | ADR 0018 ; `referentiels/0002` (M-16) |
+| nom immuable | Unite | ADR 0017 ; `referentiels/0002` (M-16) |
+| refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client, Unite | T46, décision du porteur du 2026-11-23 ; Unite par M-16 |
 | unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
 | archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant (envoi non reçu) par `stock/0004` (T97), reste à livrer en M-7 |
 | archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; reste étendu à l'annulé par M-8 (T107), au repris par M-9 |

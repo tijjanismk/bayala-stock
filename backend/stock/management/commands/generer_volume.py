@@ -134,7 +134,7 @@ class Generateur:
         self.articles = []
         for k in range(1, o["articles"] + 1):
             article, _ = Article.objects.get_or_create(
-                code=f"VA{k:05}", defaults={"nom": f"Article volume {k}", "unite": "carton"}
+                code=f"VA{k:05}", defaults={"nom": f"Article volume {k}", "unite_id": "carton"}
             )
             self.articles.append(article.pk)
         self.poids = [1 / rang for rang in range(1, len(self.articles) + 1)]

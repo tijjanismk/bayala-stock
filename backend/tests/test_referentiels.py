@@ -3,7 +3,7 @@
 import pytest
 from django.db import IntegrityError, connection, transaction
 
-from referentiels.models import Article, Client, Site
+from referentiels.models import Article, Client, Site, Unite
 
 pytestmark = pytest.mark.django_db
 
@@ -200,11 +200,11 @@ def test_un_depot_ne_passe_pas_sous_un_depot_par_echange_d_identifiants():
 def test_un_article_insere_en_sql_brut_prend_les_valeurs_par_defaut_de_la_base():
     sql("INSERT INTO referentiels_article (code, nom) VALUES ('X', 'Y')")
     sql("INSERT INTO referentiels_site (code, nom, nature) VALUES ('M8', 'Huit', 'magasin')")
-    sql("INSERT INTO referentiels_client (nom) VALUES ('Awa')")
+    sql("INSERT INTO referentiels_client (code, nom) VALUES ('C1', 'Awa')")
 
     a = Article.objects.get(code="X")
     c = Client.objects.get(nom="Awa")
-    assert (a.unite, a.archive) == ("pièce", False)
+    assert (a.unite_id, a.archive) == ("pièce", False)
     assert Site.objects.get(code="M8").archive is False
     assert (c.telephone, c.quartier, c.archive) == ("", "", False)
 
@@ -231,26 +231,33 @@ def test_code_d_article_unique():
     [
         lambda: Site.objects.create(code=" ", nom="Magasin", nature=Site.Nature.MAGASIN),
         lambda: Site.objects.create(code="M1", nom="", nature=Site.Nature.MAGASIN),
-        lambda: Article.objects.create(code="", nom="Riz"),
+        lambda: sql("INSERT INTO referentiels_article (code, nom) VALUES ('', 'Riz')"),
         lambda: Article.objects.create(code="RIZ", nom="  "),
-        lambda: Article.objects.create(code="RIZ", nom="Riz", unite=""),
+        lambda: immediat(lambda: Article.objects.create(code="RIZ", nom="Riz", unite_id="")),
         lambda: Client.objects.create(nom=" "),
+        lambda: sql("INSERT INTO referentiels_client (code, nom) VALUES (' ', 'Awa')"),
     ],
-    ids=["code site", "nom site", "code article", "nom article", "unite", "nom client"],
+    ids=["code site", "nom site", "code article", "nom article", "unite", "nom client", "code"],
 )
 def test_un_champ_obligatoire_vide_est_refuse_par_la_base(creer):
     with pytest.raises(IntegrityError), transaction.atomic():
         creer()
 
 
+def immediat(creer):
+    """La clé vers l'unité est différée (Django) : la contrôler tout de suite."""
+    sql("SET CONSTRAINTS ALL IMMEDIATE")
+    creer()
+
+
 def test_un_article_a_la_piece_pour_unite_par_defaut():
-    assert Article.objects.create(code="RIZ25", nom="Riz 25 kg").unite == "pièce"
+    assert Article.objects.create(code="RIZ25", nom="Riz 25 kg").unite_id == "pièce"
 
 
 # Client : données personnelles réduites (H27)
 
 
-def test_client_n_a_que_nom_telephone_quartier_et_archive():
+def test_client_n_a_que_code_nom_telephone_quartier_et_archive():
     # `get_fields()` voit aussi un ManyToMany ; seules les relations inverses
     # (une commande qui pointe vers le client, M-6) sont écartées.
     champs = [
@@ -259,7 +266,7 @@ def test_client_n_a_que_nom_telephone_quartier_et_archive():
         if not (champ.auto_created and not champ.concrete)
     ]
 
-    assert champs == ["id", "nom", "telephone", "quartier", "archive"]
+    assert champs == ["id", "code", "nom", "telephone", "quartier", "archive"]  # code : ADR 0018
 
 
 def test_un_client_sans_telephone_ni_quartier_est_accepte():
@@ -278,6 +285,7 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_article_audit",  # posé par la migration d'audit (ADR 0005)
     },
     "referentiels_client": {
+        "t_referentiels_client_code_immuable",  # M-16 (ADR 0018)
         "t_referentiels_client_identite_immuable",
         "t_referentiels_client_archivage",  # posé par la migration de commandes (B3, T83)
         "t_referentiels_client_audit",  # idem
@@ -288,6 +296,11 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_site_archivage",  # posé par la migration de stock (B3, T54)
         "t_referentiels_site_reste_a_livrer",  # posé par la migration de commandes (H55, M-7)
         "t_referentiels_site_audit",  # posé par la migration d'audit (ADR 0005)
+    },
+    "referentiels_unite": {  # M-16 (ADR 0017)
+        "t_referentiels_unite_nom_immuable",
+        "t_referentiels_unite_identite_immuable",
+        "t_referentiels_unite_audit",
     },
 }
 
@@ -345,11 +358,11 @@ def test_l_admin_refuse_un_depot_rattache_a_un_depot(admin_client):
 
     reponse = admin_client.post(
         "/admin/referentiels/site/add/",
-        {"code": "D2", "nom": "Dépôt second", "nature": "depot", "magasin": d.id},
+        {"nom": "Dépôt second", "nature": "depot", "magasin": d.id},
     )
 
     assert reponse.status_code == 200
-    assert not Site.objects.filter(code="D2").exists()
+    assert not Site.objects.filter(nom="Dépôt second").exists()
 
 
 def test_l_admin_modifie_un_depot_dont_le_magasin_est_archive(admin_client):
@@ -373,15 +386,16 @@ def test_l_admin_ne_propose_pas_un_magasin_archive_a_un_nouveau_depot(admin_clie
 
     reponse = admin_client.post(
         "/admin/referentiels/site/add/",
-        {"code": "D1", "nom": "Dépôt", "nature": "depot", "magasin": m.id},
+        {"nom": "Dépôt", "nature": "depot", "magasin": m.id},
     )
 
     assert reponse.status_code == 200
-    assert not Site.objects.filter(code="D1").exists()
+    assert not Site.objects.filter(nom="Dépôt").exists()
 
 
 def test_l_admin_ne_change_pas_le_code_d_un_article(admin_client):
     a = Article.objects.create(code="RIZ25", nom="Riz 25 kg")
+    Unite.objects.create(nom="sac")
 
     reponse = admin_client.post(
         f"/admin/referentiels/article/{a.id}/change/",
@@ -390,7 +404,29 @@ def test_l_admin_ne_change_pas_le_code_d_un_article(admin_client):
 
     assert reponse.status_code == 302
     a.refresh_from_db()
-    assert (a.code, a.unite) == ("RIZ25", "sac")
+    assert (a.code, a.unite_id) == ("RIZ25", "sac")
+
+
+def test_l_admin_cree_un_site_et_un_article_sans_code(admin_client):
+    site = admin_client.post("/admin/referentiels/site/add/", {"nom": "Neuf", "nature": "magasin"})
+    article = admin_client.post(
+        "/admin/referentiels/article/add/", {"nom": "Riz", "unite": "pièce"}
+    )
+
+    assert site.status_code == article.status_code == 302
+    assert Site.objects.get(nom="Neuf").code.startswith("MAG-")
+    assert Article.objects.get(nom="Riz").code.startswith("ART-")
+
+
+def test_l_admin_ne_propose_pas_une_unite_archivee_a_un_nouvel_article(admin_client):
+    Unite.objects.create(nom="fût", archive=True)
+
+    reponse = admin_client.post(
+        "/admin/referentiels/article/add/", {"nom": "Huile", "unite": "fût"}
+    )
+
+    assert reponse.status_code == 200
+    assert not Article.objects.filter(nom="Huile").exists()
 
 
 def test_un_equipier_qui_ne_peut_que_voir_ouvre_la_fiche_d_un_site(client):

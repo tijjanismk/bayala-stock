@@ -85,7 +85,7 @@ def test_les_colonnes_en_trop_sont_signalees_et_jamais_stockees(dossier):
     assert reponse.status_code == 201
     assert clients_en_base() == [("Awa Traoré", "76123456", "Hamdallaye")]
     journal = JournalAudit.objects.get(table_suivie="referentiels_client")
-    assert set(journal.apres) <= {"id", "nom", "telephone", "quartier", "archive"}
+    assert set(journal.apres) <= {"id", "code", "nom", "telephone", "quartier", "archive"}
     for valeur in ("awa@exemple.ml", "Rue 12 porte 4", "SECRET-1"):
         assert valeur not in str(journal.apres)
     # le fichier gardé est refait : les trois colonnes attendues, rien d'autre (T370)

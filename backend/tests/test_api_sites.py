@@ -7,6 +7,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client as Navigateur
 from django.utils import timezone
+from unites import unite
 
 from audit.models import JournalAudit
 from commandes.services import LigneDemandee, creer_commande
@@ -59,23 +60,23 @@ def test_un_magasin_et_un_depot_rattache_se_creent_et_passent_au_journal_d_audit
     auteur = gestionnaire()
     navigateur = navigateur_de(auteur)
 
-    reponse_m = creer(navigateur, code=" M1 ", nom="Magasin du Grand Marché", nature="magasin")
+    reponse_m = creer(navigateur, nom=" Magasin du Grand Marché ", nature="magasin")
     m1 = reponse_m.json()
-    reponse_d = creer(
-        navigateur, code="D1", nom="Dépôt de Sogoniko", nature="depot", magasin=m1["id"]
-    )
+    reponse_d = creer(navigateur, nom="Dépôt de Sogoniko", nature="depot", magasin=m1["id"])
 
     assert reponse_m.status_code == reponse_d.status_code == 201
+    assert m1["code"].startswith("MAG-")  # donné par le serveur (M-16)
+    assert reponse_d.json()["code"].startswith("DEP-")
     assert m1 == {
         "id": m1["id"],
-        "code": "M1",
+        "code": m1["code"],
         "nom": "Magasin du Grand Marché",
         "nature": "magasin",
         "magasin": None,
         "archive": False,
     }
     assert reponse_d.json()["magasin"] == m1["id"]
-    assert Site.objects.get(code="D1").magasin_id == m1["id"]
+    assert Site.objects.get(pk=reponse_d.json()["id"]).magasin_id == m1["id"]
     for site in (m1["id"], reponse_d.json()["id"]):
         trace = JournalAudit.objects.get(
             table_suivie="referentiels_site", objet_id=site, action=JournalAudit.Action.CREATION
@@ -95,7 +96,7 @@ def test_la_liste_des_sites_donne_le_magasin_de_chaque_depot():
 
 
 def test_un_depot_sans_magasin_est_refuse_sur_le_champ_magasin():
-    reponse = creer(navigateur_de(gestionnaire()), code="D1", nom="Dépôt", nature="depot")
+    reponse = creer(navigateur_de(gestionnaire()), nom="Dépôt", nature="depot")
 
     assert reponse.status_code == 422
     assert set(reponse.json()["champs"]) == {"magasin"}
@@ -105,9 +106,7 @@ def test_un_depot_sans_magasin_est_refuse_sur_le_champ_magasin():
 def test_un_magasin_rattache_a_un_site_est_refuse_sur_le_champ_magasin():
     m1 = magasin()
 
-    reponse = creer(
-        navigateur_de(gestionnaire()), code="M2", nom="Autre", nature="magasin", magasin=m1.pk
-    )
+    reponse = creer(navigateur_de(gestionnaire()), nom="Autre", nature="magasin", magasin=m1.pk)
 
     assert reponse.status_code == 422
     assert set(reponse.json()["champs"]) == {"magasin"}
@@ -116,49 +115,50 @@ def test_un_magasin_rattache_a_un_site_est_refuse_sur_le_champ_magasin():
 def test_un_depot_rattache_a_un_depot_est_refuse_avec_le_message_de_la_base():
     d1 = depot("D1", magasin())
 
-    reponse = creer(
-        navigateur_de(gestionnaire()), code="D2", nom="Sous-dépôt", nature="depot", magasin=d1.pk
-    )
+    reponse = creer(navigateur_de(gestionnaire()), nom="Sous-dépôt", nature="depot", magasin=d1.pk)
 
     assert reponse.status_code == 422
     assert reponse.json()["champs"]["magasin"].startswith(
         "Un dépôt se rattache à un magasin, pas à un dépôt"
     )
-    assert not Site.objects.filter(code="D2").exists()
+    assert not Site.objects.filter(nom="Sous-dépôt").exists()
 
 
 def test_un_depot_rattache_a_un_site_inconnu_est_refuse_sur_le_champ_magasin():
-    reponse = creer(
-        navigateur_de(gestionnaire()), code="D1", nom="Dépôt", nature="depot", magasin=999999
-    )
+    reponse = creer(navigateur_de(gestionnaire()), nom="Dépôt", nature="depot", magasin=999999)
 
     assert reponse.status_code == 422
     assert set(reponse.json()["champs"]) == {"magasin"}
 
 
-@pytest.mark.parametrize("champ", ["code", "nom"])
-def test_un_code_ou_un_nom_en_double_est_refuse_sur_son_champ(champ):
+def test_un_nom_en_double_est_refuse_sur_son_champ():
     magasin("M1")
-    corps = {"code": "M2", "nom": "Magasin neuf", "nature": "magasin"}
-    corps[champ] = {"code": "M1", "nom": "Magasin M1"}[champ]
 
-    reponse = creer(navigateur_de(gestionnaire()), **corps)
+    reponse = creer(navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin")
 
     assert reponse.status_code == 422
-    assert reponse.json()["champs"] == {champ: f"Ce {champ} existe déjà."}
+    assert reponse.json()["champs"] == {"nom": "Ce nom existe déjà."}
     assert Site.objects.count() == 1
 
 
-def test_le_meme_code_envoye_deux_fois_cree_un_seul_site():
+def test_un_code_envoye_a_la_creation_est_refuse():
+    reponse = creer(navigateur_de(gestionnaire()), code="M1", nom="Magasin", nature="magasin")
+
+    assert reponse.status_code == 422
+    assert reponse.json()["champs"] == {"code": "Ce champ n'est pas permis."}
+    assert not Site.objects.exists()
+
+
+def test_le_meme_site_envoye_deux_fois_en_cree_un_seul():
     navigateur = navigateur_de(gestionnaire())
-    corps = {"code": "M1", "nom": "Magasin du Grand Marché", "nature": "magasin"}
+    corps = {"nom": "Magasin du Grand Marché", "nature": "magasin"}
 
     premier = creer(navigateur, **corps)
     second = creer(navigateur, **corps)
 
     assert premier.status_code == 201
     assert second.status_code == 422
-    assert second.json()["champs"]["code"] == "Ce code existe déjà."
+    assert second.json()["champs"]["nom"] == "Ce nom existe déjà."
     assert Site.objects.count() == 1
 
 
@@ -176,14 +176,14 @@ def manquer_le_premier_controle_d_unicite(monkeypatch):
     monkeypatch.setattr(Site, "validate_unique", une_fois_aveugle)
 
 
-def test_un_code_pris_pendant_la_creation_est_refuse_sur_le_champ_code(monkeypatch):
+def test_un_nom_pris_pendant_la_creation_est_refuse_sur_le_champ_nom(monkeypatch):
     magasin("M1")
     manquer_le_premier_controle_d_unicite(monkeypatch)
 
-    reponse = creer(navigateur_de(gestionnaire()), code="M1", nom="Autre", nature="magasin")
+    reponse = creer(navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin")
 
     assert reponse.status_code == 422
-    assert reponse.json()["champs"] == {"code": "Ce code existe déjà."}
+    assert reponse.json()["champs"] == {"nom": "Ce nom existe déjà."}
     assert Site.objects.count() == 1
 
 
@@ -201,8 +201,8 @@ def test_un_nom_pris_pendant_la_modification_est_refuse_sur_le_champ_nom(monkeyp
 def test_une_nature_inconnue_ou_un_champ_en_trop_est_refuse():
     navigateur = navigateur_de(gestionnaire())
 
-    nature = creer(navigateur, code="X1", nom="X", nature="entrepot")
-    archive = creer(navigateur, code="X1", nom="X", nature="magasin", archive=True)
+    nature = creer(navigateur, nom="X", nature="entrepot")
+    archive = creer(navigateur, nom="X", nature="magasin", archive=True)
 
     assert nature.status_code == archive.status_code == 422
     assert set(nature.json()["champs"]) == {"nature"}
@@ -279,7 +279,7 @@ def _chef():
 
 def _avec_un_solde():
     m1 = magasin()
-    riz = Article.objects.create(code="RIZ50", nom="Riz", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz", unite_id=unite("sac"))
     saisir_entree(
         _chef(), site=m1, date_reelle=timezone.now(), cle=uuid.uuid4(), lignes=[(riz.pk, "3")]
     )
@@ -288,7 +288,7 @@ def _avec_un_solde():
 
 def _avec_du_transit():
     m1, m2 = magasin("M1"), magasin("M2")
-    riz = Article.objects.create(code="RIZ50", nom="Riz", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz", unite_id=unite("sac"))
     chef = _chef()
     saisir_entree(
         chef, site=m1, date_reelle=timezone.now(), cle=uuid.uuid4(), lignes=[(riz.pk, "3")]
@@ -306,7 +306,7 @@ def _avec_du_transit():
 
 def _avec_une_commande_non_soldee():
     m1 = magasin()
-    riz = Article.objects.create(code="RIZ50", nom="Riz", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz", unite_id=unite("sac"))
     creer_commande(
         _chef(),
         client=Client.objects.create(nom="Boutique Diarra"),

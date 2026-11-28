@@ -19,7 +19,7 @@ from audit import middleware
 from audit.middleware import AuteurMiddleware
 from audit.models import JournalAudit
 from comptes.models import SiteAutorise, Utilisateur
-from referentiels.models import Article, Client, Site
+from referentiels.models import Article, Client, Site, Unite
 
 pytestmark = pytest.mark.django_db
 
@@ -35,6 +35,7 @@ TABLES_SUIVIES = {
     "referentiels_site": APRES_TOUT_GESTE,
     "referentiels_article": APRES_TOUT_GESTE,
     "referentiels_client": APRES_TOUT_GESTE,
+    "referentiels_unite": APRES_TOUT_GESTE,  # M-16 (ADR 0017)
     "comptes_utilisateur": APRES_TOUT_GESTE,
     "comptes_utilisateur_groups": APRES_TOUT_GESTE,
     "comptes_utilisateur_user_permissions": APRES_TOUT_GESTE,
@@ -93,6 +94,7 @@ def awa():
 
 
 def test_article_modifie_dans_l_admin_auteur_avant_et_apres(admin_client, admin_user, riz):
+    Unite.objects.create(nom="sac")
     reponse = admin_client.post(
         f"/admin/referentiels/article/{riz.id}/change/",
         {"nom": "Riz brisé 25 kg", "unite": "sac"},

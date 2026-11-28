@@ -23,3 +23,17 @@ def pytest_collection_modifyitems(items):
         marque = item.get_closest_marker("django_db")
         if marque and (marque.kwargs.get("transaction") or marque.args[:1] == (True,)):
             item.add_marker(pytest.mark.lent)
+
+
+@pytest.fixture(autouse=True)
+def unites_de_la_migration(request):
+    """Remet « pièce » et « carton », semées par la migration `referentiels/0002` (M-16) :
+    un test à plusieurs connexions vide toutes les tables en partant, unités comprises."""
+    besoin = {"db", "transactional_db"} & set(request.fixturenames)
+    if not besoin and not request.node.get_closest_marker("django_db"):
+        return
+    request.getfixturevalue("_django_db_helper")  # suit la marque et le fixture demandé
+    from referentiels.models import Unite
+
+    for nom in ("pièce", "carton"):
+        Unite.objects.get_or_create(nom=nom)

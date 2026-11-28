@@ -16,6 +16,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 from fils import EnTransaction, connexion
+from unites import unite
 
 from referentiels.models import Article, Site
 from stock.models import Mouvement, Operation, Reception, Solde, Transfert
@@ -45,7 +46,7 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 def operation(site, auteur, nature="entree", motif="", cle=None, **champs):
@@ -360,20 +361,20 @@ def test_changer_l_unite_d_un_article_qui_a_un_mouvement_est_refuse(magasin, aut
 
     with pytest.raises(IntegrityError, match="unité"), transaction.atomic():
         sql("UPDATE referentiels_article SET unite = 'kg' WHERE id = %s", riz.id)
-    riz.unite = "kg"
+    riz.unite_id = unite("kg")
     with pytest.raises(IntegrityError, match="unité"), transaction.atomic():
         riz.save()
 
 
 def test_l_unite_d_un_article_sans_mouvement_se_change_et_le_nom_toujours(magasin, auteur, riz):
-    riz.unite = "kg"
+    riz.unite_id = unite("kg")
     riz.save()
     entree(magasin, auteur, riz, "1")
     riz.nom = "Riz brisé, sac de 50 kg"
     riz.save()
 
     riz.refresh_from_db()
-    assert (riz.unite, riz.nom) == ("kg", "Riz brisé, sac de 50 kg")
+    assert (riz.unite_id, riz.nom) == ("kg", "Riz brisé, sac de 50 kg")
 
 
 # Archivage refusé tant qu'il reste un solde ou du transit (B3, H44, T54)
@@ -484,6 +485,7 @@ def test_l_admin_refuse_de_changer_l_unite_d_un_article_qui_a_un_mouvement(
     admin_client, magasin, auteur, riz
 ):
     entree(magasin, auteur, riz, "2")
+    unite("kg")
 
     reponse = admin_client.post(
         f"/admin/referentiels/article/{riz.id}/change/",
@@ -493,7 +495,7 @@ def test_l_admin_refuse_de_changer_l_unite_d_un_article_qui_a_un_mouvement(
     assert reponse.status_code == 200
     assert "est figée" in reponse.content.decode()
     riz.refresh_from_db()
-    assert riz.unite == "sac"
+    assert riz.unite_id == "sac"
 
 
 def test_aucune_permission_ajouter_modifier_supprimer_sur_le_stock():
@@ -662,7 +664,7 @@ def test_les_declencheurs_du_stock_sont_ceux_attendus():
 )
 def test_un_changement_d_article_attend_un_mouvement_en_cours(changement, refus, auteur):
     magasin = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
-    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
     reglages = connection.settings_dict
     autre = psycopg.connect(
         dbname=reglages["NAME"],
@@ -716,7 +718,7 @@ def inserer_mouvement(curseur, site_id, auteur_id, article_id, quantite, en_tran
 def deux_sites_et_un_article():
     magasin = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
     depot = Site.objects.create(code="D1", nom="Dépôt", nature=Site.Nature.DEPOT, magasin=magasin)
-    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
     return magasin, depot, riz
 
 

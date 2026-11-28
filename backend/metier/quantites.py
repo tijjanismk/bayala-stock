@@ -1,18 +1,37 @@
-"""Quantités : décimal exact, trois décimales au plus, jamais de flottant (H15, T42)."""
+"""Quantités : décimal exact, deux décimales au plus, jamais de flottant (H15, T42, ADR 0017).
+
+La règle porte sur la valeur : « 12.500 » vaut 12,5 et passe (le serveur rend lui-même
+ses quantités à trois décimales, comme la colonne `numeric(12,3)` : un écran qui renvoie
+une quantité lue ne doit pas être refusé, T415) ; « 12.505 » est refusé. Une quantité lue
+reste rendue à trois décimales (`_PAS`), comme la colonne.
+"""
 
 import re
 from decimal import Decimal
 
 from .erreurs import RefusMetier
 
-DECIMALES = 3
-PLAFOND = Decimal("999999999.999")  # numeric(12,3)
+DECIMALES = 2  # ADR 0017
+PLAFOND = Decimal("999999999.999")  # numeric(12,3) : borne aussi le solde (stock.services)
 _ECRITURE = re.compile(r"[0-9]+(\.[0-9]{1,3})?")
 _PAS = Decimal("0.001")
+MESSAGE_DECIMALES = "Une quantité a deux décimales au plus."
+
+
+def a_deux_decimales(quantite: Decimal) -> bool:
+    """Vrai si la valeur n'a pas plus de deux décimales (« 1.500 » oui, « 1.505 » non) ;
+    lu sur les chiffres, sans arrondi ni contexte : ni un très grand nombre ni un nombre à
+    trente décimales ne le trompent."""
+    signe, chiffres, exposant = quantite.as_tuple()
+    if not isinstance(exposant, int):
+        return False
+    zeros = len(chiffres) - len("".join(map(str, chiffres)).rstrip("0"))
+    return exposant + zeros >= -DECIMALES or not any(chiffres)
 
 
 def lire_quantite(valeur: object) -> Decimal:
-    """Rend la quantité en `Decimal` à trois décimales, ou lève `RefusMetier`."""
+    """Rend la quantité en `Decimal` (deux décimales au plus, écrite à trois), ou lève
+    `RefusMetier`."""
     quantite = _lire_ecriture(valeur)
     if quantite <= 0:
         raise RefusMetier("Une quantité doit être strictement positive.")
@@ -39,7 +58,7 @@ def _lire_ecriture(valeur: object) -> Decimal:
     if isinstance(valeur, str):
         if not _ECRITURE.fullmatch(valeur):
             raise RefusMetier(
-                "Une quantité s'écrit avec des chiffres et un point, trois décimales au plus."
+                "Une quantité s'écrit avec des chiffres et un point, deux décimales au plus."
             )
         quantite = Decimal(valeur)
     elif isinstance(valeur, int):
@@ -48,11 +67,13 @@ def _lire_ecriture(valeur: object) -> Decimal:
         if not valeur.is_finite():
             raise RefusMetier("Une quantité doit être un nombre fini.")
         exposant = valeur.as_tuple().exponent
-        if isinstance(exposant, int) and exposant < -DECIMALES:
-            raise RefusMetier("Une quantité a trois décimales au plus.")
+        if isinstance(exposant, int) and exposant < -3:  # au-delà de l'échelle de la colonne
+            raise RefusMetier(MESSAGE_DECIMALES)
         quantite = valeur
     else:
         raise RefusMetier("Une quantité s'écrit en décimal exact.")
+    if not a_deux_decimales(quantite):
+        raise RefusMetier(MESSAGE_DECIMALES)
     return quantite
 
 
@@ -80,14 +101,13 @@ def exiger_positive(valeur: object, nom: str) -> Decimal:
 
 
 def exiger_signee(valeur: object, nom: str) -> Decimal:
-    """Exige la quantité d'un mouvement : `Decimal` fini, non nul, signé, trois décimales
-    au plus et valeur absolue sous le plafond de `numeric(12,3)` (T74)."""
+    """Exige la quantité d'un mouvement : `Decimal` fini, non nul, signé, deux décimales
+    au plus (ADR 0017) et valeur absolue sous le plafond de `numeric(12,3)` (T74)."""
     quantite = exiger_decimal(valeur, nom)
     if quantite == 0:
         raise RefusMetier(f"« {nom} » n'est jamais nulle.", nom=nom)
-    exposant = quantite.as_tuple().exponent
-    if isinstance(exposant, int) and exposant < -DECIMALES:
-        raise RefusMetier(f"« {nom} » a trois décimales au plus.", nom=nom)
+    if not a_deux_decimales(quantite):
+        raise RefusMetier(f"« {nom} » a deux décimales au plus.", nom=nom)
     if abs(quantite) > PLAFOND:
         raise RefusMetier(
             f"« {nom} » ne dépasse pas {afficher_quantite(PLAFOND)} en valeur absolue.", nom=nom

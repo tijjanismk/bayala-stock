@@ -18,6 +18,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from fils import Fil
+from unites import unite
 
 from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise
@@ -47,12 +48,12 @@ def depot(magasin):
 
 @pytest.fixture
 def riz():
-    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite="sac")
+    return Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
 def mil():
-    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite="sac")
+    return Article.objects.create(code="MIL", nom="Mil 100 kg", unite_id=unite("sac"))
 
 
 @pytest.fixture
@@ -199,7 +200,7 @@ def test_un_retrait_au_dela_du_stock_est_refuse_avec_l_article_et_le_manque(chef
 
 def test_les_refus_sont_donnes_ligne_par_ligne(chef, magasin, riz, mil):
     geste(chef, magasin, (riz, "1"))
-    mil_archive = Article.objects.create(code="SEL", nom="Sel", unite="sac", archive=True)
+    mil_archive = Article.objects.create(code="SEL", nom="Sel", unite_id=unite("sac"), archive=True)
 
     with pytest.raises(RefusMetier) as refus:
         geste(chef, magasin, (riz, "-2"), (mil, "-1"), (mil_archive, "-1"))
@@ -265,7 +266,7 @@ def test_une_ligne_en_transit_sur_un_site_hors_perimetre_n_est_pas_refusee(
 
 
 def test_un_article_archive_est_refuse(chef, magasin):
-    sel = Article.objects.create(code="SEL", nom="Sel", unite="sac", archive=True)
+    sel = Article.objects.create(code="SEL", nom="Sel", unite_id=unite("sac"), archive=True)
 
     with pytest.raises(RefusMetier, match="archivé"):
         geste(chef, magasin, (sel, "1"))
@@ -406,7 +407,7 @@ def test_une_ligne_en_transit_hors_envoi_et_reception_est_refusee_avant_toute_ec
     assert comptes() == avant
 
 
-@pytest.mark.parametrize("valeur", ["1.0005", "0.0004", "1E+12", "-1E+12"])
+@pytest.mark.parametrize("valeur", ["1.0005", "0.0004", "0.005", "1E+12", "-1E+12"])
 def test_une_quantite_hors_de_numeric_12_3_est_refusee_avant_toute_ecriture(
     chef, magasin, riz, valeur
 ):
@@ -416,7 +417,7 @@ def test_une_quantite_hors_de_numeric_12_3_est_refusee_avant_toute_ecriture(
 
 
 def test_un_solde_qui_deborderait_numeric_12_3_est_refuse(chef, magasin, riz):
-    geste(chef, magasin, (riz, "999999999.999"))
+    geste(chef, magasin, (riz, "999999999.99"))
 
     with pytest.raises(RefusMetier, match="ne dépasse pas") as refus:
         geste(chef, magasin, (riz, "1"))

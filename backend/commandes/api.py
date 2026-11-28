@@ -186,7 +186,7 @@ def detail(commande_id: int) -> dict:
                 "article_id": ligne.article_id,
                 "article_code": ligne.article.code,
                 "article_nom": ligne.article.nom,
-                "unite": ligne.article.unite,
+                "unite": ligne.article.unite_id,
                 "quantite": ligne.quantite,
                 "livre": livre[ligne.pk],
                 "annule": annule[ligne.pk],

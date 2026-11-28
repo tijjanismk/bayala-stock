@@ -164,7 +164,7 @@ def correction(auteur, site, moment, *lignes, motif="Casse au déchargement"):
 def scenario(chef, magasin, magasin2, riz, sucre):
     """Sept mouvements sur MAG1 (plus de deux pages de trois), deux sur MAG2."""
     entree(chef, magasin, a(1), (riz, "10"), (sucre, "4.5"), reference="BL-1")
-    entree(chef, magasin, a(2), (riz, "2.125"))
+    entree(chef, magasin, a(2), (riz, "2.12"))
     entree(chef, magasin2, a(2, 11), (riz, "7"), (sucre, "1"))
     correction(chef, magasin, a(3), (riz, "-1.5"), motif="=SOMME(A1:A9) casse")
     entree(chef, magasin, a(4), (sucre, "3"))
