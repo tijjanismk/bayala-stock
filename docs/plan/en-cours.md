@@ -3,7 +3,7 @@ Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans c
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0 à E-4, E-1b, E-6 à E-9. ADR libre : 0015. T libres : T295, T296, T299, T313, T314, T323, T324, puis T340.
 Vérifié le 2026-11-28 vers 4 h 20 : « Tout est vert » sur bcbb0a2 (1268 tests du serveur, 484 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur ne l'a pas demandé.
 Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b, E-8 p2, A-12, E-2 p2, E-3, E-7, E-9 (T305 à T312), E-4 (bcbb0a2, `claude/strange-einstein-d21225`, T315 à T322).
-À ouvrir après E-10 et E-5 : H2 infirmée (commande servie dans le magasin et ses dépôts, choix proposé à l'article, une ligne sur plusieurs sites) : ADR 0015 d'abord ; quantité vide côté serveur (T298).
+À ouvrir après E-10 et E-5 : H2 infirmée (commande servie dans le magasin et ses dépôts, choix proposé à l'article, une ligne sur plusieurs sites), ADR 0015 d'abord ; quantité vide (T298).
 `docs/hypotheses.md` : 132 lignes sur 150 après la validation en bloc de T293, T294, T297, T300 à T312 (« Oui, valide-les ») ; à surveiller à chaque fusion. Demandé, sans réponse : pousser main.
 Restent : E-10 (`claude/cool-edison-dbc97e`, d47668d) relue, un bloquant (légende de l'ordre), plan de corrections en attente du porteur chez elle. E-5 : carte proposée, pas démarrée (T335 à T339).
 Sessions neuves : cartes démarrées par le porteur, depuis le main local, base contrôlée dans le brief (84874ce) ; Opus 5.5, effort moyen ; relecture par sous-agent avant fusion.
