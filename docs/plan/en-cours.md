@@ -1,20 +1,20 @@
 # En cours — 2026-11-28
-Tâche : orchestration en sessions enfants (la conversation du parent repart à neuf) ; écrans restants en parallèle   Branche : main (b1582e3, poussé)
-Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, E-0, E-1, E-6, parties 1 d'E-2 et d'E-8. ADR libre : 0014 (demandé par A-12). T libre suivant : T293.
-Vérifié le 2026-11-28 à 0 h 45 : serveur 1263 tests verts, 1 rouge par l'heure (ligne « Bloqué ») ; navigateur 266 verts, lint, types, format. Dernier « Tout est vert » : b1582e3, le 27 à 13 h 40.
-Commitées, relues le 28 (`docs/revues/2026-11-28-*.md`, non commitées) : « fusionnables avec réserves » ; à fusionner une par une, sur accord (verifier sur l'ensemble) :
-- E-2 partie 2 `claude/eager-wilbur-23af21` (e8a2073) ; E-8 partie 2 `claude/nervous-banach-27cf03` (5ad40a2) ; E-3 `claude/e3-saisie-commande-cee69c` (b10e3ee, T275 à T281) ;
-- E-1b `claude/e1b-connexion-menu-ba4a10` (4004efe, T265 à T270, base 3ed37b2) ; E-7 `claude/e7-transferts-fcd922` (8cd0233, T282 à T286). Sans bloquant : E-1b, E-8 p2.
-À corriger avant fusion, non envoyé aux sessions : E-2 p2 point 1 (la fiche écrase la modification d'un collègue), E-3 point 1 (panne = « Commande inconnue »), E-7 points 1 à 3.
-A-12 (session et branche d'A-11 `claude/hopeful-robinson-3282a5`) : ADR 0014 « accepté » (écrit par l'enfant), commitée f7f479b le 28 à 1 h 15, non relue ; E-7 s'y branche après sa fusion.
-Pas lancées : E-9 puis E-10 (rapports, l'une après l'autre) ; E-4 et E-5 (après la fusion d'E-3 : « Livrer » se pose dans `FicheCommande.tsx`). E-7 se branche sur A-12 ensuite.
-Après E-1b et un compte : essai contre le vrai serveur (CSRF, connexion), chronométrages d'E-3 et d'E-8, 401 en cours d'usage ; brancher les écrans sur le site courant.
-Fusion à blanc : conflits dans `hypotheses.md` et `taches.md` seulement ; E-1b monte `application` par `main.tsx`. Retouches d'E-3 aux aides de saisie (T280) : sans effet sur E-6 (relu).
-À harmoniser : aides en double d'E-2 (`pages/referentiels/`), d'E-6 (`pages/saisie.ts`) et d'E-8 (`src/stock/`) ; voir `docs/revues/2026-11-27-*.md`.
+Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans cette nuit (« on doit finir les écrans ce soir »)   Branche : main (6a15ae3 et la passation, non poussés)
+Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0, E-1, E-1b, E-2, E-3, E-6, E-8. ADR libre : 0015. T libres : T295, T296, T298, T299, puis T305.
+Vérifié le 2026-11-28 à 2 h 17 : « Tout est vert » sur 6a15ae3 (1268 tests du serveur, 358 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur n'a pas encore dit de pousser.
+Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b (56851cd), E-8 p2 (8983801), A-12 (db1d137, ADR 0014 validé), E-2 p2 (508344b, T294), E-3 (6a15ae3, T297).
+En cours : E-7, session `e7-transferts` (`claude/e7-transferts-fcd922`, base 8cd0233) : corrections de la relecture, `git merge main`, branchement sur A-12, accords de `MessageEnvoi` ; T300 à T304.
+E-7 : brief en quatre étapes envoyé, A-12 et E-3 annoncées dans main. À son retour : lire le diff, « commite » écrit par le porteur chez elle, fusion ici, verifier.
+Pas lancées : E-9 puis E-10 (rapports) ; E-4 puis E-5 (livraison, retours, dans `FicheCommande.tsx`). Sessions neuves : Opus 5.5, effort moyen, après le push de main ; relecture avant fusion.
+Demandé au porteur, sans réponse : pousser main ; E-10 en même temps qu'E-9, ou après.
+Essai contre le vrai serveur : la connexion rendait 403 (relais de Vite, corrigé a589dc9, T293) ; rejouée avec un faux compte : 401, comme attendu. Connexion réelle par le porteur : non confirmée.
+Reste après E-1b : chronométrages d'E-3 et d'E-8, session expirée en cours d'usage (401 sans lien), déconnexion sans jeton CSRF, brancher les écrans sur le site courant.
+À harmoniser : aides en double (`pages/referentiels/saisie.ts` d'E-2, `pages/saisie.ts` d'E-6, `src/stock/`) ; réglage par défaut du `QueryClient` de `main.tsx` (relecture au focus, 3 relances).
 Les enfants des écrans ne lancent que les contrôles du navigateur, le parent lance verifier à chaque fusion (T257) ; délais des tests élargis (T289). Les deux à valider.
-À faire, pas commencé : réunir les copies de A-7 dans `rapports/` ; ménage des sessions, worktrees, branches et bases finies (A-6, maquettes, E-1, E-6) ; `_a6_mesure` gardée.
-Poste : serveurs de développement éteints (8000, 5173, 4173) ; `bayala_stock` sans compte : `createsuperuser` et `initialiser_groupes`, par le porteur.
-Bloqué : tests sensibles à l'heure de Bamako : `test_transferts.py` de 0 h 00 à 0 h 10 ; `test_stock_service.py::…date_de_saisie_venue_d_un_autre_compte` de 0 h à 1 h au moins.
+À faire, pas commencé : réunir les copies de A-7 dans `rapports/` ; ménage des sessions, worktrees, branches et bases finies (A-6, A-11, maquettes, E-1 à E-3, E-6, E-8) ; `_a6_mesure` gardée.
+Poste : serveurs de développement allumés par le parent (8000, 5173) ; compte de `bayala_stock` et `initialiser_groupes` : commandes données au porteur, résultat non confirmé.
+Bloqué : rien. Le test sensible à l'heure de `test_stock_service.py` est corrigé par A-12 ; `test_transferts.py` de 0 h 00 à 0 h 10 reste à voir.
 À ne pas refaire : deux pytest ensemble ; lancer une session avant d'avoir poussé main ; `npm ci` serveur 5173 lancé ; pousser `en-cours.md` sans le mesurer ; relayer un accord de commit.
-Pièges : `CONTEXT.md` à 120 lignes sur 120 ; ninja écrase deux schémas de même nom ; `RefusMetier` n'écrit pas `champs` ; cinq sessions ensemble saturent le poste (pytest : 3 min).
-À trancher : E-1 (`radix-ui`, T232) ; E-2 (téléphone dans l'adresse, doublon de client) ; E-6 (T248, T249) ; E-8 (`@page`) ; A-11 (`a_zero`, `envois`, T262) ; T257, T289. Voir `journal.md`.
+Pièges : `CONTEXT.md` à 120 lignes sur 120 ; ninja écrase deux schémas de même nom ; `RefusMetier` n'écrit pas `champs` ; trois sessions au plus ; depuis la racine : `uv run --directory backend`.
+À trancher : les « À trancher » des six notes du 28 (quantité vide d'E-3, export muet d'E-8, T264) ; T293, T294, T297 ; E-1 (T232) ; E-6 (T248, T249) ; A-11 (T262) ; T257, T289.
+Décisions de la session : ADR 0014 validé par le porteur ; « Oui, fusionne » (E-1b, E-8 p2) ; « /orchestrer tous les écrans, les restes » ; T293 choisi par le parent, à valider. Voir `journal.md`.
