@@ -60,7 +60,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # Gabarits du projet avant ceux des applications : `admin/base_site.html` (E-14).
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -107,6 +108,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Feuilles du projet, dont celle de l'admin (E-14) ; STATIC_ROOT attend le déploiement.
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 # Fichiers importés (I-1) : gardés sous leur empreinte SHA-256, jamais sous le nom envoyé.
 # Hors de git ; la production le règle (D-2) et le sauvegarde (D-3) (T350).

@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% comment %}
+  E-14 : l'admin de Django à l'allure de l'application. Titre et en-tête
+  « Bayala Stock » ; couleurs et police de `bayala/admin.css`, chargée après
+  les feuilles de l'admin. Les blocs repris de Django 6.1 ne changent que le texte.
+{% endcomment %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Bayala Stock{% endblock %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "bayala/admin.css" %}" {% csp_nonce_attr %}>{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">Bayala Stock</a></div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
