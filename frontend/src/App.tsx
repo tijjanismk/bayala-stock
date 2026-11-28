@@ -18,10 +18,17 @@ import { NouveauClient } from "@/pages/clients/NouveauClient";
 import { Connexion } from "@/pages/Connexion";
 import { Correction } from "@/pages/Correction";
 import { Entree } from "@/pages/Entree";
+import { JournalAudit } from "@/rapports/JournalAudit";
+import { JournalMouvements } from "@/rapports/JournalMouvements";
 import { PageRapports } from "@/rapports/PageRapports";
 import { RapportClient } from "@/rapports/RapportClient";
 import { RapportClients } from "@/rapports/RapportClients";
 import { RapportCommandes } from "@/rapports/RapportCommandes";
+import {
+  RapportEcarts,
+  RapportRuptures,
+  RapportTransit,
+} from "@/rapports/RapportsSiteArticle";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
 import { EnvoiTransfert } from "@/transferts/EnvoiTransfert";
@@ -70,6 +77,18 @@ const ECRANS: RouteObject[] = [
   { path: "/rapports/commandes", element: <RapportCommandes /> }, // E-9
   { path: "/rapports/client", element: <RapportClient /> }, // E-9
   { path: "/rapports/clients", element: <RapportClients /> }, // E-9
+  {
+    path: "/rapports/mouvements",
+    element: <JournalMouvements key="mouvements" corrections={false} />,
+  }, // E-10
+  {
+    path: "/rapports/corrections",
+    element: <JournalMouvements key="corrections" corrections />,
+  }, // E-10
+  { path: "/rapports/ruptures", element: <RapportRuptures /> }, // E-10
+  { path: "/rapports/transit", element: <RapportTransit /> }, // E-10
+  { path: "/rapports/ecarts", element: <RapportEcarts /> }, // E-10
+  { path: "/rapports/audit", element: <JournalAudit /> }, // E-10
 ];
 
 const FAITS = new Set(["/", ...ECRANS.map((ecran) => ecran.path)]);

@@ -1,8 +1,9 @@
 // Les rapports de la page « Rapports », par section (maquette `rapports.html`).
 // Un rapport n'y entre qu'avec son écran : un lien sans route mènerait à
-// « Introuvable ». E-10 ajoute ici ses lignes (mouvements, corrections,
-// transferts, ruptures) et la section « Contrôle » (journal d'audit, avec son
-// `droit`).
+// « Introuvable ». Lignes d'E-9 et d'E-10 ; le journal
+// d'audit (section « Contrôle ») porte son `droit`.
+
+import { DROIT_AUDIT } from "./journal";
 
 /** `droit` : le rapport (ou la section) n'est affiché qu'à qui a ce droit. */
 export type Rapport = {
@@ -46,6 +47,26 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         detail: "À la date de votre choix, transit compris",
         chemin: "/stock",
       },
+      {
+        titre: "Journal des mouvements",
+        detail: "Par site, article, geste, auteur et période",
+        chemin: "/rapports/mouvements",
+      },
+      {
+        titre: "Marchandise en transit",
+        detail: "Envois pas encore reçus",
+        chemin: "/rapports/transit",
+      },
+      {
+        titre: "Écarts des transferts",
+        detail: "Envoyé, reçu, écart et motif de la réception",
+        chemin: "/rapports/ecarts",
+      },
+      {
+        titre: "Corrections",
+        detail: "Chaque correction, son auteur et son motif",
+        chemin: "/rapports/corrections",
+      },
     ],
   },
   {
@@ -65,6 +86,23 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         titre: "Clients par magasin",
         detail: "Tous les clients d'un magasin sur une période",
         chemin: "/rapports/clients",
+      },
+      {
+        titre: "Ruptures",
+        detail: "Quantités annulées pour rupture, par article",
+        chemin: "/rapports/ruptures",
+      },
+    ],
+  },
+  {
+    titre: "Contrôle",
+    rapports: [
+      {
+        titre: "Journal d'audit",
+        detail:
+          "Changements d'articles, de clients, de droits et de commandes : qui, quand, avant, après",
+        chemin: "/rapports/audit",
+        droit: DROIT_AUDIT,
       },
     ],
   },

@@ -19,9 +19,14 @@ import { useArticlesTrouves, type Article } from "@/pages/saisie";
 export function RechercheArticle({
   onChoisir,
   champ,
+  libelle = "Ajouter un article",
+  aide = "Code ou nom, dès deux lettres. Entrée choisit, puis la quantité.",
 }: {
   onChoisir: (article: Article) => void;
   champ?: Ref<HTMLInputElement>;
+  /** Textes du champ ; les rapports (E-10) s'en servent comme filtre. */
+  libelle?: string;
+  aide?: string;
 }) {
   const id = useId();
   const [texte, setTexte] = useState("");
@@ -85,7 +90,7 @@ export function RechercheArticle({
 
   return (
     <div className="relative space-y-1.5">
-      <Label htmlFor={`${id}-champ`}>Ajouter un article</Label>
+      <Label htmlFor={`${id}-champ`}>{libelle}</Label>
       <Input
         ref={champ}
         id={`${id}-champ`}
@@ -107,7 +112,7 @@ export function RechercheArticle({
         onKeyDown={touche}
       />
       <p id={`${id}-aide`} className="text-sm text-muted-foreground">
-        Code ou nom, dès deux lettres. Entrée choisit, puis la quantité.
+        {aide}
       </p>
       <ul
         id={`${id}-liste`}
