@@ -156,6 +156,7 @@ test("la page Rapports range les rapports par section, chacun avec son écran", 
     ["Commandes et reste à livrer", "/rapports/commandes"],
     ["Rapport d'un client", "/rapports/client"],
     ["Clients par magasin", "/rapports/clients"],
+    ["Ruptures", "/rapports/ruptures"], // E-10
   ]);
   expect(screen.queryByText("À venir")).toBeNull();
 });

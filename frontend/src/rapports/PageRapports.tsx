@@ -1,9 +1,14 @@
 import { Link } from "react-router";
+import { useSession } from "@/coque/moi";
 import { Page } from "@/coque/Page";
-import { SECTIONS_RAPPORTS } from "./liste";
+import { sectionsPermises } from "./liste";
 
-/** La page « Rapports » (E-9) : un lien par rapport, rangé par section. */
+/**
+ * La page « Rapports » (E-9) : un lien par rapport, rangé par section ; un
+ * rapport réservé à un droit n'y est que pour qui l'a (E-10).
+ */
 export function PageRapports() {
+  const session = useSession();
   return (
     <Page
       titre="Rapports"
@@ -11,7 +16,7 @@ export function PageRapports() {
       fil={[{ texte: "Accueil", chemin: "/" }]}
     >
       <div className="space-y-6">
-        {SECTIONS_RAPPORTS.map((section) => (
+        {sectionsPermises(session?.moi.droits ?? []).map((section) => (
           <section key={section.titre} className="space-y-2">
             <h2 className="text-lg font-semibold">{section.titre}</h2>
             <ul className="divide-y divide-border rounded-md border border-border bg-card">

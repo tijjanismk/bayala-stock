@@ -1,9 +1,16 @@
 // Les rapports de la page « Rapports », par section (maquette `rapports.html`).
 // Un rapport n'y entre qu'avec son écran : un lien sans route mènerait à
-// « Introuvable ». E-10 ajoute ici ses lignes (mouvements, corrections,
-// transferts, ruptures) et la section « Contrôle » (journal d'audit, selon le droit).
+// « Introuvable ». Un rapport qui porte un `droit` n'est montré qu'à qui l'a
+// (E-10 : journal d'audit) ; une section vide n'est pas montrée.
 
-export type Rapport = { titre: string; detail: string; chemin: string };
+import { DROIT_AUDIT } from "./journal";
+
+export type Rapport = {
+  titre: string;
+  detail: string;
+  chemin: string;
+  droit?: string;
+};
 export type SectionRapports = { titre: string; rapports: Rapport[] };
 
 export const SECTIONS_RAPPORTS: SectionRapports[] = [
@@ -14,6 +21,26 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         titre: "Stock par site et total",
         detail: "À la date de votre choix, transit compris",
         chemin: "/stock",
+      },
+      {
+        titre: "Journal des mouvements",
+        detail: "Par site, article, geste, auteur et période",
+        chemin: "/rapports/mouvements",
+      },
+      {
+        titre: "Marchandise en transit",
+        detail: "Envois pas encore reçus",
+        chemin: "/rapports/transit",
+      },
+      {
+        titre: "Écarts des transferts",
+        detail: "Envoyé, reçu, écart et motif de la réception",
+        chemin: "/rapports/ecarts",
+      },
+      {
+        titre: "Corrections",
+        detail: "Chaque correction, son auteur et son motif",
+        chemin: "/rapports/corrections",
       },
     ],
   },
@@ -35,6 +62,33 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         detail: "Tous les clients d'un magasin sur une période",
         chemin: "/rapports/clients",
       },
+      {
+        titre: "Ruptures",
+        detail: "Quantités annulées pour rupture, par article",
+        chemin: "/rapports/ruptures",
+      },
+    ],
+  },
+  {
+    titre: "Contrôle",
+    rapports: [
+      {
+        titre: "Journal d'audit",
+        detail:
+          "Changements d'articles, de clients, de droits et de commandes : qui, quand, avant, après",
+        chemin: "/rapports/audit",
+        droit: DROIT_AUDIT,
+      },
     ],
   },
 ];
+
+/** Les sections et leurs rapports que ces droits permettent de voir. */
+export function sectionsPermises(droits: readonly string[]): SectionRapports[] {
+  return SECTIONS_RAPPORTS.map((section) => ({
+    ...section,
+    rapports: section.rapports.filter(
+      (rapport) => !rapport.droit || droits.includes(rapport.droit),
+    ),
+  })).filter((section) => section.rapports.length > 0);
+}
