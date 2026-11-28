@@ -32,8 +32,10 @@ import {
   periodeLisible,
   siteDeLaRequete,
   useChoix,
+  sansLecture,
   useRapport,
 } from "./commun";
+import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
 
@@ -105,11 +107,7 @@ export function RapportClients() {
           onAfficher={(choix) => setParametres(choixDeLAdresse(choix))}
         />
 
-        {rapport.isError && (
-          <Alert variant="refus">
-            <p>{rapport.error.message}</p>
-          </Alert>
-        )}
+        <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
           <Table aria-labelledby="legende-clients">
@@ -159,7 +157,7 @@ export function RapportClients() {
           </Table>
         )}
 
-        {!rapport.isError && (
+        {!sansLecture(rapport) && (
           <Suite
             chargement={rapport.isPending ? "Chargement du rapport…" : null}
             vide="Aucun client n'a commandé sur cette période."

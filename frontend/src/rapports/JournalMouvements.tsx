@@ -42,8 +42,10 @@ import {
   periodeLisible,
   siteDeLaRequete,
   useChoix,
+  sansLecture,
   useRapport,
 } from "./commun";
+import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, FormulaireRapport } from "./Filtres";
 import {
@@ -153,14 +155,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
           </Alert>
         )}
 
-        {rapport.isError && (
-          <Alert variant="refus">
-            <p>
-              {premiere && "La suite du rapport n'a pas pu être lue. "}
-              {rapport.error.message}
-            </p>
-          </Alert>
-        )}
+        <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
           <Table aria-labelledby="legende-journal">
@@ -226,7 +221,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
           </Table>
         )}
 
-        {(!rapport.isError || premiere) && (
+        {!sansLecture(rapport) && (
           <Suite
             chargement={rapport.isPending ? "Chargement du rapport…" : null}
             vide={

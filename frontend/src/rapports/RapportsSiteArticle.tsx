@@ -35,8 +35,10 @@ import {
   magasins,
   periodeLisible,
   siteDeLaRequete,
+  sansLecture,
   useRapport,
 } from "./commun";
+import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { useArticle, useFiltresDeLAdresse } from "./journal";
 
@@ -86,7 +88,9 @@ function useRapportSiteArticle<
 type Lecture = Omit<ReturnType<typeof useRapportSiteArticle>, "rapport"> & {
   rapport: {
     isError: boolean;
+    isFetchNextPageError: boolean;
     error: Error | null;
+    data?: unknown;
     isPending: boolean;
     hasNextPage: boolean;
     isFetchingNextPage: boolean;
@@ -176,18 +180,11 @@ function CadreRapport({
           </Alert>
         )}
 
-        {rapport.error && (
-          <Alert variant="refus">
-            <p>
-              {premiere && "La suite du rapport n'a pas pu être lue. "}
-              {rapport.error.message}
-            </p>
-          </Alert>
-        )}
+        <ErreurRapport rapport={rapport} />
 
         {affiches > 0 && children}
 
-        {(!rapport.isError || premiere) && (
+        {!sansLecture(rapport) && (
           <Suite
             chargement={rapport.isPending ? "Chargement du rapport…" : null}
             vide={vide}

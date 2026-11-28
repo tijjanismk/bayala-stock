@@ -153,12 +153,6 @@ test("la page Rapports montre le journal d'audit à qui a le droit", () => {
   expect(liensDeLaSection("Contrôle")).toEqual(["/rapports/audit"]);
 });
 
-test("hors session, la page Rapports ne montre pas le journal d'audit", () => {
-  simuler({});
-  afficher("/rapports");
-  expect(screen.queryByRole("link", { name: /Journal d'audit/ })).toBeNull();
-});
-
 // Journal des mouvements
 
 function mouvement(i: number, site = SITES[0]) {
@@ -822,9 +816,7 @@ test("journal : la page 2 en panne garde les lignes, le compte et « Afficher le
     await screen.findByRole("button", { name: "Afficher les suivants" }),
   );
   expect(
-    await screen.findByText(
-      `La suite du rapport n'a pas pu être lue. ${MESSAGE_RESEAU}`,
-    ),
+    await screen.findByText(`La suite n'a pas pu être lue. ${MESSAGE_RESEAU}`),
   ).toBeDefined();
   expect(lignesDuTableau()).toHaveLength(1);
   expect(

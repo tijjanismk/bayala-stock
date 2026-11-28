@@ -30,8 +30,10 @@ import {
   FIL_RAPPORTS,
   periodeLisible,
   useChoix,
+  sansLecture,
   useRapport,
 } from "./commun";
+import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, FormulaireRapport } from "./Filtres";
 import {
@@ -127,14 +129,7 @@ export function JournalAudit() {
           onAfficher={(choix) => filtres.setParametres(choixDeLAdresse(choix))}
         />
 
-        {rapport.isError && (
-          <Alert variant="refus">
-            <p>
-              {premiere && "La suite du rapport n'a pas pu être lue. "}
-              {rapport.error.message}
-            </p>
-          </Alert>
-        )}
+        <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
           <Table aria-labelledby="legende-audit">
@@ -197,7 +192,7 @@ export function JournalAudit() {
           </Table>
         )}
 
-        {(!rapport.isError || premiere) && (
+        {!sansLecture(rapport) && (
           <Suite
             chargement={rapport.isPending ? "Chargement du journal…" : null}
             vide="Aucun changement pour ces filtres."

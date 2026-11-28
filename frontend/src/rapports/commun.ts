@@ -25,9 +25,17 @@ export const FIL_RAPPORTS = [
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Un jour `AAAA-MM-JJ` lu dans l'adresse, sinon vide. */
+/**
+ * Un jour `AAAA-MM-JJ` lu dans l'adresse, sinon vide ; un jour qui n'existe
+ * pas (« 2026-02-30 ») est ignoré comme un jour mal écrit (relecture, point 3).
+ */
 export function jourDeLAdresse(texte: string | null): string {
-  return texte && JOUR.test(texte) ? texte : "";
+  if (!texte || !JOUR.test(texte)) return "";
+  const date = new Date(`${texte}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === texte
+    ? texte
+    : "";
 }
 
 /** Le site de l'adresse : un identifiant, ou « tous » (le défaut : un client commande dans plusieurs magasins, H26). */
@@ -116,17 +124,49 @@ export function useClient(id: number | null) {
 }
 
 /**
- * Les choix du formulaire, repris de l'adresse quand elle change (retour
- * arrière du navigateur) sans remonter le formulaire : le focus reste sur
- * « Afficher » (comme l'écran du stock).
+ * Les choix du formulaire. Un champ non touché suit `valeurs` (l'adresse, ou
+ * une donnée qui arrive tard, comme le client lu par son numéro) ; un champ
+ * touché garde la saisie jusqu'à ce que sa propre valeur change (retour
+ * arrière du navigateur). Le formulaire n'est pas remonté : le focus reste sur
+ * « Afficher » (relecture du 28, point 4 ; T311).
  */
-export function useChoix<T>(valeurs: T): [T, (choix: Partial<T>) => void] {
-  const cle = JSON.stringify(valeurs);
-  const [suivi, setSuivi] = useState(cle);
-  const [choix, setChoix] = useState(valeurs);
-  if (suivi !== cle) {
-    setSuivi(cle);
-    setChoix(valeurs);
+export function useChoix<T extends object>(
+  valeurs: T,
+): [T, (choix: Partial<T>) => void] {
+  const empreintes = empreintesDe(valeurs);
+  const [etat, setEtat] = useState<{
+    empreintes: Record<string, string>;
+    saisis: Partial<T>;
+  }>({ empreintes, saisis: {} });
+  const changees = Object.keys(empreintes).filter(
+    (nom) => empreintes[nom] !== etat.empreintes[nom],
+  );
+  if (changees.length > 0) {
+    const saisis: Partial<T> = { ...etat.saisis };
+    for (const nom of changees) delete saisis[nom as keyof T];
+    setEtat({ empreintes, saisis });
   }
-  return [choix, (partiel) => setChoix((avant) => ({ ...avant, ...partiel }))];
+  const choix = { ...valeurs, ...etat.saisis };
+  return [
+    choix,
+    (partiel) =>
+      setEtat((avant) => ({
+        ...avant,
+        saisis: { ...avant.saisis, ...partiel },
+      })),
+  ];
+}
+
+function empreintesDe(valeurs: object): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(valeurs).map(([nom, valeur]) => [
+      nom,
+      JSON.stringify(valeur) ?? "",
+    ]),
+  );
+}
+
+/** Vrai quand rien n'a pu être lu : ni tableau ni ligne de compte. */
+export function sansLecture(rapport: { isError: boolean; data?: unknown }) {
+  return rapport.isError && !rapport.data;
 }

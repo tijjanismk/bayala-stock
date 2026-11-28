@@ -1,12 +1,12 @@
 # En cours — 2026-11-28
-Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans cette nuit (« on doit finir les écrans ce soir »)   Branche : main (d279628 et la passation, non poussés)
-Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0, E-1, E-1b, E-2, E-3, E-6, E-7, E-8. ADR libre : 0015. T libres : T295, T296, T299, puis T305.
-Vérifié le 2026-11-28 à 2 h 29 : « Tout est vert » sur d279628 (1268 tests du serveur, 396 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur n'a pas encore dit de pousser.
-Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b (56851cd), E-8 p2 (8983801), A-12 (db1d137), E-2 p2 (508344b, T294), E-3 (6a15ae3, T297), E-7 (d279628, T300 à T304).
+Tâche : orchestration en sessions enfants ; le porteur veut finir les écrans cette nuit (« on doit finir les écrans ce soir »)   Branche : main (fusion d'E-9 et la passation, non poussés)
+Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-13, A-1 à A-7, A-11, A-12, E-0 à E-3, E-1b, E-6 à E-9. ADR libre : 0015. T libres : T295, T296, T299, T313, T314, puis T335.
+Vérifié le 2026-11-28 vers 3 h 15 : « Tout est vert » sur la fusion d'E-9 (1268 tests du serveur, 444 du navigateur), un verifier par fusion. Rien n'est poussé : le porteur ne l'a pas demandé.
+Fusionnées le 28, relues (`docs/revues/2026-11-28-*.md`) : E-1b, E-8 p2, A-12, E-2 p2 (T294), E-3 (T297), E-7 (d279628, T300 à T304), E-9 (`claude/wonderful-hertz-0a4468`, T305 à T312).
 À ouvrir : quantité vide à la création d'une commande, côté serveur (décision du porteur chez E-3, T298 non commitée dans son worktree) ; proposé : la session d'A-11 et A-12. Pas lancé.
-`docs/hypotheses.md` était à 154 lignes sur 150 : quatorze lignes validées passées dans `choix-techniques.md` (d279628) ; il est à 140, chaque écran en ajoute cinq à dix.
-Pas lancées : E-9 puis E-10 (rapports) ; E-4 puis E-5 (livraison, retours, dans `FicheCommande.tsx`). Sessions neuves : Opus 5.5, effort moyen, après le push de main ; relecture avant fusion.
-Demandé au porteur, sans réponse : pousser main ; E-10 en même temps qu'E-9, ou après.
+`docs/hypotheses.md` : 132 lignes sur 150 après la validation en bloc de T293, T294, T297, T300 à T312 (« Oui, valide-les ») ; à surveiller à chaque fusion. Demandé, sans réponse : pousser main.
+E-4 (`claude/strange-einstein-d21225`, 80aec7e) relue : deux bloquants (double livraison), corrections en cours chez elle. E-10 (`claude/cool-edison-dbc97e`) en cours. E-5 : carte, pas démarrée.
+Sessions neuves : cartes démarrées par le porteur, depuis le main local, base contrôlée dans le brief (84874ce) ; Opus 5.5, effort moyen ; relecture par sous-agent avant fusion.
 Essai contre le vrai serveur : la connexion rendait 403 (relais de Vite, corrigé a589dc9, T293) ; rejouée avec un faux compte : 401, comme attendu. Connexion réelle par le porteur : non confirmée.
 Reste après E-1b : chronométrages d'E-3 et d'E-8, session expirée en cours d'usage (401 sans lien), déconnexion sans jeton CSRF, brancher les écrans sur le site courant.
 À harmoniser : aides en double (`pages/referentiels/saisie.ts` d'E-2, `pages/saisie.ts` d'E-6, `src/stock/`) ; réglage par défaut du `QueryClient` de `main.tsx` (relecture au focus, 3 relances).
