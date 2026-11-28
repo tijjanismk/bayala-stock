@@ -107,3 +107,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+
+# Fichiers importés (I-1) : gardés sous leur empreinte SHA-256, jamais sous le nom envoyé.
+# Hors de git ; la production le règle (D-2) et le sauvegarde (D-3) (T350).
+DOSSIER_IMPORTS = Path(lire("DOSSIER_IMPORTS", str(BASE_DIR / "fichiers_importes")))
