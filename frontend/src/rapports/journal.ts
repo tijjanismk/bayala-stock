@@ -3,6 +3,7 @@
 // défaut ; l'écran lit l'adresse, envoie les filtres et écrit en français.
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { operations } from "@/api/schema";
@@ -104,3 +105,32 @@ export function focaliserAfficher(element: Element | null) {
     ?.querySelector<HTMLButtonElement>('button[type="submit"]')
     ?.focus();
 }
+
+/** L'article retenu par un filtre : son identifiant, et ses mots s'ils sont lus. */
+export type ArticleChoisi = { id: number; nom?: string; code?: string };
+
+export const MESSAGE_ARTICLE_NON_CHOISI =
+  "Choisissez un article dans la liste, ou videz le champ.";
+
+/**
+ * Le texte tapé dans « Article » sans choix dans la liste : « Afficher » le
+ * refuse (sinon le rapport partirait sur tous les articles sans le dire).
+ */
+export function useArticleAttendu() {
+  const [texte, setTexte] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  return {
+    erreur,
+    taper: (valeur: string) => {
+      setTexte(valeur);
+      setErreur(null);
+    },
+    verifier: (article: ArticleChoisi | null) => {
+      const bloque = !article && texte.trim() !== "";
+      setErreur(bloque ? MESSAGE_ARTICLE_NON_CHOISI : null);
+      return !bloque;
+    },
+  };
+}
+
+export type ArticleAttendu = ReturnType<typeof useArticleAttendu>;

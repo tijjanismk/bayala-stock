@@ -157,7 +157,10 @@ export function JournalAudit() {
                   <TableCell>
                     {tableDeLAdresse(ligne.table_suivie) ? (
                       <Link
-                        to={`?${new URLSearchParams({ table: ligne.table_suivie, objet: String(ligne.objet_id) })}`}
+                        to={avec(filtres.parametres, {
+                          table: ligne.table_suivie,
+                          objet: String(ligne.objet_id),
+                        })}
                         className={LIEN}
                       >
                         {ligne.table_libelle}, n° {ligne.objet_id}
@@ -171,7 +174,9 @@ export function JournalAudit() {
                     {ligne.auteur_id !== null &&
                     ligne.auteur_id !== undefined ? (
                       <Link
-                        to={`?${new URLSearchParams({ auteur: String(ligne.auteur_id) })}`}
+                        to={avec(filtres.parametres, {
+                          auteur: String(ligne.auteur_id),
+                        })}
                         className={LIEN}
                       >
                         {ligne.auteur_nom}
@@ -207,6 +212,13 @@ export function JournalAudit() {
       </div>
     </Page>
   );
+}
+
+/** L'adresse actuelle (période, table, auteur…) avec ces filtres changés. */
+function avec(parametres: URLSearchParams, changes: Record<string, string>) {
+  const suite = new URLSearchParams(parametres);
+  for (const [nom, valeur] of Object.entries(changes)) suite.set(nom, valeur);
+  return `?${suite}`;
 }
 
 /** Une valeur d'un instantané, écrite telle que le serveur la rend. */

@@ -45,6 +45,10 @@ const RIZ = {
   archive: false,
 };
 
+// Le message de `backend/rapports/commun.py` (MESSAGE_PERIODE_INVERSEE).
+const PERIODE_INVERSEE =
+  "La période est inversée : « depuis » doit précéder « jusqua ».";
+
 const AUDITEUR: Moi = {
   ...chef,
   droits: [...chef.droits, "audit.voir_journal_audit"].sort(),
@@ -194,7 +198,10 @@ test("journal : les filtres de l'adresse partent au serveur, et ses lignes s'aff
     "/rapports/mouvements?site=3&article=12&auteur=5&nature=livraison&depuis=2026-11-01&jusqua=2026-11-26",
   );
 
-  await screen.findByText(/38 mouvements/);
+  // Le serveur rend du plus ancien au plus récent (`rapports/mouvements.py`).
+  expect((await screen.findByText(/38 mouvements/)).textContent).toBe(
+    "Journal des mouvements, 38 mouvements, du plus ancien au plus récent",
+  );
   expect(parametres(reseau.vers("/api/rapports/mouvements")[0])).toEqual({
     site: "3",
     article: "12",
@@ -355,13 +362,10 @@ test("journal : site hors de vos sites (403), le message du serveur, sans export
 test("journal : période inversée (422), le message du serveur", async () => {
   simuler({
     "/api/sites": ok(SITES),
-    "/api/rapports/mouvements": () =>
-      json(422, { detail: "La date de début est après la date de fin." }),
+    "/api/rapports/mouvements": () => json(422, { detail: PERIODE_INVERSEE }),
   });
   afficher("/rapports/mouvements?depuis=2026-11-20&jusqua=2026-11-01");
-  expect(
-    await screen.findByText("La date de début est après la date de fin."),
-  ).toBeDefined();
+  expect(await screen.findByText(PERIODE_INVERSEE)).toBeDefined();
 });
 
 test("journal : panne du réseau, le message de la panne, pas un autre", async () => {
@@ -371,17 +375,21 @@ test("journal : panne du réseau, le message de la panne, pas un autre", async (
   expect(screen.queryByText(/Aucun mouvement/)).toBeNull();
 });
 
-test("journal : un article de l'adresse inconnu (404) est signalé", async () => {
+test("journal : un article de l'adresse inconnu est signalé ; le journal, vide, le dit", async () => {
+  // La fiche de l'article répond 404 ; le journal filtré sur lui rend une page vide.
   simuler({
     "/api/sites": ok(SITES),
     "/api/articles/77": () => json(404, { detail: "Article inconnu." }),
-    "/api/rapports/mouvements": () => json(404, { detail: "Article inconnu." }),
+    "/api/rapports/mouvements": ok(pageJournal(0, [])),
   });
   afficher("/rapports/mouvements?article=77");
   expect(
     await screen.findByText(
       "L'article demandé n'a pas pu être lu. Article inconnu.",
     ),
+  ).toBeDefined();
+  expect(
+    await screen.findByText("Aucun mouvement pour ces filtres."),
   ).toBeDefined();
 });
 
@@ -642,14 +650,40 @@ test("audit : filtres envoyés, avant et après lisibles, liens qui filtrent", a
     "nom : Riz brisé 50 kgarchive : non",
   ]);
 
-  fireEvent.click(screen.getByRole("link", { name: "Moussa Keïta" }));
-  await waitFor(() => expect(routeur.state.location.search).toBe("?auteur=5"));
+  expect(routeur.state.location.search).toBe(
+    "?table=referentiels_article&objet=12&auteur=5&depuis=2026-11-01",
+  );
+});
+
+test("audit : un clic sur l'auteur ou l'objet garde la période et la table", async () => {
+  const reseau = simuler({
+    "/api/rapports/audit": ok(pageAudit(1, [changement()])),
+  });
+  const routeur = afficher(
+    "/rapports/audit?depuis=2026-11-01&jusqua=2026-11-26&table=referentiels_article",
+    AUDITEUR,
+  );
+  fireEvent.click(await screen.findByRole("link", { name: "Moussa Keïta" }));
+  await waitFor(() =>
+    expect(routeur.state.location.search).toBe(
+      "?depuis=2026-11-01&jusqua=2026-11-26&table=referentiels_article&auteur=5",
+    ),
+  );
   await waitFor(() =>
     expect(parametres(reseau.vers("/api/rapports/audit").at(-1))).toEqual({
+      table: "referentiels_article",
       auteur: "5",
+      depuis: "2026-11-01",
+      jusqua: "2026-11-26",
       page: "1",
       par_page: "50",
     }),
+  );
+  fireEvent.click(screen.getByRole("link", { name: "articles, n° 12" }));
+  await waitFor(() =>
+    expect(routeur.state.location.search).toBe(
+      "?depuis=2026-11-01&jusqua=2026-11-26&table=referentiels_article&auteur=5&objet=12",
+    ),
   );
 });
 
@@ -870,4 +904,156 @@ test("audit : retirer l'objet laisse le focus sur « Afficher » et ne garde que
       par_page: "50",
     }),
   );
+});
+
+// Relecture du 28 : points 3 à 6
+
+test("journal : « Tous les articles » cliqué avant le nom de l'article n'est pas effacé quand il arrive", async () => {
+  let repondre: (r: Response) => void = () => {};
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/articles/12": () => new Promise<Response>((r) => (repondre = r)),
+    "/api/rapports/mouvements": ok(pageJournal(0, [])),
+  });
+  const routeur = afficher("/rapports/mouvements?article=12");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Tous les articles" }),
+  );
+  repondre(json(200, RIZ));
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByText("Riz brisé 50 kg")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Article" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  await waitFor(() => expect(routeur.state.location.search).toBe("?site=tous"));
+});
+
+test("journal : l'article de l'adresse s'affiche sous son nom quand il arrive", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/articles/12": ok(RIZ),
+    "/api/rapports/mouvements": ok(pageJournal(0, [])),
+  });
+  afficher("/rapports/mouvements?article=12");
+  expect(await screen.findByText("Riz brisé 50 kg")).toBeDefined();
+});
+
+test("journal : un texte tapé sans choisir d'article bloque « Afficher » et le dit", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/articles": ok({ total: 0, elements: [] }),
+    "/api/rapports/mouvements": ok(pageJournal(0, [])),
+  });
+  const routeur = afficher("/rapports/mouvements");
+  const champ = await screen.findByRole("combobox", { name: "Article" });
+  fireEvent.input(champ, { target: { value: "rix" } });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  const alerte = await screen.findByText(
+    "Choisissez un article dans la liste, ou videz le champ.",
+  );
+  expect(alerte.getAttribute("role")).toBe("alert");
+  expect(document.activeElement).toBe(champ);
+  expect(routeur.state.location.search).toBe("");
+  expect(reseau.vers("/api/rapports/mouvements")).toHaveLength(1);
+
+  fireEvent.input(champ, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  await waitFor(() => expect(routeur.state.location.search).toBe("?site=tous"));
+});
+
+test("ruptures : un dépôt passé par l'adresse se montre sous son nom", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/ruptures": ok(pageAudit(0, [])),
+  });
+  afficher("/rapports/ruptures?site=4");
+  await screen.findByText("Aucune rupture pour ces filtres.");
+  const choix = screen.getByLabelText("Magasin") as HTMLSelectElement;
+  await waitFor(() =>
+    expect(choix.selectedOptions[0].textContent).toBe("Dépôt Médine 1"),
+  );
+  expect(screen.queryByText(/Site n° 4/)).toBeNull();
+});
+
+test.each([
+  ["/rapports/mouvements", "/api/rapports/mouvements"],
+  ["/rapports/transit", "/api/rapports/transit"],
+  ["/rapports/audit", "/api/rapports/audit"],
+])(
+  "%s : « Imprimer » ouvre l'impression du navigateur",
+  async (chemin, api) => {
+    simuler({ "/api/sites": ok(SITES), [api]: ok(pageAudit(0, [])) });
+    const imprimer = vi.fn();
+    vi.stubGlobal("print", imprimer);
+    afficher(chemin, AUDITEUR);
+    fireEvent.click(await screen.findByRole("button", { name: "Imprimer" }));
+    expect(imprimer).toHaveBeenCalledOnce();
+  },
+);
+
+test.each([
+  [401, "Votre session a expiré. Reconnectez-vous."],
+  [403, "Ce site n'est pas dans vos sites."],
+])(
+  "journal : un export refusé (%i) dit le message du serveur",
+  async (statut, detail) => {
+    simuler({
+      "/api/sites": ok(SITES),
+      "/api/rapports/mouvements": ok(pageJournal(0, [])),
+      "/api/rapports/mouvements.xlsx": () => json(statut, { detail }),
+    });
+    afficher("/rapports/mouvements");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exporter en Excel" }),
+    );
+    expect((await screen.findByText(/L'export a échoué/)).textContent).toBe(
+      `L'export a échoué. ${detail}`,
+    );
+  },
+);
+
+test("journal : changer de filtre après la page 2 repart de la page 1", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/mouvements": (url) =>
+      json(
+        200,
+        pageJournal(
+          60,
+          url.searchParams.get("page") === "2"
+            ? [mouvement(2)]
+            : [mouvement(1)],
+        ),
+      ),
+  });
+  afficher("/rapports/mouvements");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Afficher les suivants" }),
+  );
+  await screen.findByText("2 mouvements affichés sur 60.");
+  fireEvent.change(screen.getByLabelText("Geste"), {
+    target: { value: "entree" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  await waitFor(() =>
+    expect(parametres(reseau.vers("/api/rapports/mouvements").at(-1))).toEqual({
+      nature: "entree",
+      page: "1",
+      par_page: "50",
+    }),
+  );
+  expect(await screen.findByText("1 mouvement affiché sur 60.")).toBeDefined();
+});
+
+test("journal : une date impossible de l'adresse ne part pas", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/mouvements": ok(pageJournal(0, [])),
+  });
+  afficher("/rapports/mouvements?depuis=2026-02-30&jusqua=2026-11-26");
+  await screen.findByText("Aucun mouvement pour ces filtres.");
+  expect(parametres(reseau.vers("/api/rapports/mouvements")[0])).toEqual({
+    jusqua: "2026-11-26",
+    page: "1",
+    par_page: "50",
+  });
 });

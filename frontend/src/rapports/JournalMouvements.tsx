@@ -31,11 +31,7 @@ import {
 } from "@/stock/formats";
 import "@/stock/impression.css";
 import { Suite } from "@/stock/Suite";
-import {
-  ChampArticle,
-  ChampSite,
-  type ArticleChoisi,
-} from "./ChampsMouvements";
+import { ChampArticle } from "./ChampsMouvements";
 import {
   choixDeLAdresse,
   FIL_RAPPORTS,
@@ -47,10 +43,12 @@ import {
 } from "./commun";
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
-import { ChampJour, FormulaireRapport } from "./Filtres";
+import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
 import {
   focaliserAfficher,
   natureDeLAdresse,
+  useArticleAttendu,
+  type ArticleChoisi,
   NATURES,
   useArticle,
   useFiltresDeLAdresse,
@@ -134,18 +132,13 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
           sites={sites.data}
           valeurs={{
             site,
-            article: articleId
-              ? {
-                  id: articleId,
-                  nom: article.data?.nom,
-                  code: article.data?.code,
-                }
-              : null,
+            article: articleId ? { id: articleId } : null,
             auteur: auteurId,
             nature: nature ?? "",
             depuis,
             jusqua,
           }}
+          connu={article.data}
           onAfficher={(choix) => filtres.setParametres(choixDeLAdresse(choix))}
         />
 
@@ -168,7 +161,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                 : total === 1
                   ? "mouvement"
                   : "mouvements"}
-              , du plus récent au plus ancien
+              , du plus ancien au plus récent
             </TableCaption>
             <TableHeader>
               <TableRow>
@@ -255,19 +248,23 @@ function FiltresJournal({
   corrections,
   sites,
   valeurs,
+  connu,
   onAfficher,
 }: {
   corrections: boolean;
   sites: ReturnType<typeof useSites>["data"];
   valeurs: ValeursJournal;
+  connu?: { id: number; nom: string; code: string };
   onAfficher: (choix: Record<string, string | number | undefined>) => void;
 }) {
   const [choix, changer] = useChoix(valeurs);
+  const attendu = useArticleAttendu();
   const prefixe = corrections ? "corrections" : "journal";
 
   return (
     <FormulaireRapport
-      onAfficher={() =>
+      onAfficher={() => {
+        if (!attendu.verifier(choix.article)) return;
         onAfficher({
           site: choix.site,
           article: choix.article?.id,
@@ -275,11 +272,12 @@ function FiltresJournal({
           nature: choix.nature,
           depuis: choix.depuis,
           jusqua: choix.jusqua,
-        })
-      }
+        });
+      }}
     >
-      <ChampSite
+      <ChampMagasin
         id={`${prefixe}-site`}
+        libelle="Site"
         sites={sites}
         valeur={choix.site}
         onChange={(site) => changer({ site })}
@@ -316,6 +314,8 @@ function FiltresJournal({
       />
       <ChampArticle
         article={choix.article}
+        connu={connu}
+        attendu={attendu}
         onChoisir={(article) => changer({ article })}
       />
       {choix.auteur !== null && (

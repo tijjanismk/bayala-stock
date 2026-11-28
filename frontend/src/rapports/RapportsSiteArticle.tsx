@@ -32,7 +32,6 @@ import { FiltresSiteArticle } from "./ChampsMouvements";
 import {
   choixDeLAdresse,
   FIL_RAPPORTS,
-  magasins,
   periodeLisible,
   siteDeLaRequete,
   sansLecture,
@@ -113,7 +112,7 @@ function CadreRapport({
 }: {
   nom: Rapport;
   titre: string;
-  libelleSite?: string;
+  libelleSite: string;
   sitesDuFiltre: Site[] | undefined;
   lecture: Lecture;
   premiere:
@@ -159,15 +158,10 @@ function CadreRapport({
           prefixe={nom}
           libelleSite={libelleSite}
           sites={sitesDuFiltre}
+          connu={article.data}
           valeurs={{
             site: filtres.site,
-            article: filtres.articleId
-              ? {
-                  id: filtres.articleId,
-                  nom: article.data?.nom,
-                  code: article.data?.code,
-                }
-              : null,
+            article: filtres.articleId ? { id: filtres.articleId } : null,
             depuis: filtres.depuis,
             jusqua: filtres.jusqua,
           }}
@@ -218,7 +212,12 @@ export function RapportRuptures() {
       nom="ruptures"
       titre="Ruptures"
       libelleSite="Magasin"
-      sitesDuFiltre={magasins(lecture.sites.data)}
+      // Les magasins, et le site de l'adresse s'il n'en est pas un : il se
+      // montre sous son nom, le serveur juge.
+      sitesDuFiltre={lecture.sites.data?.filter(
+        (site) =>
+          site.nature === "magasin" || String(site.id) === lecture.filtres.site,
+      )}
       lecture={lecture}
       premiere={premiere}
       affiches={lignes.length}
