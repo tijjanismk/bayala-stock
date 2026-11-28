@@ -6265,6 +6265,280 @@
           }
         ]
       }
+    },
+    "/api/imports/stock-initial/gabarit.xlsx": {
+      "get": {
+        "operationId": "gabarit_import_stock_initial",
+        "summary": "Gabarit Excel de l'import du stock initial",
+        "parameters": [],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/stock-initial/{site_id}/apercu": {
+      "post": {
+        "operationId": "apercu_import_stock_initial",
+        "summary": "Aperçu du stock initial d'un site, avec son rapport de contrôle ; rien n'est écrit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApercuStockInitial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/stock-initial/{site_id}": {
+      "post": {
+        "operationId": "importer_stock_initial",
+        "summary": "Importe le stock initial d'un site : tout ou rien ; Idempotency-Key obligatoire",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultatImportStockInitial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -11119,6 +11393,198 @@
           "fichier_conserve"
         ],
         "title": "ResultatImportArticles",
+        "type": "object"
+      },
+      "ApercuStockInitial": {
+        "properties": {
+          "nom_fichier": {
+            "title": "Nom Fichier",
+            "type": "string"
+          },
+          "empreinte": {
+            "title": "Empreinte",
+            "type": "string"
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteImporte"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneStockInitial"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "erreurs": {
+            "items": {
+              "$ref": "#/components/schemas/ErreurImport"
+            },
+            "title": "Erreurs",
+            "type": "array"
+          },
+          "colonnes_ignorees": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colonnes Ignorees",
+            "type": "array"
+          },
+          "controle": {
+            "$ref": "#/components/schemas/ControleStockInitial"
+          }
+        },
+        "required": [
+          "nom_fichier",
+          "empreinte",
+          "site",
+          "lignes",
+          "erreurs",
+          "colonnes_ignorees",
+          "controle"
+        ],
+        "title": "ApercuStockInitial",
+        "type": "object"
+      },
+      "ControleStockInitial": {
+        "properties": {
+          "lignes": {
+            "title": "Lignes",
+            "type": "integer"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "zeros": {
+            "title": "Zeros",
+            "type": "integer"
+          },
+          "cases_vides": {
+            "title": "Cases Vides",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lignes",
+          "articles",
+          "zeros",
+          "cases_vides",
+          "total"
+        ],
+        "title": "ControleStockInitial",
+        "type": "object"
+      },
+      "LigneStockInitial": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "vide": {
+            "title": "Vide",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ligne",
+          "code",
+          "nom",
+          "unite",
+          "quantite",
+          "vide"
+        ],
+        "title": "LigneStockInitial",
+        "type": "object"
+      },
+      "SiteImporte": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom"
+        ],
+        "title": "SiteImporte",
+        "type": "object"
+      },
+      "EnregistreStockInitial": {
+        "properties": {
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "articles",
+          "total"
+        ],
+        "title": "EnregistreStockInitial",
+        "type": "object"
+      },
+      "ResultatImportStockInitial": {
+        "properties": {
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteImporte"
+          },
+          "deja_enregistree": {
+            "title": "Deja Enregistree",
+            "type": "boolean"
+          },
+          "fichier": {
+            "$ref": "#/components/schemas/ControleStockInitial"
+          },
+          "enregistre": {
+            "$ref": "#/components/schemas/EnregistreStockInitial"
+          },
+          "fichier_conserve": {
+            "title": "Fichier Conserve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "operation_id",
+          "site",
+          "deja_enregistree",
+          "fichier",
+          "enregistre",
+          "fichier_conserve"
+        ],
+        "title": "ResultatImportStockInitial",
         "type": "object"
       }
     },

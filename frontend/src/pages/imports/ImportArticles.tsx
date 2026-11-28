@@ -17,6 +17,7 @@ import {
 import { Page } from "@/coque/Page";
 import { ExportExcel } from "@/rapports/ExportExcel";
 import { MESSAGE_RESEAU } from "@/stock/donnees";
+import { envoiDu, lireRefus, pluriel, type Refus } from "./commun";
 
 const FIL = [
   { texte: "Accueil", chemin: "/" },
@@ -27,43 +28,11 @@ const MONTRES = 50; // lignes montrées par tableau ; le reste est compté
 type Apercu = components["schemas"]["ApercuArticles"];
 type Resultat = components["schemas"]["ResultatImportArticles"];
 type ErreurImport = components["schemas"]["ErreurImport"];
-type Refus = { detail: string; lignes: ErreurImport[] };
-
 const MOMENT = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Africa/Bamako",
   dateStyle: "short",
   timeStyle: "short",
 });
-
-function pluriel(nombre: number, un: string, plusieurs: string) {
-  return `${nombre} ${nombre > 1 ? plusieurs : un}`;
-}
-
-/** Le refus du serveur : son message, et ses lignes quand il en donne. */
-function lireRefus(corps: unknown, statut: number): Refus {
-  const erreur = corps as { detail?: unknown; lignes?: unknown } | undefined;
-  if (typeof erreur?.detail !== "string") {
-    return {
-      detail: `Le serveur a répondu par une erreur (${statut}). Recommencez ; si cela continue, prévenez l'administrateur.`,
-      lignes: [],
-    };
-  }
-  const lignes = Array.isArray(erreur.lignes)
-    ? (erreur.lignes as ErreurImport[])
-    : [];
-  return { detail: erreur.detail, lignes };
-}
-
-function envoiDu(fichier: File) {
-  return {
-    body: { fichier: "" },
-    bodySerializer: () => {
-      const donnees = new FormData();
-      donnees.append("fichier", fichier);
-      return donnees;
-    },
-  };
-}
 
 /**
  * Import des articles (I-1) : choisir un `.xlsx`, voir l'aperçu (rien n'est
@@ -279,7 +248,7 @@ export function ImportArticles() {
   );
 }
 
-function RefusImport({ refus }: { refus: Refus }) {
+export function RefusImport({ refus }: { refus: Refus }) {
   return (
     <div className="space-y-3">
       <Alert variant="refus">
@@ -301,7 +270,7 @@ function TableErreurs({ lignes }: { lignes: ErreurImport[] }) {
   );
 }
 
-function Tableau({
+export function Tableau({
   titre,
   entetes,
   lignes,

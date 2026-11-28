@@ -11,9 +11,11 @@ from datetime import datetime
 from django.http import HttpResponse
 from ninja import File, Router, Schema, Status, UploadedFile
 
+from comptes.perimetre import exiger_site
 from comptes.portes import GLOBALE, porte
 from config.erreurs import Erreur
-from imports import articles
+from config.idempotence import lire_cle
+from imports import articles, stock_initial
 from imports.lecture import recevoir
 from rapports.commun import FICHIER_XLSX
 from rapports.export import TYPE_XLSX
@@ -102,3 +104,140 @@ def gabarit_articles(request):
     reponse = HttpResponse(articles.gabarit(), content_type=TYPE_XLSX)
     reponse["Content-Disposition"] = 'attachment; filename="gabarit_articles.xlsx"'
     return reponse
+
+
+# I-3 : stock initial d'un site. Droit `stock.importer_stock_initial`, site dans le chemin ;
+# la porte ne lit pas le fichier : la vue exige le site avant de le lire. La validation
+# exige une clé d'idempotence (ADR 0007) ; la date réelle est l'heure du serveur (T375).
+
+DROIT_STOCK_INITIAL = "stock.importer_stock_initial"
+ERREURS_STOCK_INITIAL = {400: Erreur, 401: Erreur, 403: Erreur, 409: Erreur, 422: Erreur}
+
+
+class LigneStockInitial(Schema):
+    ligne: int
+    code: str
+    nom: str
+    unite: str
+    quantite: str  # chaîne décimale (H15) ; « 0.000 » pour une case vide
+    vide: bool
+
+
+class ControleStockInitial(Schema):
+    lignes: int
+    articles: int  # quantité non nulle
+    zeros: int  # zéro écrit dans la case
+    cases_vides: int  # case de quantité vide : vaut zéro (H61)
+    total: str
+
+
+class SiteImporte(Schema):
+    id: int
+    nom: str
+
+
+class ApercuStockInitial(Schema):
+    nom_fichier: str
+    empreinte: str
+    site: SiteImporte
+    lignes: list[LigneStockInitial]
+    erreurs: list[ErreurImport]
+    colonnes_ignorees: list[str]
+    controle: ControleStockInitial
+
+
+class EnregistreStockInitial(Schema):
+    articles: int
+    total: str
+
+
+class ResultatImportStockInitial(Schema):
+    operation_id: int
+    site: SiteImporte
+    deja_enregistree: bool
+    fichier: ControleStockInitial
+    enregistre: EnregistreStockInitial
+    fichier_conserve: bool
+
+
+def controle_en_json(controle) -> dict:
+    return {
+        "lignes": controle.lignes,
+        "articles": controle.articles,
+        "zeros": controle.zeros,
+        "cases_vides": controle.cases_vides,
+        "total": str(controle.total),
+    }
+
+
+@router.get(
+    "/imports/stock-initial/gabarit.xlsx",
+    auth=porte(DROIT_STOCK_INITIAL, site=GLOBALE),
+    response=ERREURS,
+    openapi_extra=FICHIER_XLSX,
+    operation_id="gabarit_import_stock_initial",
+    summary="Gabarit Excel de l'import du stock initial",
+)
+def gabarit_stock_initial(request):
+    reponse = HttpResponse(stock_initial.gabarit(), content_type=TYPE_XLSX)
+    reponse["Content-Disposition"] = 'attachment; filename="gabarit_stock_initial.xlsx"'
+    return reponse
+
+
+@router.post(
+    "/imports/stock-initial/{site_id}/apercu",
+    auth=porte(DROIT_STOCK_INITIAL, site="site_id"),
+    response={200: ApercuStockInitial, **ERREURS_STOCK_INITIAL},
+    operation_id="apercu_import_stock_initial",
+    summary="Aperçu du stock initial d'un site, avec son rapport de contrôle ; rien n'est écrit",
+)
+def apercu_stock_initial(request, site_id: int, fichier: File[UploadedFile]):
+    site = exiger_site(request.user, site_id)
+    examen = stock_initial.examiner(recevoir(fichier))
+    articles_du_fichier = examen.articles
+    return {
+        "nom_fichier": examen.fichier.nom,
+        "empreinte": examen.fichier.empreinte,
+        "site": {"id": site.pk, "nom": site.nom},
+        "lignes": [
+            {
+                "ligne": q.ligne,
+                "code": q.code,
+                "nom": articles_du_fichier[q.code].nom,
+                "unite": articles_du_fichier[q.code].unite,
+                "quantite": str(q.quantite),
+                "vide": q.vide,
+            }
+            for q in examen.resultat.lignes
+        ],
+        "erreurs": examen.erreurs(),
+        "colonnes_ignorees": examen.lecture.colonnes_ignorees,
+        "controle": controle_en_json(examen.resultat.controle),
+    }
+
+
+@router.post(
+    "/imports/stock-initial/{site_id}",
+    auth=porte(DROIT_STOCK_INITIAL, site="site_id"),
+    response={201: ResultatImportStockInitial, **ERREURS_STOCK_INITIAL},
+    operation_id="importer_stock_initial",
+    summary="Importe le stock initial d'un site : tout ou rien ; Idempotency-Key obligatoire",
+)
+def importer_stock_initial(request, site_id: int, fichier: File[UploadedFile]):
+    site = exiger_site(request.user, site_id)
+    cle = lire_cle(request)
+    resultat = stock_initial.importer(request.user, site=site, cle=cle, recu=recevoir(fichier))
+    return Status(
+        201,
+        {
+            "operation_id": resultat.operation_id,
+            "site": {"id": resultat.site.pk, "nom": resultat.site.nom},
+            "deja_enregistree": resultat.deja_enregistree,
+            "fichier": controle_en_json(resultat.fichier),
+            "enregistre": {
+                "articles": resultat.enregistre.articles,
+                "total": str(resultat.enregistre.total),
+            },
+            "fichier_conserve": resultat.fichier_conserve,
+        },
+    )

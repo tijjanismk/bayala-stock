@@ -882,6 +882,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/stock-initial/gabarit.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gabarit Excel de l'import du stock initial */
+        get: operations["gabarit_import_stock_initial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/stock-initial/{site_id}/apercu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aperçu du stock initial d'un site, avec son rapport de contrôle ; rien n'est écrit */
+        post: operations["apercu_import_stock_initial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/stock-initial/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importe le stock initial d'un site : tout ou rien ; Idempotency-Key obligatoire */
+        post: operations["importer_stock_initial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2500,6 +2551,75 @@ export interface components {
             crees: number;
             /** Deja Connus */
             deja_connus: number;
+            /** Fichier Conserve */
+            fichier_conserve: boolean;
+        };
+        /** ApercuStockInitial */
+        ApercuStockInitial: {
+            /** Nom Fichier */
+            nom_fichier: string;
+            /** Empreinte */
+            empreinte: string;
+            site: components["schemas"]["SiteImporte"];
+            /** Lignes */
+            lignes: components["schemas"]["LigneStockInitial"][];
+            /** Erreurs */
+            erreurs: components["schemas"]["ErreurImport"][];
+            /** Colonnes Ignorees */
+            colonnes_ignorees: string[];
+            controle: components["schemas"]["ControleStockInitial"];
+        };
+        /** ControleStockInitial */
+        ControleStockInitial: {
+            /** Lignes */
+            lignes: number;
+            /** Articles */
+            articles: number;
+            /** Zeros */
+            zeros: number;
+            /** Cases Vides */
+            cases_vides: number;
+            /** Total */
+            total: string;
+        };
+        /** LigneStockInitial */
+        LigneStockInitial: {
+            /** Ligne */
+            ligne: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Unite */
+            unite: string;
+            /** Quantite */
+            quantite: string;
+            /** Vide */
+            vide: boolean;
+        };
+        /** SiteImporte */
+        SiteImporte: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+        };
+        /** EnregistreStockInitial */
+        EnregistreStockInitial: {
+            /** Articles */
+            articles: number;
+            /** Total */
+            total: string;
+        };
+        /** ResultatImportStockInitial */
+        ResultatImportStockInitial: {
+            /** Operation Id */
+            operation_id: number;
+            site: components["schemas"]["SiteImporte"];
+            /** Deja Enregistree */
+            deja_enregistree: boolean;
+            fichier: components["schemas"]["ControleStockInitial"];
+            enregistre: components["schemas"]["EnregistreStockInitial"];
             /** Fichier Conserve */
             fichier_conserve: boolean;
         };
@@ -5813,6 +5933,207 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    gabarit_import_stock_initial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    apercu_import_stock_initial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApercuStockInitial"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    importer_stock_initial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultatImportStockInitial"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
