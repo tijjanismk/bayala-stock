@@ -6051,6 +6051,220 @@
           }
         ]
       }
+    },
+    "/api/imports/articles/apercu": {
+      "post": {
+        "operationId": "apercu_import_articles",
+        "summary": "Aperçu d'un fichier d'articles : à créer, déjà connus, erreurs ; rien n'est écrit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApercuArticles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/articles": {
+      "post": {
+        "operationId": "importer_articles",
+        "summary": "Importe les articles d'un fichier : tout ou rien, codes connus ignorés",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultatImportArticles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fichier": {
+                    "format": "binary",
+                    "title": "Fichier",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fichier"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/imports/articles/gabarit.xlsx": {
+      "get": {
+        "operationId": "gabarit_import_articles",
+        "summary": "Gabarit Excel de l'import des articles",
+        "parameters": [],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "imports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10745,6 +10959,166 @@
           }
         },
         "title": "FiltresAudit",
+        "type": "object"
+      },
+      "ApercuArticles": {
+        "properties": {
+          "nom_fichier": {
+            "title": "Nom Fichier",
+            "type": "string"
+          },
+          "empreinte": {
+            "title": "Empreinte",
+            "type": "string"
+          },
+          "deja_importe_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deja Importe Le"
+          },
+          "a_creer": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleApercu"
+            },
+            "title": "A Creer",
+            "type": "array"
+          },
+          "deja_connus": {
+            "items": {
+              "$ref": "#/components/schemas/CodeConnuApercu"
+            },
+            "title": "Deja Connus",
+            "type": "array"
+          },
+          "erreurs": {
+            "items": {
+              "$ref": "#/components/schemas/ErreurImport"
+            },
+            "title": "Erreurs",
+            "type": "array"
+          },
+          "colonnes_ignorees": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colonnes Ignorees",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nom_fichier",
+          "empreinte",
+          "deja_importe_le",
+          "a_creer",
+          "deja_connus",
+          "erreurs",
+          "colonnes_ignorees"
+        ],
+        "title": "ApercuArticles",
+        "type": "object"
+      },
+      "ArticleApercu": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ligne",
+          "code",
+          "nom",
+          "unite"
+        ],
+        "title": "ArticleApercu",
+        "type": "object"
+      },
+      "CodeConnuApercu": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ligne",
+          "code"
+        ],
+        "title": "CodeConnuApercu",
+        "type": "object"
+      },
+      "ErreurImport": {
+        "properties": {
+          "ligne": {
+            "title": "Ligne",
+            "type": "integer"
+          },
+          "colonne": {
+            "title": "Colonne",
+            "type": "string"
+          },
+          "champ": {
+            "title": "Champ",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ligne",
+          "colonne",
+          "champ",
+          "message"
+        ],
+        "title": "ErreurImport",
+        "type": "object"
+      },
+      "ResultatImportArticles": {
+        "properties": {
+          "crees": {
+            "title": "Crees",
+            "type": "integer"
+          },
+          "deja_connus": {
+            "title": "Deja Connus",
+            "type": "integer"
+          },
+          "fichier_conserve": {
+            "title": "Fichier Conserve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "crees",
+          "deja_connus",
+          "fichier_conserve"
+        ],
+        "title": "ResultatImportArticles",
         "type": "object"
       }
     },

@@ -15,7 +15,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   testées sans base) ; `backend/<domaine>/` : `referentiels`, `stock`, `commandes`,
   `audit` (et `assistant` après la V1) : modèles, schémas et routes, admin, migrations ;
   `backend/comptes/` : `Utilisateur`, `SiteAutorise`, `perimetre.py`, `portes.py` ;
-  `backend/rapports/` (sans modèle) ; `backend/tests/` ; `frontend/src/` : écrans, `api/` (client, types générés),
+  `backend/rapports/`, `backend/imports/` (sans modèle) ; `backend/tests/` ; `frontend/src/` : écrans, `api/` (client, types générés),
   `components/ui/` (shadcn copiés), `lib/` ; `docs/`, `scripts/`, `.github/`.
 - Le serveur seul juge : il valide toute saisie, applique les droits et écrit le stock.
   L'écran masque ce qui n'est pas permis mais ne protège rien ; aucune règle métier.

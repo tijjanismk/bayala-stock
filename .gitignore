@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 /backend/staticfiles/
+/backend/fichiers_importes/
 
 # Navigateur (Node)
 node_modules/

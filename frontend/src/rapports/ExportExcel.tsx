@@ -19,7 +19,15 @@ function aUnDetail(corps: unknown): boolean {
  * refus (403, 404, 422 au-delà du plafond) ou une panne du réseau s'affiche
  * en français sous le bouton, au lieu d'un téléchargement muet.
  */
-export function ExportExcel({ href }: { href: string }) {
+export function ExportExcel({
+  href,
+  libelle = "Exporter en Excel",
+  echec = "L'export a échoué.",
+}: {
+  href: string;
+  libelle?: string;
+  echec?: string;
+}) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -72,11 +80,11 @@ export function ExportExcel({ href }: { href: string }) {
         disabled={enCours}
         onClick={exporter}
       >
-        {enCours ? "Export en cours…" : "Exporter en Excel"}
+        {enCours ? "Export en cours…" : libelle}
       </Button>
       {erreur && (
         <p role="alert" className="text-sm font-semibold text-refus">
-          L'export a échoué. {erreur}
+          {echec} {erreur}
         </p>
       )}
     </div>

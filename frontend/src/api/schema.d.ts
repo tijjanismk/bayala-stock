@@ -831,6 +831,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/articles/apercu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aperçu d'un fichier d'articles : à créer, déjà connus, erreurs ; rien n'est écrit */
+        post: operations["apercu_import_articles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importe les articles d'un fichier : tout ou rien, codes connus ignorés */
+        post: operations["importer_articles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/articles/gabarit.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gabarit Excel de l'import des articles */
+        get: operations["gabarit_import_articles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2396,6 +2447,61 @@ export interface components {
             objet?: number | null;
             /** Auteur */
             auteur?: number | null;
+        };
+        /** ApercuArticles */
+        ApercuArticles: {
+            /** Nom Fichier */
+            nom_fichier: string;
+            /** Empreinte */
+            empreinte: string;
+            /** Deja Importe Le */
+            deja_importe_le: string | null;
+            /** A Creer */
+            a_creer: components["schemas"]["ArticleApercu"][];
+            /** Deja Connus */
+            deja_connus: components["schemas"]["CodeConnuApercu"][];
+            /** Erreurs */
+            erreurs: components["schemas"]["ErreurImport"][];
+            /** Colonnes Ignorees */
+            colonnes_ignorees: string[];
+        };
+        /** ArticleApercu */
+        ArticleApercu: {
+            /** Ligne */
+            ligne: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Unite */
+            unite: string;
+        };
+        /** CodeConnuApercu */
+        CodeConnuApercu: {
+            /** Ligne */
+            ligne: number;
+            /** Code */
+            code: string;
+        };
+        /** ErreurImport */
+        ErreurImport: {
+            /** Ligne */
+            ligne: number;
+            /** Colonne */
+            colonne: string;
+            /** Champ */
+            champ: string;
+            /** Message */
+            message: string;
+        };
+        /** ResultatImportArticles */
+        ResultatImportArticles: {
+            /** Crees */
+            crees: number;
+            /** Deja Connus */
+            deja_connus: number;
+            /** Fichier Conserve */
+            fichier_conserve: boolean;
         };
     };
     responses: never;
@@ -5520,6 +5626,167 @@ export interface operations {
                 objet?: number | null;
                 auteur?: number | null;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    apercu_import_articles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApercuArticles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    importer_articles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Fichier
+                     * Format: binary
+                     */
+                    fichier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultatImportArticles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    gabarit_import_articles: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

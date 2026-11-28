@@ -100,6 +100,13 @@ export const MENU: GroupeMenu[] = [
         icone: "client",
         droit: "referentiels.gerer_clients",
       },
+      {
+        id: "import-articles",
+        texte: "Import des articles",
+        chemin: "/imports/articles",
+        icone: "entree",
+        droit: "referentiels.importer_referentiels",
+      },
     ],
   },
   {

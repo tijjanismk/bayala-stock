@@ -52,6 +52,7 @@ Docker), Node 26 LTS, git.
 | `BAYALA_DB_PASSWORD` | mot de passe du rôle | `bayala_stock` |
 | `BAYALA_DB_HOST` | hôte PostgreSQL | `localhost` |
 | `BAYALA_DB_PORT` | port PostgreSQL | `5432` |
+| `BAYALA_DOSSIER_IMPORTS` | dossier où le serveur garde les fichiers importés, sous leur empreinte ; à sauvegarder | `backend/fichiers_importes` |
 
 En production, chaque variable est fixée et `manage.py check --deploy` passe
 sans avertissement. La mise en production (service, sauvegarde,
