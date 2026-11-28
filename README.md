@@ -56,4 +56,5 @@ Docker), Node 26 LTS, git.
 
 En production, chaque variable est fixée et `manage.py check --deploy` passe
 sans avertissement. La mise en production (service, sauvegarde,
-restauration, mise à jour) sera décrite dans `docs/exploitation.md`.
+restauration, mise à jour) sera décrite dans [docs/exploitation.md](docs/exploitation.md),
+qui donne déjà la répétition générale et la liste du jour J (I-4).
