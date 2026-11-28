@@ -9,25 +9,38 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { MENU, type GroupeMenu } from "@/coque/menu";
+import { MENU, menuPermis, type GroupeMenu } from "@/coque/menu";
+import { useSession } from "@/coque/moi";
 
-export type Utilisateur = { nom: string; fonction: string };
+/** Personne connectée : son nom, et dessous son identifiant (T266). */
+export type Utilisateur = { nom: string; detail: string };
 
 type ProprietesCoque = {
-  /** Personne connectée ; E-1b la donne depuis /api/moi (T228). */
+  /** Personne connectée ; par défaut celle de la session (/api/moi). */
   utilisateur?: Utilisateur;
-  /** Nom du site courant. */
+  /** Nom du site courant ; par défaut celui de la session (T267). */
   site?: string;
-  /** Menu déjà filtré par les droits ; tout le menu par défaut. */
+  /** Menu déjà filtré ; par défaut celui des droits de la session (T268),
+   * tout le menu hors de la garde de session (T265). */
   menu?: GroupeMenu[];
 };
 
 /**
  * Coque de l'application (E-1), à l'allure des maquettes : lien d'évitement,
  * en-tête, menu en barre latérale à partir de 1024 px et en tiroir en dessous
- * (T226), contenu. Aucune règle métier, aucun appel à l'API.
+ * (T226), contenu. Aucune règle métier ; l'utilisateur, le site et le menu
+ * viennent de la garde de session (E-1b), la coque n'appelle pas l'API.
  */
-export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
+export function Coque(proprietes: ProprietesCoque) {
+  const session = useSession();
+  const utilisateur =
+    proprietes.utilisateur ??
+    (session
+      ? { nom: session.moi.nom, detail: session.moi.identifiant }
+      : undefined);
+  const site = proprietes.site ?? session?.site?.nom;
+  const menu =
+    proprietes.menu ?? (session ? menuPermis(session.moi.droits) : MENU);
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
   const contenu = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -120,10 +133,10 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
             </div>
             <Menu menu={menu} onChoix={choisirDansLeTiroir} />
             {utilisateur && (
-              <div className="mt-auto border-t border-bleu px-3 pt-4 pb-1">
-                <p className="font-bold">{utilisateur.nom}</p>
-                <p className="text-sm text-bleu-ciel">{utilisateur.fonction}</p>
-              </div>
+              <Compte
+                utilisateur={utilisateur}
+                deconnecter={session?.deconnecter}
+              />
             )}
           </SheetContent>
         </Sheet>
@@ -147,7 +160,7 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
             <strong>{utilisateur.nom}</strong>
             <br />
             <span className="text-sm text-muted-foreground">
-              {utilisateur.fonction}
+              {utilisateur.detail}
             </span>
           </p>
         )}
@@ -158,6 +171,12 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
           <LienMarque surSombre />
         </div>
         <Menu menu={menu} />
+        {utilisateur && (
+          <Compte
+            utilisateur={utilisateur}
+            deconnecter={session?.deconnecter}
+          />
+        )}
       </aside>
 
       <main
@@ -168,6 +187,58 @@ export function Coque({ utilisateur, site, menu = MENU }: ProprietesCoque) {
       >
         <Outlet />
       </main>
+    </div>
+  );
+}
+
+// Bas du menu, comme les maquettes : la personne et « Se déconnecter ».
+function Compte({
+  utilisateur,
+  deconnecter,
+}: {
+  utilisateur: Utilisateur;
+  deconnecter?: () => Promise<string | null>;
+}) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  const surClic = async () => {
+    if (!deconnecter || envoi) return;
+    setEnvoi(true);
+    setErreur(null);
+    const message = await deconnecter();
+    // Réussie, la déconnexion a quitté la coque : plus rien à mettre à jour.
+    if (message) {
+      setErreur(message);
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <div className="mt-auto border-t border-bleu px-3 pt-4 pb-1">
+      <p className="font-bold [overflow-wrap:anywhere]">{utilisateur.nom}</p>
+      <p className="text-sm text-bleu-ciel [overflow-wrap:anywhere]">
+        {utilisateur.detail}
+      </p>
+      {deconnecter && (
+        <button
+          type="button"
+          onClick={surClic}
+          disabled={envoi}
+          className="mt-2 -ml-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center gap-3 rounded-md px-3 py-1.5 text-left text-blanc hover:bg-bleu-fonce disabled:opacity-60"
+        >
+          <Icone nom="sortir" />
+          {envoi ? "Déconnexion…" : "Se déconnecter"}
+        </button>
+      )}
+      {erreur && (
+        <p
+          role="alert"
+          className="mt-2 rounded-md bg-card p-2 text-sm text-refus"
+        >
+          {erreur}
+        </p>
+      )}
     </div>
   );
 }
