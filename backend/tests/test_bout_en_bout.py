@@ -644,9 +644,10 @@ def test_un_gestionnaire_n_ecrit_pas_sur_l_autre_magasin(scenario):
     refuse(SiteNonAutorise, envoyer, w.binta, w.m1, w.m2, moment, (w.riz, "1"))
     # Commande de M1 : binta (M2) ne la livre pas (périmètre).
     refuse(SiteNonAutorise, livraison, w.binta, w.commande, w.m1, moment, (w.riz, "1"))
-    # Le chef a tous les sites, mais une livraison part du magasin de la commande (H2,
-    # T102). La commande est soldée ici : `magasin_id`, posé par le seul contrôle du site
-    # de livraison, montre que le refus vient du site et non du reste nul.
+    # Le chef a tous les sites, mais une livraison part du magasin de la commande ou de
+    # ses dépôts, jamais d'un autre magasin (ADR 0015). La commande est soldée ici :
+    # `magasin_id`, posé par le seul contrôle du site de livraison, montre que le refus
+    # vient du site et non du reste nul.
     refus = refuse(RefusMetier, livraison, w.chef, w.commande, w.m2, moment, (w.riz, "1"))
     assert refus.details["magasin_id"] == w.m1.pk
     refuse(SiteNonAutorise, retour, w.binta, w.livraisons[0], w.m2, moment, "client",

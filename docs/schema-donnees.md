@@ -360,7 +360,7 @@ la même transaction (ADR 0015). L'opération porte le site, l'auteur
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | operation | → Operation (nature `livraison`) | clé primaire, un-à-un | T25 |
-| commande | → Commande | le site de l'opération est le magasin de la commande ou l'un de ses dépôts rattachés (service) | H2, ADR 0015 |
+| commande | → Commande | le site de l'opération est le magasin de la commande ou l'un de ses dépôts rattachés (service et déclencheur, M-15) | H2, ADR 0015 |
 
 ### 14. `commandes.LigneLivraison` — quantité livrée d'une ligne
 
@@ -523,6 +523,7 @@ ceux de la base.
 | archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; reste étendu à l'annulé par M-8 (T107), au repris par M-9 |
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
+| site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |

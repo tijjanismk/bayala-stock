@@ -19,6 +19,7 @@ from metier.commandes import (
     controler_retrait_de_ligne,
     controler_site_de_livraison,
     controler_site_du_retour,
+    controler_sites_du_geste,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
@@ -190,12 +191,33 @@ def test_un_client_qui_a_une_commande_non_soldee_ne_s_archive_pas():
 # Livraison et archivage (M-7 ; H2, H55, B3)
 
 
-def test_seul_le_magasin_de_la_commande_la_livre():
-    controler_site_de_livraison(3, 3, "Magasin du marché")
-    with pytest.raises(RefusMetier, match="Seul le magasin de la commande, « Magasin du marché »"):
-        controler_site_de_livraison(4, 3, "Magasin du marché")
-    with pytest.raises(RefusMetier):
-        controler_site_de_livraison(None, 3, "Magasin du marché")
+def test_le_magasin_de_la_commande_et_ses_depots_la_livrent():
+    controler_site_de_livraison(3, None, 3, "Magasin du marché")  # le magasin
+    controler_site_de_livraison(7, 3, 3, "Magasin du marché")  # un de ses dépôts (ADR 0015)
+
+
+@pytest.mark.parametrize(
+    ("site_id", "rattachement_id"),
+    [
+        (4, None),  # un autre magasin
+        (8, 4),  # un dépôt d'un autre magasin
+        (None, None),
+        (True, 3),  # id mal formé : jamais égal
+        ("3", None),
+    ],
+)
+def test_aucun_autre_site_ne_livre_la_commande(site_id, rattachement_id):
+    with pytest.raises(RefusMetier, match="Seuls le magasin de la commande, « Magasin du marché »"):
+        controler_site_de_livraison(site_id, rattachement_id, 3, "Magasin du marché")
+
+
+def test_un_geste_de_livraison_touche_chaque_site_une_seule_fois():
+    controler_sites_du_geste([3])
+    controler_sites_du_geste([3, 7])
+    with pytest.raises(RefusMetier, match="au moins un article"):
+        controler_sites_du_geste([])
+    with pytest.raises(RefusMetier, match="une fois dans un geste"):
+        controler_sites_du_geste([3, 7, 3])
 
 
 def test_un_article_qui_a_un_reste_ou_un_magasin_qui_a_une_commande_ouverte_ne_s_archive_pas():

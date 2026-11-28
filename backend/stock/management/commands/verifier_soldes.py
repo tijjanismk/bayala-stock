@@ -122,15 +122,18 @@ ECARTS_DES_COMMANDES = {
         JOIN referentiels_site site ON site.id = o.site_id
         WHERE o.nature <> 'annulation'
     """,
-    "Livraison ou Annulation hors du magasin de sa commande": """
+    # Une livraison part du magasin de sa commande ou de l'un de ses dépôts (M-15, ADR
+    # 0015) ; une annulation, du magasin seul (T105).
+    "Livraison ou Annulation hors des sites de sa commande": """
         SELECT site.code, o.id
-        FROM (SELECT operation_id, commande_id FROM commandes_livraison
+        FROM (SELECT operation_id, commande_id, TRUE AS livraison FROM commandes_livraison
               UNION ALL
-              SELECT operation_id, commande_id FROM commandes_annulation) d
+              SELECT operation_id, commande_id, FALSE FROM commandes_annulation) d
         JOIN stock_operation o ON o.id = d.operation_id
         JOIN commandes_commande c ON c.id = d.commande_id
         JOIN referentiels_site site ON site.id = o.site_id
         WHERE o.site_id <> c.magasin_id
+          AND NOT (d.livraison AND site.magasin_id IS NOT DISTINCT FROM c.magasin_id)
     """,
     "mouvement d'une annulation": """
         SELECT DISTINCT site.code, o.id
