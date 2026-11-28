@@ -82,6 +82,13 @@ export const MENU: GroupeMenu[] = [
         icone: "correction",
         droit: "stock.corriger_stock",
       },
+      {
+        id: "import-stock-initial",
+        texte: "Import du stock initial",
+        chemin: "/imports/stock-initial",
+        icone: "entree",
+        droit: "stock.importer_stock_initial",
+      },
     ],
   },
   {

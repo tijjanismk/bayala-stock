@@ -7,8 +7,13 @@ Un code présent deux fois dans le fichier est une erreur qui bloque tout le fic
 (décision du porteur, 2026-11-28). Aucune lecture de fichier ni de base ici.
 """
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from decimal import Decimal
+
+from .erreurs import RefusMetier
+from .quantites import lire_quantite_ou_zero
 
 UNITE_PAR_DEFAUT = "pièce"
 LONGUEURS = {"code": 30, "nom": 200, "unite": 20}  # colonnes de `referentiels.Article`
@@ -152,4 +157,104 @@ def examiner_clients(
             continue
         ligne_de_la_cle[cle] = ligne
         examen.a_creer.append(ClientLu(ligne, nom, telephone or "", quartier or ""))
+
+
+# I-3 : stock initial d'un site. Une ligne = son numéro dans Excel, le code lu en texte et
+# la valeur brute de la case de quantité (jamais `en_texte` : 12.5 ne doit pas devenir
+# un texte). Une case vide vaut zéro et se compte à part (H61) ; une ligne à zéro reste
+# lue (son article doit exister), le service l'ignorera (T93).
+
+ECART_FLOTTANT = 1e-9  # bruit d'un flottant d'Excel : 12.299999999999999 vaut 12.300 (T376)
+MESSAGE_VIRGULE = "Une quantité s'écrit avec un point (12.5), ou la case se met au format nombre."
+MESSAGE_DECIMALES = "Une quantité a trois décimales au plus."
+
+
+def quantite_de_case(valeur: object) -> Decimal | None:
+    """La quantité d'une case lue par openpyxl, `None` pour une case vide, ou `RefusMetier`.
+
+    Un flottant est arrondi à trois décimales s'il en est à moins de `ECART_FLOTTANT`,
+    refusé sinon (T376) ; un texte avec une virgule est refusé (T375) ; le reste
+    (entier, texte « 12.5 ») est jugé par `lire_quantite_ou_zero`, comme une saisie."""
+    if valeur is None:
+        return None
+    if isinstance(valeur, float):
+        if not math.isfinite(valeur):
+            raise RefusMetier("Une quantité doit être un nombre fini.")
+        arrondi = round(valeur, 3)
+        if abs(valeur - arrondi) >= ECART_FLOTTANT:
+            raise RefusMetier(MESSAGE_DECIMALES)
+        # Sans `quantize` ici : un très grand nombre est refusé par le plafond, pas par
+        # une erreur de `decimal` (1e30 dépasse la précision).
+        valeur = Decimal(repr(abs(arrondi) if arrondi == 0 else arrondi))
+    elif isinstance(valeur, str) and "," in valeur:
+        raise RefusMetier(MESSAGE_VIRGULE)
+    return lire_quantite_ou_zero(valeur)
+
+
+@dataclass(frozen=True)
+class QuantiteLue:
+    ligne: int
+    code: str
+    quantite: Decimal  # 0.000 pour une case vide
+    vide: bool  # la case de quantité était vide
+
+
+@dataclass(frozen=True)
+class ControleStockInitial:
+    """Rapport de contrôle, à comparer au fichier : lignes lues, articles de quantité non
+    nulle, lignes à zéro écrit, cases de quantité vides (H61), total des quantités."""
+
+    lignes: int
+    articles: int
+    zeros: int
+    cases_vides: int
+    total: Decimal
+
+
+@dataclass
+class ExamenStockInitial:
+    lignes: list[QuantiteLue] = field(default_factory=list)
+    erreurs: list[ErreurDeLigne] = field(default_factory=list)
+
+    @property
+    def controle(self) -> ControleStockInitial:
+        return ControleStockInitial(
+            lignes=len(self.lignes),
+            articles=sum(1 for q in self.lignes if q.quantite != 0),
+            zeros=sum(1 for q in self.lignes if q.quantite == 0 and not q.vide),
+            cases_vides=sum(1 for q in self.lignes if q.vide),
+            total=sum((q.quantite for q in self.lignes), Decimal("0.000")),
+        )
+
+
+def examiner_stock_initial(
+    lignes: Iterable[tuple[int, str | None, object]],
+    codes_connus: set[str],
+) -> ExamenStockInitial:
+    """Juge les lignes `(numéro, code, quantité brute)` face aux codes connus : code vide,
+    en double ou inconnu, quantité refusée ; chaque erreur garde sa ligne et son champ."""
+    examen = ExamenStockInitial()
+    premiere_ligne_du_code: dict[str, int] = {}
+    for ligne, code, brute in lignes:
+        erreurs = []
+        if not code:
+            erreurs.append(ErreurDeLigne(ligne, "code", "Cette case ne peut pas être vide."))
+        elif code in premiere_ligne_du_code:
+            message = f"Le code « {code} » figure déjà ligne {premiere_ligne_du_code[code]}."
+            erreurs.append(ErreurDeLigne(ligne, "code", message))
+        else:
+            premiere_ligne_du_code[code] = ligne
+            if code not in codes_connus:
+                message = f"Article inconnu : aucun article n'a le code « {code} »."
+                erreurs.append(ErreurDeLigne(ligne, "code", message))
+        try:
+            quantite = quantite_de_case(brute)
+        except RefusMetier as refus:
+            erreurs.append(ErreurDeLigne(ligne, "quantite", refus.message))
+            quantite = None
+        if erreurs:
+            examen.erreurs += erreurs
+        else:
+            vide = quantite is None
+            examen.lignes.append(QuantiteLue(ligne, code, quantite or Decimal("0.000"), vide))
     return examen

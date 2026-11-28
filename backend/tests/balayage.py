@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from django.contrib.auth.models import Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from ninja.testing import TestClient
 
@@ -35,6 +36,12 @@ class Appel:
     chemin: str
     corps: dict | None = None
     entetes: dict | None = None  # « Idempotency-Key » d'une écriture (ADR 0007)
+    fichiers: dict | None = None  # envoi `multipart/form-data` d'un import (I-3)
+
+
+def fichier_d_exemple() -> SimpleUploadedFile:
+    """Un envoi quelconque : le balayage juge la porte et le site, pas le contenu."""
+    return SimpleUploadedFile("balayage.xlsx", b"balayage")
 
 
 @dataclass
@@ -167,6 +174,19 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("POST", "/imports/clients/apercu"): lambda m: Appel("/imports/clients/apercu"),
     ("POST", "/imports/clients"): lambda m: Appel("/imports/clients"),
     ("GET", "/imports/clients/gabarit.xlsx"): lambda m: Appel("/imports/clients/gabarit.xlsx"),
+    # I-3 : stock initial ; le site du chemin est exigé avant la lecture du fichier
+    ("GET", "/imports/stock-initial/gabarit.xlsx"): lambda m: Appel(
+        "/imports/stock-initial/gabarit.xlsx"
+    ),
+    ("POST", "/imports/stock-initial/{site_id}/apercu"): lambda m: Appel(
+        f"/imports/stock-initial/{m.site_interdit.pk}/apercu",
+        fichiers={"fichier": fichier_d_exemple()},
+    ),
+    ("POST", "/imports/stock-initial/{site_id}"): lambda m: Appel(
+        f"/imports/stock-initial/{m.site_interdit.pk}",
+        entetes={"Idempotency-Key": str(uuid.uuid4())},
+        fichiers={"fichier": fichier_d_exemple()},
+    ),
 }
 
 
@@ -223,6 +243,8 @@ class Balayage:
             options["json"] = appel.corps
         if appel.entetes:
             options["headers"] = appel.entetes
+        if appel.fichiers:
+            options["FILES"] = appel.fichiers
         reponse = client.request(route.methode, appel.chemin, **options)
         try:
             corps = reponse.json()
