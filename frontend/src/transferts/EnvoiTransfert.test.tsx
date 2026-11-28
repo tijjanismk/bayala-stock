@@ -8,10 +8,13 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import {
   afficher,
+  BADALABOUGOU,
+  DEPOT,
   detail,
   fauxServeur,
   json,
   MEDINE,
+  resume,
   SOGONIKO,
   UUID,
 } from "@/transferts/essais";
@@ -85,20 +88,70 @@ test("un envoi part avec sa destination, ses lignes et sa clé, puis s'annonce d
   });
 });
 
-test("les destinations : les autres sites lus, ni l'origine ni un site archivé", async () => {
-  fauxServeur({ "GET /api/transferts": LISTE_VIDE }, [
-    MEDINE,
-    SOGONIKO,
-    { ...SOGONIKO, id: 4, nom: "Fermé", archive: true },
-  ]);
+test("les destinations viennent de leur route : un site non lu en est, l'origine non", async () => {
+  const requetes = fauxServeur({ "GET /api/transferts": LISTE_VIDE }, [MEDINE]);
   afficher("/transferts/envoi");
 
-  await screen.findByRole("radio", { name: "Magasin Sogoniko" });
+  await screen.findByRole("radio", { name: "Magasin Badalabougou" });
   expect(
     screen
       .getAllByRole("radio")
       .map((radio) => radio.closest("label")?.textContent),
-  ).toEqual(["Magasin Sogoniko"]);
+  ).toEqual(["Dépôt Médine 1", "Magasin Sogoniko", "Magasin Badalabougou"]);
+  expect(
+    requetes.some((r) => r.chemin === "/api/transferts/destinations"),
+  ).toBe(true);
+});
+
+test("un gestionnaire d'un seul site envoie vers un site qu'il ne lit pas", async () => {
+  const requetes = fauxServeur(
+    {
+      "GET /api/transferts": LISTE_VIDE,
+      "POST /api/transferts": () => json(201, detail(90, MEDINE, BADALABOUGOU)),
+    },
+    [MEDINE],
+  );
+  afficher("/transferts/envoi");
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "Magasin Badalabougou" }),
+  );
+  await preparer();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+
+  await screen.findByText(
+    "2 articles en transit vers le magasin Badalabougou.",
+  );
+  expect(requetes.find((r) => r.methode === "POST")!.corps).toMatchObject({
+    site: MEDINE.id,
+    site_destination: BADALABOUGOU.id,
+  });
+});
+
+test("sans autre site ouvert, l'écran le dit ; un refus de la route aussi", async () => {
+  fauxServeur(
+    { "GET /api/transferts": LISTE_VIDE },
+    [MEDINE],
+    [{ id: 1, code: "MED", nom: "Médine", nature: "magasin" }],
+  );
+  afficher("/transferts/envoi");
+  expect(
+    (await screen.findByText(/il n'y a nulle part où envoyer/)).closest(
+      "[role=alert]",
+    ),
+  ).not.toBeNull();
+  cleanup();
+
+  fauxServeur({
+    "GET /api/transferts": LISTE_VIDE,
+    "GET /api/transferts/destinations": () =>
+      json(403, {
+        detail: "Vous n'avez pas le droit d'envoyer un transfert.",
+        droit: "stock.envoyer_transfert",
+      }),
+  });
+  afficher("/transferts/envoi");
+  await screen.findByText("Vous n'avez pas le droit d'envoyer un transfert.");
 });
 
 test("sans destination, rien ne part et l'écran le dit", async () => {
@@ -119,8 +172,14 @@ test("un refus de ligne du serveur s'affiche sous la ligne", async () => {
     "GET /api/transferts": LISTE_VIDE,
     "POST /api/transferts": () =>
       json(422, {
-        detail: "Stock insuffisant.",
-        lignes: [{ rang: 2, article_id: 102, message: "Il reste 3 sacs." }],
+        detail: "Stock insuffisant : disponible 3, manque 6.",
+        lignes: [
+          {
+            rang: 2,
+            article_id: 102,
+            message: "Stock insuffisant : disponible 3, manque 6.",
+          },
+        ],
       }),
   });
   afficher("/transferts/envoi");
@@ -132,7 +191,9 @@ test("un refus de ligne du serveur s'affiche sous la ligne", async () => {
   await saisirLigne("ART-02", "Article 02", "9");
   await valider();
 
-  const message = await screen.findByText("Il reste 3 sacs.");
+  const message = (
+    await screen.findAllByText("Stock insuffisant : disponible 3, manque 6.")
+  ).find((element) => element.tagName === "P" && element.closest("li"))!;
   expect(message.getAttribute("role")).toBe("alert");
   expect(actif()).toBe(
     screen.getByLabelText("Quantité de Article 02, en sac", {
@@ -183,4 +244,123 @@ test("le compte de mes envois en transit vient du serveur, pour le site d'origin
     expect(lecture.query.get("sens")).toBe("envois");
     expect(lecture.query.get("site")).toBe("1");
   });
+});
+
+test("après un envoi depuis le deuxième site, la liste s'ouvre sur ce site ; l'annonce part quand on change de site", async () => {
+  const requetes = fauxServeur({
+    "GET /api/transferts": ({ query }) =>
+      json(200, {
+        elements: query.get("site") === "2" ? [resume(90, DEPOT, MEDINE)] : [],
+        total: query.get("site") === "2" ? 1 : 0,
+      }),
+    "POST /api/transferts": () => json(201, detail(90, DEPOT, MEDINE)),
+  });
+  afficher("/transferts/envoi");
+  fireEvent.change(await screen.findByLabelText("Site"), {
+    target: { value: String(DEPOT.id) },
+  });
+  fireEvent.click(await screen.findByRole("radio", { name: "Magasin Médine" }));
+  await preparer();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+
+  await screen.findByText("Envoi n° 90 enregistré");
+  expect(await screen.findByRole("link", { name: /Vers Médine/ })).toBeTruthy();
+  expect(screen.getByText(/Partis du dépôt Médine 1/)).toBeTruthy();
+  expect(
+    requetes
+      .filter(
+        (r) =>
+          r.chemin === "/api/transferts" && r.query.get("sens") === "envois",
+      )
+      .at(-1)!
+      .query.get("site"),
+  ).toBe("2");
+
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: String(MEDINE.id) },
+  });
+  await screen.findByText("Aucun envoi de ce site n'attend sa réception.");
+  expect(screen.queryByText("Envoi n° 90 enregistré")).toBeNull();
+});
+
+test("un envoi sans ligne part au serveur, qui le refuse ; l'écran le dit", async () => {
+  const requetes = fauxServeur({
+    "GET /api/transferts": LISTE_VIDE,
+    "POST /api/transferts": () =>
+      json(422, { detail: "Un envoi porte au moins un article." }),
+  });
+  afficher("/transferts/envoi");
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "Magasin Sogoniko" }),
+  );
+  await valider();
+
+  await screen.findByText("Un envoi porte au moins un article.");
+  expect(requetes.find((r) => r.methode === "POST")!.corps).toMatchObject({
+    lignes: [],
+  });
+});
+
+test("un double clic n'envoie qu'une fois", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  const requetes = fauxServeur({
+    "GET /api/transferts": LISTE_VIDE,
+    "POST /api/transferts": () =>
+      new Promise<Response>((resolve) => {
+        repondre = resolve;
+      }),
+  });
+  afficher("/transferts/envoi");
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "Magasin Sogoniko" }),
+  );
+  await preparer();
+  await saisirLigne("ART-01", "Article 01", "4");
+  const formulaire = screen
+    .getByRole("button", { name: "Enregistrer l'envoi" })
+    .closest("form")!;
+  await act(async () => {
+    fireEvent.submit(formulaire);
+    fireEvent.submit(formulaire);
+  });
+  await act(async () => {
+    repondre(json(201, detail(90, MEDINE, SOGONIKO)));
+  });
+
+  await screen.findByText("Envoi n° 90 enregistré");
+  expect(requetes.filter((r) => r.methode === "POST")).toHaveLength(1);
+});
+
+test("un 5xx sur l'envoi fige la saisie : l'envoi est peut-être enregistré", async () => {
+  fauxServeur({
+    "GET /api/transferts": LISTE_VIDE,
+    "POST /api/transferts": () =>
+      json(502, { detail: "Passerelle en erreur." }),
+  });
+  afficher("/transferts/envoi");
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "Magasin Sogoniko" }),
+  );
+  await preparer();
+  await saisirLigne("ART-01", "Article 01", "4");
+  await valider();
+
+  await screen.findByText("Envoi en suspens");
+  expect(
+    screen.getByRole("button", { name: "Réessayer le même envoi" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/L'envoi est peut-être déjà enregistré\./),
+  ).toBeTruthy();
+  expect(screen.queryByText(/enregistrée/)).toBeNull();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Abandonner cette saisie" }),
+  );
+  expect(
+    screen.getByText(
+      "L'envoi est peut-être enregistré. Vérifiez dans Mes envois en transit avant de le refaire.",
+    ),
+  ).toBeTruthy();
 });

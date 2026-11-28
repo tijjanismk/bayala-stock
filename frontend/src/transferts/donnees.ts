@@ -12,6 +12,7 @@ import { RefusLu, lireRefus } from "@/pages/saisie";
 export type TransfertResume = components["schemas"]["TransfertResume"];
 export type TransfertDetail = components["schemas"]["TransfertDetail"];
 export type LigneTransfert = components["schemas"]["LigneTransfert"];
+export type Destination = components["schemas"]["Destination"];
 
 /** « envois » : partis du site ; « arrivees » : attendus sur le site. */
 export type Sens = "envois" | "arrivees";
@@ -31,11 +32,37 @@ export function useTransfertsEnCours(sens: Sens, site: number | undefined) {
   });
 }
 
+/**
+ * Sites vers lesquels envoyer (ADR 0014) : tous les sites ouverts, lus ou
+ * non, l'origine comprise ; l'écran retire l'origine.
+ */
+export function useDestinations() {
+  return useQuery({
+    queryKey: ["transferts", "destinations"],
+    queryFn: async () => {
+      const { data, error, response } = await api.GET(
+        "/api/transferts/destinations",
+      );
+      if (error || !data) throw new RefusLu(lireRefus(response.status, error));
+      return data;
+    },
+  });
+}
+
+/** « magasin Sogoniko », « dépôt Médine 1 ». */
+export function nomDeDestination(site: Destination): string {
+  return `${site.nature === "depot" ? "dépôt" : "magasin"} ${site.nom}`;
+}
+
 /** Un envoi, lu par son origine ou sa destination ; 404 sinon (T183). */
 export function useTransfert(id: number | null) {
   return useQuery({
     queryKey: ["transferts", "detail", id],
     enabled: id !== null,
+    // Pas de relecture au retour sur l'onglet : elle remplacerait une saisie
+    // figée par « Envoi déjà reçu », sans « Réessayer » (T303). L'écran relit
+    // lui-même après un refus.
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const { data, error, response } = await api.GET(
         "/api/transferts/{transfert_id}",

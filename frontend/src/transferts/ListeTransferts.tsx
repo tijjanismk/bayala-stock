@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ChoixSite } from "@/components/Saisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { EtatDesSites } from "@/pages/EtatDesSites";
 import { nomDuSite, useSitesEnEcriture } from "@/pages/saisie";
 import { dateHeureCourte } from "@/stock/formats";
 import {
+  articles,
   messageDeLecture,
   useTransfertsEnCours,
   type Sens,
@@ -17,6 +18,12 @@ const FIL = [{ texte: "Accueil", chemin: "/" }];
 
 /** Message laissé par l'écran qui vient d'enregistrer (envoi, réception, retour). */
 export type Annonce = { titre: string; texte: string };
+
+/**
+ * Ce que l'écran qui vient d'enregistrer passe à la liste : l'annonce et le
+ * site du geste, pour que la liste s'ouvre sur lui (T300).
+ */
+export type Retour = { annonce: Annonce; site: number };
 
 const TEXTES = {
   envois: {
@@ -42,12 +49,21 @@ const TEXTES = {
 export function ListeTransferts({ sens }: { sens: Sens }) {
   const textes = TEXTES[sens];
   const sites = useSitesEnEcriture();
-  const [siteChoisi, setSiteChoisi] = useState<number>();
+  const lieu = useLocation();
+  const navigate = useNavigate();
+  const [retour] = useState(() => lieu.state as Retour | null);
+  const [siteChoisi, setSiteChoisi] = useState(retour?.site);
+  const [annonce, setAnnonce] = useState(retour?.annonce);
   const site =
     sites.data?.find((choix) => choix.id === siteChoisi) ?? sites.data?.[0];
   const transferts = useTransfertsEnCours(sens, site?.id);
-  const annonce = (useLocation().state as { annonce?: Annonce } | null)
-    ?.annonce;
+
+  // L'annonce est lue une fois : effacée de l'historique, elle ne revient ni
+  // au rechargement ni au retour arrière (T300).
+  useEffect(() => {
+    if (lieu.state)
+      void navigate(lieu.pathname, { replace: true, state: null });
+  }, [lieu.state, lieu.pathname, navigate]);
   const fil =
     sens === "envois"
       ? [...FIL, { texte: "Envoyer un transfert", chemin: "/transferts/envoi" }]
@@ -82,7 +98,10 @@ export function ListeTransferts({ sens }: { sens: Sens }) {
       <ChoixSite
         sites={sites.data ?? []}
         site={site}
-        onChange={setSiteChoisi}
+        onChange={(id) => {
+          setSiteChoisi(id);
+          setAnnonce(undefined);
+        }}
       />
       {transferts.isPending ? (
         <p role="status">Chargement des envois…</p>
@@ -116,7 +135,7 @@ export function ListeTransferts({ sens }: { sens: Sens }) {
                     <span className="block text-sm text-muted-foreground">
                       Envoi n° {transfert.id}, envoyé le{" "}
                       {dateHeureCourte(transfert.date_reelle)} par{" "}
-                      {transfert.auteur}
+                      {transfert.auteur}, {articles(transfert.articles)}
                     </span>
                   </span>
                   <span className="rounded-full border border-attention bg-attention-fond px-2 py-0.5 text-sm font-semibold text-attention">

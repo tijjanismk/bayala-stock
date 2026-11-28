@@ -42,18 +42,21 @@ const ECRANS: RouteObject[] = [
   { path: "/commandes/:commandeId/modifier", element: <ModifierCommande /> }, // E-3
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
   { path: "/transferts/envoi", element: <EnvoiTransfert /> }, // E-7
-  { path: "/transferts/envois", element: <ListeTransferts sens="envois" /> }, // E-7
+  {
+    path: "/transferts/envois",
+    element: <ListeTransferts key="envois" sens="envois" />,
+  }, // E-7
   {
     path: "/transferts/arrivees",
-    element: <ListeTransferts sens="arrivees" />,
+    element: <ListeTransferts key="arrivees" sens="arrivees" />,
   }, // E-7
   {
     path: "/transferts/:transfertId/reception",
-    element: <ReceptionTransfert retour={false} />,
+    element: <ReceptionTransfert key="reception" retour={false} />,
   }, // E-7
   {
     path: "/transferts/:transfertId/retour",
-    element: <ReceptionTransfert retour />,
+    element: <ReceptionTransfert key="retour" retour />,
   }, // E-7
 ];
 

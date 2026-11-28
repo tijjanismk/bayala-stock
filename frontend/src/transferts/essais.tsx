@@ -33,6 +33,16 @@ export const SOGONIKO = {
   ecriture: false,
 };
 
+/** Site ouvert que l'utilisateur ne lit pas : une destination seulement (T73). */
+export const BADALABOUGOU = {
+  id: 4,
+  code: "BAD",
+  nom: "Badalabougou",
+  nature: "magasin",
+  archive: false,
+  ecriture: false,
+};
+
 export const ARTICLES = Array.from({ length: 3 }, (_, rang) => ({
   id: 101 + rang,
   code: `ART-0${rang + 1}`,
@@ -67,6 +77,7 @@ export function resume(
     etat: "en_cours",
     reception_id: null,
     retour_expediteur: null,
+    articles: 2,
   };
 }
 
@@ -91,6 +102,7 @@ function ligne(article: (typeof ARTICLES)[number]) {
     article_id: article.id,
     code: article.code,
     nom: article.nom,
+    unite: article.unite,
     recu: null,
     ecart: null,
   };
@@ -127,12 +139,15 @@ export type Requete = {
 type Repondre = (requete: Requete) => Response | Promise<Response>;
 
 /**
- * Faux serveur : sites et recherche d'articles servis d'office ; le reste par
+ * Faux serveur : sites, destinations et recherche d'articles servis d'office ; le reste par
  * `routes`, clé « MÉTHODE /chemin ». Chaque requête est retenue.
  */
 export function fauxServeur(
   routes: Record<string, Repondre | Repondre[]>,
   sites: unknown[] = [MEDINE, DEPOT, SOGONIKO],
+  destinations: unknown[] = [MEDINE, DEPOT, SOGONIKO, BADALABOUGOU].map(
+    ({ id, code, nom, nature }) => ({ id, code, nom, nature }),
+  ),
 ) {
   const requetes: Requete[] = [];
   const faux = vi.fn(async (brute: Request) => {
@@ -155,6 +170,10 @@ export function fauxServeur(
       return json(200, { elements, total: elements.length });
     }
     const route = routes[`${brute.method} ${url.pathname}`];
+    if (!route && url.pathname === "/api/transferts/destinations") {
+      // Tous les sites ouverts, lus ou non, l'origine comprise (ADR 0014).
+      return json(200, destinations);
+    }
     const repondre = Array.isArray(route) ? route.shift() : route;
     if (!repondre) {
       throw new Error(`Requête inattendue : ${brute.method} ${url.pathname}`);

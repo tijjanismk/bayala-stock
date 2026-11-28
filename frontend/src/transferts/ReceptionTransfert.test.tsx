@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { quantitePourEnvoi } from "@/pages/saisie";
@@ -55,6 +56,7 @@ test("envoi puis réception avec écart : confirmation, motif exigé par le serv
             article_id: 101,
             code: "ART-01",
             nom: "Article 01",
+            unite: "sac",
             envoye: `${String((corps!.lignes as { quantite: string }[])[0].quantite)}.000`,
             recu: null,
             ecart: null,
@@ -188,9 +190,13 @@ test("un champ vidé part vide, jamais changé en zéro ; le refus du serveur va
     "GET /api/transferts/90": () => json(200, detail()),
     "POST /api/transferts/90/reception": () =>
       json(422, {
-        detail: "La quantité est un nombre décimal.",
+        detail: "Une quantité s'écrit en décimal exact.",
         lignes: [
-          { rang: 1, article_id: 101, message: "La quantité est obligatoire." },
+          {
+            rang: 1,
+            article_id: 101,
+            message: "Une quantité s'écrit en décimal exact.",
+          },
         ],
       }),
   });
@@ -206,7 +212,9 @@ test("un champ vidé part vide, jamais changé en zéro ; le refus du serveur va
   });
   await cliquer("Confirmer la réception avec écart");
 
-  const message = await screen.findByText("La quantité est obligatoire.");
+  const message = (
+    await screen.findAllByText("Une quantité s'écrit en décimal exact.")
+  ).find((element) => element.tagName === "P" && element.closest("li"))!;
   expect(message.getAttribute("role")).toBe("alert");
   expect(document.activeElement).toBe(champ("Reçu : Article 01"));
   const corps = requetes.find((r) => r.methode === "POST")!.corps!;
@@ -313,4 +321,187 @@ test("un motif tapé puis caché (quantité remise) ne part pas", async () => {
   expect(requetes.find((r) => r.methode === "POST")!.corps).toMatchObject({
     motif: "",
   });
+});
+
+test("l'annonce de réception compte ce que le serveur a reçu, pas les lignes envoyées", async () => {
+  const rendu = {
+    ...recu(detail()),
+    lignes: detail().lignes.map((ligne, rang) => ({
+      ...ligne,
+      recu: rang === 0 ? "60.000" : "0.000",
+      ecart: rang === 0 ? "0.000" : ligne.envoye,
+    })),
+  };
+  fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": () => json(201, rendu),
+    "GET /api/transferts": () => json(200, { elements: [], total: 0 }),
+  });
+  afficher("/transferts/90/reception");
+  fireEvent.change(
+    await screen.findByLabelText("Reçu : Article 02", { selector: "input" }),
+    { target: { value: "0" } },
+  );
+  await cliquer("Enregistrer la réception");
+  fireEvent.change(screen.getByLabelText("Motif de l'écart"), {
+    target: { value: "Rien reçu de l'article 2" },
+  });
+  await cliquer("Confirmer la réception avec écart");
+
+  await screen.findByText("Réception enregistrée");
+  expect(
+    screen.getByText(
+      /Envoi n° 90 du site Médine 1 : 1 article reçu au site Médine/,
+    ),
+  ).toBeTruthy();
+});
+
+test("une réception déjà faite par un autre poste : l'envoi est relu et le formulaire se ferme", async () => {
+  fauxServeur({
+    "GET /api/transferts/90": [
+      () => json(200, detail()),
+      () => json(200, recu(detail())),
+    ],
+    "POST /api/transferts/90/reception": () =>
+      json(422, { detail: "L'envoi n° 90 a déjà sa réception (H11)." }),
+  });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  await cliquer("Enregistrer la réception");
+
+  await screen.findByText("Envoi déjà reçu");
+  expect(
+    screen.queryByRole("button", { name: "Enregistrer la réception" }),
+  ).toBeNull();
+});
+
+test("saisie figée par un 5xx : revenir sur l'onglet ne relit pas l'envoi, « Réessayer » reste", async () => {
+  const requetes = fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": () =>
+      json(503, { detail: "Service indisponible." }),
+  });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  await cliquer("Enregistrer la réception");
+  await screen.findByText("Envoi en suspens");
+
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  expect(
+    screen.getByRole("button", { name: "Réessayer le même envoi" }),
+  ).toBeTruthy();
+  expect(
+    requetes.filter((r) => r.chemin === "/api/transferts/90"),
+  ).toHaveLength(1);
+  focusManager.setFocused(undefined);
+});
+
+test("une virgule dans une quantité reçue part en point", async () => {
+  const requetes = fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": () =>
+      json(422, {
+        detail: "Une réception avec un écart porte un motif (H37).",
+      }),
+  });
+  afficher("/transferts/90/reception");
+  fireEvent.change(
+    await screen.findByLabelText("Reçu : Article 01", { selector: "input" }),
+    { target: { value: "58,5" } },
+  );
+  await cliquer("Enregistrer la réception");
+  await cliquer("Confirmer la réception avec écart");
+
+  await screen.findByText("Une réception avec un écart porte un motif (H37).");
+  const corps = requetes.find((r) => r.methode === "POST")!.corps!;
+  expect((corps.lignes as unknown[])[0]).toEqual({
+    article: 101,
+    quantite: "58.5",
+  });
+});
+
+test("403 et 409 sur la réception : message du serveur, saisie non figée", async () => {
+  fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": [
+      () =>
+        json(403, {
+          detail: "Vous n'avez pas le droit de recevoir un transfert.",
+          droit: "stock.recevoir_transfert",
+        }),
+      () =>
+        json(409, {
+          detail:
+            "Cette clé désigne déjà un autre geste : rien n'a été enregistré.",
+        }),
+    ],
+  });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  await cliquer("Enregistrer la réception");
+  await screen.findByText("Vous n'avez pas le droit de recevoir un transfert.");
+  expect(screen.queryByText("Réessayer le même envoi")).toBeNull();
+
+  await cliquer("Enregistrer la réception");
+  await screen.findByText(/Rien n'est enregistré à votre nom/);
+  expect(
+    screen.getByRole("button", { name: "Enregistrer la réception" }),
+  ).toBeTruthy();
+});
+
+test("une panne en lecture de l'envoi se dit en clair", async () => {
+  fauxServeur({
+    "GET /api/transferts/90": () => Promise.reject(new TypeError("coupure")),
+  });
+  afficher("/transferts/90/reception");
+  expect(
+    (await screen.findByText(/Le serveur n'a pas répondu/)).closest(
+      "[role=alert]",
+    ),
+  ).not.toBeNull();
+});
+
+test("l'unité de chaque article s'affiche avec l'envoyé et à côté du reçu", async () => {
+  fauxServeur({ "GET /api/transferts/90": () => json(200, detail()) });
+  afficher("/transferts/90/reception");
+
+  const champ = await screen.findByLabelText("Reçu : Article 02", {
+    selector: "input",
+  });
+  const ligne = champ.closest("li")!;
+  expect(ligne.textContent).toContain("envoyé : 1 284,5 sacs");
+  expect(champ.nextElementSibling?.textContent).toBe("sac");
+});
+
+test("un retour figé s'accorde au masculin, une réception au féminin", async () => {
+  fauxServeur({
+    "GET /api/transferts/91": () => json(200, detail(91, MEDINE, SOGONIKO)),
+    "POST /api/transferts/91/reception": () =>
+      Promise.reject(new TypeError("coupure")),
+  });
+  afficher("/transferts/91/retour");
+  fireEvent.change(
+    await screen.findByLabelText("Motif du retour à l'expéditeur"),
+    { target: { value: "Erreur d'envoi" } },
+  );
+  await cliquer("Enregistrer le retour à l'expéditeur");
+  expect(
+    await screen.findByText(/Le retour est peut-être déjà enregistré\./),
+  ).toBeTruthy();
+  cleanup();
+
+  fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": () =>
+      Promise.reject(new TypeError("coupure")),
+  });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  await cliquer("Enregistrer la réception");
+  expect(
+    await screen.findByText(/La réception est peut-être déjà enregistrée\./),
+  ).toBeTruthy();
 });

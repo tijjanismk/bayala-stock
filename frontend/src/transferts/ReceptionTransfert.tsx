@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import {
+  avecUnite,
   dateReelle,
   jourABamako,
   jourEnMots,
@@ -32,7 +33,7 @@ import {
   useTransfert,
   type TransfertDetail,
 } from "@/transferts/donnees";
-import type { Annonce } from "@/transferts/ListeTransferts";
+import type { Annonce, Retour } from "@/transferts/ListeTransferts";
 
 type CorpsReception = components["schemas"]["ReceptionSaisie"];
 
@@ -88,6 +89,7 @@ export function ReceptionTransfert({ retour }: { retour: boolean }) {
     <FormulaireReception
       key={transfert.data.id}
       transfert={transfert.data}
+      relire={transfert.refetch}
       retour={retour}
       fil={fil}
     />
@@ -105,10 +107,13 @@ function MessageLecture({ detail }: { detail: string }) {
 
 function FormulaireReception({
   transfert,
+  relire,
   retour,
   fil,
 }: {
   transfert: TransfertDetail;
+  /** `refetch` de la lecture : stable d'un rendu à l'autre. */
+  relire: () => unknown;
   retour: boolean;
   fil: { texte: string; chemin: string }[];
 }) {
@@ -138,6 +143,14 @@ function FormulaireReception({
     }),
   );
 
+  // Un refus qui ne fige pas (422, 409, 403…) peut venir d'une réception
+  // faite entre-temps par un autre poste : on relit l'envoi ; reçu, il
+  // remplace le formulaire par « Envoi déjà reçu » (T302). Une saisie figée
+  // reste à l'écran, avec son seul « Réessayer ».
+  useEffect(() => {
+    if (geste.refus && !geste.figee) void relire();
+  }, [geste.refus, geste.figee, relire]);
+
   // La confirmation s'ouvre sur le motif, une fois le champ affiché.
   useEffect(() => {
     if (confirmer) champMotif.current?.focus();
@@ -158,19 +171,28 @@ function FormulaireReception({
   const conclure = (issue: Issue<TransfertDetail>) => {
     if (!issue) return;
     if ("enregistre" in issue) {
+      // Ce que le serveur a reçu : les lignes dont le reçu n'est pas zéro (T301).
+      const recus = issue.enregistre.lignes.filter((ligne) =>
+        /[1-9]/.test(ligne.recu ?? ""),
+      ).length;
+      const quoi =
+        recus === 0
+          ? `aucun article ${retour ? "revenu" : "reçu"}`
+          : `${articles(recus)} ${retour ? "revenu" : "reçu"}${recus > 1 ? "s" : ""}`;
       const annonce: Annonce = retour
         ? {
             titre: "Retour à l'expéditeur enregistré",
-            texte: `Envoi n° ${transfert.id} : ${articles(nombre)} revenu${nombre > 1 ? "s" : ""} dans le stock du site ${site.nom}.`,
+            texte: `Envoi n° ${transfert.id} : ${quoi} dans le stock du site ${site.nom}.`,
           }
         : {
             titre: "Réception enregistrée",
-            texte: `Envoi n° ${transfert.id} du site ${transfert.origine_nom} : ${articles(nombre)} reçu${nombre > 1 ? "s" : ""} au site ${site.nom}.`,
+            texte: `Envoi n° ${transfert.id} du site ${transfert.origine_nom} : ${quoi} au site ${site.nom}.`,
           };
       // Les listes et le compte des envois se relisent (T286).
       void requetes.invalidateQueries({ queryKey: ["transferts"] });
+      const etat: Retour = { annonce, site: site.id };
       void navigate(retour ? "/transferts/envois" : "/transferts/arrivees", {
-        state: { annonce },
+        state: etat,
       });
       return;
     }
@@ -279,6 +301,7 @@ function FormulaireReception({
                   nom={ligne.nom}
                   code={ligne.code}
                   envoye={quantiteLisible(ligne.envoye)}
+                  unite={ligne.unite}
                   libelle={retour ? "Revenu" : "Reçu"}
                   quantite={quantites.get(ligne.article_id) ?? ""}
                   erreur={erreurs.get(ligne.article_id)}
@@ -347,7 +370,10 @@ function FormulaireReception({
                 >
                   <span className="min-w-0 break-words">{ligne.nom}</span>
                   <span className="shrink-0 tabular-nums">
-                    {quantites.get(ligne.article_id)?.trim() || "?"}
+                    {avecUnite(
+                      quantites.get(ligne.article_id) ?? "",
+                      ligne.unite,
+                    )}
                   </span>
                 </li>
               ))}
@@ -363,6 +389,12 @@ function FormulaireReception({
           figee={geste.figee}
           abandonnee={geste.abandonnee}
           geste={geste_}
+          masculin={retour}
+          verifier={
+            retour
+              ? "Vérifiez dans Mes envois en transit avant de le refaire."
+              : "Vérifiez dans les arrivées avant de la refaire."
+          }
         />
         <BarreValidation
           resume={
@@ -410,6 +442,7 @@ function LigneRecue({
   nom,
   code,
   envoye,
+  unite,
   libelle,
   quantite,
   erreur,
@@ -419,6 +452,7 @@ function LigneRecue({
   nom: string;
   code: string;
   envoye: string;
+  unite: string;
   libelle: string;
   quantite: string;
   erreur?: string;
@@ -432,7 +466,7 @@ function LigneRecue({
         <div className="min-w-0 flex-1 basis-40">
           <p className="font-semibold">{nom}</p>
           <p className="text-sm text-muted-foreground">
-            {code}, envoyé : {envoye}
+            {code}, envoyé : {avecUnite(envoye, unite)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -451,6 +485,7 @@ function LigneRecue({
             aria-describedby={erreur ? `${id}-erreur` : undefined}
             onChange={(evenement) => onQuantite(evenement.target.value)}
           />
+          <span className="text-sm">{unite}</span>
         </div>
       </div>
       {erreur && (

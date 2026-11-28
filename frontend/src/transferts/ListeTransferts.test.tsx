@@ -31,6 +31,7 @@ test("un site voit ses arrivées attendues, demandées au serveur pour lui", asy
   const lien = within(liste).getByRole("link", { name: /Depuis Médine 1/ });
   expect(lien.getAttribute("href")).toBe("/transferts/90/reception");
   expect(lien.textContent).toContain("Envoi n° 90");
+  expect(lien.textContent).toContain("par ibrahim, 2 articles");
   expect(lien.textContent).toContain("En transit");
   expect(
     screen.getByText(
@@ -79,11 +80,22 @@ test("changer de site redemande la liste pour ce site ; les sites sans écriture
 test("un refus du serveur s'affiche en clair", async () => {
   fauxServeur({
     "GET /api/transferts": () =>
-      json(403, { detail: "Ce site n'est pas dans vos sites autorisés." }),
+      json(403, { detail: "Ce site ne vous est pas autorisé." }),
   });
   afficher("/transferts/arrivees");
 
   expect((await screen.findByRole("alert")).textContent).toContain(
-    "Ce site n'est pas dans vos sites autorisés.",
+    "Ce site ne vous est pas autorisé.",
+  );
+});
+
+test("une panne en lecture de la liste se dit en clair", async () => {
+  fauxServeur({
+    "GET /api/transferts": () => Promise.reject(new TypeError("coupure")),
+  });
+  afficher("/transferts/envois");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Le serveur n'a pas répondu",
   );
 });

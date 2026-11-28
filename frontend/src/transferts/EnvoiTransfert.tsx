@@ -26,17 +26,19 @@ import {
   quantitePourEnvoi,
   retenirEntree,
   useSitesEnEcriture,
-  type Site,
 } from "@/pages/saisie";
 import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes } from "@/pages/useLignes";
-import { useSites } from "@/stock/donnees";
 import {
   articles,
+  messageDeLecture,
+  nomDeDestination,
+  useDestinations,
   useTransfertsEnCours,
+  type Destination,
   type TransfertDetail,
 } from "@/transferts/donnees";
-import type { Annonce } from "@/transferts/ListeTransferts";
+import type { Annonce, Retour } from "@/transferts/ListeTransferts";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -52,7 +54,7 @@ export function EnvoiTransfert() {
   const navigate = useNavigate();
   const requetes = useQueryClient();
   const sitesEcriture = useSitesEnEcriture();
-  const sitesLus = useSites();
+  const lesDestinations = useDestinations();
   const [siteChoisi, setSiteChoisi] = useState<number>();
   const site =
     sitesEcriture.data?.find((choix) => choix.id === siteChoisi) ??
@@ -70,18 +72,20 @@ export function EnvoiTransfert() {
     }),
   );
 
-  // Destinations : les sites lus, non archivés, sauf l'origine (T283).
-  const destinations = (sitesLus.data ?? []).filter(
-    (choix) => !choix.archive && choix.id !== site?.id,
+  // Destinations : la route d'A-12 (ADR 0014), l'origine retirée (T283).
+  const destinations = (lesDestinations.data ?? []).filter(
+    (choix) => choix.id !== site?.id,
   );
   const versSite = destinations.find((choix) => choix.id === destination);
 
   /** « le magasin Sogoniko » : le site rendu par le serveur, dit comme ailleurs. */
   const versLe = (envoi: TransfertDetail) => {
-    const lu = sitesLus.data?.find(
+    const vers = lesDestinations.data?.find(
       (choix) => choix.id === envoi.destination_id,
     );
-    return lu ? `le ${nomDuSite(lu)}` : `le site ${envoi.destination_nom}`;
+    return vers
+      ? `le ${nomDeDestination(vers)}`
+      : `le site ${envoi.destination_nom}`;
   };
 
   const conclure = (issue: Issue<TransfertDetail>) => {
@@ -94,7 +98,8 @@ export function EnvoiTransfert() {
       };
       // Les listes et le compte des envois se relisent (T286).
       void requetes.invalidateQueries({ queryKey: ["transferts"] });
-      void navigate("/transferts/envois", { state: { annonce } });
+      const etat: Retour = { annonce, site: issue.enregistre.origine_id };
+      void navigate("/transferts/envois", { state: etat });
     } else saisie.montrerRefus(issue.refus, issue.envoyes);
   };
 
@@ -168,7 +173,12 @@ export function EnvoiTransfert() {
             <ChoixDestination
               sites={destinations}
               choisi={versSite?.id}
-              charge={!sitesLus.isPending}
+              charge={lesDestinations.isSuccess}
+              panne={
+                lesDestinations.isError
+                  ? messageDeLecture(lesDestinations.error)
+                  : undefined
+              }
               erreur={
                 sansDestination && !versSite
                   ? "Choisissez la destination de l'envoi."
@@ -250,12 +260,14 @@ export function EnvoiTransfert() {
           figee={geste.figee}
           abandonnee={geste.abandonnee}
           geste="L'envoi"
+          masculin
+          verifier="Vérifiez dans Mes envois en transit avant de le refaire."
         />
         <BarreValidation
           resume={
             <>
               <strong>{articles(nombre)}</strong>
-              {versSite ? ` vers le ${nomDuSite(versSite)}` : ""}
+              {versSite ? ` vers le ${nomDeDestination(versSite)}` : ""}
             </>
           }
         >
@@ -281,20 +293,22 @@ export function EnvoiTransfert() {
 }
 
 /**
- * Destination de l'envoi, en boutons radio (maquette) : les sites lus par
- * l'utilisateur, l'origine exceptée. Aucun choix d'office : une destination
+ * Destination de l'envoi, en boutons radio (maquette) : les sites ouverts
+ * aux envois (ADR 0014), l'origine exceptée. Aucun choix d'office : une destination
  * se choisit.
  */
 function ChoixDestination({
   sites,
   choisi,
   charge,
+  panne,
   erreur,
   onChange,
 }: {
-  sites: Site[];
+  sites: Destination[];
   choisi: number | undefined;
   charge: boolean;
+  panne?: string;
   erreur?: string;
   onChange: (id: number) => void;
 }) {
@@ -304,10 +318,16 @@ function ChoixDestination({
       aria-describedby={erreur ? "destination-erreur" : undefined}
     >
       <legend className="mb-1.5 font-medium">Destination</legend>
+      {panne && (
+        <MessageRefus
+          titre="Les destinations ne se chargent pas"
+          detail={panne}
+        />
+      )}
       {charge && sites.length === 0 && (
         <MessageRefus
           titre="Aucune destination"
-          detail="Aucun autre site ne vous est ouvert. Demandez au chef de vous en attribuer un."
+          detail="Aucun autre site n'est ouvert : il n'y a nulle part où envoyer. Si un site manque, prévenez le chef."
         />
       )}
       <div className="grid gap-2 sm:grid-cols-2">
