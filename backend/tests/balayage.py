@@ -69,6 +69,7 @@ PUBLIQUES = {("GET", "/sante"), ("GET", "/moi"), ("POST", "/connexion")}
 # journal d'audit : insertion seule, jamais de PUT ni de PATCH (critère « Intégrité »).
 MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_id}")}
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}/lignes/{article_id}"))  # A-3, non figée
+MODIFIABLES.add(("PATCH", "/sites/{site_id}"))  # A-14 : nom et archivage
 
 EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/sante"): lambda m: Appel("/sante"),
@@ -88,6 +89,17 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
         f"/clients/{m.client.pk}", {"nom": "Balayage"}
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
+    ("POST", "/sites"): lambda m: Appel(  # A-14 : un code neuf à chaque appel
+        "/sites",
+        {
+            "code": f"B{uuid.uuid4().hex[:8]}",
+            "nom": f"Balayage {uuid.uuid4().hex}",
+            "nature": "magasin",
+        },
+    ),
+    ("PATCH", "/sites/{site_id}"): lambda m: Appel(
+        f"/sites/{m.site_permis.pk}", {"nom": f"Balayage {uuid.uuid4().hex}"}
+    ),
     # A-2 : stock
     ("POST", "/stock/entrees"): lambda m: Appel(
         "/stock/entrees",

@@ -865,6 +865,158 @@
             "Porte": []
           }
         ]
+      },
+      "post": {
+        "operationId": "creer_site",
+        "summary": "Crée un magasin, ou un dépôt rattaché à un magasin",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSortie"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteCreation"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/sites/{site_id}": {
+      "patch": {
+        "operationId": "modifier_site",
+        "summary": "Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "référentiels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteModification"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
       }
     },
     "/api/operations/{operation_id}": {
@@ -7031,6 +7183,17 @@
           "ecriture": {
             "title": "Ecriture",
             "type": "boolean"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
           }
         },
         "required": [
@@ -7424,6 +7587,129 @@
           }
         },
         "title": "ClientModification",
+        "type": "object"
+      },
+      "SiteSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature",
+          "magasin",
+          "archive"
+        ],
+        "title": "SiteSortie",
+        "type": "object"
+      },
+      "SiteCreation": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 10,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          }
+        },
+        "required": [
+          "code",
+          "nom",
+          "nature"
+        ],
+        "title": "SiteCreation",
+        "type": "object"
+      },
+      "SiteModification": {
+        "additionalProperties": false,
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "archive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive"
+          }
+        },
+        "title": "SiteModification",
         "type": "object"
       },
       "LigneOperation": {

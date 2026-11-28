@@ -35,6 +35,7 @@ class SiteDuPerimetre(Schema):
     nature: Literal["magasin", "depot"]
     archive: bool
     ecriture: bool
+    magasin: int | None = None  # magasin de rattachement d'un dépôt (A-14, T401)
 
 
 class Moi(Schema):
@@ -57,6 +58,7 @@ def sites_du_perimetre(utilisateur) -> list[dict]:
             "code": site.code,
             "nom": site.nom,
             "nature": site.nature,
+            "magasin": site.magasin_id,
             "archive": site.archive,
             "ecriture": site.pk in ecriture,
         }

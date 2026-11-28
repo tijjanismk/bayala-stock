@@ -154,11 +154,29 @@ export interface paths {
         /** Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir */
         get: operations["lister_sites"];
         put?: never;
-        post?: never;
+        /** Crée un magasin, ou un dépôt rattaché à un magasin */
+        post: operations["creer_site"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas */
+        patch: operations["modifier_site"];
         trace?: never;
     };
     "/api/operations/{operation_id}": {
@@ -1066,6 +1084,8 @@ export interface components {
             archive: boolean;
             /** Ecriture */
             ecriture: boolean;
+            /** Magasin */
+            magasin?: number | null;
         };
         /**
          * Erreur
@@ -1202,6 +1222,45 @@ export interface components {
             telephone?: string | null;
             /** Quartier */
             quartier?: string | null;
+            /** Archive */
+            archive?: boolean | null;
+        };
+        /** SiteSortie */
+        SiteSortie: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+            /** Magasin */
+            magasin: number | null;
+            /** Archive */
+            archive: boolean;
+        };
+        /** SiteCreation */
+        SiteCreation: {
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+            /** Magasin */
+            magasin?: number | null;
+        };
+        /** SiteModification */
+        SiteModification: {
+            /** Nom */
+            nom?: string | null;
             /** Archive */
             archive?: boolean | null;
         };
@@ -3433,6 +3492,119 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    creer_site: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteCreation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    modifier_site: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteModification"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSortie"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

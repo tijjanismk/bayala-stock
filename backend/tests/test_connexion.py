@@ -75,6 +75,7 @@ def resume(s, ecriture):
         "nature": s.nature,
         "archive": s.archive,
         "ecriture": ecriture,
+        "magasin": s.magasin_id,  # A-14, T401
     }
 
 
