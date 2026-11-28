@@ -16,9 +16,9 @@ import { quantitePourEnvoi } from "@/pages/saisie";
  * la saisie ; l'écran ne compare que des chaînes.
  */
 
-export type LivraisonSortie = components["schemas"]["LivraisonSortie"];
+export type LivraisonsSortie = components["schemas"]["LivraisonsSortie"];
+export type CorpsLivraisonSites = components["schemas"]["LivraisonSitesSaisie"];
 export type AnnulationSortie = components["schemas"]["AnnulationSortie"];
-export type CorpsLivraison = components["schemas"]["LivraisonSaisie"];
 export type CorpsAnnulation = components["schemas"]["AnnulationSaisie"];
 export type Cause = CorpsAnnulation["cause"];
 
@@ -98,10 +98,61 @@ export function lignesEnvoyees(
   };
 }
 
+/** Une quantité de la livraison : un article, depuis un site (E-12, ADR 0015). */
+export type QuantiteParSite = {
+  site: number;
+  article: number;
+  quantite: string;
+};
+
+/**
+ * Le corps de `POST …/livraisons/sites` : un envoi par site touché, dans
+ * l'ordre des sites donné (le magasin d'abord, comme le serveur les rend), et
+ * les quantités envoyées dans l'ordre du geste : le rang d'un refus (à partir
+ * de 1, compté sur tout le geste) se ramène ainsi au site et à l'article (A-13,
+ * T381). Vide ou zéro ne part pas (T316).
+ */
+export function envoisParSite(
+  quantites: QuantiteParSite[],
+  ordreDesSites: number[],
+): {
+  envois: { site: number; lignes: { article: number; quantite: string }[] }[];
+  envoyes: { site: number; article: number }[];
+} {
+  const gardees = quantites.filter((ligne) => !estVide(ligne.quantite));
+  const envois = ordreDesSites
+    .map((site) => ({
+      site,
+      lignes: gardees
+        .filter((ligne) => ligne.site === site)
+        .map((ligne) => ({
+          article: ligne.article,
+          quantite: quantitePourEnvoi(ligne.quantite),
+        })),
+    }))
+    .filter((envoi) => envoi.lignes.length > 0);
+  return {
+    envois,
+    envoyes: envois.flatMap((envoi) =>
+      envoi.lignes.map((ligne) => ({
+        site: envoi.site,
+        article: ligne.article,
+      })),
+    ),
+  };
+}
+
+/** La clé d'un champ de livraison : un article depuis un site. */
+export function cleDuChamp(article: number, site: number): string {
+  return `${article}:${site}`;
+}
+
 /** Une ligne refusée par le serveur, telle qu'il l'écrit (T247, M-7). */
 export type LigneRefusee = {
   rang: number;
   article: number | null;
+  /** Le site de la ligne, dans un refus de livraison par sites (A-13). */
+  site: number | null;
   message: string;
   /** Chaîne décimale du serveur, « 12.000 » ; `null` hors manque de stock. */
   manque: string | null;
@@ -148,6 +199,7 @@ export function lireDetailRefus(corps: unknown): DetailRefus {
     lignes.push({
       rang: ligne.rang,
       article: typeof ligne.article_id === "number" ? ligne.article_id : null,
+      site: typeof ligne.site_id === "number" ? ligne.site_id : null,
       message: typeof ligne.message === "string" ? ligne.message : "",
       manque: texteOuNull(ligne.manque),
       disponible: texteOuNull(ligne.disponible),
@@ -199,16 +251,38 @@ export function relireApresRefus(statut: number): boolean {
   return statut === 422 || statut === 409;
 }
 
-export function posterLivraison(
+/** Livrer depuis le magasin et ses dépôts, en un geste (A-13, ADR 0015). */
+export function posterLivraisonSites(
   commande: number,
-  corps: CorpsLivraison,
+  corps: CorpsLivraisonSites,
   cle: string,
 ) {
-  return api.POST("/api/commandes/{commande_id}/livraisons", {
+  return api.POST("/api/commandes/{commande_id}/livraisons/sites", {
     params: { path: { commande_id: commande } },
     headers: { "Idempotency-Key": cle },
     body: corps,
   });
+}
+
+/**
+ * Les lignes à proposer à l'annulation après un refus de stock : un vrai
+ * manque (le stock d'aujourd'hui ne suffit pas, T321), pour un article refusé
+ * sur un seul site. Refusé sur deux, il n'est pas proposé : l'écran
+ * n'additionne pas deux manques (T381) ; le chef le saisit lui-même.
+ */
+export function manquesAProposer(lignes: LigneRefusee[]): LigneRefusee[] {
+  const parArticle = new Map<number, number>();
+  for (const ligne of lignes) {
+    if (ligne.article !== null)
+      parArticle.set(ligne.article, (parArticle.get(ligne.article) ?? 0) + 1);
+  }
+  return lignes.filter(
+    (ligne) =>
+      ligne.article !== null &&
+      ligne.manque !== null &&
+      !ligne.presentSuffit &&
+      parArticle.get(ligne.article) === 1,
+  );
 }
 
 export function posterAnnulation(

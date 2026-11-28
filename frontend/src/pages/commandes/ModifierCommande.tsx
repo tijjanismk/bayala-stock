@@ -263,7 +263,7 @@ function Modification({ depart }: { depart: Commande }) {
             {dateHeureLongue(base.date_reelle)}. Le client, le magasin et la
             date ne se changent pas.
           </p>
-          <LignesCommande saisie={saisie} />
+          <LignesCommande saisie={saisie} magasin={base.magasin_id} />
         </Card>
         <Recapitulatif
           saisie={saisie}

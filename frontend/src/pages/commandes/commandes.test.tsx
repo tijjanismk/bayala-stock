@@ -115,6 +115,7 @@ function fauxServeur({
   lue,
   sites = [MAGASIN],
   clients,
+  emplacements,
 }: {
   creations?: ("ok" | "perdue" | Response)[];
   modifications?: (() => Response)[];
@@ -123,14 +124,40 @@ function fauxServeur({
   sites?: (typeof MAGASIN)[];
   /** Réponse de la recherche de clients, à la place de la liste simulée. */
   clients?: () => Response;
+  /** Réponse du stock par site, à la place des emplacements simulés. */
+  emplacements?: () => Response;
 } = {}) {
   const appels: Appel[] = [];
   const parCle = new Map<string, Commande>();
+  const lectures = { emplacements: [] as string[][] };
   const faux = vi.fn(async (requete: Request) => {
     const url = new URL(requete.url);
     const chemin = url.pathname;
     const texte = (url.searchParams.get("recherche") ?? "").toLowerCase();
     if (chemin === "/api/sites") return json(200, sites);
+    // Stock par site (A-13) : le magasin, puis ses deux dépôts ; chaque article
+    // a 3 au magasin, 10 à Sogoniko, 0 à Kalaban.
+    if (/^\/api\/magasins\/\d+\/emplacements$/.test(chemin)) {
+      lectures.emplacements.push(url.searchParams.getAll("article"));
+      if (emplacements) return emplacements();
+      return json(
+        200,
+        url.searchParams.getAll("article").flatMap((article) =>
+          [
+            [MAGASIN, "3.000"],
+            [DEPOT, "10.000"],
+            [{ ...DEPOT, id: 3, code: "KAL", nom: "Kalaban" }, "0.000"],
+          ].map(([site, quantite]) => ({
+            site_id: (site as typeof MAGASIN).id,
+            site_code: (site as typeof MAGASIN).code,
+            site_nom: (site as typeof MAGASIN).nom,
+            nature: (site as typeof MAGASIN).nature,
+            article_id: Number(article),
+            quantite,
+          })),
+        ),
+      );
+    }
     if (chemin === "/api/articles") {
       const elements = ARTICLES.filter((article) =>
         `${article.code} ${article.nom}`.toLowerCase().includes(texte),
@@ -181,6 +208,7 @@ function fauxServeur({
   vi.stubGlobal("fetch", faux);
   return {
     appels,
+    lectures,
     creations: () =>
       appels.filter((appel) => appel.chemin === "/api/commandes"),
     enregistrees: () => parCle.size,
@@ -280,6 +308,43 @@ describe("nouvelle commande", () => {
       })),
     });
   }, 60_000);
+
+  test("E-12 : l'article choisi montre son stock dans le magasin et chaque dépôt, sans rien réserver", async () => {
+    const serveur = fauxServeur({ creations: ["ok"] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "12");
+    const liste = await waitFor(() =>
+      screen.getByLabelText("Stock de Article 01 par site"),
+    );
+    // Le magasin d'abord, tel que le serveur l'ordonne ; l'écran ne calcule rien.
+    expect(liste.textContent).toBe(
+      "Magasin Médine :3 sacsDépôt Sogoniko :10 sacsDépôt Kalaban :0 sac",
+    );
+    expect(serveur.lectures.emplacements).toEqual([["101"]]);
+    // La ligne de la commande part sans site : il se choisit à la livraison.
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande n° 42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({
+      lignes: [{ article: 101, quantite: "12" }],
+    });
+  });
+
+  test("E-12 : le stock par site illisible n'empêche pas la saisie", async () => {
+    const serveur = fauxServeur({
+      creations: ["ok"],
+      emplacements: () => json(503, { detail: "Indisponible." }),
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await screen.findByText(
+      "Le stock par site ne se lit pas ; la commande s'enregistre quand même.",
+    );
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande n° 42 enregistrée.");
+    expect(serveur.creations()).toHaveLength(1);
+  });
 
   test("un article choisi deux fois ramène à sa ligne (T248)", async () => {
     fauxServeur();

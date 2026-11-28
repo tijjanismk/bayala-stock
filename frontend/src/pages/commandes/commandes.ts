@@ -134,3 +134,38 @@ export function etapesDeModification(
     .map((ligne) => ({ genre: "retrait", article: ligne.article_id }));
   return [...ajouts, ...quantites, ...retraits];
 }
+
+export type Emplacement = components["schemas"]["Emplacement"];
+
+/**
+ * Le stock présent d'articles dans un magasin et ses dépôts, le magasin
+ * d'abord (A-13, ADR 0015) : lecture seule, rien n'est réservé. Sert à la
+ * saisie de la commande (un article à la fois) et à la livraison (toutes les
+ * lignes). Sans relecture au retour sur l'onglet, comme la commande à livrer.
+ */
+export function useEmplacements(magasin: number | undefined, ids: number[]) {
+  const tries = [...new Set(ids)].sort((a, b) => a - b);
+  return useQuery({
+    queryKey: ["emplacements", magasin, tries],
+    enabled: magasin !== undefined && tries.length > 0,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET(
+        "/api/magasins/{magasin_id}/emplacements",
+        {
+          params: {
+            path: { magasin_id: magasin! },
+            query: { article: tries },
+          },
+        },
+      );
+      if (error || !data) throw new RefusLu(lireRefus(response.status, error));
+      return data;
+    },
+  });
+}
+
+/** « Magasin Médine », « Dépôt Kalaban » : la nature dite par le serveur. */
+export function nomDuSite(site: Pick<Emplacement, "nature" | "site_nom">) {
+  return `${site.nature === "magasin" ? "Magasin" : "Dépôt"} ${site.site_nom}`;
+}

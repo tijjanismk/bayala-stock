@@ -185,7 +185,7 @@ export function NouvelleCommande() {
               aujourdhui={aujourdhui}
               onChange={setJour}
             />
-            <LignesCommande saisie={saisie} />
+            <LignesCommande saisie={saisie} magasin={magasin.id} />
           </Card>
           <Recapitulatif
             saisie={saisie}
