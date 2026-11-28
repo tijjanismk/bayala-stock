@@ -32,18 +32,20 @@ export function FormulaireRapport({
 
 export function ChampMagasin({
   id,
+  libelle = "Magasin",
   sites,
   valeur,
   onChange,
 }: {
   id: string;
+  libelle?: string;
   sites: Site[] | undefined;
   valeur: string;
   onChange: (valeur: string) => void;
 }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>Magasin</Label>
+      <Label htmlFor={id}>{libelle}</Label>
       <select
         id={id}
         className={CLASSES_CHOIX}

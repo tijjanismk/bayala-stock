@@ -42,8 +42,10 @@ import {
   siteDeLaRequete,
   useChoix,
   useClient,
+  sansLecture,
   useRapport,
 } from "./commun";
+import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
 
@@ -56,7 +58,7 @@ const ETATS = {
 type Etat = keyof typeof ETATS;
 
 function etatDeLAdresse(texte: string | null): Etat | undefined {
-  return texte && texte in ETATS ? (texte as Etat) : undefined;
+  return texte && Object.hasOwn(ETATS, texte) ? (texte as Etat) : undefined;
 }
 
 /** Commandes et reste à livrer (E-9, A-6), ligne par ligne. */
@@ -145,11 +147,7 @@ export function RapportCommandes() {
           </Alert>
         )}
 
-        {rapport.isError && (
-          <Alert variant="refus">
-            <p>{rapport.error.message}</p>
-          </Alert>
-        )}
+        <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
           <Table aria-labelledby="legende-commandes">
@@ -225,7 +223,7 @@ export function RapportCommandes() {
           </Table>
         )}
 
-        {!rapport.isError && (
+        {!sansLecture(rapport) && (
           <Suite
             chargement={rapport.isPending ? "Chargement du rapport…" : null}
             vide="Aucune commande pour ces filtres."

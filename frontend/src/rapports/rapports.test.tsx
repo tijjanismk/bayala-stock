@@ -152,11 +152,14 @@ test("la page Rapports range les rapports par section, chacun avec son écran", 
   const liens = within(section)
     .getAllByRole("link")
     .map((l) => [l.querySelector("span")!.textContent, l.getAttribute("href")]);
-  expect(liens).toEqual([
-    ["Commandes et reste à livrer", "/rapports/commandes"],
-    ["Rapport d'un client", "/rapports/client"],
-    ["Clients par magasin", "/rapports/clients"],
-  ]);
+  // E-10 peut ajouter ses lignes : on vérifie les nôtres, pas la liste exacte.
+  expect(liens).toEqual(
+    expect.arrayContaining([
+      ["Commandes et reste à livrer", "/rapports/commandes"],
+      ["Rapport d'un client", "/rapports/client"],
+      ["Clients par magasin", "/rapports/clients"],
+    ]),
+  );
   expect(screen.queryByText("À venir")).toBeNull();
 });
 
@@ -697,4 +700,243 @@ test("clients : magasin hors de vos sites (403), le message du serveur", async (
   expect((screen.getByLabelText("Magasin") as HTMLSelectElement).value).toBe(
     "99",
   );
+});
+
+// Relecture du 28 (points 1 à 7)
+
+const PAGES_EN_DEUX: [
+  string,
+  string,
+  (debut: number, nombre: number) => unknown,
+][] = [
+  [
+    "/rapports/client?client=7",
+    "/api/rapports/client",
+    (d, n) => pageClient(60, d, n),
+  ],
+  [
+    "/rapports/commandes",
+    "/api/rapports/commandes",
+    (d, n) => ({
+      depuis: null,
+      jusqua: null,
+      etat: "ouvertes",
+      total: 60,
+      elements: Array.from({ length: n }, (_, i) => ({
+        ...ligneCommande(false),
+        commande_id: d + i + 1,
+      })),
+    }),
+  ],
+  [
+    "/rapports/clients",
+    "/api/rapports/clients",
+    (d, n) => ({
+      depuis: "2026-08-28",
+      jusqua: null,
+      total: 60,
+      elements: Array.from({ length: n }, (_, i) => ({
+        ...LIGNE_CLIENTS,
+        client_id: d + i + 1,
+      })),
+    }),
+  ],
+];
+
+test.each(PAGES_EN_DEUX)(
+  "%s : après l'échec de la page 2, le message s'affiche et « Afficher les suivants » reste",
+  async (adresse, chemin, page) => {
+    simuler({
+      "/api/sites": ok(SITES),
+      "/api/clients/7": ok(SIDIBE),
+      [chemin]: (url) =>
+        url.searchParams.get("page") === "2"
+          ? json(500, { detail: "Erreur du serveur." })
+          : json(200, page(0, 50)),
+    });
+    afficher(adresse);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Afficher les suivants" }),
+    );
+    expect(
+      await screen.findByText(
+        "La suite n'a pas pu être lue. Erreur du serveur.",
+      ),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Afficher les suivants" }),
+    ).toBeDefined();
+    expect(screen.getAllByRole("row")).toHaveLength(51);
+  },
+);
+
+test("un état qui vient des prototypes (« toString ») n'est pas envoyé", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/commandes": ok({
+      depuis: null,
+      jusqua: null,
+      etat: "ouvertes",
+      total: 0,
+      elements: [],
+    }),
+  });
+  afficher("/rapports/commandes?etat=toString");
+  await screen.findByText("Aucune commande pour ces filtres.");
+  expect(
+    reseau.vers("/api/rapports/commandes")[0].searchParams.get("etat"),
+  ).toBeNull();
+});
+
+test("une date impossible de l'adresse est ignorée : ni envoyée, ni gardée", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+  });
+  const routeur = afficher("/rapports/client?client=7&depuis=2026-02-30");
+  await screen.findByText("Article 1");
+  expect(
+    reseau.vers("/api/rapports/client")[0].searchParams.get("depuis"),
+  ).toBeNull();
+  await screen.findByText("Niaréla, 76 12 34 56");
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  await waitFor(() =>
+    expect(routeur.state.location.search).toBe("?client=7&site=tous"),
+  );
+});
+
+test("une date tapée avant l'arrivée du client n'est pas effacée par sa réponse", async () => {
+  let livrer: (r: Response) => void = () => {};
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": () => new Promise<Response>((r) => (livrer = r)),
+    "/api/rapports/client": ok(pageClient(1)),
+  });
+  const routeur = afficher("/rapports/client?client=7");
+  await screen.findByText("Article 1");
+  fireEvent.change(screen.getByLabelText("Du"), {
+    target: { value: "2026-11-01" },
+  });
+  livrer(json(200, SIDIBE));
+  expect(await screen.findByText("Niaréla, 76 12 34 56")).toBeDefined();
+  expect((screen.getByLabelText("Du") as HTMLInputElement).value).toBe(
+    "2026-11-01",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+  await waitFor(() =>
+    expect(routeur.state.location.search).toBe(
+      "?client=7&site=tous&depuis=2026-11-01",
+    ),
+  );
+});
+
+test("rapport d'un client : la lecture du client en échec est signalée", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": () => json(500, { detail: "Erreur du serveur." }),
+    "/api/rapports/client": ok(pageClient(1)),
+  });
+  afficher("/rapports/client?client=7");
+  expect(
+    await screen.findByText(
+      "Le client demandé n'a pas pu être lu. Erreur du serveur.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText("Article 1")).toBeDefined();
+});
+
+test("un export en 500 sans message lisible dit que le serveur a répondu par une erreur", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+    "/api/rapports/client.xlsx": () =>
+      new Response("<html>Server Error</html>", {
+        status: 500,
+        headers: { "Content-Type": "text/html" },
+      }),
+  });
+  afficher("/rapports/client?client=7");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Exporter en Excel" }),
+  );
+  expect((await screen.findByText(/L'export a échoué/)).textContent).toBe(
+    "L'export a échoué. Le serveur a répondu par une erreur (500). Réessayez plus tard.",
+  );
+});
+
+test.each([
+  [401, "Vous n'êtes pas connecté."],
+  [404, "Client inconnu."],
+])("un export en %i affiche le message du serveur", async (statut, detail) => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+    "/api/rapports/client.xlsx": () => json(statut, { detail }),
+  });
+  afficher("/rapports/client?client=7");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Exporter en Excel" }),
+  );
+  expect((await screen.findByText(/L'export a échoué/)).textContent).toBe(
+    `L'export a échoué. ${detail}`,
+  );
+});
+
+test("un double clic sur l'export ne demande le fichier qu'une fois", async () => {
+  let livrer: (r: Response) => void = () => {};
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+    "/api/rapports/client.xlsx": () =>
+      new Promise<Response>((r) => (livrer = r)),
+  });
+  afficher("/rapports/client?client=7");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Exporter en Excel" }),
+  );
+  const enCours = await screen.findByRole("button", {
+    name: "Export en cours…",
+  });
+  expect((enCours as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(enCours);
+  expect(reseau.vers("/api/rapports/client.xlsx")).toHaveLength(1);
+  livrer(json(422, { detail: "Trop de lignes." }));
+  expect(await screen.findByText(/L'export a échoué/)).toBeDefined();
+});
+
+test("« Imprimer » lance l'impression du navigateur ; filtres et boutons ne s'impriment pas", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+  });
+  const imprimer = vi.fn();
+  vi.stubGlobal("print", imprimer);
+  afficher("/rapports/client?client=7");
+  const bouton = await screen.findByRole("button", { name: "Imprimer" });
+  fireEvent.click(bouton);
+  expect(imprimer).toHaveBeenCalledOnce();
+  expect(bouton.className).toContain("pas-a-l-impression");
+  expect(
+    screen.getByRole("button", { name: "Afficher" }).closest("form")!.className,
+  ).toContain("pas-a-l-impression");
+  expect(screen.getByRole("table").closest(".impression-stock")).not.toBeNull();
+});
+
+test("le rapport d'un client archivé s'affiche comme les autres", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok({ ...SIDIBE, archive: true }),
+    "/api/rapports/client": ok(pageClient(1)),
+  });
+  afficher("/rapports/client?client=7");
+  expect(await screen.findByText("Article 1")).toBeDefined();
+  expect(await screen.findByText("Niaréla, 76 12 34 56")).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Exporter en Excel" }),
+  ).toBeDefined();
 });

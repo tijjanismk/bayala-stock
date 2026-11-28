@@ -4,6 +4,15 @@ import { MESSAGE_RESEAU, messageErreur } from "@/stock/donnees";
 
 const NOM_DU_FICHIER = /filename="([^"]+)"/;
 
+function aUnDetail(corps: unknown): boolean {
+  return (
+    !!corps &&
+    typeof corps === "object" &&
+    "detail" in corps &&
+    typeof corps.detail === "string"
+  );
+}
+
 /**
  * « Exporter en Excel » (T305) : le fichier vient du serveur, mêmes filtres
  * que l'écran (`lienExcel`). Il est demandé avant d'être enregistré : un
@@ -27,7 +36,13 @@ export function ExportExcel({ href }: { href: string }) {
       }
       if (!reponse.ok) {
         const corps: unknown = await reponse.json().catch(() => null);
-        setErreur(messageErreur(corps));
+        // Le serveur a répondu sans message lisible (un 500 en HTML) : ne pas
+        // le dire « sans réponse » (relecture du 28, point 5).
+        setErreur(
+          aUnDetail(corps)
+            ? messageErreur(corps)
+            : `Le serveur a répondu par une erreur (${reponse.status}). Réessayez plus tard.`,
+        );
         return;
       }
       const fichier = await reponse.blob();
