@@ -1,0 +1,348 @@
+import { useId, useState, type RefObject } from "react";
+import { BoutonsFiges, MessageEnvoi } from "@/components/Saisie";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { Commande, LigneCommande } from "@/pages/commandes/commandes";
+import {
+  CAUSES,
+  lignesEnvoyees,
+  type AnnulationSortie,
+  type Cause,
+  type CorpsAnnulation,
+  type DetailRefus,
+} from "@/pages/commandes/livraison";
+import { avecUnite, retenirEntree } from "@/pages/saisie";
+import type { useGeste } from "@/pages/useGeste";
+import { quantiteLisible } from "@/stock/formats";
+
+/** Après un refus de stock : le manque et le disponible d'une ligne, lus du serveur. */
+export type Proposee = { manque: string; disponible: string | null };
+
+type GesteAnnulation = ReturnType<
+  typeof useGeste<CorpsAnnulation, AnnulationSortie>
+>;
+
+/**
+ * Fenêtre « Annuler le non-livré » (E-4 ; H5, H59, B11), montrée au chef
+ * seul par l'écran de livraison. Elle est la confirmation de plus de la
+ * règle 5 : rien ne part avant « Confirmer l'annulation », placé dans la
+ * fenêtre, loin du bouton qui l'ouvre. Aucune cause n'est cochée d'avance ;
+ * cause, motif et quantités sont jugés par le serveur, dont les refus se
+ * placent sous leur champ.
+ *
+ * Le geste (`useGeste`) vit dans l'écran : fermer la fenêtre ne perd pas une
+ * saisie figée, et la rouvrir montre « Réessayer le même envoi ».
+ */
+export function AnnulerNonLivre({
+  ouverte,
+  onOuverte,
+  commande,
+  lignes,
+  proposees,
+  geste,
+  detail,
+  onAnnulee,
+  onAbandon,
+  apresAbandon,
+  retour,
+}: {
+  ouverte: boolean;
+  onOuverte: (ouverte: boolean) => void;
+  commande: Commande;
+  /** Les lignes qui ont encore un reste à livrer. */
+  lignes: LigneCommande[];
+  /** Après un refus pour manque de stock : le manque de chaque ligne refusée, lu du serveur. */
+  proposees: Record<number, Proposee> | null;
+  geste: GesteAnnulation;
+  detail: DetailRefus;
+  onAnnulee: (rendu: AnnulationSortie) => void;
+  /**
+   * « Abandonner cette saisie » : l'écran relit la commande et rouvre la
+   * fenêtre vide (T320).
+   */
+  onAbandon: () => void;
+  /** La fenêtre vient d'être rouverte vide après un abandon : elle le dit. */
+  apresAbandon: boolean;
+  /** Le bouton qui ouvre la fenêtre : il reprend le focus à la fermeture. */
+  retour: RefObject<HTMLButtonElement | null>;
+}) {
+  const id = useId();
+  const affichees = proposees
+    ? lignes.filter((ligne) => ligne.article_id in proposees)
+    : lignes;
+  const [quoi, setQuoi] = useState<"lignes" | "tout">("lignes");
+  const [quantites, setQuantites] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      affichees.map((ligne) => [
+        ligne.article_id,
+        proposees?.[ligne.article_id]?.manque ?? "",
+      ]),
+    ),
+  );
+  const [cause, setCause] = useState<Cause | null>(null);
+  const [motif, setMotif] = useState("");
+  const [envoyes, setEnvoyes] = useState<number[]>([]);
+  // Le refus d'un envoi d'avant ne s'affiche pas dans une fenêtre rouverte :
+  // seulement après un envoi depuis cette ouverture, ou saisie figée (T322).
+  const [aEnvoye, setAEnvoye] = useState(false);
+  const montrer = aEnvoye || geste.figee;
+  const refus = montrer ? geste.refus : null;
+  const champs = montrer ? detail.champs : {};
+
+  const erreurs = new Map<number, string>();
+  for (const [rang, message] of refus?.lignes ?? []) {
+    const article =
+      envoyes[rang - 1] ??
+      detail.lignes.find((ligne) => ligne.rang === rang)?.article;
+    if (article !== undefined && article !== null)
+      erreurs.set(article, message);
+  }
+  const erreurCause = champs.cause;
+  const erreurMotif = champs.motif;
+
+  const confirmer = async () => {
+    if (geste.figee) return;
+    const choisies = lignesEnvoyees(
+      affichees.map((ligne) => ({
+        article: ligne.article_id,
+        quantite: quantites[ligne.article_id] ?? "",
+      })),
+    );
+    const envoi = quoi === "tout" ? [] : choisies.envoyes;
+    setEnvoyes(envoi);
+    setAEnvoye(true);
+    // Sans cause choisie, la clé ne part pas : le serveur dit « obligatoire »
+    // sous le champ (T318). Le corps n'a donc pas toujours la forme du type.
+    const corps = {
+      ...(cause ? { cause } : {}),
+      motif,
+      ...(quoi === "tout"
+        ? { toute_la_commande: true }
+        : { lignes: choisies.lignes }),
+    } as CorpsAnnulation;
+    const issue = await geste.envoyer(corps, envoi);
+    if (issue && "enregistre" in issue) onAnnulee(issue.enregistre);
+  };
+
+  return (
+    <Dialog open={ouverte} onOpenChange={onOuverte}>
+      <DialogContent
+        onCloseAutoFocus={(evenement) => {
+          // Radix ne rend le focus qu'à un `DialogTrigger` ; la fenêtre
+          // s'ouvre aussi depuis un refus, par un bouton de l'écran.
+          if (!retour.current) return;
+          evenement.preventDefault();
+          retour.current.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Annuler le non-livré</DialogTitle>
+          <DialogDescription>
+            Commande n° {commande.id} de {commande.client_nom}. Ces quantités ne
+            seront jamais livrées. Une annulation est définitive : une quantité
+            annulée à tort se ressaisit dans une nouvelle commande.
+          </DialogDescription>
+        </DialogHeader>
+        <MessageEnvoi
+          refus={refus}
+          figee={geste.figee}
+          abandonnee={apresAbandon && !aEnvoye}
+          geste="L'annulation"
+          verifier="Vérifiez le reste à livrer sur la fiche de la commande avant de la refaire."
+        />
+        <form
+          className="space-y-4"
+          onKeyDown={retenirEntree}
+          onSubmit={(evenement) => evenement.preventDefault()}
+        >
+          <fieldset className="space-y-1" disabled={geste.figee}>
+            <legend className="font-semibold">Quoi annuler</legend>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name={`${id}-quoi`}
+                className="size-5 accent-bleu"
+                checked={quoi === "tout"}
+                onChange={() => setQuoi("tout")}
+              />
+              Tout le reste de la commande
+            </label>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name={`${id}-quoi`}
+                className="size-5 accent-bleu"
+                checked={quoi === "lignes"}
+                onChange={() => setQuoi("lignes")}
+              />
+              Seulement les quantités ci-dessous
+            </label>
+          </fieldset>
+          {quoi === "lignes" && (
+            <ul className="space-y-1" aria-label="Quantités à annuler">
+              {affichees.map((ligne) => {
+                const champ = `${id}-q-${ligne.article_id}`;
+                const erreur = erreurs.get(ligne.article_id);
+                return (
+                  <li
+                    key={ligne.article_id}
+                    className="space-y-1 border-b border-input py-2 last:border-b-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="font-semibold">{ligne.article_nom}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Reste{" "}
+                          {avecUnite(quantiteLisible(ligne.reste), ligne.unite)}
+                          {proposees?.[ligne.article_id]?.disponible
+                            ? `, disponible ${quantiteLisible(proposees[ligne.article_id].disponible!)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor={champ} className="text-sm">
+                          À annuler
+                          <span className="sr-only">
+                            {" "}
+                            : {ligne.article_nom}, en {ligne.unite}
+                          </span>
+                        </Label>
+                        <Input
+                          id={champ}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          className="w-24 text-right"
+                          disabled={geste.figee}
+                          value={quantites[ligne.article_id] ?? ""}
+                          aria-invalid={!!erreur}
+                          aria-describedby={
+                            erreur ? `${champ}-erreur` : undefined
+                          }
+                          onChange={(evenement) =>
+                            setQuantites((avant) => ({
+                              ...avant,
+                              [ligne.article_id]: evenement.target.value,
+                            }))
+                          }
+                        />
+                        <span className="text-sm">{ligne.unite}</span>
+                      </div>
+                    </div>
+                    {erreur && (
+                      <p
+                        id={`${champ}-erreur`}
+                        role="alert"
+                        className="text-sm font-semibold text-refus"
+                      >
+                        {erreur}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <fieldset
+            className="space-y-1"
+            disabled={geste.figee}
+            aria-describedby={erreurCause ? `${id}-cause-erreur` : undefined}
+          >
+            <legend className="font-semibold">Cause</legend>
+            {CAUSES.map((choix) => (
+              <label
+                key={choix.valeur}
+                className="flex min-h-11 cursor-pointer items-center gap-2"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-cause`}
+                  value={choix.valeur}
+                  className="size-5 accent-bleu"
+                  checked={cause === choix.valeur}
+                  onChange={() => setCause(choix.valeur)}
+                />
+                {choix.texte}
+              </label>
+            ))}
+            {erreurCause && (
+              <p
+                id={`${id}-cause-erreur`}
+                role="alert"
+                className="text-sm font-semibold text-refus"
+              >
+                {erreurCause}
+              </p>
+            )}
+          </fieldset>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-motif`}>Motif</Label>
+            <p
+              id={`${id}-motif-aide`}
+              className="text-sm text-muted-foreground"
+            >
+              Obligatoire. Exemple : « Arrivage de riz attendu le 2 décembre. »
+            </p>
+            <Textarea
+              id={`${id}-motif`}
+              value={motif}
+              maxLength={500}
+              disabled={geste.figee}
+              aria-invalid={!!erreurMotif}
+              aria-describedby={`${id}-motif-aide${erreurMotif ? ` ${id}-motif-erreur` : ""}`}
+              onChange={(evenement) => setMotif(evenement.target.value)}
+            />
+            {erreurMotif && (
+              <p
+                id={`${id}-motif-erreur`}
+                role="alert"
+                className="text-sm font-semibold text-refus"
+              >
+                {erreurMotif}
+              </p>
+            )}
+          </div>
+        </form>
+        <DialogFooter>
+          {geste.figee ? (
+            <BoutonsFiges
+              envoi={geste.envoi}
+              onReessayer={() => {
+                void geste.reessayer().then((issue) => {
+                  if (issue && "enregistre" in issue)
+                    onAnnulee(issue.enregistre);
+                });
+              }}
+              onAbandonner={onAbandon}
+            />
+          ) : (
+            <>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Ne rien annuler
+                </Button>
+              </DialogClose>
+              <Button
+                type="button"
+                disabled={geste.envoi}
+                onClick={() => void confirmer()}
+              >
+                {geste.envoi ? "Annulation…" : "Confirmer l'annulation"}
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
