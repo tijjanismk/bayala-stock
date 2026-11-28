@@ -614,3 +614,22 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   la livraison, les droits des postes de dépôt, les écrans de commande (E-3) et de
   livraison (E-4, E-5), les rapports. Rien n'est commencé. Marchandise : fers à béton à la
   pièce surtout, portes, fenêtres, isoplène, tôles.
+
+## 2026-11-28, 4 h 45 — E-10 dans main, E-5 arrêtée, quatre tâches ajoutées, passation
+
+- E-10 relue : un bloquant (la légende annonçait « du plus récent au plus ancien », le
+  serveur rend l'inverse) ; corrigée chez elle (311202c), fusionnée (436de20), `verifier`
+  vert : 1268 tests du serveur, 553 du navigateur.
+- Seize choix validés en bloc par le porteur (« Oui, valide-les » : T293, T294, T297, T300
+  à T312), passés dans `choix-techniques.md` : `hypotheses.md` dépassait ses 150 lignes.
+  En résolvant le conflit suivant « en gardant tout », huit de ces lignes sont revenues :
+  retirées avant le `verifier`.
+- Le porteur demande ce que H2 infirmée change pour les tâches, puis : « oui ecris dit a5
+  d'arrete et apres passation ». M-14, M-15, A-13 et E-12 sont écrites dans `taches.md`.
+- E-5, démarrée par le porteur à 4 h 27 (« Oui, lance E-5 »), avait déjà son plan accepté
+  et neuf fichiers écrits quand la consigne d'arrêt est partie : le message restait en
+  file, son tour a été interrompu par le parent. Rien n'est commité chez elle.
+- L'ADR 0015 n'est pas écrit : c'est M-14, à faire en conversation neuve, avec deux choix
+  qui reviennent au porteur (réserver ou non la marchandise à la commande ; qui livre
+  depuis un dépôt).
+- Passation à 4 h 45 : « Tout est vert » sur `main`. Rien n'est poussé.
