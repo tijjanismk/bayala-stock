@@ -569,3 +569,25 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Clôture à 0 h 45 : un test du serveur rouge par l'heure
   (`test_le_service_refuse_une_date_de_saisie_venue_d_un_autre_compte` : « il y a une
   heure » tombe la veille, le refus d'antidater passe devant) ; le reste est vert.
+
+## 2026-11-28, nuit — relectures, fusions, premier essai contre le vrai serveur
+
+- Le porteur : « continue ». Cinq relectures par sous-agents (E-1b, E-2 p2, E-3, E-7,
+  E-8 p2), toutes « fusionnables avec réserves » ; le parent rouvre les constats bloquants
+  dans le code. Le porteur : « Oui, fusionne » pour E-1b et E-8 partie 2.
+- Le test sensible à l'heure échoue de 0 h à 2 h (date réelle « il y a deux heures »), pas
+  jusqu'à 1 h : le `verifier` complet attend 2 h 01 ; les étapes du navigateur sont lancées
+  à la main entre-temps. A-12 corrige ce test dans son commit.
+- Le porteur fait démarrer les serveurs et crée un compte. La connexion rend « La page a
+  expiré » sans fin : le relais de Vite remplaçait le Host, Django refusait l'origine
+  (403). Corrigé dans `vite.config.ts` (T293, a589dc9), rejoué avec un faux compte : 401.
+  Les commandes données « dans `backend/` » échouaient depuis la racine : donner
+  `uv run --directory backend`.
+- Le porteur : « /orchestrer tous les écrans, les restes », puis « j'ai validé adr0014, on
+  doit finir les écrans ce soir ». Corrections envoyées à E-2 et E-3 (plan accepté et
+  « commite » écrits par le porteur chez elles : af1d028, 0ad0c6f), A-12 relue.
+- Fusions, un `verifier` vert par fusion : E-1b 56851cd, E-8 p2 8983801, A-12 db1d137,
+  E-2 p2 508344b, E-3 6a15ae3 (1268 tests du serveur, 358 du navigateur). Conflits dans
+  `hypotheses.md` et `taches.md` seulement, résolus en gardant les deux côtés.
+- E-7 reçoit un brief unique : corrections, fusion de `main`, branchement sur A-12, accords
+  de `MessageEnvoi`. E-4, E-5, E-9, E-10 attendent le push de `main`, non autorisé encore.
