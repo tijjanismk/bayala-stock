@@ -33,6 +33,16 @@ const SEL = {
   archive: true,
 };
 
+// Le formulaire d'article lit les unités du serveur (M-16, E-15).
+const UNITES = {
+  "GET /api/unites": () =>
+    reponseJson(200, [
+      { id: 1, nom: "carton", archive: false },
+      { id: 2, nom: "pièce", archive: false },
+      { id: 3, nom: "sac", archive: false },
+    ]),
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -44,6 +54,7 @@ function parametres(requete: Request) {
 
 test("la liste montre les articles, archivés compris, sans recherche sous deux caractères", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/articles": () =>
       reponseJson(200, { total: 2, elements: [SUCRE, SEL] }),
   });
@@ -71,6 +82,7 @@ test("la liste montre les articles, archivés compris, sans recherche sous deux 
 
 test("la recherche par code ou par nom part dès deux caractères", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/articles": (requete) =>
       parametres(requete).get("recherche") === "su"
         ? reponseJson(200, { total: 1, elements: [SUCRE] })
@@ -114,20 +126,21 @@ test("la liste dit quand le serveur ne répond pas", async () => {
   ).toBeDefined();
 });
 
-test("un nouvel article s'enregistre et la liste le confirme", async () => {
+test("un nouvel article se crée sans code et l'écran affiche le code reçu", async () => {
   const reseau = simulerReseau({
-    "POST /api/articles": () => reponseJson(201, { ...SEL, archive: false }),
+    ...UNITES,
+    "POST /api/articles": () =>
+      reponseJson(201, { ...SEL, code: "ART-00042", archive: false }),
     "GET /api/articles": () => reponseJson(200, { total: 0, elements: [] }),
   });
   const routeur = afficher(routes, "/articles/nouveau");
 
+  expect(screen.queryByLabelText("Code")).toBeNull();
   expect(screen.getByLabelText("Unité")).toHaveProperty("value", "pièce");
-  fireEvent.change(screen.getByLabelText("Code"), {
-    target: { value: "SEL-025" },
-  });
   fireEvent.change(screen.getByLabelText("Nom"), {
     target: { value: "Sel fin 25 kg" },
   });
+  await screen.findByRole("option", { name: "sac" });
   fireEvent.change(screen.getByLabelText("Unité"), {
     target: { value: "sac" },
   });
@@ -135,18 +148,79 @@ test("un nouvel article s'enregistre et la liste le confirme", async () => {
     screen.getByRole("button", { name: "Enregistrer l'article" }),
   );
 
-  expect(await screen.findByText("Article SEL-025 enregistré.")).toBeDefined();
+  expect(
+    await screen.findByText("Article ART-00042 enregistré."),
+  ).toBeDefined();
   expect(routeur.state.location.pathname).toBe("/articles");
   const [envoi] = reseau.pour("POST /api/articles");
-  // M-16 : le code n'est plus envoyé, le serveur le donne (E-15 retire le champ).
   expect(await envoi.json()).toEqual({
     nom: "Sel fin 25 kg",
     unite: "sac",
   });
 });
 
+test("l'unité se choisit dans la liste du serveur, sans saisie libre", async () => {
+  const reseau = simulerReseau({ ...UNITES });
+  afficher(routes, "/articles/nouveau");
+
+  const champ = screen.getByLabelText("Unité");
+  expect(champ.tagName).toBe("SELECT");
+  await screen.findByRole("option", { name: "carton" });
+  const options = within(champ).getAllByRole("option");
+  expect(options.map((o) => o.textContent)).toEqual(["carton", "pièce", "sac"]);
+  expect(reseau.pour("GET /api/unites")).toHaveLength(1);
+});
+
+test("à la modification, une unité archivée reste proposée", async () => {
+  simulerReseau({ ...UNITES, ...LECTURES_DE_LA_FICHE });
+  afficher(
+    [
+      {
+        path: "/articles/:id",
+        element: <FicheArticleContenu article={{ ...SUCRE, unite: "fût" }} />,
+      },
+    ],
+    "/articles/7",
+  );
+
+  await screen.findByRole("option", { name: "carton" });
+  expect(screen.getByLabelText("Unité")).toHaveProperty("value", "fût");
+  expect(screen.getByRole("option", { name: "fût" })).toBeDefined();
+});
+
 test("le refus du serveur s'affiche sous le champ concerné, en alerte", async () => {
   simulerReseau({
+    ...UNITES,
+    "POST /api/articles": () =>
+      reponseJson(422, {
+        detail: "« nom » : Ce champ ne peut pas être vide.",
+        champs: { nom: "Ce champ ne peut pas être vide." },
+      }),
+  });
+  afficher(routes, "/articles/nouveau");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Enregistrer l'article" }),
+  );
+
+  const message = await screen.findByText("Ce champ ne peut pas être vide.");
+  const alerte = message.closest('[role="alert"]');
+  expect(alerte?.id).toBe("erreur-article-nom");
+  const champ = screen.getByLabelText("Nom");
+  expect(champ.getAttribute("aria-invalid")).toBe("true");
+  expect(champ.getAttribute("aria-describedby")).toContain(
+    "erreur-article-nom",
+  );
+  expect(screen.getByText("L'article n'est pas enregistré.")).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(champ));
+  expect(
+    screen.getByLabelText("Unité").getAttribute("aria-invalid"),
+  ).toBeNull();
+});
+
+test("à la création, un refus sur le code, non affiché, va en tête", async () => {
+  simulerReseau({
+    ...UNITES,
     "POST /api/articles": () =>
       reponseJson(422, {
         detail: "« code » : Ce code existe déjà.",
@@ -159,21 +233,14 @@ test("le refus du serveur s'affiche sous le champ concerné, en alerte", async (
     screen.getByRole("button", { name: "Enregistrer l'article" }),
   );
 
-  const message = await screen.findByText("Ce code existe déjà.");
-  const alerte = message.closest('[role="alert"]');
-  expect(alerte?.id).toBe("erreur-article-code");
-  const champ = screen.getByLabelText("Code");
-  expect(champ.getAttribute("aria-invalid")).toBe("true");
-  expect(champ.getAttribute("aria-describedby")).toContain(
-    "erreur-article-code",
-  );
-  expect(screen.getByText("L'article n'est pas enregistré.")).toBeDefined();
-  await waitFor(() => expect(document.activeElement).toBe(champ));
-  expect(screen.getByLabelText("Nom").getAttribute("aria-invalid")).toBeNull();
+  const messages = await screen.findAllByText(/Ce code existe déjà/);
+  expect(messages[0]!.closest("#article-refus")).not.toBeNull();
+  await waitFor(() => expect(document.activeElement?.id).toBe("article-refus"));
 });
 
 test("un refus hors du format des erreurs reste lisible", async () => {
   simulerReseau({
+    ...UNITES,
     "POST /api/articles": () =>
       new Response("<h1>Server Error</h1>", {
         status: 500,
@@ -193,6 +260,7 @@ test("un refus hors du format des erreurs reste lisible", async () => {
 
 test("sans le droit, le message du serveur s'affiche", async () => {
   simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "POST /api/articles": () =>
       reponseJson(403, {
@@ -242,6 +310,7 @@ function afficherFiche() {
 
 test("la modification n'envoie que les champs changés, jamais le code", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(200, { ...SUCRE, nom: "Sucre en poudre, sac de 50 kg" }),
@@ -265,6 +334,7 @@ test("la modification n'envoie que les champs changés, jamais le code", async (
 
 test("l'archivage se confirme avant d'être envoyé", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(200, { ...SUCRE, archive: true }),
@@ -299,6 +369,7 @@ test("l'archivage se confirme avant d'être envoyé", async () => {
 
 test("un archivage refusé par le serveur s'affiche dans la fenêtre", async () => {
   simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(422, {
@@ -328,6 +399,7 @@ test("un archivage refusé par le serveur s'affiche dans la fenêtre", async () 
 
 test("après un refus sans champ, le focus va au message", async () => {
   simulerReseau({
+    ...UNITES,
     "POST /api/articles": () =>
       reponseJson(403, {
         detail: "Vous n'avez pas le droit de gérer les articles.",
@@ -345,6 +417,7 @@ test("après un refus sans champ, le focus va au message", async () => {
 
 test("un double clic n'envoie qu'une fois", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     "POST /api/articles": () => reponseJson(201, SEL),
     "GET /api/articles": () => reponseJson(200, { total: 0, elements: [] }),
   });
@@ -360,6 +433,7 @@ test("un double clic n'envoie qu'une fois", async () => {
 
 test("un 409 affiche le message du serveur", async () => {
   simulerReseau({
+    ...UNITES,
     "POST /api/articles": () =>
       reponseJson(409, { detail: "Cet envoi a déjà été reçu." }),
   });
@@ -375,6 +449,7 @@ test("un 409 affiche le message du serveur", async () => {
 
 test("un refus de la modification va sous son champ, sans être répété en tête", async () => {
   simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "PATCH /api/articles/7": () =>
       reponseJson(422, {
@@ -408,6 +483,7 @@ test("un refus de la modification va sous son champ, sans être répété en tê
 
 test("une fiche inchangée n'envoie rien et le dit", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
   });
   afficherFiche();
@@ -426,6 +502,7 @@ test("une fiche inchangée n'envoie rien et le dit", async () => {
 test("pendant une recherche, la légende ne donne pas l'ancien nombre", async () => {
   let repondre: (reponse: Response) => void = () => {};
   simulerReseau({
+    ...UNITES,
     "GET /api/articles": (requete) =>
       parametres(requete).get("recherche") === "su"
         ? new Promise<Response>((resoudre) => {

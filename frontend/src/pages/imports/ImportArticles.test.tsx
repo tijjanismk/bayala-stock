@@ -134,6 +134,27 @@ test("l'aperçu montre les articles à créer, puis l'import renvoie le même fi
   expect(envois[0]!.type).toMatch(/^multipart\/form-data; boundary=/);
 });
 
+test("le code est dit facultatif, et une ligne sans code l'annonce donné à l'import", async () => {
+  fauxServeur([
+    () =>
+      json(200, {
+        ...APERCU,
+        a_creer: [{ ligne: 2, code: "", nom: "Riz 50 kg", unite: "pièce" }],
+      }),
+  ]);
+  afficher();
+  expect(await screen.findByText(/Le code est facultatif/)).toBeTruthy();
+  await choisir();
+
+  await cliquer("Voir l'aperçu");
+
+  const aCreer = await screen.findByRole("region", {
+    name: "Articles à créer",
+  });
+  const [, ligne] = within(aCreer).getAllByRole("row");
+  expect(within(ligne!).getByText("Donné à l'import")).toBeTruthy();
+});
+
 test("un aperçu avec erreurs les montre par ligne et colonne, sans bouton d'import", async () => {
   fauxServeur([
     () =>

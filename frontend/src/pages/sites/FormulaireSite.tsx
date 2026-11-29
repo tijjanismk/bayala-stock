@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
-import type { components } from "@/api/schema";
 import { Icone } from "@/components/Icone";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,7 +21,6 @@ import {
 
 const PREFIXE = "site";
 type Nature = Site["nature"];
-type SiteCreation = components["schemas"]["SiteCreation"];
 
 /** Refus du serveur sous un champ qui n'est pas un `ChampTexte`. */
 function ErreurDuChamp({
@@ -80,9 +78,7 @@ export function NouveauSiteFormulaire({
             ...(nature === "depot"
               ? { magasin: magasin ? Number(magasin) : null }
               : {}),
-            // Contrat de M-16 : sans code. Les types d'A-14 l'exigent encore ;
-            // le transtypage tombera avec `npm run api` après M-16.
-          } as SiteCreation,
+          },
         }),
       ),
     apres: async (site: SiteEnregistre) => {

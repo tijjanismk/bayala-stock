@@ -631,6 +631,35 @@ test("une ligne laissée vide part telle quelle ; le serveur dit pourquoi, sous 
   ).toBe(message);
 });
 
+test("trois décimales partent telles quelles ; le refus du serveur s'affiche sous la quantité (E-15)", async () => {
+  // L'écran ne juge pas la quantité (ADR 0017) : le serveur la refuse.
+  const message = "Article 01 : Une quantité a deux décimales au plus.";
+  const envois = fauxServeur([
+    () =>
+      json(422, {
+        detail: message,
+        lignes: [{ rang: 1, article_id: 101, message }],
+      }),
+  ]);
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  await saisirLigne("ART-01", "Article 01", "2,255");
+  await valider();
+
+  await screen.findByText("Rien n'est enregistré");
+  expect(envois[0].corps.lignes).toEqual([{ article: 101, quantite: "2.255" }]);
+  const quantite = screen.getByLabelText("Quantité de Article 01, en sac", {
+    selector: "input",
+  });
+  expect(quantite.getAttribute("aria-invalid")).toBe("true");
+  const sousLaLigne = document.getElementById(
+    quantite.getAttribute("aria-describedby")!,
+  );
+  expect(sousLaLigne?.textContent).toBe(message);
+  expect(sousLaLigne?.getAttribute("role")).toBe("alert");
+});
+
 test("une ligne retirée puis remise ne garde pas son ancien refus", async () => {
   const message = "Article 01 : une quantité doit être strictement positive.";
   fauxServeur([

@@ -44,6 +44,16 @@ const MOUVEMENTS_VIDES = {
   elements: [],
 };
 
+// Le formulaire d'article lit les unités du serveur (M-16, E-15).
+const UNITES = {
+  "GET /api/unites": () =>
+    reponseJson(200, [
+      { id: 1, nom: "carton", archive: false },
+      { id: 2, nom: "pièce", archive: false },
+      { id: 3, nom: "sac", archive: false },
+    ]),
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -51,6 +61,7 @@ afterEach(() => {
 
 test("la fiche d'un article s'ouvre par son adresse, avec ses mouvements dessous", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/articles": () =>
       reponseJson(200, { total: 1, elements: [SUCRE] }),
     "GET /api/articles/7": () => reponseJson(200, SUCRE),
@@ -81,6 +92,7 @@ test("la fiche d'un article s'ouvre par son adresse, avec ses mouvements dessous
 
 test("une adresse d'article inconnu le dit, sans relire", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/articles/99": () =>
       reponseJson(404, { detail: "Article inconnu." }),
   });
@@ -93,7 +105,9 @@ test("une adresse d'article inconnu le dit, sans relire", async () => {
 });
 
 test("une adresse qui n'est pas un numéro ne questionne pas le serveur", async () => {
-  const reseau = simulerReseau({});
+  const reseau = simulerReseau({
+    ...UNITES,
+  });
   afficher(routes, "/clients/abc");
 
   expect(
@@ -104,6 +118,7 @@ test("une adresse qui n'est pas un numéro ne questionne pas le serveur", async 
 
 test("la fiche d'un client archivé s'ouvre par son adresse et dit son état", async () => {
   simulerReseau({
+    ...UNITES,
     "GET /api/clients/12": () => reponseJson(200, SIDIBE),
   });
   afficher(routes, "/clients/12");
@@ -121,6 +136,7 @@ test("la fiche d'un client archivé s'ouvre par son adresse et dit son état", a
 test("après une modification, la fiche relit le client", async () => {
   let quartier = "Niaréla";
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/clients/12": () =>
       reponseJson(200, { ...SIDIBE, archive: false, quartier }),
     "PATCH /api/clients/12": () => {
@@ -154,6 +170,7 @@ async function relireCommeAuRetourSurLOnglet() {
 test("une fiche relue n'écrase pas le nom changé par un collègue", async () => {
   let nom = "Sucre en poudre 50 kg";
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/articles/7": () => reponseJson(200, { ...SUCRE, nom }),
     "PATCH /api/articles/7": () =>
       reponseJson(200, { ...SUCRE, nom, unite: "carton" }),
@@ -185,6 +202,7 @@ test("une fiche relue n'écrase pas le nom changé par un collègue", async () =
 test("une fiche client relue n'envoie rien si l'on n'a rien touché", async () => {
   let quartier = "Niaréla";
   const reseau = simulerReseau({
+    ...UNITES,
     "GET /api/clients/12": () =>
       reponseJson(200, { ...SIDIBE, archive: false, quartier }),
   });
@@ -219,6 +237,7 @@ const LECTURES_DE_LA_FICHE = {
 
 test("l'enregistrement garde les filtres de l'adresse et relit les mouvements", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "GET /api/articles/7": () => reponseJson(200, SUCRE),
     "PATCH /api/articles/7": () =>
@@ -250,7 +269,9 @@ test("l'enregistrement garde les filtres de l'adresse et relit les mouvements", 
 test.each(["0x10", "1e2", "7.0", "0", "-7"])(
   "l'adresse /articles/%s ne mène à aucune fiche, sans questionner le serveur",
   async (morceau) => {
-    const reseau = simulerReseau({});
+    const reseau = simulerReseau({
+      ...UNITES,
+    });
     afficher(routes, `/articles/${morceau}`);
 
     expect(
@@ -261,7 +282,10 @@ test.each(["0x10", "1e2", "7.0", "0", "-7"])(
 );
 
 test("pendant la lecture, la fiche le dit", async () => {
-  simulerReseau({ "GET /api/clients/12": () => new Promise(() => {}) });
+  simulerReseau({
+    ...UNITES,
+    "GET /api/clients/12": () => new Promise(() => {}),
+  });
   afficher(routes, "/clients/12");
 
   expect(await screen.findByText("Lecture de la fiche…")).toBeDefined();
@@ -274,6 +298,7 @@ test.each([
   "une lecture refusée (%i) s'affiche, sans nouvel essai",
   async (statut, corps, message) => {
     const reseau = simulerReseau({
+      ...UNITES,
       "GET /api/clients/12": () =>
         typeof corps === "string"
           ? new Response(corps, { status: statut })
@@ -318,6 +343,7 @@ test("une coupure du réseau à la lecture est réessayée, puis dite", async ()
 
 test("l'archivage depuis la route de la fiche ramène à la liste", async () => {
   const reseau = simulerReseau({
+    ...UNITES,
     ...LECTURES_DE_LA_FICHE,
     "GET /api/articles/7": () => reponseJson(200, SUCRE),
     "PATCH /api/articles/7": () =>
@@ -343,6 +369,7 @@ test("l'archivage depuis la route de la fiche ramène à la liste", async () => 
 
 test("la fiche d'un client s'ouvre par un clic dans la liste", async () => {
   simulerReseau({
+    ...UNITES,
     "GET /api/clients": () =>
       reponseJson(200, { total: 1, elements: [{ ...SIDIBE, archive: false }] }),
     "GET /api/clients/12": () =>

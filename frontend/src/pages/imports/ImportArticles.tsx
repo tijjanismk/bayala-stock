@@ -132,8 +132,10 @@ export function ImportArticles() {
           >
             <h2 className="text-lg font-bold">1. Le fichier</h2>
             <p className="text-muted-foreground">
-              Une ligne par article, colonnes « code », « nom » et « unité »
-              (facultative, « pièce » si vide). Partez du gabarit.
+              Une ligne par article, colonnes « code », « nom » et « unité ». Le
+              code est facultatif : vide, le serveur en donne un ; rempli, il
+              est gardé. L'unité est facultative (« pièce » si vide). Partez du
+              gabarit.
             </p>
             <ExportExcel
               href="/api/imports/articles/gabarit.xlsx"
@@ -217,7 +219,8 @@ export function ImportArticles() {
                 entetes={["Ligne", "Code", "Nom", "Unité"]}
                 lignes={apercu.a_creer.map((a) => [
                   a.ligne,
-                  a.code,
+                  // Ligne sans code : le serveur en donnera un (ADR 0017).
+                  a.code || "Donné à l'import",
                   a.nom,
                   a.unite,
                 ])}

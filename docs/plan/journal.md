@@ -633,3 +633,16 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   qui reviennent au porteur (réserver ou non la marchandise à la commande ; qui livre
   depuis un dépôt).
 - Passation à 4 h 45 : « Tout est vert » sur `main`. Rien n'est poussé.
+
+## 2026-11-29 — E-15, création sans code et choix de l'unité
+
+- Constat en début de session : `en-cours.md` datait de la passation de 4 h 45 ; M-14 à
+  A-15, E-12 à E-14 et I-1 à I-3 avaient été fusionnées depuis (dernier commit 88521b1) ;
+  `taches.md` les disait encore « à fusionner » : corrigé.
+- Plan d'E-15 accepté par le porteur (« Oui, lance E-15 »). Fait : article sans code à la
+  création, unité dans la liste de `GET /api/unites` (liste native, l'actuelle gardée si
+  archivée), transtypage retiré de l'écran des sites, code facultatif dit dans l'import.
+- Premier `verifier` : format de `ImportArticles.tsx` ; deuxième : trois dépassements de
+  délai de Vitest, serveurs lancés en plein passage à la demande du porteur ; seuls, les
+  fichiers passent. Troisième : « Tout est vert » (1581 et 644 tests).
+- Parcours à 320 px et au clavier sur le vrai serveur, compte du porteur : rien écrit en base.
