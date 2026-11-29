@@ -41,10 +41,10 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   date. Stock présent : `stock.Solde`, tenu par la base, jamais écrit par
   Python ; un seul service écrit les opérations et refuse tout stock négatif,
   même à une date passée (H7, ADR 0004).
-- Traçabilité : rien de validé ne se modifie ni ne s'efface ; une erreur se
-  répare par un geste inverse tracé (H24). Chaque opération garde son auteur,
-  sa date réelle et sa date de saisie (H21). Référentiels, droits et
-  commandes modifiables passent au journal d'audit (ADR 0005).
+- Traçabilité : rien de validé ne se modifie ni ne s'efface ; une erreur se répare par un
+  geste inverse tracé (H24), ou par le superutilisateur seul en « annuler et remplacer »
+  (ADR 0020). Chaque opération garde son auteur, sa date réelle et sa date de saisie
+  (H21). Référentiels, droits et commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
 - Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008) ou transfert (T98), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).

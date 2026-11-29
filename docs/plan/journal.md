@@ -659,3 +659,15 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   réponses mot pour mot : marchandise rangée dans la boutique, là où on vend : « oui » ; boutique
   vide, dépôt servi : on vend quand même : « oui ». Cela confirme H2 infirmée et l'ADR 0015.
   Restent sans réponse : d'où sortent physiquement les fers d'une vente ; sens du mot « magasin ».
+
+## 2026-11-29 — référence de la commande et modification des documents (ADR 0019, 0020)
+
+- Question du porteur : lien entre commandes, stock et facturation. Rappel : vente et argent
+  dans un autre logiciel (H3, H4). Sa réponse : « on laisse un champ comme reference
+  nullable », « on ne sait pas si on va mettre n facture ou n commande de l'autre ».
+- Puis : « tous les documents sont modifiable par un superutilisateur et dans le journal »,
+  « on deroge cette regle pour un superutilisateur ou un droit je sais pas ». Proposé :
+  « annuler et remplacer » (contre-passation + document corrigé, liés), droit dédié.
+  Réponse : « Superutilisateur seul ». ADR 0019 et 0020 acceptés ; M-17 à M-20, A-17, A-18,
+  E-18, E-19 écrites ; règle 7 notée « sauf ADR 0020 » dans `CLAUDE.md` et `CONTEXT.md`.
+- Non dit : le cas concret qui motive la modification d'un document validé.

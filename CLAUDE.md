@@ -31,8 +31,8 @@ quels tests, ce qui est flou. Pas de code avant l'accord du porteur.
    le navigateur n'en a aucune : le serveur seul juge la saisie.
 6. Chaque opération et chaque mouvement porte son site ; toute requête passe
    par le filtre central des sites autorisés de l'utilisateur.
-7. Le stock se calcule à partir des mouvements ; rien de validé ne se
-   modifie ni ne s'efface ; quantités en décimal exact, jamais en flottant.
+7. Le stock se calcule à partir des mouvements ; rien de validé ne se modifie ni ne
+   s'efface (sauf ADR 0020) ; quantités en décimal exact, jamais en flottant.
 8. Toute décision structurante est un ADR (`docs/adr/0000-modele.md`),
    écrit avant la mise en œuvre, numéroté, jamais réécrit.
 9. Rien de non demandé : ni dépendance, ni table, ni fonctionnalité, ni

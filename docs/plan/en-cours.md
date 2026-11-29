@@ -1,9 +1,9 @@
 # En cours — 2026-11-29
-Tâche : E-15 faite et commitée (a9707a7) ; A-16 et E-17 écrites   Branche : main (38 commits non poussés depuis origin/main)
+Tâche : ADR 0019, 0020 et leurs tâches écrits ; E-16 faite dans son worktree, non commitée   Branche : main (rien de poussé)
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-16, A-1 à A-7, A-11 à A-15, E-0 à E-4, E-1b, E-5 à E-10, E-12 à E-14, I-1 à I-3.
 Vérifié le 2026-11-29 : « Tout est vert » avec E-15 (1581 tests du serveur, 644 du navigateur). E-15 vue à 320 px, clavier, vrai serveur, compte du porteur.
 E-15 non vue : article réellement créé (rien n'a été écrit dans la base de développement), modification d'un article à 320 px.
-Reste, dans l'ordre (`taches.md`) : E-16, A-16 puis E-17 (commande livrée dans le même geste), I-4 (porteur), D-1 (déploiement, décision du porteur) à D-9.
+Reste (`taches.md`) : fusion d'E-16, A-16, E-17 ; M-17, A-17, E-18 (référence, ADR 0019) ; M-18 à M-20, A-18, E-19 (ADR 0020) ; I-4 ; D-1 à D-9.
 Non vérifié, pour les écrans d'avant E-15 : chronométrages, Excel ouvert, impression ; vrai serveur seulement pour E-13, E-14, E-15.
 À ouvrir : quantité vide à la création d'une commande, côté serveur (décision du porteur ; T298 jamais commitée, worktree d'E-3).
 À harmoniser : deux exports Excel (lien d'E-8, requête d'E-9) ; aides en double (`pages/referentiels/saisie.ts`, `pages/saisie.ts`, `src/stock/`) ; `useGeste`.
@@ -15,5 +15,5 @@ Bloqué : rien. `test_transferts.py` reste sensible à l'heure de 0 h 00 à 0 h 
 Pièges : `CONTEXT.md` à 120 lignes sur 120 ; `hypotheses.md` à 150 sur 150 ; depuis la racine : `uv run --directory backend`.
 Hypothèses à valider : T264, T315 à T322, T326 à T328, T401, T405, T410, T415, T420 et les plus anciennes.
 Décisions à prendre : pousser main ; ordre du journal des mouvements ; données personnelles dans le journal d'audit ; T318 contre T154.
-Décisions de la session (porteur, le 29) : plan d'E-15 accepté ; « Oui, un seul geste » (A-16, E-17) ; client : la boutique a du stock et vend depuis ses dépôts.
+Décisions (porteur, le 29) : « Oui, un seul geste » (A-16) ; ADR 0019 et 0020 acceptés, « Superutilisateur seul » ; client : la boutique a du stock.
 E-15 : `FormulaireArticle.tsx`, `FormulaireSite.tsx`, `ImportArticles.tsx` et leurs tests ; `taches.md` dit aussi E-12 à A-15 dans main.
