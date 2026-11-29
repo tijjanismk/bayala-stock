@@ -340,6 +340,21 @@ describe("livrer", () => {
     });
   });
 
+  test("E-16 : le titre et le fil disent le numéro rendu par le serveur", async () => {
+    fauxServeur({ livraisons: ["ok"] });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Livrer la commande CMD-42",
+      }),
+    ).toBeTruthy();
+    const fil = screen.getByRole("navigation", { name: "Fil d'Ariane" });
+    expect(
+      within(fil).getByRole("link", { name: "Commande CMD-42" }),
+    ).toBeTruthy();
+  });
+
   test("livraison partielle ligne par ligne : quantité changée, ligne vidée non envoyée", async () => {
     const serveur = fauxServeur({ livraisons: ["ok"], apres: commande() });
     afficher("/commandes/42/livraison", GESTIONNAIRE);

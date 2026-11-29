@@ -64,8 +64,7 @@ export function FicheCommande() {
   const droits = useDroits();
   const livrer = peutLivrer(droits);
   const retourner = peutRetourner(droits); // E-5
-  const titre =
-    Number.isInteger(id) && id > 0 ? nomDeLaCommande(id) : "Commande";
+  const titre = nomDeLaCommande(commande.data?.numero);
 
   // Une relecture en arrière-plan qui échoue garde la commande déjà lue
   // (TanStack relit au retour sur l'onglet) : l'erreur ne s'affiche que sans elle.

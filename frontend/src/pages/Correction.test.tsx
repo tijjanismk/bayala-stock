@@ -148,6 +148,7 @@ test("rien ne part avant la confirmation ; retirer part en négatif, avec le mot
     () =>
       json(201, {
         id: 51,
+        numero: "COR-51",
         nature: "correction",
         site_id: 1,
         site_code: "MED",

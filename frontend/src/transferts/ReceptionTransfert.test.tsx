@@ -99,7 +99,7 @@ test("envoi puis réception avec écart : confirmation, motif exigé par le serv
     { target: { value: "60" } },
   );
   await cliquer("Enregistrer l'envoi");
-  await screen.findByText("Envoi n° 90 enregistré");
+  await screen.findByText("Envoi ENV-90 enregistré");
 
   // Le magasin le voit arriver et l'ouvre.
   await act(async () => {
@@ -234,7 +234,7 @@ test("retour à l'expéditeur : depuis un envoi du site, motif demandé, reçu p
   });
   const routeur = afficher("/transferts/91/retour");
 
-  await screen.findByRole("heading", { name: "Reprendre l'envoi n° 91" });
+  await screen.findByRole("heading", { name: "Reprendre l'envoi ENV-91" });
   fireEvent.change(screen.getByLabelText("Motif du retour à l'expéditeur"), {
     target: { value: "Envoi fait par erreur" },
   });
@@ -351,7 +351,7 @@ test("l'annonce de réception compte ce que le serveur a reçu, pas les lignes e
   await screen.findByText("Réception enregistrée");
   expect(
     screen.getByText(
-      /Envoi n° 90 du site Médine 1 : 1 article reçu au site Médine/,
+      /Envoi ENV-90 du site Médine 1 : 1 article reçu au site Médine/,
     ),
   ).toBeTruthy();
 });

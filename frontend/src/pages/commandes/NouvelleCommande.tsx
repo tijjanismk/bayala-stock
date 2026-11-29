@@ -93,7 +93,7 @@ export function NouvelleCommande() {
     if ("enregistre" in issue) {
       navigate(`/commandes/${issue.enregistre.id}`, {
         state: {
-          message: `${nomDeLaCommande(issue.enregistre.id)} enregistrée.`,
+          message: `${nomDeLaCommande(issue.enregistre.numero)} enregistrée.`,
         },
       });
     } else saisie.montrerRefus(issue.refus, issue.envoyes);

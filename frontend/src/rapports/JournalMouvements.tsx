@@ -182,7 +182,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                       to={`/operations/${ligne.operation_id}`}
                       className="inline-flex min-h-11 items-center whitespace-nowrap text-bleu underline underline-offset-4"
                     >
-                      {ligne.nature_libelle} n° {ligne.operation_id}
+                      {ligne.nature_libelle} {ligne.numero}
                     </Link>
                     {ligne.reference && (
                       <span className="block text-sm text-muted-foreground">

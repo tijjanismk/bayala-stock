@@ -149,9 +149,9 @@ export function AnnulerNonLivre({
         <DialogHeader>
           <DialogTitle>Annuler le non-livré</DialogTitle>
           <DialogDescription>
-            Commande n° {commande.id} de {commande.client_nom}. Ces quantités ne
-            seront jamais livrées. Une annulation est définitive : une quantité
-            annulée à tort se ressaisit dans une nouvelle commande.
+            Commande {commande.numero} de {commande.client_nom}. Ces quantités
+            ne seront jamais livrées. Une annulation est définitive : une
+            quantité annulée à tort se ressaisit dans une nouvelle commande.
           </DialogDescription>
         </DialogHeader>
         <MessageEnvoi

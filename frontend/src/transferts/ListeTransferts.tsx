@@ -133,7 +133,7 @@ export function ListeTransferts({ sens }: { sens: Sens }) {
                         : `Depuis ${transfert.origine_nom}`}
                     </span>
                     <span className="block text-sm text-muted-foreground">
-                      Envoi n° {transfert.id}, envoyé le{" "}
+                      Envoi {transfert.numero}, envoyé le{" "}
                       {dateHeureCourte(transfert.date_reelle)} par{" "}
                       {transfert.auteur}, {articles(transfert.articles)}
                     </span>

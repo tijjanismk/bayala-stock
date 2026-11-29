@@ -266,7 +266,7 @@ function CellulesEnvoi({
   ligne,
 }: {
   ligne: {
-    transfert_id: number;
+    transfert_numero: string;
     date_envoi: string;
     origine_nom: string;
     destination_nom: string;
@@ -278,7 +278,7 @@ function CellulesEnvoi({
   return (
     <>
       <TableCell className="whitespace-nowrap">
-        n° {ligne.transfert_id}
+        {ligne.transfert_numero}
       </TableCell>
       <TableCell className="whitespace-nowrap">
         {dateHeureCourte(ligne.date_envoi)}

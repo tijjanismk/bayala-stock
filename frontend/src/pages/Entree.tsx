@@ -113,7 +113,7 @@ export function Entree() {
           <Alert variant="succes">
             <AlertTitle>Entrée enregistrée</AlertTitle>
             <AlertDescription>
-              Opération n° {geste.enregistree.id},{" "}
+              Opération {geste.enregistree.numero},{" "}
               {geste.enregistree.lignes.length}{" "}
               {geste.enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
               {phraseDuSite(sites.data, geste.enregistree)}.

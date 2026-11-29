@@ -236,7 +236,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
                     state={{ retour: `${ici.pathname}${ici.search}` }}
                     className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
                   >
-                    {natureLisible(ligne.nature)} n° {ligne.operation_id}
+                    {natureLisible(ligne.nature)} {ligne.numero}
                   </Link>
                 </TableCell>
                 <TableCell>

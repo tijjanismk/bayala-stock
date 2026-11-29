@@ -79,14 +79,22 @@ export function RetourLivraison() {
   // Après un abandon, le formulaire repart vide (nouvelle clé de React).
   const [tour, setTour] = useState(0);
   const [abandon, setAbandon] = useState(false);
-  const titre = valide
-    ? `Retour sur la livraison n° ${idLivraison}`
+  const numeroLivraison = livraisons.data?.find(
+    (l) => l.id === idLivraison,
+  )?.numero;
+  const titre = numeroLivraison
+    ? `Retour sur la livraison ${numeroLivraison}`
     : "Retour d'un client";
   const fil = [
     { texte: "Accueil", chemin: "/" },
     { texte: "Retours", chemin: "/retours" },
     ...(valide
-      ? [{ texte: nomDeLaCommande(id), chemin: cheminRetours(id) }]
+      ? [
+          {
+            texte: nomDeLaCommande(commande.data?.numero),
+            chemin: cheminRetours(id),
+          },
+        ]
       : []),
   ];
 
@@ -138,7 +146,7 @@ export function RetourLivraison() {
     <Page
       titre={titre}
       fil={fil}
-      sousTitre={`${lue.client_nom}. ${nomDeLaCommande(id)}, livrée le ${dateHeureLongue(livraison.date_reelle)}. Livrée depuis : ${siteDeLaLivraison(livraison, lue.magasin_id)}.`}
+      sousTitre={`${lue.client_nom}. ${nomDeLaCommande(lue.numero)}, livrée le ${dateHeureLongue(livraison.date_reelle)}. Livrée depuis : ${siteDeLaLivraison(livraison, lue.magasin_id)}.`}
     >
       {abandon && (
         <MessageEnvoi

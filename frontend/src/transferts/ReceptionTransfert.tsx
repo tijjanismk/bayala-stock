@@ -73,7 +73,7 @@ export function ReceptionTransfert({ retour }: { retour: boolean }) {
   }
   if (transfert.data.etat !== "en_cours") {
     return (
-      <Page titre={`Envoi n° ${transfert.data.id}`} fil={fil}>
+      <Page titre={`Envoi ${transfert.data.numero}`} fil={fil}>
         <Alert>
           <AlertTitle>Envoi déjà reçu</AlertTitle>
           <AlertDescription>
@@ -182,11 +182,11 @@ function FormulaireReception({
       const annonce: Annonce = retour
         ? {
             titre: "Retour à l'expéditeur enregistré",
-            texte: `Envoi n° ${transfert.id} : ${quoi} dans le stock du site ${site.nom}.`,
+            texte: `Envoi ${transfert.numero} : ${quoi} dans le stock du site ${site.nom}.`,
           }
         : {
             titre: "Réception enregistrée",
-            texte: `Envoi n° ${transfert.id} du site ${transfert.origine_nom} : ${quoi} au site ${site.nom}.`,
+            texte: `Envoi ${transfert.numero} du site ${transfert.origine_nom} : ${quoi} au site ${site.nom}.`,
           };
       // Les listes et le compte des envois se relisent (T286).
       void requetes.invalidateQueries({ queryKey: ["transferts"] });
@@ -245,8 +245,8 @@ function FormulaireReception({
   const avecConfirmation = confirmer && changees.length > 0;
   const montrerMotif = retour || avecConfirmation;
   const titre = retour
-    ? `Reprendre l'envoi n° ${transfert.id}`
-    : `Recevoir l'envoi n° ${transfert.id}`;
+    ? `Reprendre l'envoi ${transfert.numero}`
+    : `Recevoir l'envoi ${transfert.numero}`;
   return (
     <Page
       titre={titre}

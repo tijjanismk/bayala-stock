@@ -89,7 +89,7 @@ export function ListeALivrer() {
                         {commande.client_nom}
                       </span>
                       <span className="block text-sm text-muted-foreground">
-                        {nomDeLaCommande(commande.id)},{" "}
+                        {nomDeLaCommande(commande.numero)},{" "}
                         {dateHeureCourte(commande.date_reelle)}
                         {magasin ? "" : `, magasin ${commande.magasin_nom}`}
                       </span>

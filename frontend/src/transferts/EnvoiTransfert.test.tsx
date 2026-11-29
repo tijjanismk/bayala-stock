@@ -68,7 +68,7 @@ test("un envoi part avec sa destination, ses lignes et sa clé, puis s'annonce d
   await saisirLigne("ART-02", "Article 02", "1 284,5");
   await valider();
 
-  await screen.findByText("Envoi n° 90 enregistré");
+  await screen.findByText("Envoi ENV-90 enregistré");
   expect(
     screen.getByText("2 articles en transit vers le magasin Sogoniko."),
   ).toBeTruthy();
@@ -225,7 +225,7 @@ test("un envoi coupé se fige ; le nouvel essai repart avec la même clé et le 
     );
   });
 
-  await screen.findByText("Envoi n° 90 enregistré");
+  await screen.findByText("Envoi ENV-90 enregistré");
   const envois = requetes.filter((r) => r.methode === "POST");
   expect(envois).toHaveLength(2);
   expect(envois[1].cle).toBe(envois[0].cle);
@@ -264,7 +264,7 @@ test("après un envoi depuis le deuxième site, la liste s'ouvre sur ce site ; l
   await saisirLigne("ART-01", "Article 01", "4");
   await valider();
 
-  await screen.findByText("Envoi n° 90 enregistré");
+  await screen.findByText("Envoi ENV-90 enregistré");
   expect(await screen.findByRole("link", { name: /Vers Médine/ })).toBeTruthy();
   expect(screen.getByText(/Partis du dépôt Médine 1/)).toBeTruthy();
   expect(
@@ -281,7 +281,7 @@ test("après un envoi depuis le deuxième site, la liste s'ouvre sur ce site ; l
     target: { value: String(MEDINE.id) },
   });
   await screen.findByText("Aucun envoi de ce site n'attend sa réception.");
-  expect(screen.queryByText("Envoi n° 90 enregistré")).toBeNull();
+  expect(screen.queryByText("Envoi ENV-90 enregistré")).toBeNull();
 });
 
 test("un envoi sans ligne part au serveur, qui le refuse ; l'écran le dit", async () => {
@@ -328,7 +328,7 @@ test("un double clic n'envoie qu'une fois", async () => {
     repondre(json(201, detail(90, MEDINE, SOGONIKO)));
   });
 
-  await screen.findByText("Envoi n° 90 enregistré");
+  await screen.findByText("Envoi ENV-90 enregistré");
   expect(requetes.filter((r) => r.methode === "POST")).toHaveLength(1);
 });
 

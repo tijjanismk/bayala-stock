@@ -445,6 +445,7 @@ test("« Afficher les suivants » demande la page 2", async () => {
 function ligneCommande(soldee: boolean) {
   return {
     commande_id: 42,
+    commande_numero: "CMD-42",
     date_reelle: "2026-11-26T09:50:00Z",
     magasin_id: 3,
     magasin_code: "MED",
@@ -481,7 +482,7 @@ test("commandes sans filtre : le serveur choisit (ouvertes, toute date), l'écra
   const ligne = (await screen.findByText("Riz brisé 50 kg")).closest("tr")!;
   expect(cellules(ligne)).toEqual([
     "26/11/2026 09 h 50",
-    "n° 42",
+    "CMD-42",
     "Magasin Médine",
     "Boutique SidibéNiaréla",
     "Riz brisé 50 kgRIZ-50",
@@ -494,7 +495,7 @@ test("commandes sans filtre : le serveur choisit (ouvertes, toute date), l'écra
     "Ouverte",
   ]);
   expect(
-    within(ligne).getByRole("link", { name: "n° 42" }).getAttribute("href"),
+    within(ligne).getByRole("link", { name: "CMD-42" }).getAttribute("href"),
   ).toBe("/commandes/42");
   expect(
     Object.fromEntries(reseau.vers("/api/rapports/commandes")[0].searchParams),

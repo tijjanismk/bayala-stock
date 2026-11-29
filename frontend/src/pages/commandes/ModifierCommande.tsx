@@ -80,10 +80,13 @@ export function ModifierCommande() {
   const { commandeId } = useParams();
   const id = Number(commandeId);
   const commande = useCommande(id);
-  const titre = `Modifier la ${Number.isInteger(id) && id > 0 ? nomDeLaCommande(id).toLowerCase() : "commande"}`;
+  const numero = commande.data?.numero;
+  const titre = numero
+    ? `Modifier la commande ${numero}`
+    : "Modifier une commande";
   const fil = [
     ...FIL,
-    { texte: nomDeLaCommande(id), chemin: `/commandes/${id}` },
+    { texte: nomDeLaCommande(numero), chemin: `/commandes/${id}` },
   ];
 
   // Une relecture en arrière-plan qui échoue garde la commande déjà lue
@@ -231,7 +234,7 @@ function Modification({ depart }: { depart: Commande }) {
         return;
       }
       navigate(`/commandes/${courante.id}`, {
-        state: { message: `${nomDeLaCommande(courante.id)} modifiée.` },
+        state: { message: `${nomDeLaCommande(courante.numero)} modifiée.` },
       });
     } finally {
       enCours.current = false;
