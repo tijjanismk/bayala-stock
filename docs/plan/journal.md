@@ -671,3 +671,6 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   Réponse : « Superutilisateur seul ». ADR 0019 et 0020 acceptés ; M-17 à M-20, A-17, A-18,
   E-18, E-19 écrites ; règle 7 notée « sauf ADR 0020 » dans `CLAUDE.md` et `CONTEXT.md`.
 - Non dit : le cas concret qui motive la modification d'un document validé.
+- Précision du porteur : « et le changement de date seul le superutilisateur ». Comprise
+  ainsi : le document corrigé peut changer de date réelle, par le superutilisateur seul ;
+  la saisie ordinaire garde H35. Ajoutée à l'ADR 0020, à M-18 et à E-19.

@@ -67,7 +67,12 @@ contre-passation de l'original (mêmes lignes, signes inverses, à la date
 réelle de l'original) et le document corrigé, lié à l'original ; motif
 obligatoire ; tous les contrôles habituels se rejouent (stock jamais
 négatif, même passé ; sites ; restes de la commande). L'original reste
-visible, marqué « remplacé par … ». Aucune ligne existante n'est jamais
+visible, marqué « remplacé par … ». Le document corrigé peut porter une
+autre date réelle que l'original : changer la date d'un document validé
+est réservé au superutilisateur (précision du porteur, le même jour :
+« et le changement de date seul le superutilisateur ») ; la date de
+saisie ne change jamais, et la saisie ordinaire garde sa règle de date
+(H35). Aucune ligne existante n'est jamais
 modifiée ni effacée. Aucune dépendance, aucune version.
 
 ## Justification
