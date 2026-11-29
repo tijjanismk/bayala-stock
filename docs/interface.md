@@ -56,6 +56,10 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
    (« Livraison enregistrée »). À 320 px, la barre ne porte que ce bouton,
    sur toute la largeur ; le résumé passe au pied de la table.
    *Précisée le 2026-11-29 (E-21, « Oui, les trois »).*
+   *Précisée le 2026-11-29 (E-22, porteur : « Barre dans le flux ») : sur
+   une fiche (article, client, site), la barre suit le formulaire au lieu
+   d'être collée, parce que l'archivage et les mouvements viennent dessous ;
+   les pages de création et d'import la gardent collée.*
 4. **Valeurs déjà remplies** : site courant, date du jour, tout le reste à
    livrer, toutes les quantités envoyées. La date est un champ pré-rempli
    dans la ligne d'en-tête du document.

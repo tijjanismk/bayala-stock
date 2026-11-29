@@ -131,7 +131,7 @@
 
   /* Barre de validation collée au bas de la fenêtre (E-21) : le champ qui
      prend le focus s'arrête au-dessus d'elle, jamais dessous (2.4.11). */
-  html:has([data-barre-validation]) {
+  html:has([data-barre-validation="collee"]) {
     scroll-padding-bottom: calc(var(--hauteur-barre, 4.5rem) + 1rem);
   }
 

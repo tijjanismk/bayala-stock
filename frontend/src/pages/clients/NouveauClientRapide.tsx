@@ -66,7 +66,7 @@ export function NouveauClientRapide({
                 </Button>
               </DialogClose>
               <Button type="submit" disabled={envoiEnCours}>
-                Enregistrer le client
+                {envoiEnCours ? "Enregistrement…" : "Enregistrer le client"}
               </Button>
             </div>
           )}

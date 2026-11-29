@@ -11,12 +11,14 @@ import { FicheArticleContenu } from "@/pages/articles/FicheArticle";
 import { ListeArticles } from "@/pages/articles/ListeArticles";
 import {
   afficher,
+  attendreSousLeChamp,
   reponseJson,
   simulerReseau,
 } from "@/pages/referentiels/essais";
 
 // Critères d'E-2 pour les articles : recherche dès deux caractères, refus du
-// serveur sous le champ en « alert », archivage confirmé avant l'envoi.
+// serveur sous le champ, compté par le bandeau en tête (E-22), archivage
+// confirmé avant l'envoi.
 
 const SUCRE = {
   id: 7,
@@ -188,7 +190,7 @@ test("à la modification, une unité archivée reste proposée", async () => {
   expect(screen.getByRole("option", { name: "fût" })).toBeDefined();
 });
 
-test("le refus du serveur s'affiche sous le champ concerné, en alerte", async () => {
+test("le refus du serveur s'affiche sous le champ concerné, compté par le bandeau", async () => {
   simulerReseau({
     ...UNITES,
     "POST /api/articles": () =>
@@ -204,14 +206,11 @@ test("le refus du serveur s'affiche sous le champ concerné, en alerte", async (
   );
 
   const message = await screen.findByText("Ce champ ne peut pas être vide.");
-  const alerte = message.closest('[role="alert"]');
-  expect(alerte?.id).toBe("erreur-article-nom");
+  attendreSousLeChamp(message, "article-nom", "Nom");
+  expect(
+    screen.getByText("1 point à corriger avant d'enregistrer"),
+  ).toBeDefined();
   const champ = screen.getByLabelText("Nom");
-  expect(champ.getAttribute("aria-invalid")).toBe("true");
-  expect(champ.getAttribute("aria-describedby")).toContain(
-    "erreur-article-nom",
-  );
-  expect(screen.getByText("L'article n'est pas enregistré.")).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(champ));
   expect(
     screen.getByLabelText("Unité").getAttribute("aria-invalid"),
@@ -472,10 +471,8 @@ test("un refus de la modification va sous son champ, sans être répété en tê
     "L'unité est figée : l'article a déjà des mouvements.",
   );
   expect(messages).toHaveLength(1);
-  expect(messages[0].closest('[role="alert"]')?.id).toBe(
-    "erreur-article-unite",
-  );
-  expect(screen.getByText("L'article n'est pas modifié.")).toBeDefined();
+  attendreSousLeChamp(messages[0], "article-unite", "Unité");
+  expect(screen.queryByText("L'article n'est pas modifié.")).toBeNull();
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText("Unité")),
   );

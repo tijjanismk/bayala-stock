@@ -377,16 +377,18 @@ describe("nouvelle commande", () => {
     fireEvent.change(screen.getByLabelText("Nom"), {
       target: { value: "Quincaillerie Traoré" },
     });
-    fireEvent.change(screen.getByLabelText("Téléphone"), {
+    fireEvent.change(screen.getByLabelText("Téléphone (facultatif)"), {
       target: { value: "66 00 11 22" },
     });
-    fireEvent.change(screen.getByLabelText("Quartier"), {
+    fireEvent.change(screen.getByLabelText("Quartier (facultatif)"), {
       target: { value: "Badalabougou" },
     });
     // Entrée dans la fenêtre garde son effet (envoyer le client) : le
     // formulaire de la commande, d'où viennent ses touches, ne la retient pas.
     expect(
-      fireEvent.keyDown(screen.getByLabelText("Quartier"), { key: "Enter" }),
+      fireEvent.keyDown(screen.getByLabelText("Quartier (facultatif)"), {
+        key: "Enter",
+      }),
     ).toBe(true);
     expect(
       fireEvent.keyDown(screen.getByLabelText("Date de la commande"), {

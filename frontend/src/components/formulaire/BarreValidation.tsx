@@ -11,8 +11,51 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
  * `--hauteur-barre` règle la marge de défilement d'`index.css` : le champ qui
  * prend le focus s'arrête au-dessus de la barre (2.4.11), même quand elle
  * grandit (deux boutons empilés d'une saisie figée, texte agrandi).
+ *
+ * `fixe={false}` (E-22, porteur : « Barre dans le flux ») : sur une fiche, la
+ * barre suit le formulaire, parce que l'archivage et les mouvements viennent
+ * dessous ; mêmes places, même bouton en pleine largeur sous 640 px.
  */
 export function BarreValidation({
+  resume,
+  fixe = true,
+  children,
+}: {
+  resume?: ReactNode;
+  fixe?: boolean;
+  children: ReactNode;
+}) {
+  return fixe ? (
+    <BarreCollee resume={resume}>{children}</BarreCollee>
+  ) : (
+    <div
+      data-barre-validation="flux"
+      className="pas-a-l-impression border-t border-input pt-3"
+    >
+      <Contenu resume={resume}>{children}</Contenu>
+    </div>
+  );
+}
+
+/** Le résumé à gauche, les boutons à droite ; le bouton seul sous 640 px. */
+function Contenu({
+  resume,
+  children,
+}: {
+  resume?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      {resume && <p className="hidden min-w-0 flex-1 sm:block">{resume}</p>}
+      <div className="flex flex-1 flex-wrap justify-end gap-2 sm:flex-none max-sm:[&_button]:w-full">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function BarreCollee({
   resume,
   children,
 }: {
@@ -49,14 +92,11 @@ export function BarreValidation({
       />
       <div
         ref={barre}
-        data-barre-validation
+        data-barre-validation="collee"
         className="pas-a-l-impression fixed inset-x-0 bottom-0 z-20 border-t border-input bg-card lg:left-64"
       >
-        <div className="flex items-center gap-3 px-4 py-3 lg:max-w-[76rem] lg:px-6">
-          {resume && <p className="hidden min-w-0 flex-1 sm:block">{resume}</p>}
-          <div className="flex flex-1 flex-wrap justify-end gap-2 sm:flex-none max-sm:[&_button]:w-full">
-            {children}
-          </div>
+        <div className="px-4 py-3 lg:max-w-[76rem] lg:px-6">
+          <Contenu resume={resume}>{children}</Contenu>
         </div>
       </div>
     </>

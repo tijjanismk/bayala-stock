@@ -87,9 +87,11 @@ function afficher() {
 }
 
 async function choisir(nom = "articles.xlsx") {
-  const champ = await screen.findByLabelText("Fichier Excel (.xlsx)");
-  fireEvent.change(champ, {
-    target: { files: [new FichierNode(["contenu"], nom)] },
+  const champ = await screen.findByLabelText("Choisir le fichier Excel");
+  await act(async () => {
+    fireEvent.change(champ, {
+      target: { files: [new FichierNode(["contenu"], nom)] },
+    });
   });
 }
 
@@ -112,18 +114,35 @@ test("l'aperçu montre les articles à créer, puis l'import renvoie le même fi
   afficher();
   await choisir();
 
-  await cliquer("Voir l'aperçu");
-
   expect(
     await screen.findByText(/2 articles à créer, 1 code déjà connu, 0 erreur/),
   ).toBeTruthy();
-  const aCreer = screen.getByRole("region", { name: "Articles à créer" });
-  expect(within(aCreer).getAllByRole("row")).toHaveLength(3);
-  expect(within(aCreer).getByText("Huile 5 litres")).toBeTruthy();
+  // Une seule table, dans l'ordre du fichier, avec le résultat de chaque ligne.
+  const lignes = screen.getByRole("region", { name: "Lignes du fichier" });
+  expect(
+    within(lignes)
+      .getAllByRole("row")
+      .slice(1)
+      .map((ligne) =>
+        within(ligne)
+          .getAllByRole("cell")
+          .map((c) => c.textContent),
+      ),
+  ).toEqual([
+    ["2", "RIZ50", "Riz 50 kg", "pièce", "À créer"],
+    ["3", "HUI5", "Huile 5 litres", "bidon", "À créer"],
+    ["4", "SEL", "", "", "Code déjà connu, ignoré"],
+  ]);
+  expect(screen.getByText("Fichier choisi :")).toBeTruthy();
+  expect(screen.getAllByText("articles.xlsx").length).toBeGreaterThan(0);
 
   await cliquer("Importer 2 articles");
 
   expect(await screen.findByText("Import terminé")).toBeTruthy();
+  // Le bouton est en bas, dans la barre : le focus va au résultat, en haut.
+  expect(
+    document.activeElement?.contains(screen.getByText("Import terminé")),
+  ).toBe(true);
   expect(
     screen.getByText(/2 articles créés, 1 code déjà connu ignoré/),
   ).toBeTruthy();
@@ -143,13 +162,11 @@ test("le code est dit facultatif, et une ligne sans code l'annonce donné à l'i
       }),
   ]);
   afficher();
-  expect(await screen.findByText(/Le code est facultatif/)).toBeTruthy();
+  expect(await screen.findByText(/le code \(facultatif/)).toBeTruthy();
   await choisir();
 
-  await cliquer("Voir l'aperçu");
-
   const aCreer = await screen.findByRole("region", {
-    name: "Articles à créer",
+    name: "Lignes du fichier",
   });
   const [, ligne] = within(aCreer).getAllByRole("row");
   expect(within(ligne!).getByText("Donné à l'import")).toBeTruthy();
@@ -174,8 +191,6 @@ test("un aperçu avec erreurs les montre par ligne et colonne, sans bouton d'imp
   afficher();
   await choisir();
 
-  await cliquer("Voir l'aperçu");
-
   const erreurs = await screen.findByRole("region", { name: "Erreurs" });
   const ligne = within(erreurs).getAllByRole("row")[1]!;
   expect(
@@ -183,7 +198,10 @@ test("un aperçu avec erreurs les montre par ligne et colonne, sans bouton d'imp
       .getAllByRole("cell")
       .map((c) => c.textContent),
   ).toEqual(["5", "B", "Cette case ne peut pas être vide."]);
-  expect(screen.queryByRole("button", { name: /^Importer/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Importer" })).toHaveProperty(
+    "disabled",
+    true,
+  );
 });
 
 test("un fichier déjà importé est annoncé et ne s'importe pas", async () => {
@@ -193,11 +211,12 @@ test("un fichier déjà importé est annoncé et ne s'importe pas", async () => 
   afficher();
   await choisir();
 
-  await cliquer("Voir l'aperçu");
-
   expect(await screen.findByText("Fichier déjà importé")).toBeTruthy();
   expect(screen.getByText(/28\/11\/2026 14:05/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Importer/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Importer" })).toHaveProperty(
+    "disabled",
+    true,
+  );
 });
 
 test("le refus du serveur s'affiche avec ses lignes", async () => {
@@ -211,23 +230,71 @@ test("le refus du serveur s'affiche avec ses lignes", async () => {
   afficher();
   await choisir("articles.csv");
 
-  await cliquer("Voir l'aperçu");
-
   expect(await screen.findByText("Import refusé")).toBeTruthy();
   expect(
     screen.getByText(/Ce fichier n'est pas un classeur Excel/),
   ).toBeTruthy();
 });
 
-test("sans fichier, l'aperçu le demande sans appeler le serveur", async () => {
+test("sans fichier, « Importer » est inactif et l'écran dit pourquoi", async () => {
   const envois = fauxServeur([]);
   afficher();
-  await screen.findByLabelText("Fichier Excel (.xlsx)");
+  await screen.findByLabelText("Choisir le fichier Excel");
 
-  await cliquer("Voir l'aperçu");
-
-  expect(screen.getByText("Choisissez d'abord un fichier.")).toBeTruthy();
+  expect(screen.getAllByText("Aucun fichier choisi.").length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getByRole("button", { name: "Importer" })).toHaveProperty(
+    "disabled",
+    true,
+  );
   expect(envois).toEqual([]);
+});
+
+test("deux fichiers choisis à la suite : seul l'aperçu du dernier s'affiche", async () => {
+  let repondrePremier: (reponse: Response) => void = () => {};
+  const premier = new Promise<Response>((r) => {
+    repondrePremier = r;
+  });
+  fauxServeur([
+    () => premier as unknown as Response,
+    () =>
+      json(200, {
+        ...APERCU,
+        nom_fichier: "second.xlsx",
+        a_creer: [APERCU.a_creer[0]],
+      }),
+  ]);
+  afficher();
+  await choisir("premier.xlsx");
+  await choisir("second.xlsx");
+  expect(
+    await screen.findByRole("button", { name: "Importer 1 article" }),
+  ).toBeTruthy();
+
+  // L'aperçu du premier fichier répond après celui du second : ignoré.
+  await act(async () => {
+    repondrePremier(json(200, { ...APERCU, nom_fichier: "premier.xlsx" }));
+  });
+
+  expect(screen.queryAllByText(/2 articles à créer/)).toEqual([]);
+  expect(
+    screen.getByRole("button", { name: "Importer 1 article" }),
+  ).toBeTruthy();
+});
+
+test("un import refusé par le serveur : le focus va au refus", async () => {
+  fauxServeur([
+    () => json(200, APERCU),
+    () => json(422, { detail: "Ce fichier a déjà été importé." }),
+  ]);
+  afficher();
+  await choisir();
+  await screen.findByRole("button", { name: "Importer 2 articles" });
+  await cliquer("Importer 2 articles");
+
+  const refus = await screen.findByText("Ce fichier a déjà été importé.");
+  expect(document.activeElement?.contains(refus)).toBe(true);
 });
 
 test("serveur injoignable : message réseau", async () => {
@@ -239,8 +306,6 @@ test("serveur injoignable : message réseau", async () => {
   );
   afficher();
   await choisir();
-
-  await cliquer("Voir l'aperçu");
 
   expect(await screen.findByText(/Le serveur n'a pas répondu/)).toBeTruthy();
 });

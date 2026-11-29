@@ -1,24 +1,25 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { ChoixSite } from "@/components/Saisie";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { Page } from "@/coque/Page";
-import { RefusImport, Tableau } from "@/pages/imports/ImportArticles";
+import { envoiDu, pluriel, useAppel } from "@/pages/imports/commun";
 import {
-  envoiDu,
-  lireRefus,
-  pluriel,
-  type Refus,
-} from "@/pages/imports/commun";
+  AlertesApercu,
+  ChoixDuFichier,
+  Etape,
+  Focalise,
+  RefusImport,
+  Tableau,
+} from "@/pages/imports/Etapes";
 import { nomDuSite, nouvelleCle, useSitesEnEcriture } from "@/pages/saisie";
 import { ExportExcel } from "@/rapports/ExportExcel";
 import { BoutonImprimer } from "@/stock/BoutonImprimer";
-import { MESSAGE_RESEAU } from "@/stock/donnees";
 import { nombreLisible, quantiteLisible } from "@/stock/formats";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
@@ -28,94 +29,93 @@ type Resultat = components["schemas"]["ResultatImportStockInitial"];
 type Controle = components["schemas"]["ControleStockInitial"];
 
 /**
- * Import du stock initial d'un site (I-3, H10, H34, H61) : choisir le site et
- * le `.xlsx`, voir l'aperçu et son rapport de contrôle (rien n'est écrit),
- * puis importer. Le serveur seul juge : articles, quantités, site déjà fait,
- * fichier déjà servi. La clé d'idempotence naît avec l'aperçu et reste la
- * même aux essais de l'import (ADR 0007). Le rapport s'imprime.
+ * Import du stock initial d'un site (I-3, H10, H34, H61 ; refait en E-22
+ * d'après `formulaires/import.html`) : choisir le site et le `.xlsx`, dont
+ * l'aperçu et le rapport de contrôle partent aussitôt (rien n'est écrit),
+ * puis importer par la barre. Le serveur seul juge : articles, quantités,
+ * site déjà fait, fichier déjà servi. La clé d'idempotence naît avec chaque
+ * aperçu et reste la même aux essais de l'import (ADR 0007). Le rapport
+ * s'imprime.
  */
 export function ImportStockInitial() {
   const sites = useSitesEnEcriture();
   const [siteChoisi, setSiteChoisi] = useState<number>();
   const site =
     sites.data?.find((choix) => choix.id === siteChoisi) ?? sites.data?.[0];
-  const champ = useRef<HTMLInputElement>(null);
   const [fichier, setFichier] = useState<File | null>(null);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   const [resultat, setResultat] = useState<Resultat | null>(null);
-  const [refus, setRefus] = useState<Refus | null>(null);
-  const [enCours, setEnCours] = useState<"apercu" | "import" | null>(null);
   const [cle, setCle] = useState(nouvelleCle);
+  const { enCours, refus, etapeRefusee, appeler, refuser } = useAppel();
 
-  function oublierApercu() {
-    setApercu(null);
-    setRefus(null);
-    setCle(nouvelleCle());
-  }
-
-  async function appeler<T>(
-    etape: "apercu" | "import",
-    appel: () => Promise<{ data?: T; error?: unknown; response: Response }>,
-  ): Promise<T | null> {
-    setEnCours(etape);
-    setRefus(null);
-    try {
-      const { data, error, response } = await appel();
-      if (data !== undefined) return data;
-      setRefus(lireRefus(error, response.status));
-    } catch {
-      setRefus({ detail: MESSAGE_RESEAU, lignes: [] });
-    } finally {
-      setEnCours(null);
-    }
-    return null;
-  }
-
-  async function voirApercu(evenement: FormEvent) {
-    evenement.preventDefault();
+  function voirApercu(pour: number | undefined, choisi: File) {
     setResultat(null);
-    oublierApercu();
-    if (!site) {
-      setRefus({
-        detail: "Aucun site où vous pouvez importer.",
-        lignes: [],
-      });
+    setApercu(null);
+    setCle(nouvelleCle());
+    if (pour === undefined) {
+      refuser({ detail: "Aucun site où vous pouvez importer.", lignes: [] });
       return;
     }
-    if (!fichier) {
-      setRefus({ detail: "Choisissez d'abord un fichier.", lignes: [] });
-      champ.current?.focus();
-      return;
-    }
-    setApercu(
-      await appeler("apercu", () =>
+    void appeler(
+      "apercu",
+      () =>
         api.POST("/api/imports/stock-initial/{site_id}/apercu", {
-          params: { path: { site_id: site.id } },
-          ...envoiDu(fichier),
+          params: { path: { site_id: pour } },
+          ...envoiDu(choisi),
         }),
-      ),
+      setApercu,
     );
   }
 
-  async function importer() {
-    if (!fichier || !apercu) return;
-    const fait = await appeler("import", () =>
-      api.POST("/api/imports/stock-initial/{site_id}", {
-        params: { path: { site_id: apercu.site.id } },
-        headers: { "Idempotency-Key": cle },
-        ...envoiDu(fichier),
-      }),
-    );
-    if (!fait) return; // même clé au prochain essai : un import déjà fait est rendu
-    setResultat(fait);
-    setApercu(null);
-    setFichier(null);
-    setCle(nouvelleCle());
-    if (champ.current) champ.current.value = "";
+  function choisirFichier(choisi: File) {
+    setFichier(choisi);
+    voirApercu(site?.id, choisi);
+  }
+
+  // Un autre site, avec un fichier déjà choisi : l'aperçu se refait pour lui.
+  function choisirSite(id: number) {
+    if (enCours === "import") return;
+    setSiteChoisi(id);
+    if (fichier) voirApercu(id, fichier);
   }
 
   const importable =
     !!apercu && apercu.erreurs.length === 0 && apercu.controle.articles > 0;
+
+  function importer() {
+    if (!fichier || !apercu || !importable) return;
+    void appeler(
+      "import",
+      () =>
+        api.POST("/api/imports/stock-initial/{site_id}", {
+          params: { path: { site_id: apercu.site.id } },
+          headers: { "Idempotency-Key": cle },
+          ...envoiDu(fichier),
+        }),
+      // Un échec garde la clé : un nouvel essai rend l'import déjà fait.
+      (fait) => {
+        setResultat(fait);
+        setApercu(null);
+        setFichier(null);
+        setCle(nouvelleCle());
+      },
+    );
+  }
+
+  // Ce qui permet d'importer, ou ce qui l'empêche : dit à l'étape 3 et dans
+  // la barre, dont le résumé se cache sous 640 px.
+  let etat: string;
+  if (!fichier) etat = "Aucun fichier choisi.";
+  else if (enCours === "apercu") etat = "Lecture du fichier…";
+  else if (!apercu)
+    etat =
+      "Pas d'aperçu : corrigez le fichier selon le message plus haut, puis choisissez-le de nouveau.";
+  else if (apercu.erreurs.length > 0)
+    etat = `${pluriel(apercu.erreurs.length, "erreur", "erreurs")} à corriger dans le fichier : rien n'est importé tant qu'il en reste une.`;
+  else if (apercu.controle.articles === 0)
+    etat = "Aucun article en stock dans ce fichier.";
+  else
+    etat = `Stock initial de ${apercu.site.nom} : ${pluriel(apercu.controle.articles, "article", "articles")} en stock.`;
 
   return (
     <Page
@@ -124,131 +124,111 @@ export function ImportStockInitial() {
       sousTitre="Le stock d'un site à son ouverture, une seule fois, avant tout autre geste."
     >
       <div className="space-y-5">
-        {resultat && <RapportImport resultat={resultat} />}
+        {resultat && (
+          <Focalise>
+            <RapportImport resultat={resultat} />
+          </Focalise>
+        )}
 
-        <Card className="pas-a-l-impression">
-          <form
-            onSubmit={voirApercu}
-            noValidate
-            aria-label="Choix du site et du fichier"
-            className="space-y-4"
-          >
-            <h2 className="text-lg font-bold">1. Le site et le fichier</h2>
-            <ChoixSite
-              sites={sites.data ?? []}
-              site={site}
-              onChange={(id) => {
-                setSiteChoisi(id);
-                oublierApercu();
-              }}
-            />
-            {site && (sites.data?.length ?? 0) < 2 && (
-              <p>
-                Site : <span className="font-semibold">{nomDuSite(site)}</span>
-              </p>
-            )}
-            <p className="text-muted-foreground">
-              Un fichier par site, colonnes « code » et « quantité ». Une case
-              de quantité vide vaut zéro et se compte à part. Partez du gabarit.
+        <Etape
+          numero={1}
+          titre="Choisir le site et le fichier"
+          phrase="Un fichier Excel par site, une ligne par article : le code, puis la quantité. Une case de quantité vide vaut zéro et se compte à part."
+          className="pas-a-l-impression"
+        >
+          <ChoixSite
+            sites={sites.data ?? []}
+            site={site}
+            onChange={choisirSite}
+          />
+          {site && (sites.data?.length ?? 0) < 2 && (
+            <p>
+              Site : <span className="font-semibold">{nomDuSite(site)}</span>
             </p>
-            <ExportExcel
-              href="/api/imports/stock-initial/gabarit.xlsx"
-              libelle="Télécharger le gabarit"
-              echec="Le gabarit n'a pas pu être téléchargé."
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="fichier">Fichier Excel (.xlsx)</Label>
-              <input
-                id="fichier"
-                ref={champ}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="block min-h-11 w-full max-w-full text-base file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-card file:px-4 file:font-semibold"
-                onChange={(evenement) => {
-                  setFichier(evenement.target.files?.[0] ?? null);
-                  oublierApercu();
-                }}
-              />
-            </div>
-            <Button type="submit" disabled={enCours !== null}>
-              {enCours === "apercu" ? "Lecture du fichier…" : "Voir l'aperçu"}
-            </Button>
-          </form>
-        </Card>
+          )}
+          <ChoixDuFichier
+            nom={fichier?.name ?? null}
+            desactive={enCours === "import"}
+            onChoisir={choisirFichier}
+          />
+          <ExportExcel
+            href="/api/imports/stock-initial/gabarit.xlsx"
+            libelle="Télécharger le gabarit"
+            echec="Le gabarit n'a pas pu être téléchargé."
+          />
+        </Etape>
 
         {refus && (
-          <div className="pas-a-l-impression">
+          <Focalise
+            actif={etapeRefusee === "import"}
+            className="pas-a-l-impression"
+          >
             <RefusImport refus={refus} />
-          </div>
+          </Focalise>
         )}
 
-        {apercu && (
-          <Card className="impression-stock space-y-4">
-            <h2 className="text-lg font-bold">2. L'aperçu</h2>
-            <p>
-              <span className="font-semibold">{apercu.nom_fichier}</span> pour
-              le site <span className="font-semibold">{apercu.site.nom}</span>.
-              Rien n'est encore écrit.
-            </p>
-            <RapportControle controle={apercu.controle} />
-            {apercu.colonnes_ignorees.length > 0 && (
-              <Alert variant="attention">
-                <AlertDescription>
-                  Colonnes ignorées : {apercu.colonnes_ignorees.join(", ")}.
-                </AlertDescription>
-              </Alert>
-            )}
-            {apercu.erreurs.length > 0 && (
-              <>
-                <Alert variant="refus">
-                  <AlertTitle>Le fichier contient des erreurs</AlertTitle>
-                  <AlertDescription>
-                    Corrigez-les dans Excel, puis recommencez : rien ne sera
-                    importé tant qu'il en reste une.
-                  </AlertDescription>
-                </Alert>
+        <Etape
+          numero={2}
+          titre="Vérifier l'aperçu"
+          className={apercu ? "impression-stock" : "pas-a-l-impression"}
+          phrase={
+            apercu
+              ? undefined
+              : "L'aperçu s'affiche après le choix du fichier. Rien n'est encore enregistré."
+          }
+        >
+          {apercu && (
+            <>
+              <p>
+                <span className="font-semibold break-all">
+                  {apercu.nom_fichier}
+                </span>{" "}
+                pour le site{" "}
+                <span className="font-semibold">{apercu.site.nom}</span>. Rien
+                n'est encore écrit.
+              </p>
+              <RapportControle controle={apercu.controle} />
+              <AlertesApercu
+                colonnesIgnorees={apercu.colonnes_ignorees}
+                erreurs={apercu.erreurs}
+              />
+              {apercu.lignes.length > 0 && (
                 <Tableau
-                  titre="Erreurs"
-                  entetes={["Ligne", "Colonne", "Erreur"]}
-                  lignes={apercu.erreurs.map((e) => [
-                    e.ligne,
-                    e.colonne || e.champ,
-                    e.message,
+                  titre="Lignes lues"
+                  entetes={["Ligne", "Code", "Article", "Quantité"]}
+                  lignes={apercu.lignes.map((l) => [
+                    l.ligne,
+                    l.code,
+                    l.nom,
+                    l.vide
+                      ? "vide (0)"
+                      : `${quantiteLisible(l.quantite)} ${l.unite}`,
                   ])}
                 />
-              </>
-            )}
-            {apercu.lignes.length > 0 && (
-              <Tableau
-                titre="Lignes lues"
-                entetes={["Ligne", "Code", "Article", "Quantité"]}
-                lignes={apercu.lignes.map((l) => [
-                  l.ligne,
-                  l.code,
-                  l.nom,
-                  l.vide
-                    ? "vide (0)"
-                    : `${quantiteLisible(l.quantite)} ${l.unite}`,
-                ])}
-              />
-            )}
-            <div className="flex flex-wrap gap-3">
-              {importable && (
-                <Button
-                  type="button"
-                  className="pas-a-l-impression max-w-full shrink whitespace-normal text-left"
-                  disabled={enCours !== null}
-                  onClick={importer}
-                >
-                  {enCours === "import"
-                    ? "Import en cours…"
-                    : `Importer le stock initial de ${apercu.site.nom}`}
-                </Button>
               )}
               <BoutonImprimer />
-            </div>
-          </Card>
-        )}
+            </>
+          )}
+        </Etape>
+
+        <Etape
+          numero={3}
+          titre="Importer"
+          phrase={etat}
+          className="pas-a-l-impression"
+        />
+
+        <BarreValidation resume={etat}>
+          <Button
+            type="button"
+            disabled={!importable || enCours !== null}
+            onClick={importer}
+          >
+            {enCours === "import"
+              ? "Import en cours…"
+              : "Importer le stock initial"}
+          </Button>
+        </BarreValidation>
       </div>
     </Page>
   );

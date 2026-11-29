@@ -12,6 +12,7 @@ import { ListeClients } from "@/pages/clients/ListeClients";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
 import {
   afficher,
+  attendreSousLeChamp,
   reponseJson,
   simulerReseau,
 } from "@/pages/referentiels/essais";
@@ -82,7 +83,7 @@ test("un nouveau client s'enregistre ; le refus du serveur va sous son champ", a
   fireEvent.change(screen.getByLabelText("Nom"), {
     target: { value: "Boutique Sidibé" },
   });
-  fireEvent.change(screen.getByLabelText("Téléphone"), {
+  fireEvent.change(screen.getByLabelText("Téléphone (facultatif)"), {
     target: { value: "7".repeat(31) },
   });
   fireEvent.click(
@@ -90,15 +91,12 @@ test("un nouveau client s'enregistre ; le refus du serveur va sous son champ", a
   );
 
   const message = await screen.findByText("Ce champ a 30 caractères au plus.");
-  expect(message.closest('[role="alert"]')?.id).toBe("erreur-client-telephone");
-  expect(screen.getByLabelText("Téléphone").getAttribute("aria-invalid")).toBe(
-    "true",
-  );
+  attendreSousLeChamp(message, "client-telephone", "Téléphone");
 
-  fireEvent.change(screen.getByLabelText("Téléphone"), {
+  fireEvent.change(screen.getByLabelText("Téléphone (facultatif)"), {
     target: { value: "76 12 34 56" },
   });
-  fireEvent.change(screen.getByLabelText("Quartier"), {
+  fireEvent.change(screen.getByLabelText("Quartier (facultatif)"), {
     target: { value: "Niaréla" },
   });
   fireEvent.click(
@@ -172,7 +170,7 @@ test("la modification d'un client n'envoie que ce qui change", async () => {
   });
   afficherFiche();
 
-  fireEvent.change(screen.getByLabelText("Quartier"), {
+  fireEvent.change(screen.getByLabelText("Quartier (facultatif)"), {
     target: { value: "Hippodrome" },
   });
   fireEvent.click(
@@ -251,9 +249,7 @@ test("un refus dans la création rapide reste dans la fenêtre, sous son champ",
   const message = await within(fenetre).findByText(
     "Ce champ ne peut pas être vide.",
   );
-  expect(message.closest('[role="alert"]')?.id).toBe(
-    "erreur-client-rapide-nom",
-  );
+  attendreSousLeChamp(message, "client-rapide-nom", "Nom");
   await waitFor(() =>
     expect(document.activeElement).toBe(within(fenetre).getByLabelText("Nom")),
   );

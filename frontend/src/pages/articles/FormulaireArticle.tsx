@@ -2,26 +2,28 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { Champ } from "@/components/formulaire/Champ";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Icone } from "@/components/Icone";
+import { Input } from "@/components/ui/input";
 import { useEnvoi } from "@/pages/referentiels/envoi";
 import { exiger } from "@/pages/referentiels/erreurs";
 import { useSaisie } from "@/pages/referentiels/saisie";
 import {
-  BarreValidation,
-  ChampTexte,
   MessageInchange,
-  MessageRefus,
+  RefusDuFormulaire,
 } from "@/pages/referentiels/Formulaire";
 
 export type Article = components["schemas"]["ArticleSortie"];
 
 // Le code n'est affiché qu'à la modification : à la création, le serveur le
 // donne (ADR 0017) et un refus qui le viserait va en tête du formulaire.
-const CHAMPS_CREATION = ["nom", "unite"];
-const CHAMPS_MODIFICATION = ["code", "nom", "unite"];
+const LIBELLES_CREATION = { nom: "Nom", unite: "Unité" };
+const LIBELLES_MODIFICATION = { code: "Code", ...LIBELLES_CREATION };
+// Constantes : `useEnvoi` reprend le focus quand elles changent.
+const CHAMPS_CREATION = Object.keys(LIBELLES_CREATION);
+const CHAMPS_MODIFICATION = Object.keys(LIBELLES_MODIFICATION);
 
 /** Les unités actives, par nom (`GET /api/unites`, M-16). */
 function useUnites() {
@@ -32,7 +34,7 @@ function useUnites() {
 }
 
 /**
- * Saisie d'un article (E-2, `article-nouveau.html`) : vide pour un nouvel
+ * Saisie d'un article (E-2, refaite en E-22 : `formulaires/article.html`) : vide pour un nouvel
  * article, sans code (E-15 : le serveur le donne et l'écran l'affiche après
  * l'enregistrement) ; rempli pour le modifier, le code alors en lecture
  * seule. L'unité se choisit dans la liste du serveur, jamais en saisie
@@ -98,7 +100,7 @@ export function FormulaireArticle({
 
   return (
     <form noValidate onSubmit={soumettre} className="space-y-5">
-      <MessageRefus
+      <RefusDuFormulaire
         prefixe="article"
         titre={
           article
@@ -106,104 +108,78 @@ export function FormulaireArticle({
             : "L'article n'est pas enregistré."
         }
         refus={refus}
-        champsAffiches={champs}
+        libelles={article ? LIBELLES_MODIFICATION : LIBELLES_CREATION}
       />
       <MessageInchange visible={inchange} />
-      <Card className="max-w-xl">
-        {article && (
-          <ChampTexte
-            id="article-code"
-            libelle="Code"
-            value={code}
-            readOnly
-            aide="Donné par le serveur, il ne se modifie pas."
-            erreur={refus?.champs.code}
-          />
-        )}
-        <ChampTexte
-          id="article-nom"
-          libelle="Nom"
-          value={nom}
-          onChange={(e) => changer("nom", e.target.value)}
-          autoComplete="off"
-          erreur={refus?.champs.nom}
-        />
-        <ChampUnite
-          valeur={unite}
-          choix={choix}
-          enErreur={unites.isError}
-          onChange={(valeur) => changer("unite", valeur)}
-          erreur={refus?.champs.unite}
-        />
+      <Card className="max-w-3xl">
+        <div className="grid gap-4 md:grid-cols-2 md:items-start">
+          {article && (
+            <Champ
+              id="article-code"
+              libelle="Code"
+              aide="Donné par le serveur, il ne se modifie pas."
+              erreur={refus?.champs.code}
+              className="md:col-span-2"
+            >
+              {(attributs) => <Input {...attributs} value={code} readOnly />}
+            </Champ>
+          )}
+          <Champ id="article-nom" libelle="Nom" erreur={refus?.champs.nom}>
+            {(attributs) => (
+              <Input
+                {...attributs}
+                value={nom}
+                onChange={(e) => changer("nom", e.target.value)}
+                autoComplete="off"
+              />
+            )}
+          </Champ>
+          {/* L'unité n'est pas `required` dans le schéma (« pièce » par
+              défaut), mais la liste est toujours remplie : pas de
+              « (facultatif) » (E-22). */}
+          <Champ
+            id="article-unite"
+            libelle="Unité"
+            erreur={refus?.champs.unite}
+            aide={
+              unites.isError
+                ? "La liste des unités n'a pas pu être lue : rechargez la page."
+                : "Une seule unité par article. Elle se fige au premier mouvement."
+            }
+          >
+            {(attributs) => (
+              <select
+                {...attributs}
+                value={unite}
+                onChange={(e) => changer("unite", e.target.value)}
+                className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
+              >
+                {unite === "" && <option value="">Choisir une unité</option>}
+                {choix.map((nomUnite) => (
+                  <option key={nomUnite} value={nomUnite}>
+                    {nomUnite}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Champ>
+        </div>
       </Card>
       <BarreValidation
+        fixe={!article}
         resume={
           <>
             <strong className="text-foreground">
-              {nom.trim() || "Article sans nom"}
+              {nom.trim() || "Nom à saisir"}
             </strong>
             , unité : {unite.trim() || "aucune"}
           </>
         }
       >
         <Button type="submit" disabled={enCours}>
-          Enregistrer l'article
+          {enCours ? "Enregistrement…" : "Enregistrer l'article"}
         </Button>
       </BarreValidation>
     </form>
-  );
-}
-
-/** L'unité, choisie dans la liste du serveur ; son refus dessous, en alerte. */
-function ChampUnite({
-  valeur,
-  choix,
-  enErreur,
-  onChange,
-  erreur,
-}: {
-  valeur: string;
-  choix: string[];
-  enErreur: boolean;
-  onChange: (valeur: string) => void;
-  erreur?: string;
-}) {
-  const decrit = [erreur && "erreur-article-unite", "aide-article-unite"]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor="article-unite">Unité</Label>
-      <select
-        id="article-unite"
-        value={valeur}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={erreur ? true : undefined}
-        aria-describedby={decrit}
-        className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
-      >
-        {valeur === "" && <option value="">Choisir une unité</option>}
-        {choix.map((nom) => (
-          <option key={nom} value={nom}>
-            {nom}
-          </option>
-        ))}
-      </select>
-      {erreur && (
-        <span
-          id="erreur-article-unite"
-          role="alert"
-          className="flex items-start gap-1.5 font-semibold text-refus"
-        >
-          <Icone nom="alerte" className="size-5" />
-          {erreur}
-        </span>
-      )}
-      <span id="aide-article-unite" className="text-sm text-muted-foreground">
-        {enErreur
-          ? "La liste des unités n'a pas pu être lue : rechargez la page."
-          : "Une seule unité par article. Elle se fige au premier mouvement."}
-      </span>
-    </div>
   );
 }

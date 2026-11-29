@@ -145,8 +145,11 @@ async function choisirSiteEtFichier() {
   const site = await screen.findByLabelText("Site");
   await screen.findByRole("option", { name: "Kalaban (KAL)" });
   fireEvent.change(site, { target: { value: "2" } });
-  fireEvent.change(screen.getByLabelText("Fichier Excel (.xlsx)"), {
-    target: { files: [new FichierNode(["contenu"], "inventaire.xlsx")] },
+  // Le choix du fichier lance l'aperçu (E-22).
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Choisir le fichier Excel"), {
+      target: { files: [new FichierNode(["contenu"], "inventaire.xlsx")] },
+    });
   });
 }
 
@@ -175,8 +178,6 @@ test("l'aperçu montre le rapport de contrôle, puis l'import compare l'écrit a
   afficher();
   await choisirSiteEtFichier();
 
-  await cliquer("Voir l'aperçu");
-
   const rapport = await screen.findByRole("region", {
     name: "Rapport de contrôle",
   });
@@ -190,9 +191,11 @@ test("l'aperçu montre le rapport de contrôle, puis l'import compare l'écrit a
   const lignes = screen.getByRole("region", { name: "Lignes lues" });
   expect(within(lignes).getByText("vide (0)")).toBeTruthy();
   expect(within(lignes).getByText(/^1.284,5 sac$/)).toBeTruthy();
-  expect(screen.getByText("Colonnes ignorées : nom.")).toBeTruthy();
+  expect(
+    screen.getByText("Colonnes ignorées, rien n'en sera gardé : nom."),
+  ).toBeTruthy();
 
-  await cliquer("Importer le stock initial de Kalaban");
+  await cliquer("Importer le stock initial");
 
   expect(await screen.findByText("Stock initial enregistré")).toBeTruthy();
   expect(
@@ -235,15 +238,15 @@ test("un aperçu avec erreurs les montre par ligne, sans bouton d'import", async
   afficher();
   await choisirSiteEtFichier();
 
-  await cliquer("Voir l'aperçu");
-
   const erreurs = await screen.findByRole("region", { name: "Erreurs" });
   expect(
     within(within(erreurs).getAllByRole("row")[1]!)
       .getAllByRole("cell")
       .map((c) => c.textContent),
   ).toEqual(["4", "A", "Article inconnu : aucun article n'a le code « XX »."]);
-  expect(screen.queryByRole("button", { name: /^Importer/ })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Importer le stock initial" }),
+  ).toHaveProperty("disabled", true);
 });
 
 test("le refus du serveur s'affiche ; un nouvel essai après le réseau garde la clé", async () => {
@@ -258,12 +261,11 @@ test("le refus du serveur s'affiche ; un nouvel essai après le réseau garde la
   ]);
   afficher();
   await choisirSiteEtFichier();
-  await cliquer("Voir l'aperçu");
   await screen.findByRole("region", { name: "Rapport de contrôle" });
 
-  await cliquer("Importer le stock initial de Kalaban");
+  await cliquer("Importer le stock initial");
   expect(await screen.findByText(/Le serveur n'a pas répondu/)).toBeTruthy();
-  await cliquer("Importer le stock initial de Kalaban");
+  await cliquer("Importer le stock initial");
 
   expect(
     await screen.findByText("Ce site a déjà son stock initial (H34)."),
@@ -278,7 +280,6 @@ test("le rapport s'imprime par le navigateur", async () => {
   vi.stubGlobal("print", imprimer);
   afficher();
   await choisirSiteEtFichier();
-  await cliquer("Voir l'aperçu");
   await screen.findByRole("region", { name: "Rapport de contrôle" });
 
   await cliquer("Imprimer");
@@ -286,15 +287,39 @@ test("le rapport s'imprime par le navigateur", async () => {
   expect(imprimer).toHaveBeenCalledOnce();
 });
 
-test("sans fichier, l'aperçu le demande sans appeler le serveur", async () => {
+test("sans fichier, « Importer » est inactif et rien ne part", async () => {
   const envois = fauxServeur([]);
   afficher();
   await screen.findByRole("option", { name: "Kalaban (KAL)" });
 
-  await cliquer("Voir l'aperçu");
-
-  expect(screen.getByText("Choisissez d'abord un fichier.")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Importer le stock initial" }),
+  ).toHaveProperty("disabled", true);
   expect(envois).toEqual([]);
+});
+
+test("un autre site, le fichier choisi : l'aperçu se refait pour lui", async () => {
+  const envois = fauxServeur([
+    () => json(200, APERCU),
+    () => json(200, APERCU),
+    () => json(201, RESULTAT),
+  ]);
+  afficher();
+  await choisirSiteEtFichier();
+  await screen.findByRole("region", { name: "Rapport de contrôle" });
+
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "1" } });
+  });
+  await screen.findByRole("region", { name: "Rapport de contrôle" });
+  await cliquer("Importer le stock initial");
+  await screen.findByText("Stock initial enregistré");
+
+  expect(envois.map((e) => e.chemin)).toEqual([
+    "/api/imports/stock-initial/2/apercu",
+    "/api/imports/stock-initial/1/apercu",
+    "/api/imports/stock-initial/2",
+  ]);
 });
 
 test("l'entrée du menu suit le droit d'importer le stock initial", () => {

@@ -126,7 +126,10 @@ test("la fiche d'un client archivé s'ouvre par son adresse et dit son état", a
   expect(
     await screen.findByRole("heading", { level: 1, name: "Boutique Sidibé" }),
   ).toBeDefined();
-  expect(screen.getByLabelText("Quartier")).toHaveProperty("value", "Niaréla");
+  expect(screen.getByLabelText("Quartier (facultatif)")).toHaveProperty(
+    "value",
+    "Niaréla",
+  );
   expect(screen.getByText(/Ce client est archivé/)).toBeDefined();
   expect(
     screen.queryByRole("button", { name: "Archiver ce client…" }),
@@ -146,7 +149,7 @@ test("après une modification, la fiche relit le client", async () => {
   });
   afficher(routes, "/clients/12");
 
-  fireEvent.change(await screen.findByLabelText("Quartier"), {
+  fireEvent.change(await screen.findByLabelText("Quartier (facultatif)"), {
     target: { value: "Hippodrome" },
   });
   fireEvent.click(
@@ -212,7 +215,7 @@ test("une fiche client relue n'envoie rien si l'on n'a rien touché", async () =
   quartier = "Hippodrome"; // le collègue déplace le client
   await act(relireCommeAuRetourSurLOnglet);
   await waitFor(() =>
-    expect(screen.getByLabelText("Quartier")).toHaveProperty(
+    expect(screen.getByLabelText("Quartier (facultatif)")).toHaveProperty(
       "value",
       "Hippodrome",
     ),
@@ -383,7 +386,7 @@ test("la fiche d'un client s'ouvre par un clic dans la liste", async () => {
     await screen.findByRole("heading", { level: 1, name: "Boutique Sidibé" }),
   ).toBeDefined();
   expect(routeur.state.location.pathname).toBe("/clients/12");
-  expect(screen.getByLabelText("Téléphone")).toHaveProperty(
+  expect(screen.getByLabelText("Téléphone (facultatif)")).toHaveProperty(
     "value",
     "76 12 34 56",
   );

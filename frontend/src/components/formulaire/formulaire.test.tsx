@@ -115,6 +115,20 @@ describe("BarreValidation", () => {
       }),
     ).toBeDefined();
   });
+
+  test("dans le flux sur une fiche : ni collée, ni cale", () => {
+    const { container } = render(
+      <BarreValidation fixe={false}>
+        <button type="submit">Enregistrer l'article</button>
+      </BarreValidation>,
+    );
+    const barre = document.querySelector("[data-barre-validation]")!;
+    expect(barre.className).not.toContain("fixed");
+    expect(container.querySelectorAll("[aria-hidden]")).toHaveLength(0);
+    expect(
+      document.documentElement.style.getPropertyValue("--hauteur-barre"),
+    ).toBe("");
+  });
 });
 
 describe("TableLignes", () => {

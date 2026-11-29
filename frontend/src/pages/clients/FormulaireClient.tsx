@@ -2,24 +2,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { Champ } from "@/components/formulaire/Champ";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useEnvoi } from "@/pages/referentiels/envoi";
 import { exiger } from "@/pages/referentiels/erreurs";
 import { useSaisie } from "@/pages/referentiels/saisie";
 import {
-  BarreValidation,
-  ChampTexte,
   MessageInchange,
-  MessageRefus,
+  RefusDuFormulaire,
 } from "@/pages/referentiels/Formulaire";
 
 export type Client = components["schemas"]["ClientSortie"];
 
-const CHAMPS = ["nom", "telephone", "quartier"];
+const LIBELLES = { nom: "Nom", telephone: "Téléphone", quartier: "Quartier" };
+const CHAMPS = Object.keys(LIBELLES);
 
 /**
- * Saisie d'un client (E-2, `client.html`) : nom, téléphone, quartier. Vide
+ * Saisie d'un client (E-2, refaite en E-22 : `formulaires/client.html`) : nom, téléphone, quartier. Vide
  * pour un nouveau client, rempli pour le modifier ; la modification n'envoie
  * que les champs changés (rien si rien n'a changé). `prefixe` distingue les id quand le formulaire
  * s'ouvre en fenêtre au-dessus d'un autre (création rapide, T240) ; `boutons`
@@ -82,39 +84,66 @@ export function FormulaireClient({
     if (!rien) envoyer();
   }
 
+  // Nom sur toute la largeur, puis téléphone et quartier côte à côte dès
+  // 768 px (`formulaires/client.html`) ; en fenêtre, une seule colonne.
   const champs = (
-    <>
-      <ChampTexte
+    <div
+      className={
+        boutons ? "grid gap-4" : "grid gap-4 md:grid-cols-2 md:items-start"
+      }
+    >
+      <Champ
         id={`${prefixe}-nom`}
         libelle="Nom"
-        value={nom}
-        onChange={(e) => changer("nom", e.target.value)}
-        autoComplete="off"
         erreur={refus?.champs.nom}
-      />
-      <ChampTexte
+        className={boutons ? undefined : "md:col-span-2"}
+      >
+        {(attributs) => (
+          <Input
+            {...attributs}
+            value={nom}
+            onChange={(e) => changer("nom", e.target.value)}
+            autoComplete="off"
+          />
+        )}
+      </Champ>
+      <Champ
         id={`${prefixe}-telephone`}
         libelle="Téléphone"
-        value={telephone}
-        onChange={(e) => changer("telephone", e.target.value)}
-        inputMode="tel"
-        autoComplete="off"
+        facultatif
         erreur={refus?.champs.telephone}
-      />
-      <ChampTexte
+      >
+        {(attributs) => (
+          <Input
+            {...attributs}
+            value={telephone}
+            onChange={(e) => changer("telephone", e.target.value)}
+            inputMode="tel"
+            autoComplete="off"
+          />
+        )}
+      </Champ>
+      <Champ
         id={`${prefixe}-quartier`}
         libelle="Quartier"
-        value={quartier}
-        onChange={(e) => changer("quartier", e.target.value)}
-        autoComplete="off"
+        facultatif
         erreur={refus?.champs.quartier}
-      />
-    </>
+      >
+        {(attributs) => (
+          <Input
+            {...attributs}
+            value={quartier}
+            onChange={(e) => changer("quartier", e.target.value)}
+            autoComplete="off"
+          />
+        )}
+      </Champ>
+    </div>
   );
 
   return (
     <form noValidate onSubmit={soumettre} className="space-y-5">
-      <MessageRefus
+      <RefusDuFormulaire
         prefixe={prefixe}
         titre={
           client
@@ -122,29 +151,30 @@ export function FormulaireClient({
             : "Le client n'est pas enregistré."
         }
         refus={refus}
-        champsAffiches={CHAMPS}
+        libelles={LIBELLES}
       />
       <MessageInchange visible={inchange} />
       {boutons ? (
         <>
-          <div className="flex flex-col gap-4">{champs}</div>
+          {champs}
           {boutons(enCours)}
         </>
       ) : (
         <>
-          <Card className="max-w-xl">{champs}</Card>
+          <Card className="max-w-3xl">{champs}</Card>
           <BarreValidation
+            fixe={!client}
             resume={
               <>
                 <strong className="text-foreground">
-                  {nom.trim() || "Client sans nom"}
+                  {nom.trim() || "Nom à saisir"}
                 </strong>
                 {quartier.trim() && `, ${quartier.trim()}`}
               </>
             }
           >
             <Button type="submit" disabled={enCours}>
-              Enregistrer le client
+              {enCours ? "Enregistrement…" : "Enregistrer le client"}
             </Button>
           </BarreValidation>
         </>

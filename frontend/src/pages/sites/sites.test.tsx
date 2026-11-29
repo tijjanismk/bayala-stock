@@ -10,6 +10,7 @@ import { routes } from "@/App";
 import { chef, json, monter, simuler } from "@/coque/essais";
 import {
   afficher,
+  attendreSousLeChamp,
   reponseJson,
   simulerReseau,
 } from "@/pages/referentiels/essais";
@@ -161,7 +162,7 @@ test("le code et la nature ne sont pas modifiables à l'écran ; seul le nom par
   });
 });
 
-test("un doublon refusé par le serveur s'affiche sous son champ, en alert", async () => {
+test("un doublon refusé par le serveur s'affiche sous son champ, compté par le bandeau", async () => {
   simulerReseau({
     "GET /api/sites": () => reponseJson(200, [MEDINE]),
     "POST /api/sites": () =>
@@ -178,10 +179,7 @@ test("un doublon refusé par le serveur s'affiche sous son champ, en alert", asy
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
 
   const message = await screen.findByText("Ce nom existe déjà.");
-  expect(message.closest('[role="alert"]')?.id).toBe("erreur-site-nom");
-  expect(screen.getByLabelText("Nom").getAttribute("aria-invalid")).toBe(
-    "true",
-  );
+  attendreSousLeChamp(message, "site-nom", "Nom");
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText("Nom")),
   );
@@ -221,7 +219,7 @@ test("un dépôt sans magasin part tel quel ; le refus va sous la liste des maga
   const message = await screen.findByText(
     "Un dépôt doit être rattaché à un magasin.",
   );
-  expect(message.closest('[role="alert"]')?.id).toBe("erreur-site-magasin");
+  attendreSousLeChamp(message, "site-magasin", "Magasin de rattachement");
   expect((await reseau.pour("POST /api/sites")[0].json()).magasin).toBeNull();
   await waitFor(() =>
     expect(document.activeElement).toBe(

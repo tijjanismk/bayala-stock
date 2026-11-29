@@ -1,96 +1,53 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { ExportExcel } from "@/rapports/ExportExcel";
-import { MESSAGE_RESEAU } from "@/stock/donnees";
-import { envoiDu, lireRefus, pluriel, type Refus } from "./commun";
+import { envoiDu, parLigne, pluriel, useAppel } from "./commun";
+import {
+  AlertesApercu,
+  ChoixDuFichier,
+  Etape,
+  Focalise,
+  RefusImport,
+  Tableau,
+} from "./Etapes";
 
 const FIL = [
   { texte: "Accueil", chemin: "/" },
   { texte: "Articles", chemin: "/articles" },
 ];
-const MONTRES = 50; // lignes montrées par tableau ; le reste est compté
 
 type Apercu = components["schemas"]["ApercuArticles"];
 type Resultat = components["schemas"]["ResultatImportArticles"];
-type ErreurImport = components["schemas"]["ErreurImport"];
-const MOMENT = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: "Africa/Bamako",
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 /**
- * Import des articles (I-1) : choisir un `.xlsx`, voir l'aperçu (rien n'est
- * écrit), puis importer. Le serveur seul juge : l'écran montre ses erreurs,
- * ligne et colonne du fichier, et renvoie le même fichier à la validation.
+ * Import des articles (I-1, refait en E-22 d'après `formulaires/import.html`) :
+ * choisir un `.xlsx`, dont l'aperçu part aussitôt (rien n'est écrit), puis
+ * importer par la barre. Le serveur seul juge : l'écran montre ses erreurs,
+ * ligne et colonne du fichier, et renvoie le même fichier à l'import ; un
+ * fichier qui contient une erreur n'importe rien, les codes déjà connus sont
+ * ignorés.
  */
 export function ImportArticles() {
-  const champ = useRef<HTMLInputElement>(null);
   const [fichier, setFichier] = useState<File | null>(null);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   const [resultat, setResultat] = useState<Resultat | null>(null);
-  const [refus, setRefus] = useState<Refus | null>(null);
-  const [enCours, setEnCours] = useState<"apercu" | "import" | null>(null);
+  const { enCours, refus, etapeRefusee, appeler } = useAppel();
 
-  async function appeler<T>(
-    etape: "apercu" | "import",
-    appel: () => Promise<{ data?: T; error?: unknown; response: Response }>,
-  ): Promise<T | null> {
-    setEnCours(etape);
-    setRefus(null);
-    try {
-      const { data, error, response } = await appel();
-      if (data !== undefined) return data;
-      setRefus(lireRefus(error, response.status));
-    } catch {
-      setRefus({ detail: MESSAGE_RESEAU, lignes: [] });
-    } finally {
-      setEnCours(null);
-    }
-    return null;
-  }
-
-  async function voirApercu(evenement: FormEvent) {
-    evenement.preventDefault();
+  function choisir(choisi: File) {
+    setFichier(choisi);
     setResultat(null);
     setApercu(null);
-    if (!fichier) {
-      setRefus({ detail: "Choisissez d'abord un fichier.", lignes: [] });
-      champ.current?.focus();
-      return;
-    }
-    setApercu(
-      await appeler("apercu", () =>
-        api.POST("/api/imports/articles/apercu", envoiDu(fichier)),
-      ),
+    void appeler(
+      "apercu",
+      () => api.POST("/api/imports/articles/apercu", envoiDu(choisi)),
+      setApercu,
     );
-  }
-
-  async function importer() {
-    if (!fichier) return;
-    const fait = await appeler("import", () =>
-      api.POST("/api/imports/articles", envoiDu(fichier)),
-    );
-    if (!fait) return;
-    setResultat(fait);
-    setApercu(null);
-    setFichier(null);
-    if (champ.current) champ.current.value = "";
   }
 
   const importable =
@@ -99,218 +56,159 @@ export function ImportArticles() {
     apercu.deja_importe_le === null &&
     apercu.a_creer.length > 0;
 
+  function importer() {
+    if (!fichier || !importable) return;
+    void appeler(
+      "import",
+      () => api.POST("/api/imports/articles", envoiDu(fichier)),
+      (fait) => {
+        setResultat(fait);
+        setApercu(null);
+        setFichier(null);
+      },
+    );
+  }
+
+  // Ce qui permet d'importer, ou ce qui l'empêche : dit à l'étape 3 et dans
+  // la barre, dont le résumé se cache sous 640 px.
+  let etat: string;
+  if (!fichier) etat = "Aucun fichier choisi.";
+  else if (enCours === "apercu") etat = "Lecture du fichier…";
+  else if (!apercu)
+    etat =
+      "Pas d'aperçu : corrigez le fichier selon le message plus haut, puis choisissez-le de nouveau.";
+  else if (apercu.erreurs.length > 0)
+    etat = `${pluriel(apercu.erreurs.length, "erreur", "erreurs")} à corriger dans le fichier : rien n'est importé tant qu'il en reste une.`;
+  else if (apercu.deja_importe_le !== null)
+    etat = "Ce fichier a déjà été importé.";
+  else if (apercu.a_creer.length === 0)
+    etat = "Aucun article à créer dans ce fichier.";
+  else
+    etat = `${pluriel(apercu.a_creer.length, "article à créer", "articles à créer")} ; les codes déjà connus sont ignorés.`;
+
   return (
-    <Page
-      titre="Import des articles"
-      fil={FIL}
-      sousTitre="Créer les articles d'un fichier Excel ; les codes déjà connus sont ignorés."
-    >
+    <Page titre="Import des articles" fil={FIL}>
       <div className="space-y-5">
         {resultat && (
-          <Alert variant="succes">
-            <AlertTitle>Import terminé</AlertTitle>
-            <AlertDescription>
-              {pluriel(resultat.crees, "article créé", "articles créés")}
-              {resultat.deja_connus > 0 &&
-                `, ${pluriel(resultat.deja_connus, "code déjà connu ignoré", "codes déjà connus ignorés")}`}
-              .{" "}
-              {!resultat.fichier_conserve &&
-                "Le fichier n'a pas pu être gardé sur le serveur : prévenez l'administrateur. "}
-              <Link to="/articles" className="text-bleu underline">
-                Voir les articles
-              </Link>
-            </AlertDescription>
-          </Alert>
+          <Focalise>
+            <Alert variant="succes">
+              <AlertTitle>Import terminé</AlertTitle>
+              <AlertDescription>
+                {pluriel(resultat.crees, "article créé", "articles créés")}
+                {resultat.deja_connus > 0 &&
+                  `, ${pluriel(resultat.deja_connus, "code déjà connu ignoré", "codes déjà connus ignorés")}`}
+                .{" "}
+                {!resultat.fichier_conserve &&
+                  "Le fichier n'a pas pu être gardé sur le serveur : prévenez l'administrateur. "}
+                <Link to="/articles" className="text-bleu underline">
+                  Voir les articles
+                </Link>
+              </AlertDescription>
+            </Alert>
+          </Focalise>
         )}
 
-        <Card>
-          <form
-            onSubmit={voirApercu}
-            noValidate
-            aria-label="Choix du fichier"
-            className="space-y-4"
+        <Etape
+          numero={1}
+          titre="Choisir le fichier"
+          phrase="Un fichier Excel, une ligne par article : le code (facultatif, donné par le serveur s'il est vide), le nom, puis l'unité (« pièce » si vide)."
+        >
+          <ChoixDuFichier
+            nom={fichier?.name ?? null}
+            desactive={enCours === "import"}
+            onChoisir={choisir}
+          />
+          <ExportExcel
+            href="/api/imports/articles/gabarit.xlsx"
+            libelle="Télécharger le gabarit"
+            echec="Le gabarit n'a pas pu être téléchargé."
+          />
+        </Etape>
+
+        {refus && (
+          <Focalise actif={etapeRefusee === "import"}>
+            <RefusImport refus={refus} />
+          </Focalise>
+        )}
+
+        <Etape
+          numero={2}
+          titre="Vérifier l'aperçu"
+          phrase={
+            apercu
+              ? undefined
+              : "L'aperçu s'affiche après le choix du fichier. Rien n'est encore enregistré."
+          }
+        >
+          {apercu && (
+            <>
+              <p>
+                <span className="font-semibold break-all">
+                  {apercu.nom_fichier}
+                </span>{" "}
+                :{" "}
+                {pluriel(
+                  apercu.a_creer.length,
+                  "article à créer",
+                  "articles à créer",
+                )}
+                ,{" "}
+                {pluriel(
+                  apercu.deja_connus.length,
+                  "code déjà connu",
+                  "codes déjà connus",
+                )}
+                , {pluriel(apercu.erreurs.length, "erreur", "erreurs")}. Rien
+                n'est encore écrit.
+              </p>
+              <AlertesApercu
+                dejaImporteLe={apercu.deja_importe_le}
+                colonnesIgnorees={apercu.colonnes_ignorees}
+                erreurs={apercu.erreurs}
+              />
+              {apercu.a_creer.length + apercu.deja_connus.length > 0 && (
+                <Tableau
+                  titre="Lignes du fichier"
+                  entetes={["Ligne", "Code", "Nom", "Unité", "Résultat"]}
+                  lignes={parLigne([
+                    ...apercu.a_creer.map((a) => [
+                      a.ligne,
+                      // Ligne sans code : le serveur en donnera un (ADR 0017).
+                      a.code || "Donné à l'import",
+                      a.nom,
+                      a.unite,
+                      "À créer",
+                    ]),
+                    ...apercu.deja_connus.map((c) => [
+                      c.ligne,
+                      c.code,
+                      "",
+                      "",
+                      "Code déjà connu, ignoré",
+                    ]),
+                  ])}
+                />
+              )}
+            </>
+          )}
+        </Etape>
+
+        <Etape numero={3} titre="Importer" phrase={etat} />
+
+        <BarreValidation resume={etat}>
+          <Button
+            type="button"
+            disabled={!importable || enCours !== null}
+            onClick={importer}
           >
-            <h2 className="text-lg font-bold">1. Le fichier</h2>
-            <p className="text-muted-foreground">
-              Une ligne par article, colonnes « code », « nom » et « unité ». Le
-              code est facultatif : vide, le serveur en donne un ; rempli, il
-              est gardé. L'unité est facultative (« pièce » si vide). Partez du
-              gabarit.
-            </p>
-            <ExportExcel
-              href="/api/imports/articles/gabarit.xlsx"
-              libelle="Télécharger le gabarit"
-              echec="Le gabarit n'a pas pu être téléchargé."
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="fichier">Fichier Excel (.xlsx)</Label>
-              <input
-                id="fichier"
-                ref={champ}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="block min-h-11 w-full max-w-full text-base file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-card file:px-4 file:font-semibold"
-                onChange={(evenement) => {
-                  setFichier(evenement.target.files?.[0] ?? null);
-                  setApercu(null);
-                  setRefus(null);
-                }}
-              />
-            </div>
-            <Button type="submit" disabled={enCours !== null}>
-              {enCours === "apercu" ? "Lecture du fichier…" : "Voir l'aperçu"}
-            </Button>
-          </form>
-        </Card>
-
-        {refus && <RefusImport refus={refus} />}
-
-        {apercu && (
-          <Card className="space-y-4">
-            <h2 className="text-lg font-bold">2. L'aperçu</h2>
-            <p>
-              <span className="font-semibold">{apercu.nom_fichier}</span> :{" "}
-              {pluriel(
-                apercu.a_creer.length,
-                "article à créer",
-                "articles à créer",
-              )}
-              ,{" "}
-              {pluriel(
-                apercu.deja_connus.length,
-                "code déjà connu",
-                "codes déjà connus",
-              )}
-              , {pluriel(apercu.erreurs.length, "erreur", "erreurs")}. Rien
-              n'est encore écrit.
-            </p>
-            {apercu.deja_importe_le && (
-              <Alert variant="refus">
-                <AlertTitle>Fichier déjà importé</AlertTitle>
-                <AlertDescription>
-                  Ce fichier a déjà été importé le{" "}
-                  {MOMENT.format(new Date(apercu.deja_importe_le))} : il ne sera
-                  pas importé une seconde fois.
-                </AlertDescription>
-              </Alert>
-            )}
-            {apercu.colonnes_ignorees.length > 0 && (
-              <Alert variant="attention">
-                <AlertDescription>
-                  Colonnes ignorées : {apercu.colonnes_ignorees.join(", ")}.
-                </AlertDescription>
-              </Alert>
-            )}
-            {apercu.erreurs.length > 0 && (
-              <>
-                <Alert variant="refus">
-                  <AlertTitle>Le fichier contient des erreurs</AlertTitle>
-                  <AlertDescription>
-                    Corrigez-les dans Excel, puis recommencez : rien ne sera
-                    importé tant qu'il en reste une.
-                  </AlertDescription>
-                </Alert>
-                <TableErreurs lignes={apercu.erreurs} />
-              </>
-            )}
-            {apercu.a_creer.length > 0 && (
-              <Tableau
-                titre="Articles à créer"
-                entetes={["Ligne", "Code", "Nom", "Unité"]}
-                lignes={apercu.a_creer.map((a) => [
-                  a.ligne,
-                  // Ligne sans code : le serveur en donnera un (ADR 0017).
-                  a.code || "Donné à l'import",
-                  a.nom,
-                  a.unite,
-                ])}
-              />
-            )}
-            {apercu.deja_connus.length > 0 && (
-              <Tableau
-                titre="Codes déjà connus, ignorés"
-                entetes={["Ligne", "Code"]}
-                lignes={apercu.deja_connus.map((c) => [c.ligne, c.code])}
-              />
-            )}
-            {importable && (
-              <Button
-                type="button"
-                disabled={enCours !== null}
-                onClick={importer}
-              >
-                {enCours === "import"
-                  ? "Import en cours…"
-                  : `Importer ${pluriel(apercu.a_creer.length, "article", "articles")}`}
-              </Button>
-            )}
-          </Card>
-        )}
+            {enCours === "import"
+              ? "Import en cours…"
+              : importable
+                ? `Importer ${pluriel(apercu.a_creer.length, "article", "articles")}`
+                : "Importer"}
+          </Button>
+        </BarreValidation>
       </div>
     </Page>
-  );
-}
-
-export function RefusImport({ refus }: { refus: Refus }) {
-  return (
-    <div className="space-y-3">
-      <Alert variant="refus">
-        <AlertTitle>Import refusé</AlertTitle>
-        <AlertDescription>{refus.detail}</AlertDescription>
-      </Alert>
-      {refus.lignes.length > 0 && <TableErreurs lignes={refus.lignes} />}
-    </div>
-  );
-}
-
-function TableErreurs({ lignes }: { lignes: ErreurImport[] }) {
-  return (
-    <Tableau
-      titre="Erreurs"
-      entetes={["Ligne", "Colonne", "Erreur"]}
-      lignes={lignes.map((e) => [e.ligne, e.colonne || e.champ, e.message])}
-    />
-  );
-}
-
-export function Tableau({
-  titre,
-  entetes,
-  lignes,
-}: {
-  titre: string;
-  entetes: string[];
-  lignes: (string | number)[][];
-}) {
-  const reste = lignes.length - MONTRES;
-  return (
-    <section aria-label={titre} className="space-y-2">
-      <h3 className="font-semibold">{titre}</h3>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {entetes.map((entete) => (
-                <TableHead key={entete}>{entete}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {lignes.slice(0, MONTRES).map((ligne, rang) => (
-              <TableRow key={rang}>
-                {ligne.map((valeur, colonne) => (
-                  <TableCell key={colonne}>{valeur}</TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      {reste > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Et {pluriel(reste, "autre ligne", "autres lignes")}.
-        </p>
-      )}
-    </section>
   );
 }
