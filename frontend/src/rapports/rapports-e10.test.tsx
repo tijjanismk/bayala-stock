@@ -174,6 +174,7 @@ function mouvement(i: number, site = SITES[0]) {
     nature: "livraison",
     nature_libelle: "Livraison",
     operation_id: 900 + i,
+    numero: `LIV-${900 + i}`,
     auteur: "Awa Diarra",
     date_saisie: "2026-11-26T09:51:00Z",
     motif: i === 1 ? "Sac déchiré" : "",
@@ -215,7 +216,7 @@ test("journal : les filtres de l'adresse partent au serveur, et ses lignes s'aff
   const lignes = lignesDuTableau();
   expect(lignes).toHaveLength(2);
   expect(cellules(lignes[0])).toEqual([
-    "Livraison n° 901",
+    "Livraison LIV-901",
     "26/11/2026 09 h 50",
     "Magasin Médine",
     "Riz brisé 50 kgRIZ-50",
@@ -470,6 +471,7 @@ test("ruptures : filtres envoyés, magasins seuls au choix, nombre d'annulations
 function envoi(i: number) {
   return {
     transfert_id: 40 + i,
+    transfert_numero: `ENV-${40 + i}`,
     date_envoi: "2026-11-26T11:20:00Z",
     origine_id: 3,
     origine_code: "MED",
@@ -506,7 +508,7 @@ test("transit : sans période, le serveur n'en met pas et l'écran le dit", asyn
   });
   expect(screen.getByText(/^de toute date, Dépôt Médine 1/)).toBeDefined();
   expect(cellules(lignesDuTableau()[0])).toEqual([
-    "n° 41",
+    "ENV-41",
     "26/11/2026 11 h 20",
     "Magasin Médine",
     "Dépôt Médine 1",
@@ -546,6 +548,7 @@ test("écarts : envoyé, reçu et écart tels que le serveur les rend, retour à
           recu: "18.000",
           ecart: "2.000",
           reception_id: 77,
+          reception_numero: "REC-77",
           date_reception: "2026-11-27T08:00:00Z",
           site_reception_code: "MED",
           retour_expediteur: true,

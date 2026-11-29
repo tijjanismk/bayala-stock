@@ -93,7 +93,7 @@ export function EnvoiTransfert() {
     if ("enregistre" in issue) {
       const nombre = issue.enregistre.lignes.length;
       const annonce: Annonce = {
-        titre: `Envoi n° ${issue.enregistre.id} enregistré`,
+        titre: `Envoi ${issue.enregistre.numero} enregistré`,
         texte: `${articles(nombre)} en transit vers ${versLe(issue.enregistre)}.`,
       };
       // Les listes et le compte des envois se relisent (T286).

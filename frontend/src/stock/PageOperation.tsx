@@ -25,8 +25,8 @@ function pourquoi(op: Operation): string {
   const client = op.client_nom
     ? `${op.client_nom}${op.client_quartier ? `, ${op.client_quartier}` : ""}`
     : "";
-  if (op.commande_id !== null)
-    return `Commande n° ${op.commande_id}${client ? ` de ${client}` : ""}`;
+  if (op.commande_numero)
+    return `Commande ${op.commande_numero}${client ? ` de ${client}` : ""}`;
   return client || "Aucune commande";
 }
 
@@ -69,9 +69,9 @@ export function PageOperation() {
 
   const op = operation.data;
   const titre = op
-    ? `${natureLisible(op.nature)} n° ${op.id}`
+    ? `${natureLisible(op.nature)} ${op.numero}`
     : id !== null
-      ? `Opération n° ${id}`
+      ? "Opération"
       : "Opération introuvable";
   const article = op?.lignes.find((l) => l.article_id === articleId);
   const fil = [

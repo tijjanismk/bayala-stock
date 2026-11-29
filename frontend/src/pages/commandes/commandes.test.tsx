@@ -296,7 +296,7 @@ describe("nouvelle commande", () => {
     await valider("Enregistrer la commande");
 
     // Le succès mène à la fiche de la commande enregistrée.
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()).toHaveLength(1);
     expect(serveur.creations()[0].corps).toEqual({
       client: CLIENT.id,
@@ -325,7 +325,7 @@ describe("nouvelle commande", () => {
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
     // La ligne de la commande part sans site : il se choisit à la livraison.
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()[0].corps).toMatchObject({
       lignes: [{ article: 101, quantite: "12" }],
     });
@@ -343,7 +343,7 @@ describe("nouvelle commande", () => {
       "Le stock par site ne se lit pas ; la commande s'enregistre quand même.",
     );
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()).toHaveLength(1);
   });
 
@@ -402,7 +402,7 @@ describe("nouvelle commande", () => {
     expect(champQuantite("Article 02")).toHaveProperty("value", "4");
 
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()[0].corps).toMatchObject({ client: 8 });
   });
 
@@ -467,7 +467,7 @@ describe("nouvelle commande", () => {
         screen.getByRole("button", { name: "Réessayer le même envoi" }),
       );
     });
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     const [premier, second] = serveur.creations();
     expect(second.cle).toBe(premier.cle);
     expect(second.corps).toEqual(premier.corps);
@@ -480,7 +480,7 @@ describe("nouvelle commande", () => {
     await choisirClient();
     await saisirLigne("ART-03", "Article 03", "1");
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 43 enregistrée.");
+    await screen.findByText("Commande CMD-43 enregistrée.");
     const troisieme = serveur.creations()[2];
     expect(troisieme.cle).not.toBe(premier.cle);
     expect(serveur.enregistrees()).toBe(2);
@@ -497,7 +497,7 @@ describe("fiche de la commande", () => {
         ]),
     });
     afficher("/commandes/42");
-    await screen.findByRole("heading", { level: 1, name: "Commande n° 42" });
+    await screen.findByRole("heading", { level: 1, name: "Commande CMD-42" });
     await screen.findByText("Rien n'est encore livré");
     expect(screen.getAllByText("6,5 sacs")).toHaveLength(2);
     expect(
@@ -593,7 +593,7 @@ describe("modification de la commande", () => {
     await saisirLigne("ART-03", "Article 03", "2");
     await valider("Enregistrer les modifications");
 
-    await screen.findByText("Commande n° 42 modifiée.");
+    await screen.findByText("Commande CMD-42 modifiée.");
     expect(
       serveur.appels.map(({ methode, chemin, corps }) => [
         methode,
@@ -690,7 +690,7 @@ describe("modification de la commande", () => {
     await screen.findByText("Réponse non reçue");
 
     await valider("Enregistrer les modifications");
-    await screen.findByText("Commande n° 42 modifiée.");
+    await screen.findByText("Commande CMD-42 modifiée.");
     expect(
       serveur.appels.map(({ methode, chemin }) => `${methode} ${chemin}`),
     ).toEqual([
@@ -870,7 +870,7 @@ describe("relecture du 2026-11-28", () => {
     screen.getByRole("combobox", { name: "Ajouter un article" }).focus();
     await saisirLigne("ART-02", "Article 02", "1");
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     const [premier, second] = serveur.creations();
     expect(second.cle).not.toBe(premier.cle);
   });
@@ -893,7 +893,7 @@ describe("relecture du 2026-11-28", () => {
     await choisirClient();
     await saisirLigne("ART-01", "Article 01", "1");
     await valider("Enregistrer la commande");
-    await screen.findByText("Commande n° 42 enregistrée.");
+    await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()[0].corps).toMatchObject({ magasin: 3 });
   });
 

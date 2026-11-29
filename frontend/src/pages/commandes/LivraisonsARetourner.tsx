@@ -48,14 +48,15 @@ export function LivraisonsARetourner() {
   const valide = Number.isInteger(id) && id > 0;
   const commande = useCommande(id);
   const livraisons = useLivraisons(id);
-  const titre = valide
-    ? `Retour sur la commande n° ${id}`
+  const numero = commande.data?.numero;
+  const titre = numero
+    ? `Retour sur la commande ${numero}`
     : "Retour d'un client";
   const fil = [
     { texte: "Accueil", chemin: "/" },
     { texte: "Retours", chemin: "/retours" },
     ...(valide
-      ? [{ texte: nomDeLaCommande(id), chemin: `/commandes/${id}` }]
+      ? [{ texte: nomDeLaCommande(numero), chemin: `/commandes/${id}` }]
       : []),
   ];
 
@@ -119,7 +120,7 @@ export function LivraisonsARetourner() {
               <li key={livraison.id}>
                 <Card className="space-y-2">
                   <h2 className="font-semibold">
-                    Livraison n° {livraison.id}, du{" "}
+                    Livraison {livraison.numero}, du{" "}
                     {dateHeureLongue(livraison.date_reelle)}
                   </h2>
                   <p className="text-sm">
@@ -146,7 +147,7 @@ export function LivraisonsARetourner() {
                       to={cheminRetour(id, livraison.id)}
                       className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
                     >
-                      Retour sur la livraison n° {livraison.id}
+                      Retour sur la livraison {livraison.numero}
                     </Link>
                   ) : (
                     <p className="font-semibold">Tout est déjà rendu.</p>

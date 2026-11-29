@@ -182,7 +182,7 @@ export function RapportCommandes() {
                       to={`/commandes/${ligne.commande_id}`}
                       className="inline-flex min-h-11 items-center whitespace-nowrap text-bleu underline underline-offset-4"
                     >
-                      n° {ligne.commande_id}
+                      {ligne.commande_numero}
                     </Link>
                   </TableCell>
                   <TableCell>{ligne.magasin_nom}</TableCell>

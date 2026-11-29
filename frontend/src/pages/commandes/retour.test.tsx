@@ -248,6 +248,7 @@ describe("partir d'une livraison", () => {
         livraison(),
         livraison({
           id: 91,
+          numero: "LIV-91",
           date_reelle: "2026-11-27T09:00:00Z",
           lignes: [ligneLivree(RIZ, "8.000", "8.000")],
         }),
@@ -259,16 +260,16 @@ describe("partir d'une livraison", () => {
     );
     expect(
       await screen.findByRole("link", {
-        name: "Retour sur la livraison n° 90",
+        name: "Retour sur la livraison LIV-90",
       }),
     ).toBeTruthy();
     // La livraison 91 est toute rendue : aucun lien, l'état en mots.
     expect(
-      screen.queryByRole("link", { name: "Retour sur la livraison n° 91" }),
+      screen.queryByRole("link", { name: "Retour sur la livraison LIV-91" }),
     ).toBeNull();
     expect(screen.getByText("Tout est déjà rendu.")).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("link", { name: "Retour sur la livraison n° 90" }),
+      screen.getByRole("link", { name: "Retour sur la livraison LIV-90" }),
     );
     await ouvrirFormulaire();
     expect(routeur.state.location.pathname).toBe(FORMULAIRE);
@@ -394,6 +395,7 @@ describe("enregistrer un retour", () => {
         livraison(),
         livraison({
           id: 91,
+          numero: "LIV-91",
           site_id: 8,
           site_code: "KAL",
           site_nom: "Kalaban",

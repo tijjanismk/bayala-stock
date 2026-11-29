@@ -19,9 +19,12 @@ export type Commande = components["schemas"]["CommandeDetail"];
 export type LigneCommande = components["schemas"]["LigneDetail"];
 export type Client = components["schemas"]["ClientSortie"];
 
-/** « Commande n° 42 » : l'API ne donne que l'identifiant (T276). */
-export function nomDeLaCommande(id: number): string {
-  return `Commande n° ${id}`;
+/**
+ * « Commande CMD-42 » : le numéro vient du serveur, tel quel (ADR 0018, E-16) ;
+ * « Commande » tant que la commande n'est pas lue.
+ */
+export function nomDeLaCommande(numero?: string): string {
+  return numero ? `Commande ${numero}` : "Commande";
 }
 
 /** « 3 articles », « 1 article ». */

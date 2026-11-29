@@ -113,12 +113,13 @@ export function LivrerCommande() {
     setTour((avant) => avant + 1);
     setRelecture(false);
   };
-  const titre = valide ? `Livrer la commande n° ${id}` : "Livrer une commande";
+  const numero = commande.data?.numero;
+  const titre = numero ? `Livrer la commande ${numero}` : "Livrer une commande";
   const fil = [
     { texte: "Accueil", chemin: "/" },
     { texte: "Livrer", chemin: "/livrer" },
     ...(valide
-      ? [{ texte: nomDeLaCommande(id), chemin: `/commandes/${id}` }]
+      ? [{ texte: nomDeLaCommande(numero), chemin: `/commandes/${id}` }]
       : []),
   ];
 

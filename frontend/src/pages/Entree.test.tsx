@@ -76,6 +76,7 @@ function fauxServeur(
 function operation(lignes: number) {
   return {
     id: 42,
+    numero: "ENT-42",
     nature: "entree",
     site_id: 1,
     site_code: "MED",
@@ -160,6 +161,8 @@ test("une entrée de 10 lignes se saisit au clavier seul", async () => {
   await valider();
 
   await screen.findByText("Entrée enregistrée");
+  // E-16 : le numéro rendu par le serveur, tel quel (ADR 0018).
+  expect(screen.getByText(/^Opération ENT-42, 10 articles au/)).toBeDefined();
   expect(envois).toHaveLength(1);
   expect(envois[0].corps).toEqual({
     site: 1,

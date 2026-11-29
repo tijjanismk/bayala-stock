@@ -30,7 +30,7 @@ test("un site voit ses arrivées attendues, demandées au serveur pour lui", asy
   });
   const lien = within(liste).getByRole("link", { name: /Depuis Médine 1/ });
   expect(lien.getAttribute("href")).toBe("/transferts/90/reception");
-  expect(lien.textContent).toContain("Envoi n° 90");
+  expect(lien.textContent).toContain("Envoi ENV-90");
   expect(lien.textContent).toContain("par ibrahim, 2 articles");
   expect(lien.textContent).toContain("En transit");
   expect(

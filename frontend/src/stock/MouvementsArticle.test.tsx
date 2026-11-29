@@ -48,6 +48,7 @@ const LIVRAISON = {
   en_transit: false,
   date_reelle: "2026-11-26T09:50:00.123456Z",
   operation_id: 90211,
+  numero: "LIV-90211",
   nature: "livraison",
   auteur: "adiarra",
   date_saisie: "2026-11-26T09:52:00Z",
@@ -70,6 +71,7 @@ const ENVOI_VU_DE_L_AUTRE_SITE = {
   site_id: 7,
   quantite: "-100.000",
   operation_id: 90031,
+  numero: "ENV-90031",
   nature: "envoi",
   reference: "BL 12",
   stock_apres: null,
@@ -90,6 +92,7 @@ const RECEPTION_EN_TRANSIT = {
   quantite: "100.000",
   en_transit: true,
   operation_id: 90032,
+  numero: "ENV-90032",
   nature: "envoi",
   stock_apres: null,
   site_code: "DM1",
@@ -114,7 +117,12 @@ function fiche(url: URL): Reponse {
         // ligne de la page 1 en tête de la page 2 (T272)
         [
           RECEPTION_EN_TRANSIT,
-          { ...LIVRAISON, mouvement_id: 600, operation_id: 90300 },
+          {
+            ...LIVRAISON,
+            mouvement_id: 600,
+            operation_id: 90300,
+            numero: "LIV-90300",
+          },
         ]
       : [LIVRAISON, ENVOI_VU_DE_L_AUTRE_SITE, RECEPTION_EN_TRANSIT];
   return {
@@ -136,6 +144,7 @@ function fiche(url: URL): Reponse {
 
 const OPERATION = {
   id: 90211,
+  numero: "LIV-90211",
   nature: "livraison",
   site_id: 3,
   site_code: "MED",
@@ -146,6 +155,7 @@ const OPERATION = {
   motif: "",
   reference: "",
   commande_id: 18350,
+  commande_numero: "CMD-18350",
   client_id: 8,
   client_nom: "Kiosque Coulibaly",
   client_quartier: "Hamdallaye",
@@ -289,7 +299,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
   afficher();
 
   const livraison = (
-    await screen.findByRole("link", { name: "Livraison n° 90211" })
+    await screen.findByRole("link", { name: "Livraison LIV-90211" })
   ).closest("tr")!;
   expect(
     within(livraison)
@@ -297,7 +307,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
       .map((c) => c.textContent),
   ).toEqual([
     "26/11/2026 09 h 50",
-    "Livraison n° 90211",
+    "Livraison LIV-90211",
     "Magasin Médine",
     "sort 12",
     "240",
@@ -307,7 +317,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
   ]);
 
   const envoi = screen
-    .getByRole("link", { name: "Envoi n° 90031" })
+    .getByRole("link", { name: "Envoi ENV-90031" })
     .closest("tr")!;
   const cellules = within(envoi).getAllByRole("cell");
   expect(cellules[2].textContent).toBe("Magasin Kalaban");
@@ -319,7 +329,7 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
   expect(cellules[7].textContent).toBe("BL 12");
 
   const transit = screen
-    .getByRole("link", { name: "Envoi n° 90032" })
+    .getByRole("link", { name: "Envoi ENV-90032" })
     .closest("tr")!;
   expect(within(transit).getAllByRole("cell")[2].textContent).toBe(
     "Dépôt Médine 1en transit",
@@ -399,7 +409,7 @@ test("échec de la liste des sites : dit, et la fiche s'affiche quand même", as
     await screen.findByText(/La liste de vos sites n'a pas pu être lue/),
   ).toBeDefined();
   expect(
-    await screen.findByRole("link", { name: "Livraison n° 90211" }),
+    await screen.findByRole("link", { name: "Livraison LIV-90211" }),
   ).toBeDefined();
 });
 
@@ -408,13 +418,13 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
   const routeur = afficher("/articles/12?site=3&depuis=2026-01-01");
 
   fireEvent.click(
-    await screen.findByRole("link", { name: "Livraison n° 90211" }),
+    await screen.findByRole("link", { name: "Livraison LIV-90211" }),
   );
 
   expect(
     await screen.findByRole("heading", {
       level: 1,
-      name: "Livraison n° 90211",
+      name: "Livraison LIV-90211",
     }),
   ).toBeDefined();
   expect(routeur.state.location.pathname).toBe("/operations/90211");
@@ -430,7 +440,7 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
     "Quand, date de la saisie",
     "jeudi 26 novembre 2026 à 09 h 52",
     "Pourquoi",
-    "Commande n° 18350 de Kiosque Coulibaly, Hamdallaye",
+    "Commande CMD-18350 de Kiosque Coulibaly, Hamdallaye",
     "Motif",
     "Aucun",
     "Référence",
@@ -446,7 +456,7 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
 });
 
 test.each([
-  ["/operations/1", "Opération n° 1", "Inconnu."],
+  ["/operations/1", "Opération", "Inconnu."],
   [
     "/operations/1.5",
     "Opération introuvable",
@@ -478,7 +488,7 @@ test("?article= qui n'est pas un identifiant : pas de lien vers la fiche", async
   simuler();
   afficher("/operations/90211?article=abc");
 
-  await screen.findByRole("heading", { level: 1, name: "Livraison n° 90211" });
+  await screen.findByRole("heading", { level: 1, name: "Livraison LIV-90211" });
   const fil = screen.getByRole("navigation", { name: "Fil d'Ariane" });
   expect(
     within(fil)
@@ -491,7 +501,12 @@ test("une annulation du non-livré porte son nom", async () => {
   simuler({
     "/api/operations/90211": () => ({
       statut: 200,
-      corps: { ...OPERATION, nature: "annulation", motif: "Rupture" },
+      corps: {
+        ...OPERATION,
+        numero: "ANN-90211",
+        nature: "annulation",
+        motif: "Rupture",
+      },
     }),
   });
   afficher("/operations/90211");
@@ -499,7 +514,7 @@ test("une annulation du non-livré porte son nom", async () => {
   expect(
     await screen.findByRole("heading", {
       level: 1,
-      name: "Annulation du non-livré n° 90211",
+      name: "Annulation du non-livré ANN-90211",
     }),
   ).toBeDefined();
 });
@@ -518,8 +533,8 @@ test("« Afficher les suivants » écarte une ligne déjà affichée (T272)", as
     screen.getByRole("button", { name: "Afficher les suivants" }),
   );
 
-  await screen.findByRole("link", { name: "Livraison n° 90300" });
-  expect(screen.getAllByRole("link", { name: "Envoi n° 90032" })).toHaveLength(
+  await screen.findByRole("link", { name: "Livraison LIV-90300" });
+  expect(screen.getAllByRole("link", { name: "Envoi ENV-90032" })).toHaveLength(
     1,
   );
   expect(screen.getByText("4 mouvements affichés sur 51.")).toBeDefined();
@@ -562,8 +577,10 @@ test("une opération sans commande le dit ; ses lignes portent l'unité", async 
       statut: 200,
       corps: {
         ...OPERATION,
+        numero: "ENT-90211",
         nature: "entree",
         commande_id: null,
+        commande_numero: null,
         client_id: null,
         client_nom: null,
         client_quartier: null,
@@ -573,7 +590,7 @@ test("une opération sans commande le dit ; ses lignes portent l'unité", async 
   });
   afficher("/operations/90211");
 
-  await screen.findByRole("heading", { level: 1, name: "Entrée n° 90211" });
+  await screen.findByRole("heading", { level: 1, name: "Entrée ENT-90211" });
   const details = screen.getByText("Pourquoi").closest("dl")!;
   expect(within(details).getByText("Aucune commande")).toBeDefined();
   const ligne = screen.getByText("RIZ-050").closest("tr")!;
