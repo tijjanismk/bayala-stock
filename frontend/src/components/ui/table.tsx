@@ -5,6 +5,10 @@ import { cn } from "@/lib/utils";
 // page (1.4.10). Nommé par `aria-labelledby` (sa légende ou son titre), le
 // cadre devient une région qu'on atteint au clavier pour le faire défiler ;
 // sans nom, il reste un simple cadre, hors de l'ordre du focus.
+// E-21 (porteur : « utiliser une ligne fine pour separer les collonnes de
+// tables ») : un filet de 1 px entre deux cases voisines, couleur des traits
+// décoratifs (`--border`), pour toutes les tables. Le cadre est un conteneur
+// de requêtes : la table des lignes s'y replie quand il est étroit.
 function Table({
   className,
   "aria-labelledby": nommePar,
@@ -17,12 +21,12 @@ function Table({
     <div
       data-slot="table-container"
       {...region}
-      className="relative w-full overflow-x-auto rounded-xl border bg-card"
+      className="@container relative w-full overflow-x-auto rounded-xl border bg-card"
     >
       <table
         data-slot="table"
         className={cn(
-          "w-full caption-top border-collapse text-base",
+          "w-full caption-top border-collapse text-base [&_:is(th,td)+:is(th,td)]:border-l",
           className,
         )}
         {...props}

@@ -53,6 +53,7 @@ import {
 } from "@/pages/saisie";
 import { useGeste } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+import { nomAvecNature } from "@/lib/sites";
 
 /**
  * « 3 articles livrés », « 1 article livré, depuis 2 sites » : compté dans ce
@@ -145,7 +146,7 @@ export function LivrerCommande() {
     <Page
       titre={titre}
       fil={fil}
-      sousTitre={`${lue.client_nom}. Commande du ${dateHeureLongue(lue.date_reelle)}, magasin ${lue.magasin_nom}.`}
+      sousTitre={`${lue.client_nom}. Commande du ${dateHeureLongue(lue.date_reelle)}, ${nomAvecNature(lue.magasin_nom, "magasin", false)}.`}
     >
       {annonce && (
         <div ref={succes} tabIndex={-1} className="outline-none">
@@ -244,7 +245,7 @@ function FormulaireLivraison({
       : [
           {
             id: commande.magasin_id,
-            nom: `Magasin ${commande.magasin_nom}`,
+            nom: nomAvecNature(commande.magasin_nom, "magasin"),
             stock: null,
           },
         ];

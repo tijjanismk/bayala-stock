@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retour sur la livraison LIV-10, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="retours" data-role="magasin" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li><a href="../retours.html">Retours</a></li>
+            <li aria-current="page">Retour sur la livraison LIV-10</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Retour sur la livraison LIV-10</h1>
+          </div>
+        </div>
+
+        <div class="bandeau" role="alert" data-si="etat:refus">
+          <p class="bandeau__titre"><span>1 point à corriger avant d'enregistrer</span></p>
+          <ul>
+            <li><a href="#r-1d">Ligne 1, Fer à béton 12 mm : au-delà du livré, 15 au plus</a></li>
+          </ul>
+        </div>
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Cause, date et motif</h2>
+          <div class="entete-doc">
+            <fieldset class="champ choix">
+              <legend>Cause</legend>
+              <label><input type="radio" name="cause" checked /> Le client rend</label>
+              <label><input type="radio" name="cause" /> Erreur de saisie</label>
+            </fieldset>
+            <div class="lecture">
+              <span class="etiquette">Livraison</span>
+              <span class="lecture__valeur"><span>LIV-10</span><span class="discret">du 28 novembre 2026, Aminata Diarra</span></span>
+            </div>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+            <div class="champ entete-doc__large">
+              <label for="motif">Motif</label>
+              <input type="text" id="motif" value="Barres tordues à la livraison" />
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes du retour">
+          <h2 id="titre-lignes" class="titre-section">Articles rendus</h2>
+          <div class="cadre-table">
+            <table role="table" class="table table-ops" aria-labelledby="titre-lignes">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-nombre">Livré</th>
+                <th role="columnheader" scope="col" class="c-nombre">Déjà rendu</th>
+                <th role="columnheader" scope="col" class="c-saisie c-droite">Rendu</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row" data-si="etat:saisie etat:envoi">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-6"><span class="libelle-repli" aria-hidden="true">Livré</span><span class="nombre">20</span></td>
+                <td role="cell" class="c-nombre p-6 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà rendu</span><span class="nombre">5</span></td>
+                <td role="cell" class="c-saisie p-12"><span class="libelle-repli" aria-hidden="true">Rendu</span><div class="quantite"><label class="visuellement-cache" for="r-1">Quantité de Fer à béton 12 mm rendue, en pièce</label><input type="text" inputmode="decimal" id="r-1" value="2" /><span class="quantite__unite">pièce</span></div></td>
+              </tr>
+              <tr role="row" class="ligne--fautive" data-si="etat:refus">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-6"><span class="libelle-repli" aria-hidden="true">Livré</span><span class="nombre">20</span></td>
+                <td role="cell" class="c-nombre p-6 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà rendu</span><span class="nombre">5</span></td>
+                <td role="cell" class="c-saisie p-12"><span class="libelle-repli" aria-hidden="true">Rendu</span><div class="quantite"><label class="visuellement-cache" for="r-1d">Quantité de Fer à béton 12 mm rendue, en pièce</label><input type="text" inputmode="decimal" id="r-1d" value="30" aria-invalid="true" aria-describedby="e-r-1d" /><span class="quantite__unite">pièce</span></div></td>
+              </tr>
+              <tr role="row" class="rang-message ligne--fautive" data-si="etat:refus">
+                <td role="presentation" class="c-vide"></td>
+                <td role="cell" class="c-message" colspan="4"><p class="erreur" id="e-r-1d"><span>Au-delà du livré : 20 livrées, 5 déjà rendues. Vous pouvez en rendre 15 au plus.</span></p></td>
+              </tr>
+              <tr role="row">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Tôle ondulée 0,30 mm</span><span class="table__code">ART-00009</span></th>
+                <td role="cell" class="c-nombre p-6"><span class="libelle-repli" aria-hidden="true">Livré</span><span class="nombre">20</span></td>
+                <td role="cell" class="c-nombre p-6 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà rendu</span><span class="nombre">0</span></td>
+                <td role="cell" class="c-saisie p-12"><span class="libelle-repli" aria-hidden="true">Rendu</span><div class="quantite"><label class="visuellement-cache" for="r-2">Quantité de Tôle ondulée 0,30 mm rendue, en pièce</label><input type="text" inputmode="decimal" id="r-2" value="" /><span class="quantite__unite">pièce</span></div></td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="5">2 articles livrés</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> La cause est en deux boutons radio. Le motif est obligatoire, donc sans mention ; seul un champ facultatif porte « (facultatif) », tiré du schéma de l'API. Une ligne laissée vide n'est pas rendue. Le refus « au-delà du livré » vient du serveur et s'affiche sous la ligne.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:refus">Refus du serveur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p>À 320 px : numéro et article ; Livré et Déjà rendu ; puis Rendu.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>1 article</strong> rendu par Aminata Diarra</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie etat:refus">Enregistrer le retour</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

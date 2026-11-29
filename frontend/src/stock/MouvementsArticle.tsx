@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Alert } from "@/components/ui/alert";
@@ -39,6 +39,7 @@ import {
 import { LienExcel } from "./LienExcel";
 import { OptionsSites } from "./OptionsSites";
 import { Suite } from "./Suite";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 type Filtres = { site: string; depuis: string; jusqua: string };
 
@@ -231,13 +232,12 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
                   {dateHeureCourte(ligne.date_reelle)}
                 </TableCell>
                 <TableCell>
-                  <Link
+                  <LienDeLigne
                     to={`/operations/${ligne.operation_id}?article=${articleId}`}
                     state={{ retour: `${ici.pathname}${ici.search}` }}
-                    className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
                   >
                     {natureLisible(ligne.nature)} {ligne.numero}
-                  </Link>
+                  </LienDeLigne>
                 </TableCell>
                 <TableCell>
                   {ligne.site_nom}

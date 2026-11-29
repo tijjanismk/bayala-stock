@@ -13,6 +13,7 @@ import {
   useTransfertsEnCours,
   type Sens,
 } from "@/transferts/donnees";
+import { TITRE_DE_BLOC } from "@/components/LienDeLigne";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -124,10 +125,10 @@ export function ListeTransferts({ sens }: { sens: Sens }) {
               >
                 <Link
                   to={`/transferts/${transfert.id}${textes.lien}`}
-                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 hover:bg-bleu-pale focus-visible:bg-bleu-pale"
+                  className="group flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 hover:bg-bleu-pale focus-visible:bg-bleu-pale"
                 >
                   <span className="min-w-0">
-                    <span className="block font-semibold text-bleu underline underline-offset-4">
+                    <span className={`block ${TITRE_DE_BLOC}`}>
                       {sens === "envois"
                         ? `Vers ${transfert.destination_nom}`
                         : `Depuis ${transfert.origine_nom}`}

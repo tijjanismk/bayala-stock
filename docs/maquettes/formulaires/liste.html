@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Articles, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque" data-page="articles" data-role="chef" data-site="BAC1" data-autre-site="Dépôt BAC1">
+    <main id="contenu" class="page">
+      <nav aria-label="Fil d'Ariane">
+        <ol class="fil">
+          <li><a href="../accueil-chef.html">Accueil</a></li>
+          <li aria-current="page">Articles</li>
+        </ol>
+      </nav>
+
+      <div class="titre-page">
+        <div>
+          <h1>Articles</h1>
+          <p>Les mêmes pour tous les sites</p>
+        </div>
+        <div class="actions"><a class="bouton bouton--principal" href="article.html?etat=saisie">Nouvel article</a></div>
+      </div>
+
+      <div class="champ" style="max-width: 34rem">
+        <label for="recherche">Chercher un article</label>
+        <input type="search" id="recherche" aria-describedby="aide-recherche" />
+        <span class="aide" id="aide-recherche">Code ou nom, dès deux lettres.</span>
+      </div>
+
+      <section aria-label="Liste des articles">
+        <h2 id="titre-articles" class="titre-section">10 articles, par code</h2>
+        <div class="cadre-table">
+          <table role="table" class="table table-liste" aria-labelledby="titre-articles">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Article</th>
+                <th role="columnheader" scope="col">Code</th>
+                <th role="columnheader" scope="col">Unité</th>
+                <th role="columnheader" scope="col">État</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Fer à béton 6 mm</a></th>
+                <td role="cell" class="c-code">ART-00004</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Fer à béton 8 mm</a></th>
+                <td role="cell" class="c-code">ART-00005</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Fer à béton 10 mm</a></th>
+                <td role="cell" class="c-code">ART-00006</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Fer à béton 12 mm</a></th>
+                <td role="cell" class="c-code">ART-00007</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Tôle ondulée 0,25 mm</a></th>
+                <td role="cell" class="c-code">ART-00008</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat">Archivé</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Tôle ondulée 0,30 mm</a></th>
+                <td role="cell" class="c-code">ART-00009</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Porte métallique 90 x 210</a></th>
+                <td role="cell" class="c-code">ART-00011</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Porte isoplane 80 x 205</a></th>
+                <td role="cell" class="c-code">ART-00012</td>
+                <td role="cell" class="c-unite">pièce</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Pointes 6 cm</a></th>
+                <td role="cell" class="c-code">ART-00014</td>
+                <td role="cell" class="c-unite">carton</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row" class="c-nom"><a class="lien-ligne" href="../article.html">Pointes 8 cm</a></th>
+                <td role="cell" class="c-code">ART-00015</td>
+                <td role="cell" class="c-unite">carton</td>
+                <td role="cell" class="c-etat"><span class="etat etat--succes">Actif</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="note-maquette"><strong>Note de maquette.</strong> Le nom est en gras, couleur du texte, sans soulignement. Toute la ligne ouvre l'article : fond bleu pâle au survol, soulignement au survol et au focus seulement. Aucun chevron. Un filet de 1 px sépare les colonnes. Sous 640 px, la ligne se replie : nom et état, puis code et unité. <a href="index.html">Retour à la direction</a></p>
+    </main>
+  </body>
+</html>

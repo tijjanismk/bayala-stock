@@ -14,6 +14,7 @@ import { Page } from "@/coque/Page";
 import { Etat, MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import { compter } from "@/pages/referentiels/recherche";
 import { NATURES, ranger, useSites, type Site } from "@/pages/sites/donnees";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
  * Liste des sites (E-13) : chaque magasin, puis ses dépôts en retrait,
@@ -44,17 +45,14 @@ export function ListeSites() {
         ? `Dépôt de ${nomDuMagasin.get(site.magasin) ?? "magasin non lu"}`
         : NATURES[site.nature];
     return (
-      <TableRow key={site.id}>
+      <TableRow key={site.id} className="relative">
         <th
           scope="row"
           className={`py-0 pr-3 text-left ${enRetrait ? "pl-8 font-normal" : "pl-3 font-semibold"}`}
         >
-          <Link
-            to={`/sites/${site.id}`}
-            className="inline-block min-h-11 py-2.5 text-bleu underline underline-offset-4"
-          >
+          <LienDeLigne to={`/sites/${site.id}`} etire>
             {site.nom}
-          </Link>
+          </LienDeLigne>
         </th>
         <TableCell className="whitespace-nowrap">{site.code}</TableCell>
         <TableCell>{nature}</TableCell>

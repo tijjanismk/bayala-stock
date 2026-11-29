@@ -28,6 +28,7 @@ import {
 import { cheminRetours, peutRetourner } from "@/pages/commandes/retour";
 import { avecUnite } from "@/pages/saisie";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+import { nomAvecNature } from "@/lib/sites";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -97,7 +98,7 @@ export function FicheCommande() {
     <Page
       titre={titre}
       fil={FIL}
-      sousTitre={`${lue.client_nom}. Magasin ${lue.magasin_nom}, ${dateHeureLongue(lue.date_reelle)}.`}
+      sousTitre={`${lue.client_nom}. ${nomAvecNature(lue.magasin_nom, "magasin")}, ${dateHeureLongue(lue.date_reelle)}.`}
     >
       {state?.message && (
         <Alert variant="succes">

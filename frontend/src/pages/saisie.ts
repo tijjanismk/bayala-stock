@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { KeyboardEvent } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { nomAvecNature } from "@/lib/sites";
 
 /**
  * Aides des écrans de saisie d'une opération (E-6) : site où écrire, date du
@@ -86,9 +87,12 @@ export function retenirEntree(evenement: KeyboardEvent<HTMLFormElement>) {
   }
 }
 
-/** Nom d'un site dans une phrase : « magasin Médine », « dépôt Sogoniko ». */
+/**
+ * Nom d'un site dans une phrase : « magasin Médine », « dépôt Sogoniko » ;
+ * tel quel s'il dit déjà sa nature (« Dépôt BAC1 », E-21).
+ */
 export function nomDuSite(site: Site): string {
-  return `${site.nature === "depot" ? "dépôt" : "magasin"} ${site.nom}`;
+  return nomAvecNature(site.nom, site.nature, false);
 }
 
 /** Le site d'une opération enregistrée, dans une phrase : « magasin Médine ». */
@@ -115,8 +119,17 @@ export function useSitesEnEcriture() {
 
 /** Articles trouvés dès deux caractères (règle 6 de docs/interface.md). */
 export function useArticlesTrouves(recherche: string) {
+  return useQuery(rechercheArticles(recherche));
+}
+
+/**
+ * La requête des articles qui répondent à un texte, partagée par le champ de
+ * recherche et par l'Entrée tapée avant les propositions (E-21), qui attend
+ * la même réponse sans la redemander.
+ */
+export function rechercheArticles(recherche: string) {
   const texte = recherche.trim();
-  return useQuery({
+  return {
     queryKey: ["articles", "recherche", texte],
     enabled: texte.length >= 2,
     queryFn: async () => {
@@ -126,7 +139,7 @@ export function useArticlesTrouves(recherche: string) {
       if (error || !data) throw new RefusLu(lireRefus(response.status, error));
       return data.elements;
     },
-  });
+  };
 }
 
 /**

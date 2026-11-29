@@ -11,6 +11,8 @@ import { nomDeLaCommande } from "@/pages/commandes/commandes";
 import { cheminLivraison } from "@/pages/commandes/livraison";
 import { lireRefus, RefusLu } from "@/pages/saisie";
 import { dateHeureCourte, nombreLisible } from "@/stock/formats";
+import { nomAvecNature } from "@/lib/sites";
+import { TITRE_DE_BLOC } from "@/components/LienDeLigne";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 const PAR_PAGE = 50;
@@ -43,7 +45,9 @@ export function ListeALivrer() {
     },
   });
 
-  const ou = magasin ? ` du magasin ${magasin.nom}` : "";
+  const ou = magasin
+    ? ` du ${nomAvecNature(magasin.nom, "magasin", false)}`
+    : "";
   const pages = liste.data ? Math.ceil(liste.data.total / PAR_PAGE) : 1;
   return (
     <Page titre="Livrer" fil={FIL}>
@@ -82,16 +86,18 @@ export function ListeALivrer() {
                 <li key={commande.id}>
                   <Link
                     to={cheminLivraison(commande.id)}
-                    className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-accent"
+                    className="group flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-accent"
                   >
                     <span className="min-w-0">
-                      <span className="block font-semibold text-bleu underline underline-offset-4">
+                      <span className={`block ${TITRE_DE_BLOC}`}>
                         {commande.client_nom}
                       </span>
                       <span className="block text-sm text-muted-foreground">
                         {nomDeLaCommande(commande.numero)},{" "}
                         {dateHeureCourte(commande.date_reelle)}
-                        {magasin ? "" : `, magasin ${commande.magasin_nom}`}
+                        {magasin
+                          ? ""
+                          : `, ${nomAvecNature(commande.magasin_nom, "magasin", false)}`}
                       </span>
                     </span>
                     <span className="text-sm font-semibold">

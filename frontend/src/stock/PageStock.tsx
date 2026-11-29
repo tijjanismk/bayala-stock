@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import { jourLisible, nombreLisible, quantiteLisible } from "./formats";
 import { LienExcel } from "./LienExcel";
 import { OptionsSites } from "./OptionsSites";
 import { Suite } from "./Suite";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -191,12 +192,9 @@ export function PageStock() {
               {lignes.map((ligne) => (
                 <TableRow key={ligne.article_id}>
                   <TableCell>
-                    <Link
-                      to={`/articles/${ligne.article_id}`}
-                      className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
-                    >
+                    <LienDeLigne to={`/articles/${ligne.article_id}`}>
                       {ligne.nom}
-                    </Link>
+                    </LienDeLigne>
                   </TableCell>
                   <TableCell>{ligne.code}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">

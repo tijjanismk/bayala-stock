@@ -45,14 +45,22 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
 1. **Accueil en tuiles de gestes**, filtrées par les droits. Le menu reste
    (barre latérale sur portable, tiroir sur téléphone) mais n'est pas le
    chemin court.
-2. **Un geste = un écran** : les lignes s'ajoutent sur place, le
-   récapitulatif reste visible (à droite sur portable, sous la saisie sur
-   téléphone).
+2. **Un geste = un écran** : les lignes s'ajoutent sur place, dans une
+   table à colonnes (N°, article, quantité, puis les colonnes du geste) ;
+   l'en-tête du document et la table tiennent lieu de récapitulatif.
+   *Changée le 2026-11-29 (E-21, porteur : « Oui, les trois ») : le
+   récapitulatif à droite ou sous la saisie est retiré.*
 3. **Un seul bouton principal par écran**, bleu, dans la barre de
-   validation en bas, nommé par son action (« Enregistrer la livraison »).
-   Le message de succès reprend le même mot (« Livraison enregistrée »).
-4. **Valeurs déjà remplies** : site courant, date du jour (repliée, un clic
-   pour antidater), tout le reste à livrer, toutes les quantités envoyées.
+   validation collée au bas de la fenêtre, nommé par son action
+   (« Enregistrer la livraison »). Le message de succès reprend le même mot
+   (« Livraison enregistrée »). À 320 px, la barre ne porte que ce bouton,
+   sur toute la largeur ; le résumé passe au pied de la table.
+   *Précisée le 2026-11-29 (E-21, « Oui, les trois »).*
+4. **Valeurs déjà remplies** : site courant, date du jour, tout le reste à
+   livrer, toutes les quantités envoyées. La date est un champ pré-rempli
+   dans la ligne d'en-tête du document.
+   *Changée le 2026-11-29 (E-21, « Oui, les trois ») : la date n'est plus
+   repliée.*
 5. **Relecture avant un geste définitif** : le récapitulatif suffit pour
    une commande, une entrée, une livraison, une réception sans écart. Une
    confirmation de plus pour l'annulation du non-livré, la correction et

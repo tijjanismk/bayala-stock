@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Importer des articles, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="articles" data-role="chef" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="apercu">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil-chef.html">Accueil</a></li>
+            <li><a href="liste.html">Articles</a></li>
+            <li aria-current="page">Importer des articles</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Importer des articles</h1>
+          </div>
+        </div>
+
+        <ol class="etapes">
+          <li class="carte">
+            <h2 id="titre-etape1">1. Choisir le fichier</h2>
+            <p class="discret">Un fichier Excel, une ligne par article : le nom, puis l'unité.</p>
+            <div class="choix-fichier">
+              <label class="bouton bouton--fichier">
+                <input type="file" class="visuellement-cache" accept=".xlsx" data-nom-fichier="nom-fichier" />
+                Choisir le fichier Excel
+              </label>
+              <p class="choix-fichier__nom" id="nom-fichier" role="status"><span data-si="etat:fichier">Aucun fichier choisi.</span><span data-si="etat:apercu etat:envoi">articles-novembre-2026.xlsx</span></p>
+            </div>
+          </li>
+          <li class="carte">
+            <h2 id="titre-etape2">2. Vérifier l'aperçu</h2>
+            <p class="discret" data-si="etat:fichier">L'aperçu s'affiche après le choix du fichier. Rien n'est encore enregistré.</p>
+            <div data-si="etat:apercu etat:envoi">
+              <p class="titre-section"><strong>6 lignes lues : 4 à créer, 2 erreurs.</strong> Rien n'est importé tant qu'une ligne est en erreur : corrigez le fichier dans Excel, puis choisissez-le de nouveau.</p>
+          <div class="cadre-table">
+            <table role="table" class="table table-ops" aria-labelledby="titre-etape2">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">Ligne</th>
+                <th role="columnheader" scope="col" class="c-article">Nom</th>
+                <th role="columnheader" scope="col" class="c-unite">Unité</th>
+                <th role="columnheader" scope="col" class="c-resultat">Résultat</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 14 mm</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>pièce</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span>À créer</td>
+              </tr>
+              <tr role="row">
+                <td role="cell" class="c-numero">3</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 16 mm</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>pièce</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span>À créer</td>
+              </tr>
+              <tr role="row" class="ligne--fautive">
+                <td role="cell" class="c-numero">4</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 8 mm</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>pièce</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span><span class="refusee">Erreur : unité inconnue « sac »</span></td>
+              </tr>
+              <tr role="row">
+                <td role="cell" class="c-numero">5</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Tôle bac 0,35 mm</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>pièce</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span>À créer</td>
+              </tr>
+              <tr role="row" class="ligne--fautive">
+                <td role="cell" class="c-numero">6</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">(nom vide)</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>carton</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span><span class="refusee">Erreur : le nom ne peut pas être vide</span></td>
+              </tr>
+              <tr role="row">
+                <td role="cell" class="c-numero">7</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Pointes 10 cm</span></th>
+                <td role="cell" class="c-unite p-3"><span class="libelle-repli" aria-hidden="true">Unité</span>carton</td>
+                <td role="cell" class="c-resultat p-9 p-filet"><span class="libelle-repli" aria-hidden="true">Résultat</span>À créer</td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="4">4 articles à créer, 2 erreurs à corriger</td></tr>
+              </tfoot>
+            </table>
+          </div>
+            </div>
+          </li>
+          <li class="carte">
+            <h2 id="titre-etape3">3. Importer</h2>
+            <p class="discret" data-si="etat:fichier">Le bouton « Importer » s'active après l'aperçu.</p>
+            <p data-si="etat:apercu etat:envoi">« Importer » reste inactif tant que le fichier a une erreur. Une fois le fichier corrigé, le bouton crée les articles en une fois ; les codes déjà connus sont ignorés.</p>
+          </li>
+        </ol>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> Trois étapes numérotées, parce que c'est une vraie suite. Le choix du fichier est un vrai bouton, et le nom du fichier s'écrit sur sa propre ligne : plus de « Aucu…hoisi » coupé à 320 px. Le paragraphe d'aide de six lignes devient une phrase par étape. Le bouton ouvre le sélecteur du système ; le nom choisi s'affiche, rien n'est envoyé.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:fichier">1. Aucun fichier</button><button type="button" class="bouton" data-bascule="etat:apercu">2. Aperçu</button><button type="button" class="bouton" data-bascule="etat:envoi">3. Import en cours</button></div>
+          <p>Comme aujourd'hui (I-1) : un fichier qui contient une erreur n'importe rien, et chaque erreur dit sa ligne ; les codes déjà connus sont ignorés. Le serveur seul juge.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume" data-si="etat:fichier">Aucun fichier choisi</p>
+        <p class="barre__resume" data-si="etat:apercu etat:envoi"><strong>2 erreurs</strong> à corriger dans le fichier</p>
+        <button type="button" class="bouton bouton--principal" aria-disabled="true" data-si="etat:fichier">Importer</button>
+        <button type="button" class="bouton bouton--principal" aria-disabled="true" data-si="etat:apercu">Importer 4 articles</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Import en cours…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Import en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

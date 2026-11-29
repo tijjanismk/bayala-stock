@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Livrer la commande CMD-2, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="livrer" data-role="chef" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="auj">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li><a href="../livrer.html">Livrer</a></li>
+            <li aria-current="page">Livrer la commande CMD-2</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Livrer la commande CMD-2</h1>
+          </div>
+        </div>
+
+        <div class="bandeau" role="alert" data-si="etat:refus">
+          <p class="bandeau__titre"><span>1 point à corriger avant d'enregistrer</span></p>
+          <ul>
+            <li><a href="#l1-refus-1">Ligne 1, Fer à béton 12 mm : BAC1 n'a que 60 pièces</a></li>
+          </ul>
+        </div>
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Client, commande et date</h2>
+          <div class="entete-doc">
+            <div class="lecture">
+              <span class="etiquette">Client</span>
+              <span class="lecture__valeur"><span>Aminata Diarra</span><span class="discret">Lafiabougou</span></span>
+            </div>
+            <div class="lecture">
+              <span class="etiquette">Commande</span>
+              <span class="lecture__valeur"><span>CMD-2</span><span class="discret">du 27 novembre 2026, magasin BAC1</span></span>
+            </div>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de la livraison">
+          <h2 id="titre-lignes" class="titre-section">Quantités remises au client</h2>
+          <p class="discret titre-section" data-si="etat:adr etat:super">Le site de chaque ligne vient de la commande.</p>
+          <div class="cadre-table">
+            <table role="table" class="table table-ops" aria-labelledby="titre-lignes">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-nombre">Commandé</th>
+                <th role="columnheader" scope="col" class="c-nombre">Déjà livré</th>
+                <th role="columnheader" scope="col" class="c-nombre">Reste</th>
+                <th role="columnheader" scope="col" class="c-sites">Site</th>
+                <th role="columnheader" scope="col" class="c-saisie c-droite">À livrer</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row" data-si="etat:auj etat:envoi">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">0</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>BAC1</span><span>60 en stock</span></span><span class="site-stock"><span>Dépôt BAC1</span><span>800 en stock</span></span></div></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l1-auj-1">Quantité de Fer à béton 12 mm livrée depuis BAC1, en pièce</label><input type="text" inputmode="decimal" id="l1-auj-1" value="100" /><span class="quantite__unite">pièce</span></div><div class="quantite"><label class="visuellement-cache" for="l1-auj-2">Quantité de Fer à béton 12 mm livrée depuis Dépôt BAC1, en pièce</label><input type="text" inputmode="decimal" id="l1-auj-2" value="" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              <tr role="row" class="ligne--fautive" data-si="etat:refus">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">0</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>BAC1</span><span>60 en stock</span></span><span class="site-stock"><span>Dépôt BAC1</span><span>800 en stock</span></span></div></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l1-refus-1">Quantité de Fer à béton 12 mm livrée depuis BAC1, en pièce</label><input type="text" inputmode="decimal" id="l1-refus-1" value="100" aria-invalid="true" aria-describedby="e-l1-refus" /><span class="quantite__unite">pièce</span></div><div class="quantite"><label class="visuellement-cache" for="l1-refus-2">Quantité de Fer à béton 12 mm livrée depuis Dépôt BAC1, en pièce</label><input type="text" inputmode="decimal" id="l1-refus-2" value="" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              <tr role="row" class="rang-message ligne--fautive" data-si="etat:refus">
+                <td role="presentation" class="c-vide"></td>
+                <td role="presentation" class="c-vide"></td>
+                <td role="presentation" class="c-vide"></td>
+                <td role="presentation" class="c-vide"></td>
+                <td role="presentation" class="c-vide"></td>
+                <td role="cell" class="c-message" colspan="2"><p class="erreur" id="e-l1-refus"><span>BAC1 n'a que 60 pièces : réduisez la quantité ou livrez le reste depuis Dépôt BAC1.</span></p></td>
+              </tr>
+              <tr role="row" data-si="etat:adr">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">0</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>Dépôt BAC1</span><span>800 en stock</span></span></div></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l1-adr">Quantité de Fer à béton 12 mm à livrer, en pièce</label><input type="text" inputmode="decimal" id="l1-adr" value="100" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              <tr role="row" data-si="etat:super">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 12 mm</span><span class="table__code">ART-00007</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">0</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>Dépôt BAC1</span><span>800 en stock</span></span></div><button type="button" class="bouton-texte">Changer<span class="visuellement-cache"> le site</span></button></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l1-super">Quantité de Fer à béton 12 mm à livrer, en pièce</label><input type="text" inputmode="decimal" id="l1-super" value="100" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              <tr role="row" data-si="etat:auj etat:envoi etat:refus etat:adr">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Tôle ondulée 0,30 mm</span><span class="table__code">ART-00009</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">50</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">20</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">30</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>Dépôt BAC1</span><span>200 en stock</span></span></div></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l2-auj">Quantité de Tôle ondulée 0,30 mm à livrer, en pièce</label><input type="text" inputmode="decimal" id="l2-auj" value="30" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              <tr role="row" data-si="etat:super">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Tôle ondulée 0,30 mm</span><span class="table__code">ART-00009</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Commandé</span><span class="nombre">50</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Déjà livré</span><span class="nombre">20</span></td>
+                <td role="cell" class="c-nombre p-4 p-filet"><span class="libelle-repli" aria-hidden="true">Reste</span><span class="nombre">30</span></td>
+                <td role="cell" class="c-sites p-5"><span class="libelle-repli" aria-hidden="true">Site</span><div class="pile"><span class="site-stock"><span>Dépôt BAC1</span><span>200 en stock</span></span></div><button type="button" class="bouton-texte">Changer<span class="visuellement-cache"> le site</span></button></td>
+                <td role="cell" class="c-saisie p-7 p-filet"><span class="libelle-repli" aria-hidden="true">À livrer</span><div class="pile"><div class="quantite"><label class="visuellement-cache" for="l2-super">Quantité de Tôle ondulée 0,30 mm à livrer, en pièce</label><input type="text" inputmode="decimal" id="l2-super" value="30" /><span class="quantite__unite">pièce</span></div></div></td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="7">2 articles à livrer</td></tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="sous-table">
+            <button type="button" class="bouton">Annuler le non-livré…</button>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> La commande à livrer est une table. Les chiffres lus (Commandé, Déjà livré, Reste) n'ont pas de champ ; seule la colonne « À livrer » se saisit. Un site sans stock ne s'affiche pas : la ligne 2 n'a que Dépôt BAC1. « Annuler le non-livré… » sort de la barre et passe sous la table ; seul le chef le voit. Le paragraphe d'aide de quatre lignes est retiré.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:auj">Aujourd'hui : une quantité par site</button><button type="button" class="bouton" data-bascule="etat:refus">Aujourd'hui, refus pour manque</button><button type="button" class="bouton" data-bascule="etat:adr">Après le nouvel ADR : site lu de la commande</button><button type="button" class="bouton" data-bascule="etat:super">Après l'ADR, vu par le superutilisateur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p>Après le nouvel ADR, le choix du dépôt est fait à la commande : la livraison le montre en lecture seule, et seul le superutilisateur voit « Changer » sous le site. Ce que ce bouton ouvre n'est pas dessiné. Le navigateur ne compare rien au stock : le refus pour manque vient du serveur, sous le site en cause.</p>
+          <p>À 320 px, une ligne tient sur trois rangs : numéro et article ; les trois chiffres lus ; le site et la quantité à livrer.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>2 articles</strong> à livrer à Aminata Diarra</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:auj etat:refus etat:adr etat:super">Enregistrer la livraison</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

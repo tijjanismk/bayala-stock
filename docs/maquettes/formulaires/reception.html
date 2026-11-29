@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recevoir l'envoi ENV-16, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="recevoir" data-role="magasin" data-site="Dépôt BAC1" data-autre-site="BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li><a href="../transferts-arrivees.html">Recevoir un transfert</a></li>
+            <li aria-current="page">Recevoir l'envoi ENV-16</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Recevoir l'envoi ENV-16</h1>
+          </div>
+        </div>
+
+        <div class="bandeau bandeau--attention" role="alert" data-si="etat:ecart">
+          <p class="bandeau__titre"><span>Écart sur 1 article : rien n'est encore enregistré</span></p>
+          <ul>
+            <li><a href="#motif-ecart">Ligne 2, Pointes 8 cm : donnez le motif de l'écart, puis confirmez</a></li>
+          </ul>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Départ, destination et date</h2>
+          <div class="entete-doc entete-doc--egal">
+            <div class="lecture">
+              <span class="etiquette">Départ</span>
+              <span class="lecture__valeur"><span>BAC1</span><span class="discret">envoyé le 28 novembre 2026</span></span>
+            </div>
+            <div class="lecture">
+              <span class="etiquette">Destination</span>
+              <span class="lecture__valeur"><span>Dépôt BAC1</span></span>
+            </div>
+            <div class="champ">
+              <label for="date">Date de réception</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de la réception">
+          <h2 id="titre-lignes" class="titre-section">Articles reçus</h2>
+          <div class="cadre-table">
+            <table role="table" class="table table-ops" aria-labelledby="titre-lignes">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-nombre">Envoyé</th>
+                <th role="columnheader" scope="col" class="c-saisie c-droite">Reçu</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Fer à béton 8 mm</span><span class="table__code">ART-00005</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Envoyé</span><span class="nombre">100</span></td>
+                <td role="cell" class="c-saisie p-8 p-filet"><span class="libelle-repli" aria-hidden="true">Reçu</span><div class="quantite"><label class="visuellement-cache" for="x-1">Quantité de Fer à béton 8 mm reçue, en pièce</label><input type="text" inputmode="decimal" id="x-1" value="100" /><span class="quantite__unite">pièce</span></div></td>
+              </tr>
+              <tr role="row" data-si="etat:saisie etat:envoi">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Pointes 8 cm</span><span class="table__code">ART-00015</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Envoyé</span><span class="nombre">5</span></td>
+                <td role="cell" class="c-saisie p-8 p-filet"><span class="libelle-repli" aria-hidden="true">Reçu</span><div class="quantite"><label class="visuellement-cache" for="x-2">Quantité de Pointes 8 cm reçue, en carton</label><input type="text" inputmode="decimal" id="x-2" value="5" /><span class="quantite__unite">carton</span></div></td>
+              </tr>
+              <tr role="row" class="ligne--ecart" data-si="etat:ecart">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Pointes 8 cm</span><span class="table__code">ART-00015</span></th>
+                <td role="cell" class="c-nombre p-4"><span class="libelle-repli" aria-hidden="true">Envoyé</span><span class="nombre">5</span></td>
+                <td role="cell" class="c-saisie p-8 p-filet"><span class="libelle-repli" aria-hidden="true">Reçu</span><div class="quantite"><label class="visuellement-cache" for="x-2e">Quantité de Pointes 8 cm reçue, en carton</label><input type="text" inputmode="decimal" id="x-2e" value="4" aria-describedby="ec-2e" /><span class="quantite__unite">carton</span></div></td>
+              </tr>
+              <tr role="row" class="rang-message ligne--ecart" data-si="etat:ecart">
+                <td role="presentation" class="c-vide"></td>
+                <td role="cell" class="c-message" colspan="3"><p class="ecart" id="ec-2e">Écart : 1 carton de moins que l'envoi.</p></td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="4">2 articles envoyés</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="carte" data-si="etat:ecart" aria-labelledby="titre-motif">
+          <h2 id="titre-motif" class="visuellement-cache">Motif de l'écart</h2>
+          <div class="champ">
+            <label for="motif-ecart">Motif de l'écart</label>
+            <input type="text" id="motif-ecart" value="Un carton ouvert et incomplet, refusé au déchargement" />
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> « Reçu » est pré-rempli avec l'envoyé. L'écart n'est pas un refus : il s'écrit en couleur attention, en mots, sous la ligne, et demande un motif puis une confirmation. C'est le serveur qui constate l'écart après le premier envoi, pas le navigateur.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Sans écart</button><button type="button" class="bouton" data-bascule="etat:ecart">Écart renvoyé par le serveur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p>À 320 px : numéro et article ; puis Envoyé et Reçu, séparés par le filet.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>2 articles</strong> reçus à Dépôt BAC1</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie">Enregistrer la réception</button>
+        <button type="button" class="bouton bouton--principal" data-ouvre="dialogue-confirmation" data-si="etat:ecart">Enregistrer la réception</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+    <dialog id="dialogue-confirmation" aria-labelledby="titre-confirmation">
+      <h2 id="titre-confirmation">Confirmer la réception avec écart</h2>
+      <p>Envoi ENV-16, de BAC1 vers Dépôt BAC1, reçu le 29 novembre 2026.</p>
+      <ul class="puces">
+        <li>Pointes 8 cm : <strong>4 cartons reçus</strong> sur 5 envoyés</li>
+      </ul>
+      <p>Motif : Un carton ouvert et incomplet, refusé au déchargement.</p>
+      <div class="actions">
+        <button type="button" class="bouton" data-ferme>Revenir à la saisie</button>
+        <button type="button" class="bouton bouton--principal" data-ferme>Confirmer la réception avec écart</button>
+      </div>
+    </dialog>
+  </body>
+</html>

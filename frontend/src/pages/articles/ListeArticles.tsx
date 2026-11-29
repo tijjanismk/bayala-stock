@@ -22,6 +22,7 @@ import {
   PAR_PAGE,
   useRecherche,
 } from "@/pages/referentiels/recherche";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
  * Liste des articles (E-2, `articles.html`) : recherche dans le code ou le
@@ -111,14 +112,11 @@ export function ListeArticles() {
           </TableHeader>
           <TableBody>
             {data?.elements.map((article) => (
-              <TableRow key={article.id}>
+              <TableRow key={article.id} className="relative">
                 <th scope="row" className="px-3 py-0 text-left font-normal">
-                  <Link
-                    to={`/articles/${article.id}`}
-                    className="inline-block min-h-11 py-2.5 text-bleu underline underline-offset-4"
-                  >
+                  <LienDeLigne to={`/articles/${article.id}`} etire>
                     {article.nom}
-                  </Link>
+                  </LienDeLigne>
                 </th>
                 <TableCell className="whitespace-nowrap">
                   {article.code}

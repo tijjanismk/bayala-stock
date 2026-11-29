@@ -2,6 +2,8 @@
 // Lit les jetons de :root dans maquettes.css, calcule chaque paire texte/fond
 // (WCAG 2.2 : 7:1 pour le texte, 3:1 pour un bord ou un focus), et refuse
 // toute couleur ecrite hors de :root. Node standard, aucune dependance.
+// Lit aussi formulaires/formulaires.css (E-21), qui n'a pas de :root : aucune
+// couleur n'y est permise, et tout jeton qu'elle emploie doit exister.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,6 +46,16 @@ const PAIRES = [
   ["ocre", "bleu", TRAIT, "repere de la page courante, contre le fond du lien"],
   ["bleu-ciel", "bleu-nuit", TRAIT, "bord des boutons de l'en-tete du telephone"],
   ["refus", "carte", TRAIT, "bord d'un champ en erreur"],
+  // Formulaires (E-21)
+  ["encre", "bleu-ciel", TEXTE, "texte tape, surligne dans une proposition"],
+  ["refus", "fond", TEXTE, "erreur sous un champ pose sur la page"],
+  ["bleu", "bleu-pale", TRAIT, "bord et coche de la pastille de site choisie"],
+  ["bord", "bleu-pale", TRAIT, "bord de la pastille du client choisi"],
+  ["refus", "refus-fond", TRAIT, "bord du bandeau d'erreurs"],
+  ["bleu-fonce", "carte", TRAIT, "bouton pendant l'envoi, contre la barre"],
+  ["attention", "carte", TEXTE, "ecart d'une reception, sous la ligne"],
+  ["attention", "attention-fond", TRAIT, "bord du bandeau d'un ecart"],
+  ["attention", "carte", TRAIT, "bord gauche d'une ligne en ecart"],
 ];
 
 const dossier = dirname(fileURLToPath(import.meta.url));
@@ -94,6 +106,23 @@ const enDur = reste.match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/g) || [];
 if (enDur.length > 0) {
   console.log(`ECHEC  couleur ecrite hors de :root : ${[...new Set(enDur)].join(", ")}`);
   echecs += 1;
+}
+
+// Feuilles sans :root : aucune couleur en dur, aucun jeton inconnu.
+for (const feuille of ["formulaires/formulaires.css"]) {
+  const texte = readFileSync(join(dossier, feuille), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const durs = texte.match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/g) || [];
+  if (durs.length > 0) {
+    console.log(`ECHEC  ${feuille} : couleur ecrite en dur : ${[...new Set(durs)].join(", ")}`);
+    echecs += 1;
+  }
+  const connus = new Set([...racine[1].matchAll(/--([a-z-]+)\s*:/g)].map(([, nom]) => nom));
+  const inconnus = [...texte.matchAll(/var\(--([a-z-]+)/g)].map(([, nom]) => nom).filter((nom) => !connus.has(nom));
+  if (inconnus.length > 0) {
+    console.log(`ECHEC  ${feuille} : jeton inconnu : ${[...new Set(inconnus)].join(", ")}`);
+    echecs += 1;
+  }
+  if (durs.length === 0 && inconnus.length === 0) console.log(`ok     ${feuille} : que des jetons connus`);
 }
 
 console.log(echecs === 0 ? "Contrastes : tout est vert" : `Contrastes : ${echecs} echec(s)`);

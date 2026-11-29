@@ -39,6 +39,7 @@ import {
   type TransfertDetail,
 } from "@/transferts/donnees";
 import type { Annonce, Retour } from "@/transferts/ListeTransferts";
+import { nomAvecNature } from "@/lib/sites";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -345,9 +346,7 @@ function ChoixDestination({
               onChange={() => onChange(choix.id)}
               className="size-5 accent-bleu"
             />
-            <span>
-              {choix.nature === "depot" ? "Dépôt" : "Magasin"} {choix.nom}
-            </span>
+            <span>{nomAvecNature(choix.nom, choix.nature)}</span>
           </label>
         ))}
       </div>

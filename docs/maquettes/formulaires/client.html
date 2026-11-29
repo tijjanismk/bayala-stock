@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouveau client, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="clients" data-role="magasin" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li><a href="../clients.html">Clients</a></li>
+            <li aria-current="page">Nouveau client</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Nouveau client</h1>
+          </div>
+        </div>
+
+        <div class="bandeau" role="alert" data-si="etat:refus">
+          <p class="bandeau__titre"><span>1 point à corriger avant d'enregistrer</span></p>
+          <ul>
+            <li><a href="#nom-refus">Nom : ce champ ne peut pas être vide</a></li>
+          </ul>
+        </div>
+        <section class="carte" aria-labelledby="titre-saisie">
+          <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+          <div class="entete-doc entete-doc--deux">
+            <div class="champ entete-doc__large" data-si="etat:refus">
+              <label for="nom-refus">Nom</label>
+              <input type="text" id="nom-refus" value="" aria-invalid="true" aria-describedby="e-nom" />
+              <p class="erreur" id="e-nom"><span>Ce champ ne peut pas être vide.</span></p>
+            </div>
+            <div class="champ entete-doc__large" data-si="etat:saisie etat:envoi">
+              <label for="nom">Nom</label>
+              <input type="text" id="nom" value="Fatoumata Keïta" />
+            </div>
+            <div class="champ">
+              <label for="telephone">Téléphone <span class="facultatif">(facultatif)</span></label>
+              <input type="text" inputmode="tel" id="telephone" value="70 00 00 04" />
+            </div>
+            <div class="champ">
+              <label for="quartier">Quartier <span class="facultatif">(facultatif)</span></label>
+              <input type="text" id="quartier" value="Lafiabougou" />
+            </div>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> Le nom est obligatoire, donc sans mention. Le téléphone et le quartier portent « (facultatif) », tiré du schéma de l'API, pas écrit à la main : la question « le téléphone est-il obligatoire ? » ne se pose plus. Deux colonnes à partir de 768 px : le nom sur toute la largeur, puis téléphone et quartier côte à côte.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:refus">Refus du serveur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume" data-si="etat:refus">Nom à saisir</p>
+        <p class="barre__resume" data-si="etat:saisie etat:envoi"><strong>Fatoumata Keïta</strong>, Lafiabougou</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie etat:refus">Enregistrer le client</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Envoyer un transfert, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="envoyer" data-role="magasin" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li aria-current="page">Envoyer un transfert</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Envoyer un transfert</h1>
+          </div>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Départ, destination et date</h2>
+          <div class="entete-doc entete-doc--centre">
+            <div class="champ">
+              <label for="depart">Départ</label>
+              <select id="depart"><option selected>BAC1</option><option>Dépôt BAC1</option></select>
+            </div>
+            <fieldset class="champ choix">
+              <legend>Destination</legend>
+              <label><input type="radio" name="destination" checked /> Dépôt BAC1</label>
+              <label><input type="radio" name="destination" /> Médine</label>
+              <label><input type="radio" name="destination" /> Dépôt Médine 1</label>
+            </fieldset>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de l'envoi">
+          <h2 id="titre-lignes" class="titre-section">Articles envoyés</h2>
+          <div class="cadre-table">
+            <table role="table" class="table table-lignes" aria-labelledby="titre-lignes">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-quantite c-droite">Quantité</th>
+                <th role="columnheader" scope="col" class="c-retirer"><span class="visuellement-cache">Retirer</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row" class="ligne--sans-site">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite"><label class="visuellement-cache" for="q-1">Quantité de Fer à béton 8 mm, en pièce</label><input type="text" inputmode="decimal" id="q-1" value="100" /><span class="quantite__unite">pièce</span></div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--sans-site">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Pointes 8 cm</span>
+                  <span class="table__code">ART-00015</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite"><label class="visuellement-cache" for="q-2">Quantité de Pointes 8 cm, en carton</label><input type="text" inputmode="decimal" id="q-2" value="5" /><span class="quantite__unite">carton</span></div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Pointes 8 cm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--ajout">
+                <td role="cell" class="c-numero">3</td>
+                <td role="cell" class="c-ajout" colspan="3">
+                  <div class="champ recherche">
+                    <label for="ajout-envoi">Ajouter un article</label>
+                    <input type="search" id="ajout-envoi" role="combobox" aria-expanded="false" aria-controls="propositions-envoi" aria-autocomplete="list" autocomplete="off" aria-describedby="aide-ajout-envoi" />
+                    <span class="aide" id="aide-ajout-envoi">Code ou nom, dès deux lettres. Entrée choisit l'article, puis la quantité.</span>
+                  </div>
+                </td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="4">2 articles</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> Même table que l'entrée. Les destinations restent des boutons radio, ce qui marche bien aujourd'hui ; chaque site s'affiche par son nom tel quel, sans sa nature ajoutée devant.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>2 articles</strong> de BAC1 vers Dépôt BAC1</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie">Enregistrer l'envoi</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

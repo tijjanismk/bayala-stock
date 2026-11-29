@@ -24,8 +24,11 @@ export function useLignes<Extra extends object>(
   const aFocaliser = useRef<number | null>(null);
   const recherche = useRef<HTMLInputElement>(null);
 
-  /** Ajoute l'article et met le focus sur sa quantité ; s'il est déjà là, y va. */
-  const ajouter = (article: Article) => {
+  /**
+   * Ajoute l'article et met le focus sur sa quantité ; s'il est déjà là, y va.
+   * `quantite` : déjà tapée dans la recherche après une Entrée trop tôt (E-21).
+   */
+  const ajouter = (article: Article, quantite = "") => {
     const deja = champs.current.get(article.id);
     if (deja) {
       deja.focus();
@@ -34,7 +37,7 @@ export function useLignes<Extra extends object>(
     aFocaliser.current = article.id;
     setLignes((avant) => [
       ...avant,
-      { article, quantite: "", ...nouvelle() } as LigneSaisie<Extra>,
+      { article, quantite, ...nouvelle() } as LigneSaisie<Extra>,
     ]);
   };
 

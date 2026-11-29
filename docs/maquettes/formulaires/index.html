@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Refonte des formulaires, Bayala Stock (direction des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body>
+    <main class="page sommaire prose">
+      <p><a href="../index.html">Sommaire des maquettes</a></p>
+      <h1>Refonte des formulaires : la direction</h1>
+      <p>
+Dessinée le 29 novembre 2026 à partir du relevé des défauts et des réponses du porteur ; premier lot accepté
+        le même jour (« Oui, lot 2 »), second lot à la suite. Découpage du code : E-21, pièces communes et commande ;
+        E-22, article, client, site, imports ; E-23, entrée, correction, envoi, réception, retour, livraison. Pages statiques, données inventées, rien n'est enregistré. Un cadre en pointillé est une remarque
+        pour le porteur, pas un morceau de l'écran. À regarder à 1280 px et à 320 px.
+      </p>
+
+      <section class="carte" aria-labelledby="titre-principes">
+        <h2 id="titre-principes">Principes</h2>
+        <ul class="puces">
+          <li>Des colonnes : l'en-tête du document sur une ligne de trois champs, les lignes dans une table.</li>
+          <li>Un seul jeu de pièces pour tous les formulaires, courts ou à lignes.</li>
+          <li>Le serveur seul juge la saisie. Son refus s'affiche sous le champ ou la ligne, et un bandeau en haut dit combien de points corriger et où.</li>
+          <li>Rien ne se répète : plus de récapitulatif, plus de rappel d'erreur en bas de page.</li>
+          <li>La barre de validation reste au bas de la fenêtre, avec le seul bouton principal sur téléphone.</li>
+          <li>Jetons de couleur et police inchangés ; texte à 7:1 ; actions de 44 px ; rien ne défile à l'horizontale à 320 px.</li>
+        </ul>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-pages">
+        <h2 id="titre-pages">Les pages, avant et après</h2>
+
+        <div class="piece">
+          <h3>Nouvelle commande</h3>
+          <div class="captures">
+            <figure class="capture--large"><img src="avant/commande-1280.jpg" alt="Avant : nouvelle commande sur ordinateur, lignes sans en-têtes et récapitulatif à droite" loading="lazy" /><figcaption>Avant, 1280 px</figcaption></figure>
+            <figure class="capture--etroite"><img src="avant/commande-320-haut.jpg" alt="Avant : nouvelle commande sur téléphone, client dans un cadre avec le bouton Changer de client, magasin, date repliée ; la barre porte un résumé et le bouton" loading="lazy" /><figcaption>Avant, 320 px, haut</figcaption></figure>
+            <figure class="capture--etroite"><img src="avant/commande-320-lignes.jpg" alt="Avant : nouvelle commande sur téléphone, une ligne sur cinq rangs" loading="lazy" /><figcaption>Avant, 320 px, lignes</figcaption></figure>
+            <figure class="capture--etroite"><img src="avant/commande-320-bas.jpg" alt="Avant : nouvelle commande sur téléphone, champ Ajouter un article, récapitulatif, puis le message Rien n'est enregistré à moitié caché par la barre" loading="lazy" /><figcaption>Avant, 320 px, bas</figcaption></figure>
+          </div>
+          <p>
+            Après : <a href="commande.html">nouvelle commande</a> ; <a href="commande.html?etat=l">site en lecture seule (ce qui se code maintenant)</a>,
+            <a href="commande.html?etat=a">état A du site</a>, <a href="commande.html?etat=b">état B du site</a>,
+            <a href="commande.html?etat=c">état C du site</a>,
+            <a href="commande.html?etat=d">refus du serveur avec le bandeau (site D)</a>,
+            <a href="commande.html?etat=envoi">envoi en cours</a>,
+            <a href="commande.html?client=cherche">client en recherche</a>.
+          </p>
+        </div>
+
+        <div class="piece">
+          <h3>Nouvel article (formulaire court)</h3>
+          <div class="captures">
+            <figure class="capture--etroite"><img src="avant/article-320.jpg" alt="Avant : nouvel article sur téléphone, bandeau L'article n'est pas enregistré, erreur sous le nom, barre avec le résumé Article sans nom" loading="lazy" /><figcaption>Avant, 320 px</figcaption></figure>
+          </div>
+          <p>
+            Après : <a href="article.html">nouvel article, refusé par le serveur</a> ;
+            <a href="article.html?etat=saisie">en saisie</a>, <a href="article.html?etat=envoi">envoi en cours</a>.
+            Pas de capture « avant » à 1280 px.
+          </p>
+        </div>
+
+        <div class="piece">
+          <h3>Entrée (opération à lignes, sans colonne Site)</h3>
+          <div class="captures">
+            <figure class="capture--etroite"><img src="avant/entree-320.jpg" alt="Avant : entrée sur téléphone, lignes empilées et champ d'ajout sous les lignes" loading="lazy" /><figcaption>Avant, 320 px</figcaption></figure>
+          </div>
+          <p>
+            Après : <a href="entree.html">entrée</a> ; <a href="entree.html?etat=refus">refus du serveur</a>,
+            <a href="entree.html?etat=envoi">envoi en cours</a>. Pas de capture « avant » à 1280 px.
+          </p>
+        </div>
+
+        <div class="piece">
+          <h3>Liste des articles</h3>
+          <div class="captures">
+            <figure class="capture--large"><img src="avant/articles-1280.jpg" alt="Avant : liste des articles, noms en bleu soulignés" loading="lazy" /><figcaption>Avant, 1280 px</figcaption></figure>
+          </div>
+          <p>Après : <a href="liste.html">liste des articles</a>. Pas de capture « avant » à 320 px.</p>
+        </div>
+
+        <div class="piece">
+          <h3>Livraison (lot 2)</h3>
+          <div class="captures">
+            <figure class="capture--large"><img src="avant/livraison-1280.jpg" alt="Avant : livraison sur ordinateur, un champ par site avec son stock, Dépôt Dépôt BAC1, récapitulatif à droite, deux boutons dans la barre" loading="lazy" /><figcaption>Avant, 1280 px</figcaption></figure>
+            <figure class="capture--etroite"><img src="avant/livraison-320.jpg" alt="Avant : livraison sur téléphone, un bloc par site, et une barre avec le résumé et deux boutons empilés" loading="lazy" /><figcaption>Avant, 320 px</figcaption></figure>
+          </div>
+          <p>
+            Après : <a href="livraison.html">livraison, telle qu'elle se code aujourd'hui</a> ;
+            <a href="livraison.html?etat=refus">refus pour manque</a>,
+            <a href="livraison.html?etat=adr">après le nouvel ADR, site lu de la commande</a>,
+            <a href="livraison.html?etat=super">la même, vue par le superutilisateur</a>,
+            <a href="livraison.html?etat=envoi">envoi en cours</a>.
+          </p>
+        </div>
+
+        <div class="piece">
+          <h3>Second lot, sans capture « avant »</h3>
+          <ul class="puces">
+            <li><a href="retour.html">Retour sur une livraison</a> ; <a href="retour.html?etat=refus">refus « au-delà du livré »</a>.</li>
+            <li><a href="correction.html">Correction de stock</a>, avec sa fenêtre de confirmation.</li>
+            <li><a href="envoi.html">Envoyer un transfert</a>.</li>
+            <li><a href="reception.html">Recevoir l'envoi ENV-16</a> ; <a href="reception.html?etat=ecart">avec un écart, son motif et sa confirmation</a>.</li>
+            <li><a href="client.html">Nouveau client</a> ; <a href="client.html?etat=refus">refusé par le serveur</a>.</li>
+            <li><a href="site.html">Nouveau site</a> ; <a href="site.html?nature=magasin">le même pour un magasin</a>.</li>
+            <li><a href="import.html">Importer des articles, à l'aperçu</a> ; <a href="import.html?etat=fichier">avant le choix du fichier</a>, <a href="import.html?etat=envoi">import en cours</a>.</li>
+            <li><a href="connexion.html">Connexion, refusée par le serveur</a> ; <a href="connexion.html?etat=saisie">en saisie</a>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-pieces">
+        <h2 id="titre-pieces">Pièces communes</h2>
+
+        <div class="piece">
+          <h3>Champ, obligatoire ou facultatif</h3>
+          <p>Un champ est obligatoire par défaut et ne porte aucune mention. Un champ facultatif porte « (facultatif) » dans son libellé. La mention est tirée du schéma de l'API, pas écrite à la main.</p>
+          <div class="entete-doc entete-doc--deux piece__exemple">
+            <div class="champ">
+              <label for="ex-telephone">Téléphone</label>
+              <input type="text" id="ex-telephone" value="70 00 00 04" inputmode="tel" />
+            </div>
+            <div class="champ">
+              <label for="ex-reference">Référence <span class="facultatif">(facultatif)</span></label>
+              <input type="text" id="ex-reference" aria-describedby="ex-aide-reference" />
+              <span class="aide" id="ex-aide-reference">Bon de livraison, conteneur.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="piece">
+          <h3>En-tête du document</h3>
+          <p>Je lis : le client, le magasin et la date tiennent sur une seule ligne de trois champs sur ordinateur, et sur trois lignes courtes sur téléphone. Le client choisi devient une pastille de la hauteur d'un champ, avec « Changer ». La date est un champ, pré-rempli à aujourd'hui.</p>
+          <div class="entete-doc">
+            <div class="champ">
+              <span class="etiquette" id="ex-etiquette-client">Client</span>
+              <div class="pastille-client" role="group" aria-labelledby="ex-etiquette-client">
+                <div class="pastille-client__texte"><strong>Fatoumata Keïta</strong><span>Lafiabougou, 70&nbsp;00&nbsp;00&nbsp;04</span></div>
+                <button type="button" class="bouton-texte">Changer<span class="visuellement-cache"> de client</span></button>
+              </div>
+            </div>
+            <div class="champ">
+              <label for="ex-magasin">Magasin</label>
+              <select id="ex-magasin"><option selected>BAC1</option><option>Médine</option></select>
+            </div>
+            <div class="champ">
+              <label for="ex-date">Date</label>
+              <input type="date" id="ex-date" value="2026-11-29" aria-describedby="ex-aide-date" />
+              <span class="aide" id="ex-aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="piece">
+          <h3>Erreur</h3>
+          <p>Sous le champ ou la ligne : 16 px, en gras, couleur refus. En haut du formulaire, sous le titre, un bandeau dit combien de points corriger, avec un lien vers chacun. Plus aucun rappel en bas de page.</p>
+          <div class="bandeau piece__exemple">
+            <p class="bandeau__titre"><span>2 points à corriger avant d'enregistrer</span></p>
+            <ul>
+              <li><a href="commande.html?etat=d">Ligne 1, Fer à béton 8 mm : Dépôt BAC1 n'a que 350 pièces</a></li>
+              <li><a href="commande.html?etat=d">Ligne 2, Tôle ondulée 0,30 mm : une quantité a deux décimales au plus</a></li>
+            </ul>
+          </div>
+          <div class="champ piece__exemple">
+            <label for="ex-nom">Nom</label>
+            <input type="text" id="ex-nom" aria-invalid="true" aria-describedby="ex-e-nom" />
+            <p class="erreur" id="ex-e-nom"><span>Ce champ ne peut pas être vide.</span></p>
+          </div>
+          <div class="note-maquette">
+            <p><strong>Aucun signe dessiné.</strong> Selon l'ADR 0021, accepté le 29 (« Oui, option B »), ni triangle, ni croix, ni coche dans un message, sous un champ ou sur une pastille. L'erreur se dit en mots, en gras, couleur refus ; la pastille de site choisie se reconnaît à son fond bleu pâle, son bord bleu de 2 px et son texte en gras.</p>
+          </div>
+        </div>
+
+        <div class="piece">
+          <h3>Barre de validation</h3>
+          <p>Collée au bas de la fenêtre, même sur un formulaire court. Sur ordinateur : un résumé court à gauche, le bouton à droite. À 320 px : le bouton seul, sur toute la largeur, 68 px de haut. Pendant l'envoi, le bouton dit « Enregistrement… ».</p>
+          <div class="barre barre--exemple">
+            <p class="barre__resume"><strong>3 articles</strong> pour Fatoumata Keïta</p>
+            <button type="button" class="bouton bouton--principal">Enregistrer la commande</button>
+          </div>
+          <div class="barre barre--exemple">
+            <p class="barre__resume"><strong>3 articles</strong> pour Fatoumata Keïta</p>
+            <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true">Enregistrement…</button>
+          </div>
+        </div>
+
+        <div class="piece">
+          <h3 id="titre-table-pieces">Table de lignes et colonne Site</h3>
+          <ul class="puces">
+            <li>Colonnes : N°, Article (nom en gras, code dessous), Quantité (alignée à droite, unité après), Site (commande seulement), Retirer.</li>
+            <li>Filet de 1 px entre les colonnes, demandé par le porteur ; il vaut pour toutes les tables, listes comprises.</li>
+            <li>« Ajouter un article » est la dernière ligne de la table, avec le numéro suivant. Les propositions surlignent le texte tapé.</li>
+            <li>Site, ligne 1 (A) : un seul site a du stock, simple texte. Ligne 2 (B) : plusieurs sites, un choisi. Ligne 3 (C) : réparti, une quantité par site. Ligne 4 (D) : refus du serveur sous le site en cause.</li>
+            <li>Un site sans stock ne s'affiche pas. Le navigateur ne compare jamais la quantité au stock : seul le serveur juge, après l'envoi.</li>
+          </ul>
+          <p><strong>Sur ordinateur</strong> (à voir à 1280 px) :</p>
+        <div class="cadre-table" id="table-pieces">
+          <table role="table" class="table table-lignes" aria-labelledby="titre-table-pieces">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-quantite c-droite">Quantité</th>
+                <th role="columnheader" scope="col" class="c-site">Site</th>
+                <th role="columnheader" scope="col" class="c-retirer"><span class="visuellement-cache">Retirer</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Tôle ondulée 0,30 mm</span>
+                  <span class="table__code">ART-00009</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-pa">Quantité de Tôle ondulée 0,30 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-pa" value="25" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <p class="site-seul">Dépôt BAC1, 350 en stock</p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Tôle ondulée 0,30 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-pb">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-pb" value="12" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <fieldset class="sites"><legend class="visuellement-cache">Site qui sert Fer à béton 8 mm</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-pb" /><span class="pastille-site__corps"><span>BAC1 <span aria-hidden="true">·</span> <span class="nombre">50</span><span class="visuellement-cache"> en stock</span></span></span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-pb" checked /><span class="pastille-site__corps"><span>Dépôt BAC1 <span aria-hidden="true">·</span> <span class="nombre">350</span><span class="visuellement-cache"> en stock</span></span></span></label><button type="button" class="bouton-texte">Répartir</button></fieldset>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large">
+                <td role="cell" class="c-numero">3</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 10 mm</span>
+                  <span class="table__code">ART-00006</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-pc">Quantité de Fer à béton 10 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-pc" value="100" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <div class="repartition" role="group" aria-label="Répartition de Fer à béton 10 mm par site"><div class="repartition__site"><label for="r-pc-1">BAC1</label><input type="text" inputmode="decimal" id="r-pc-1" value="40" /><span>sur 50</span></div><div class="repartition__site"><label for="r-pc-2">Dépôt BAC1</label><input type="text" inputmode="decimal" id="r-pc-2" value="60" /><span>sur 350</span></div><button type="button" class="bouton-texte">Un seul site</button></div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 10 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large ligne--fautive">
+                <td role="cell" class="c-numero">4</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 12 mm</span>
+                  <span class="table__code">ART-00007</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-pd">Quantité de Fer à béton 12 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-pd" value="400" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <fieldset class="sites" aria-describedby="e-site-pd"><legend class="visuellement-cache">Site qui sert Fer à béton 12 mm</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-pd" /><span class="pastille-site__corps"><span>BAC1 <span aria-hidden="true">·</span> <span class="nombre">50</span><span class="visuellement-cache"> en stock</span></span></span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-pd" checked /><span class="pastille-site__corps"><span>Dépôt BAC1 <span aria-hidden="true">·</span> <span class="nombre">350</span><span class="visuellement-cache"> en stock</span></span></span></label><button type="button" class="bouton-texte">Répartir</button></fieldset>
+                  <p class="erreur" id="e-site-pd"><span>Dépôt BAC1 n'a que 350 pièces : réduisez la quantité ou répartissez sur un autre site.</span></p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 12 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--ajout">
+                <td role="cell" class="c-numero">5</td>
+                <td role="cell" class="c-ajout" colspan="4">
+                  <div class="champ recherche">
+                    <label for="ajout-pieces">Ajouter un article</label>
+                    <input type="search" id="ajout-pieces" role="combobox" aria-expanded="true" aria-controls="propositions-pieces" aria-autocomplete="list" autocomplete="off" value="poi" aria-describedby="aide-ajout-pieces" />
+                    <ul class="propositions" id="propositions-pieces" role="listbox" aria-label="Articles trouvés">
+                      <li role="option" aria-selected="true"><span><mark>Poi</mark>ntes 6 cm</span><span class="discret">ART-00014, BAC1 : 15 cartons</span></li>
+                      <li role="option" aria-selected="false"><span><mark>Poi</mark>ntes 8 cm</span><span class="discret">ART-00015, BAC1 : 40 cartons</span></li>
+                    </ul>
+                    <span class="aide" id="aide-ajout-pieces">Code ou nom, dès deux lettres. Entrée choisit l'article, puis la quantité.</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot role="rowgroup">
+              <tr role="row"><td role="cell" colspan="5">4 articles</td></tr>
+            </tfoot>
+          </table>
+        </div>
+          <p><strong>Sur téléphone</strong>, la même table dans un cadre de 288 px, la largeur utile d'un écran de 320 px : rang 1, numéro, article et retirer ; rang 2, quantité et site, séparés par le filet. Une ligne dont le site se choisit ou se répartit, ou qui porte un refus, passe sur trois rangs.</p>
+          <div class="cadre-320" data-copie="table-pieces"></div>
+        </div>
+
+        <div class="piece">
+          <h3>Tables des autres opérations (lot 2)</h3>
+          <ul class="puces">
+            <li>Mêmes règles : en-têtes de colonnes, filet de 1 px, pied de table. Un chiffre lu (Commandé, Déjà livré, Reste, Livré, Envoyé) est aligné à droite, sans champ ; seule la colonne à saisir a un champ.</li>
+            <li>Un message de ligne, refus ou écart, s'écrit dans un rang de plus, sous les colonnes en cause, avec le bord gauche de 4 px.</li>
+            <li>À 320 px : numéro et article au rang 1 ; les chiffres lus au rang 2, séparés par le filet ; la saisie au rang suivant.</li>
+            <li>Un écart de réception n'est pas un refus : couleur attention, en mots, puis motif et confirmation.</li>
+            <li>La fenêtre de confirmation (correction, réception avec écart) redit le geste en une liste ; Échap la ferme.</li>
+          </ul>
+        </div>
+
+        <div class="piece">
+          <h3>Liens dans les listes</h3>
+          <p>Nom en gras, couleur du texte, sans soulignement ; toute la ligne est cliquable, fond bleu pâle au survol, soulignement au survol et au focus. Aucun chevron. Voir <a href="liste.html">la liste des articles</a>.</p>
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-regles">
+        <h2 id="titre-regles">Règles d'interface que cette maquette change</h2>
+        <p>Les huit règles sont dans <code>docs/interface.md</code>, acceptées le 26 novembre. Cette maquette en change trois : le porteur doit les accepter.</p>
+        <ul class="puces">
+          <li><strong>Règle 2, récapitulatif visible : retiré.</strong> Raison : il répète toute la saisie. À 320 px, une commande de trois lignes fait 1 500 px de haut. L'en-tête et la table en tiennent lieu, et la table prend toute la largeur sur ordinateur.</li>
+          <li><strong>Règle 4, date repliée : un champ date dans la ligne d'en-tête.</strong> Raison : le porteur veut client, magasin et date ensemble. Le champ reste pré-rempli à aujourd'hui, avec l'aide « aujourd'hui » ; antidater ne demande plus de déplier.</li>
+          <li><strong>Règle 3, barre de validation : le bouton seul à 320 px.</strong> Raison : la barre prenait de 11 à 25 % de l'écran. Le résumé reste sur ordinateur ; sur téléphone, le pied de table (« 3 articles ») et l'en-tête le disent déjà.</li>
+        </ul>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-quand">
+        <h2 id="titre-quand">Ce qui se code maintenant, ce qui attend</h2>
+        <ul class="puces">
+          <li><strong>Maintenant :</strong> mise en page, colonnes, erreurs, barre, mention « facultatif », liens des listes, et la colonne Site en lecture seule, telle qu'elle existe aujourd'hui (stock par site) : <a href="commande.html?etat=l">la commande dans cet état</a>.</li>
+          <li><strong>Plus tard :</strong> le choix du dépôt à la commande (états B, C et D) et la livraison qui le lit (<a href="livraison.html?etat=adr">site en lecture seule</a>). Ils attendent un nouvel ADR et des tâches serveur, parce qu'ils contredisent l'ADR 0015.</li>
+        </ul>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-ouvert">
+        <h2 id="titre-ouvert">Questions ouvertes et propositions</h2>
+        <ul class="puces">
+          <li>État C : la quantité de la ligne et la répartition par site sont deux saisies. Proposition : en mode réparti, la quantité de la ligne n'est plus un champ, et le serveur rend la somme. À décider avec le nouvel ADR.</li>
+          <li>Écart à la direction : à 320 px, une ligne dont le site se choisit ou se répartit, ou qui porte un refus, passe sur trois rangs au lieu de deux. Deux pastilles de 44 px côte à côte prennent presque toute la largeur utile (288 px) et ne tiennent pas à côté de la quantité.</li>
+          <li>La pastille choisie se distingue par son bord, son fond et le gras, mais aucun mot visible ne dit « choisi » ; le lecteur d'écran, lui, l'annonce.</li>
+          <li>L'unité s'affiche telle que l'article la porte (« pièce », « carton »), sans accord, dans la colonne Quantité ; les messages du serveur l'accordent.</li>
+          <li>Aucun bouton « Annuler » : la sortie reste le fil d'Ariane, dont les liens passent de 28 à 44 px de haut. Proposition : un lien « Annuler » dans la barre sur ordinateur seulement.</li>
+          <li>Le menu et l'en-tête gardent les pictogrammes de la coque acceptée le 26 ; les pages n'emploient que <code>fermer</code>, sur le bouton « Retirer ».</li>
+          <li>Livraison après le nouvel ADR : ce qu'ouvre « Changer » (le site) pour le superutilisateur n'est pas dessiné.</li>
+          <li>Réception : la maquette suppose que le serveur constate l'écart au premier envoi et demande le motif ; le navigateur ne compare pas le reçu à l'envoyé.</li>
+          <li>Import : comme aujourd'hui (I-1), un fichier qui contient une erreur n'importe rien ; la maquette le dessine ainsi.</li>
+          <li>À 320 px, la livraison tient sur trois rangs par ligne, la correction aussi (sens, puis quantité).</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

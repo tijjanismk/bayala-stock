@@ -1,0 +1,1262 @@
+/* Refonte des formulaires (E-21), lot 1 : feuille chargee apres maquettes.css.
+   Aucune couleur ecrite ici : seulement des jetons de :root (contrastes.mjs
+   lit cette feuille et refuse le reste). Ecran etroit d'abord. Que des classes. */
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Coque : la barre de validation colle au bas de la fenetre ---------- */
+
+body.formulaire {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body.formulaire > main {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 63.99rem) {
+  body.formulaire {
+    display: flex;
+    flex-direction: column;
+  }
+
+  body.formulaire > main {
+    flex: 1 0 auto;
+  }
+}
+
+.page__corps {
+  padding-bottom: 1.25rem;
+}
+
+.page__corps > * + * {
+  margin-top: 1.25rem;
+}
+
+/* Fil d'Ariane : les liens passent de 28 a 44 px de haut. */
+.fil {
+  align-items: center;
+}
+
+.fil li {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+}
+
+.fil a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  padding: 0;
+}
+
+.titre-section {
+  margin-bottom: 0.5rem;
+}
+
+/* ---------- Barre de validation ---------- */
+
+.barre {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin: 0 -1rem -1rem;
+  padding: 0.75rem 1rem;
+  background: var(--carte);
+  box-shadow: var(--ombre);
+}
+
+.page > .barre {
+  margin-top: auto;
+}
+
+.barre__resume {
+  display: none;
+  margin-right: auto;
+  line-height: 1.3;
+}
+
+.barre .bouton {
+  width: 100%;
+}
+
+.bouton[aria-busy="true"] {
+  border-color: var(--bleu-fonce);
+  background: var(--bleu-fonce);
+  cursor: progress;
+}
+
+/* Exemple pose dans le sommaire : la meme barre, sans la coller. */
+.barre--exemple {
+  position: static;
+  margin: 0;
+  border: 1px solid var(--trait);
+  border-radius: var(--rayon-petit);
+  box-shadow: none;
+}
+
+@media (min-width: 40rem) {
+  .barre__resume {
+    display: block;
+  }
+
+  .barre .bouton {
+    width: auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .barre {
+    margin: 0 -1.5rem -1.5rem;
+    padding: 0.875rem 1.5rem;
+  }
+
+  .barre--exemple {
+    margin: 0;
+  }
+}
+
+/* ---------- Champs ---------- */
+
+.carte > .visuellement-cache + * {
+  margin-top: 0;
+}
+
+.facultatif {
+  color: var(--encre-douce);
+  font-weight: 400;
+}
+
+/* Erreur sous un champ ou une ligne : 16 px, gras, couleur refus. */
+.erreur {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--refus);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.erreur .icone {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.0625rem;
+}
+
+select[aria-invalid="true"] {
+  border: 2px solid var(--refus);
+}
+
+/* Bandeau en tete du formulaire : combien de points, et un lien vers chacun. */
+.bandeau {
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-left-width: 4px;
+  border-radius: var(--rayon-petit);
+  background: var(--refus-fond);
+  color: var(--refus);
+}
+
+.bandeau__titre {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.bandeau a {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible);
+  color: inherit;
+  font-weight: 600;
+}
+
+.bandeau ul {
+  margin-top: 0.25rem;
+}
+
+.bandeau a {
+  padding: 0.375rem 0;
+  line-height: 1.35;
+}
+
+.bandeau a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* En-tete du document : trois champs sur une ligne a partir de 768 px. */
+.entete-doc {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .entete-doc {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .entete-doc--egal {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .entete-doc--deux {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Client choisi : une pastille de la hauteur d'un champ, dans la meme case. */
+.pastille-client {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible);
+  border-radius: var(--rayon-petit);
+  background: var(--bleu-pale);
+  box-shadow: inset 0 0 0 1px var(--bord);
+}
+
+.pastille-client__texte {
+  flex: 1;
+  min-width: 0;
+  padding: 0.125rem 0.75rem;
+  line-height: 1.25;
+}
+
+.pastille-client__texte strong,
+.pastille-client__texte span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pastille-client__texte span {
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+}
+
+.bouton-texte {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: var(--rayon-petit);
+  background: none;
+  color: var(--bleu);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.bouton-texte:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Propositions : le texte tape est surligne par des jetons. */
+.propositions mark {
+  padding: 0 0.0625rem;
+  border-radius: 0.125rem;
+  background: var(--bleu-ciel);
+  color: var(--encre);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.propositions li {
+  align-items: center;
+}
+
+/* ---------- Tables : regles communes ---------- */
+
+.cadre-table {
+  container-type: inline-size;
+  border: 1px solid var(--trait);
+  border-radius: var(--rayon-petit);
+  background: var(--carte);
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem 0.75rem;
+  white-space: normal;
+  vertical-align: top;
+}
+
+/* Filet de 1 px entre les colonnes (porteur, 2026-11-29) : ni avant la
+   premiere, ni apres la derniere. */
+.table :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--trait);
+}
+
+.table tbody tr:hover {
+  background: transparent;
+}
+
+.table tbody th {
+  font-weight: 400;
+}
+
+.table tfoot td {
+  background: var(--fond);
+  font-weight: 700;
+}
+
+.table .c-droite {
+  text-align: right;
+}
+
+.table__nom {
+  display: block;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.table__code {
+  display: block;
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+/* Petit libelle d'une case : visible seulement quand la table est repliee. */
+.libelle-repli {
+  display: none;
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* ---------- Table des lignes d'une operation ---------- */
+
+.table-lignes .c-numero {
+  width: 3.25rem;
+  color: var(--encre-douce);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table-lignes tbody .c-numero {
+  line-height: var(--cible);
+}
+
+.table-lignes .c-article {
+  padding-top: 0.625rem;
+  text-align: left;
+}
+
+.table-lignes .c-quantite {
+  width: 13rem;
+}
+
+.table-lignes .c-site {
+  width: 42%;
+}
+
+.table-lignes .c-retirer {
+  width: 4.25rem;
+}
+
+.quantite {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.quantite input,
+.repartition input {
+  flex: none;
+  width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.quantite__unite {
+  min-width: 3.25rem;
+  color: var(--encre-douce);
+}
+
+.site-seul {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible);
+  line-height: 1.3;
+}
+
+.site-lecture li {
+  line-height: 1.375rem;
+}
+
+.sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pastille-site {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.pastille-site__corps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: var(--cible);
+  padding: 0 0.75rem;
+  border: 1px solid var(--bord);
+  border-radius: 1.375rem;
+  background: var(--carte);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pastille-site__corps .icone {
+  display: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--bleu);
+  stroke-width: 2.6;
+}
+
+.pastille-site input:checked + .pastille-site__corps {
+  padding: 0 calc(0.75rem - 1px);
+  border: 2px solid var(--bleu);
+  background: var(--bleu-pale);
+  font-weight: 700;
+}
+
+.pastille-site input:checked + .pastille-site__corps .icone {
+  display: block;
+}
+
+.pastille-site input:focus-visible + .pastille-site__corps {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+}
+
+.repartition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1rem;
+}
+
+.repartition__site {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.repartition__site label {
+  min-width: 6.25rem;
+  font-weight: 600;
+}
+
+.repartition__site span {
+  color: var(--encre-douce);
+  white-space: nowrap;
+}
+
+.c-site .erreur,
+.c-quantite .erreur {
+  margin-top: 0.375rem;
+  text-align: left;
+}
+
+/* Ligne refusee par le serveur : bord gauche de 4 px. */
+.ligne--fautive > :first-child {
+  box-shadow: inset 4px 0 0 var(--refus);
+}
+
+.ligne--ajout {
+  background: var(--fond);
+}
+
+.ligne--ajout label {
+  font-weight: 600;
+}
+
+.ligne--ajout .champ {
+  max-width: 34rem;
+}
+
+/* ---------- Table d'une liste : toute la ligne est le lien ---------- */
+
+.table-liste tbody tr {
+  position: relative;
+}
+
+.table-liste tbody th,
+.table-liste tbody td {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  vertical-align: middle;
+}
+
+.table-liste tbody tr:hover {
+  background: var(--bleu-pale);
+}
+
+.lien-ligne {
+  color: var(--encre);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lien-ligne::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.table-liste tbody tr:hover .lien-ligne,
+.lien-ligne:focus-visible {
+  text-decoration: underline;
+}
+
+.lien-ligne:focus-visible {
+  outline: none;
+}
+
+.lien-ligne:focus-visible::after {
+  outline: 3px solid var(--bleu);
+  outline-offset: -3px;
+}
+
+/* ---------- Repli : sous 640 px de cadre, chaque ligne devient une grille ---------- */
+
+@container (max-width: 39.99rem) {
+  .table,
+  .table tbody,
+  .table tfoot {
+    display: block;
+  }
+
+  /* Les en-tetes restent lus par le lecteur d'ecran. */
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tr {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+  }
+
+  .table tbody tr + tr,
+  .table tfoot tr {
+    border-top: 1px solid var(--trait);
+  }
+
+  .table th,
+  .table td,
+  .table :is(th, td) + :is(th, td) {
+    display: block;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .libelle-repli {
+    display: block;
+  }
+
+  /* Rang 1 : numero, article, retirer. Rang 2 : quantite, site. */
+  .table-lignes tbody tr {
+    grid-template-columns: 1.5rem auto minmax(0, 1fr) var(--cible);
+    grid-template-areas:
+      "numero article article retirer"
+      "quantite quantite site site";
+    align-items: start;
+  }
+
+  .table-lignes .c-numero {
+    grid-area: numero;
+    width: auto;
+    text-align: left;
+  }
+
+  .table-lignes .c-article {
+    grid-area: article;
+    align-self: center;
+    padding: 0;
+  }
+
+  .table-lignes .c-retirer {
+    grid-area: retirer;
+    width: auto;
+  }
+
+  .table-lignes .c-quantite {
+    grid-area: quantite;
+    width: auto;
+  }
+
+  .table-lignes .c-site {
+    grid-area: site;
+    width: auto;
+    align-self: stretch;
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--trait);
+  }
+
+  .quantite {
+    justify-content: flex-start;
+  }
+
+  .quantite input {
+    width: 4.75rem;
+  }
+
+  .quantite__unite {
+    min-width: 3rem;
+  }
+
+  .table tfoot tr {
+    background: var(--fond);
+  }
+
+  .site-seul {
+    min-height: var(--cible);
+  }
+
+  .repartition__site {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    width: 100%;
+  }
+
+  .repartition__site label {
+    min-width: 0;
+  }
+
+  .repartition__site span {
+    min-width: 3.75rem;
+  }
+
+  .repartition input {
+    width: 4.75rem;
+  }
+
+  .sites .bouton-texte,
+  .repartition .bouton-texte {
+    margin-left: -0.375rem;
+  }
+
+  /* Un site a choisir, a repartir ou refuse prend son propre rang. */
+  .table-lignes tbody tr.ligne--site-large {
+    grid-template-areas:
+      "numero article article retirer"
+      "quantite quantite quantite quantite"
+      "site site site site";
+  }
+
+  .table-lignes tbody tr.ligne--site-large .c-site {
+    padding: 0.5rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--trait);
+  }
+
+  .table-lignes tbody tr.ligne--sans-site {
+    grid-template-areas:
+      "numero article article retirer"
+      "quantite quantite quantite quantite";
+  }
+
+  .table-lignes tbody tr.ligne--ajout {
+    grid-template-areas: "numero ajout ajout ajout";
+  }
+
+  .table-lignes .c-ajout {
+    grid-area: ajout;
+  }
+
+  .ligne--fautive > :first-child {
+    box-shadow: none;
+  }
+
+  .table tr.ligne--fautive {
+    box-shadow: inset 4px 0 0 var(--refus);
+  }
+
+  /* Liste : nom et etat au rang 1, code et unite au rang 2. */
+  .table-liste tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "nom nom etat"
+      "code unite unite";
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-height: var(--cible);
+  }
+
+  .table-liste tbody th,
+  .table-liste tbody td {
+    padding: 0;
+  }
+
+  .table-liste .c-nom {
+    grid-area: nom;
+  }
+
+  .table-liste .c-etat {
+    grid-area: etat;
+  }
+
+  .table-liste .c-code {
+    grid-area: code;
+    color: var(--encre-douce);
+  }
+
+  .table-liste .c-unite {
+    grid-area: unite;
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--trait);
+    color: var(--encre-douce);
+  }
+}
+
+/* ---------- Sommaire de la direction ---------- */
+
+.cadre-320 {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.piece + .piece {
+  padding-top: 1rem;
+  border-top: 1px solid var(--trait);
+}
+
+.piece > * + * {
+  margin-top: 0.75rem;
+}
+
+.piece__exemple {
+  max-width: 28rem;
+}
+
+.captures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.captures figure {
+  max-width: 100%;
+}
+
+.captures img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-petit);
+}
+
+.capture--large img {
+  width: 40rem;
+}
+
+.capture--etroite img {
+  width: 12.5rem;
+}
+
+.captures figcaption {
+  margin-top: 0.25rem;
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+}
+
+.puces {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.puces li + li {
+  margin-top: 0.375rem;
+}
+
+.prose a {
+  display: inline-block;
+  padding: 0.625rem 0;
+  font-weight: 600;
+}
+
+.note-maquette .actions {
+  margin-top: 0.5rem;
+}
+
+.note-maquette .bouton[aria-pressed="true"] {
+  border: 2px solid var(--bleu);
+  background: var(--bleu-pale);
+}
+
+.note-maquette > * + * {
+  margin-top: 0.5rem;
+}
+
+@media print {
+  .barre {
+    display: none;
+  }
+}
+
+.note-maquette a {
+  display: inline-block;
+  padding: 0.75rem 0;
+  font-weight: 600;
+}
+
+/* ====================== Lot 2 : les autres formulaires ====================== */
+
+@media (min-width: 48rem) {
+  .entete-doc--centre {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.entete-doc__large {
+  grid-column: 1 / -1;
+}
+
+fieldset.champ.choix {
+  flex-direction: row;
+}
+
+.fil a {
+  min-width: var(--cible);
+}
+
+/* Valeur lue dans un en-tete : meme hauteur qu'un champ, sans cadre. */
+.lecture {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.lecture__valeur {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--cible);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.lecture__valeur .discret {
+  font-weight: 400;
+}
+
+.sous-table {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Bandeau d'un ecart : ce n'est pas un refus. */
+.bandeau--attention {
+  background: var(--attention-fond);
+  color: var(--attention);
+}
+
+.ecart {
+  margin: 0;
+  color: var(--attention);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.refusee {
+  color: var(--refus);
+  font-weight: 700;
+}
+
+.ligne--ecart > :first-child {
+  box-shadow: inset 4px 0 0 var(--attention);
+}
+
+/* ---------- Table d'une operation : chiffres lus et saisie ---------- */
+
+.table-ops .c-numero {
+  width: 3.25rem;
+  color: var(--encre-douce);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table-ops tbody .c-numero,
+.table-ops tbody .c-nombre,
+.table-ops tbody .c-unite,
+.table-ops tbody .c-resultat {
+  line-height: var(--cible);
+}
+
+.table-ops .c-article {
+  padding-top: 0.625rem;
+  text-align: left;
+}
+
+.table-ops tbody .table__nom:only-child {
+  line-height: var(--cible);
+}
+
+.carte > .erreur {
+  margin-top: 1rem;
+}
+
+.table-ops .c-nombre {
+  width: 5.75rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table-ops .c-saisie {
+  width: 12.5rem;
+}
+
+.table-ops .c-sites {
+  width: 13rem;
+}
+
+.table-ops .c-sens {
+  width: 15rem;
+}
+
+.table-ops .c-unite {
+  width: 8rem;
+}
+
+.table-ops .c-resultat {
+  width: 45%;
+}
+
+.table-ops .c-resultat .refusee {
+  display: inline-block;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.table-ops .c-retirer {
+  width: 4.25rem;
+}
+
+/* Une quantite par site : les deux piles gardent leurs lignes en face. */
+.pile {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.pile > * {
+  min-height: var(--cible);
+}
+
+.site-stock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+.site-stock span:last-child {
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+}
+
+/* Message d'une ligne : un rang de plus, sous les colonnes en cause. */
+.table .rang-message td {
+  padding-top: 0;
+  padding-bottom: 0.625rem;
+  border-top: 0;
+}
+
+/* ---------- Import : etapes numerotees, choix du fichier ---------- */
+
+.etapes > li + li {
+  margin-top: 1.25rem;
+}
+
+.choix-fichier {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.choix-fichier__nom {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.bouton--fichier {
+  position: relative;
+}
+
+.bouton--fichier:focus-within {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+}
+
+.bouton[aria-disabled="true"]:not([aria-busy="true"]) {
+  border-color: var(--bord);
+  background: var(--carte);
+  color: var(--encre-douce);
+  cursor: not-allowed;
+}
+
+/* ---------- Connexion ---------- */
+
+.connexion__pile {
+  display: grid;
+  gap: 1rem;
+  width: min(24rem, 100%);
+}
+
+.connexion .connexion__pile .carte {
+  width: auto;
+}
+
+.champ-mdp {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.champ-mdp input {
+  flex: 1;
+  min-width: 0;
+}
+
+.connexion .champ-mdp .bouton,
+.connexion .note-maquette .bouton {
+  flex: none;
+  width: auto;
+}
+
+.note-maquette--sombre {
+  background: var(--carte);
+}
+
+/* ---------- Repli des tables d'operation : douze colonnes ---------- */
+
+@container (max-width: 39.99rem) {
+  .table-ops tbody tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .table-ops .c-numero,
+  .table-ops .c-nombre,
+  .table-ops .c-saisie,
+  .table-ops .c-sites,
+  .table-ops .c-sens,
+  .table-ops .c-unite,
+  .table-ops .c-resultat,
+  .table-ops .c-retirer {
+    width: auto;
+  }
+
+  .table-ops .c-numero {
+    grid-column: span 1;
+    text-align: left;
+  }
+
+  .table-ops .c-article {
+    grid-column: span 11;
+    align-self: center;
+    padding: 0;
+  }
+
+  .table-ops tbody .table__nom:only-child {
+    line-height: 1.3;
+  }
+
+  .table-ops .avec-retirer .c-article {
+    grid-column: span 8;
+  }
+
+  .table-ops .c-retirer {
+    grid-column: span 3;
+    grid-row: 1;
+    grid-column-end: -1;
+    justify-self: end;
+  }
+
+  .table-ops tbody .c-nombre,
+  .table-ops tbody .c-unite,
+  .table-ops tbody .c-resultat {
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .table-ops .p-3 {
+    grid-column: span 3;
+  }
+
+  .table-ops .p-4 {
+    grid-column: span 4;
+  }
+
+  .table-ops .p-5 {
+    grid-column: span 5;
+  }
+
+  .table-ops .p-6 {
+    grid-column: span 6;
+  }
+
+  .table-ops .p-7 {
+    grid-column: span 7;
+  }
+
+  .table-ops .p-8 {
+    grid-column: span 8;
+  }
+
+  .table-ops .p-9 {
+    grid-column: span 9;
+  }
+
+  .table-ops .p-12 {
+    grid-column: 1 / -1;
+  }
+
+  /* Le filet reste entre deux cases d'un meme rang. */
+  .table-ops .p-filet {
+    align-self: stretch;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--trait);
+  }
+
+  .table-ops .c-vide {
+    display: none;
+  }
+
+  .table-ops tbody tr.rang-message {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .table-ops .c-message {
+    grid-column: 1 / -1;
+  }
+
+  .table-ops .c-ajout {
+    grid-column: span 11;
+  }
+
+  .ligne--ecart > :first-child {
+    box-shadow: none;
+  }
+
+  .table tr.ligne--ecart {
+    box-shadow: inset 4px 0 0 var(--attention);
+  }
+}
+
+/* Fil d'Ariane : la page courante ne force pas une ligne de 44 px. */
+.fil {
+  row-gap: 0;
+}
+
+.fil li[aria-current] {
+  min-height: 0;
+  padding: 0.25rem 0;
+}
+
+/* Repli : le bord gauche d'une ligne refusee ou en ecart est un vrai bord
+   (une ombre interieure laisse un trait fin entre deux rangs). */
+@container (max-width: 39.99rem) {
+  .table tr.ligne--fautive,
+  .table tr.ligne--ecart {
+    padding-left: calc(0.75rem - 4px);
+    border-left: 4px solid var(--refus);
+    box-shadow: none;
+  }
+
+  .table tr.ligne--ecart {
+    border-left-color: var(--attention);
+  }
+}
+
+/* Cadre moyen (640 a 896 px : tablette, portable avec la barre laterale) :
+   les colonnes fixes se serrent pour laisser sa place a l'article. */
+@container (min-width: 40rem) and (max-width: 55.99rem) {
+  .table-lignes .c-site {
+    width: 34%;
+  }
+
+  .table-lignes .c-quantite,
+  .table-ops .c-saisie {
+    width: 10.75rem;
+  }
+
+  .table-ops .c-nombre {
+    width: 4.5rem;
+  }
+
+  .table-ops .c-sites {
+    width: 9.5rem;
+  }
+
+  .table-ops .c-sens {
+    width: 13rem;
+  }
+
+  .table-ops th,
+  .table-ops td {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .table-ops .quantite input {
+    width: 4.75rem;
+  }
+
+  .table-ops .c-saisie {
+    width: 9.75rem;
+  }
+}

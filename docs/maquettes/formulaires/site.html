@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouveau site, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="sites" data-role="chef" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="saisie" data-nature="depot">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil-chef.html">Accueil</a></li>
+            <li aria-current="page">Nouveau site</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Nouveau site</h1>
+          </div>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-saisie">
+          <h2 id="titre-saisie" class="visuellement-cache">Saisie</h2>
+          <div class="entete-doc entete-doc--deux">
+            <fieldset class="champ choix entete-doc__large">
+              <legend>Nature</legend>
+              <label><input type="radio" name="nature" data-bascule="nature:magasin" /> Magasin</label>
+              <label><input type="radio" name="nature" data-bascule="nature:depot" checked /> Dépôt</label>
+            </fieldset>
+            <div class="champ">
+              <label for="nom">Nom</label>
+              <input type="text" id="nom" value="Dépôt BAC2" aria-describedby="aide-nom" />
+              <span class="aide" id="aide-nom">Il s'affiche tel quel partout, sans sa nature ajoutée devant.</span>
+            </div>
+            <div class="champ" data-si="nature:depot">
+              <label for="rattachement">Magasin de rattachement</label>
+              <select id="rattachement"><option selected>BAC1</option><option>Médine</option></select>
+            </div>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> La nature reste en boutons radio. « Magasin de rattachement » n'apparaît que pour un dépôt : cochez « Magasin » pour le voir disparaître. Les listes affichent « BAC1 », plus « BAC1 (M0001) ». L'aide sous le nom dit ce qui évite « Dépôt Dépôt BAC1 ».</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>Dépôt BAC2</strong></p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie">Enregistrer le site</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

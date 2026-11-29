@@ -94,6 +94,16 @@ const PAIRES: [string, string, number, string][] = [
   ["ocre", "bleu", TRAIT, "repère de la page courante, contre le lien"],
   ["bleu-ciel", "bleu-nuit", TRAIT, "bord des boutons de l'en-tête sombre"],
   ["refus", "carte", TRAIT, "bord d'un champ en erreur"],
+  // E-21, formulaires refaits
+  [
+    "foreground",
+    "bleu-ciel",
+    TEXTE,
+    "texte tapé, surligné dans une proposition",
+  ],
+  ["refus", "fond", TEXTE, "refus d'une ligne posé sur la page"],
+  ["input", "bleu-pale", TRAIT, "bord de la pastille du client choisi"],
+  ["refus", "refus-fond", TRAIT, "bord du bandeau des points à corriger"],
 ];
 
 describe("contrastes du thème", () => {

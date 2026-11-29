@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouvelle commande, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="commande-nouvelle" data-role="magasin" data-site="BAC1" data-autre-site="Dépôt BAC1" data-etat="b" data-client="choisi">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li aria-current="page">Nouvelle commande</li>
+          </ol>
+        </nav>
+
+        <h1>Nouvelle commande</h1>
+
+        <div class="bandeau" role="alert" data-si="etat:d">
+          <p class="bandeau__titre"><span>2 points à corriger avant d'enregistrer</span></p>
+          <ul>
+            <li><a href="#q-1d">Ligne 1, Fer à béton 8 mm : Dépôt BAC1 n'a que 350 pièces</a></li>
+            <li><a href="#q-2d">Ligne 2, Tôle ondulée 0,30 mm : une quantité a deux décimales au plus</a></li>
+          </ul>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Client, magasin et date</h2>
+          <div class="entete-doc">
+            <div class="champ" data-si="client:choisi">
+              <span class="etiquette" id="etiquette-client">Client</span>
+              <div class="pastille-client" role="group" aria-labelledby="etiquette-client">
+                <div class="pastille-client__texte">
+                  <strong>Fatoumata Keïta</strong>
+                  <span>Lafiabougou, 70&nbsp;00&nbsp;00&nbsp;04</span>
+                </div>
+                <button type="button" class="bouton-texte" data-bascule="client:cherche">Changer<span class="visuellement-cache"> de client</span></button>
+              </div>
+            </div>
+            <div class="champ recherche" data-si="client:cherche">
+              <label for="client">Client</label>
+              <input type="search" id="client" role="combobox" aria-expanded="true" aria-controls="propositions-client" aria-autocomplete="list" autocomplete="off" value="fat" aria-describedby="aide-client" />
+              <ul class="propositions" id="propositions-client" role="listbox" aria-label="Clients trouvés">
+                <li role="option" aria-selected="true" data-bascule="client:choisi"><span><mark>Fat</mark>oumata Keïta</span><span class="discret">Lafiabougou, 70&nbsp;00&nbsp;00&nbsp;04</span></li>
+                <li role="option" aria-selected="false"><span><mark>Fat</mark>oumata Traoré</span><span class="discret">Médina-Coura, 66&nbsp;11&nbsp;22&nbsp;33</span></li>
+              </ul>
+              <span class="aide" id="aide-client">Nom ou téléphone, dès deux lettres.</span>
+            </div>
+            <div class="champ">
+              <label for="magasin">Magasin</label>
+              <select id="magasin">
+                <option selected>BAC1</option>
+                <option>Médine</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de la commande">
+          <h2 id="titre-lignes" class="titre-section">Articles commandés</h2>
+        <div class="cadre-table" id="table-commande">
+          <table role="table" class="table table-lignes" aria-labelledby="titre-lignes">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-quantite c-droite">Quantité</th>
+                <th role="columnheader" scope="col" class="c-site">Site</th>
+                <th role="columnheader" scope="col" class="c-retirer"><span class="visuellement-cache">Retirer</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row" class="ligne--site-large" data-si="etat:l">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1l">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1l" value="12" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <ul class="site-lecture"><li>BAC1, 50 en stock</li><li>Dépôt BAC1, 350 en stock</li></ul>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" data-si="etat:a">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1a">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1a" value="12" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <p class="site-seul">Dépôt BAC1, 350 en stock</p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large" data-si="etat:b etat:envoi">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1b">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1b" value="12" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <fieldset class="sites"><legend class="visuellement-cache">Site qui sert Fer à béton 8 mm</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-1b" /><span class="pastille-site__corps"><span>BAC1 <span aria-hidden="true">·</span> <span class="nombre">50</span><span class="visuellement-cache"> en stock</span></span></span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-1b" checked /><span class="pastille-site__corps"><span>Dépôt BAC1 <span aria-hidden="true">·</span> <span class="nombre">350</span><span class="visuellement-cache"> en stock</span></span></span></label><button type="button" class="bouton-texte" data-bascule="etat:c">Répartir</button></fieldset>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large" data-si="etat:c">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1c">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1c" value="100" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <div class="repartition" role="group" aria-label="Répartition de Fer à béton 8 mm par site"><div class="repartition__site"><label for="r-1c-1">BAC1</label><input type="text" inputmode="decimal" id="r-1c-1" value="40" /><span>sur 50</span></div><div class="repartition__site"><label for="r-1c-2">Dépôt BAC1</label><input type="text" inputmode="decimal" id="r-1c-2" value="60" /><span>sur 350</span></div><button type="button" class="bouton-texte" data-bascule="etat:b">Un seul site</button></div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large ligne--fautive" data-si="etat:d">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1d">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1d" value="400" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <fieldset class="sites" aria-describedby="e-site-1d"><legend class="visuellement-cache">Site qui sert Fer à béton 8 mm</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-1d" /><span class="pastille-site__corps"><span>BAC1 <span aria-hidden="true">·</span> <span class="nombre">50</span><span class="visuellement-cache"> en stock</span></span></span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="site-1d" checked /><span class="pastille-site__corps"><span>Dépôt BAC1 <span aria-hidden="true">·</span> <span class="nombre">350</span><span class="visuellement-cache"> en stock</span></span></span></label><button type="button" class="bouton-texte" data-bascule="etat:c">Répartir</button></fieldset>
+                  <p class="erreur" id="e-site-1d"><span>Dépôt BAC1 n'a que 350 pièces : réduisez la quantité ou répartissez sur un autre site.</span></p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" data-si="etat:l etat:a etat:b etat:c etat:envoi">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Tôle ondulée 0,30 mm</span>
+                  <span class="table__code">ART-00009</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-2">Quantité de Tôle ondulée 0,30 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-2" value="25" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <p class="site-seul">Dépôt BAC1, 200 en stock</p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Tôle ondulée 0,30 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--site-large ligne--fautive" data-si="etat:d">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Tôle ondulée 0,30 mm</span>
+                  <span class="table__code">ART-00009</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-2d">Quantité de Tôle ondulée 0,30 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-2d" value="3,555" aria-invalid="true" aria-describedby="e-2d" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                  <p class="erreur" id="e-2d"><span>Une quantité a deux décimales au plus.</span></p>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <p class="site-seul">Dépôt BAC1, 200 en stock</p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Tôle ondulée 0,30 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" class="c-numero">3</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Pointes 8 cm</span>
+                  <span class="table__code">ART-00015</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-3">Quantité de Pointes 8 cm, en carton</label>
+                    <input type="text" inputmode="decimal" id="q-3" value="8" />
+                    <span class="quantite__unite">carton</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-site">
+                  <span class="libelle-repli" aria-hidden="true">Site</span>
+                  <p class="site-seul">BAC1, 40 en stock</p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Pointes 8 cm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--ajout">
+                <td role="cell" class="c-numero">4</td>
+                <td role="cell" class="c-ajout" colspan="4">
+                  <div class="champ recherche">
+                    <label for="ajout-commande">Ajouter un article</label>
+                    <input type="search" id="ajout-commande" role="combobox" aria-expanded="true" aria-controls="propositions-commande" aria-autocomplete="list" autocomplete="off" value="por" aria-describedby="aide-ajout-commande" />
+                    <ul class="propositions" id="propositions-commande" role="listbox" aria-label="Articles trouvés">
+                      <li role="option" aria-selected="true"><span><mark>Por</mark>te métallique 90 x 210</span><span class="discret">ART-00011, Dépôt BAC1 : 24 pièces</span></li>
+                      <li role="option" aria-selected="false"><span><mark>Por</mark>te isoplane 80 x 205</span><span class="discret">ART-00012, BAC1 : 6 pièces, Dépôt BAC1 : 30 pièces</span></li>
+                    </ul>
+                    <span class="aide" id="aide-ajout-commande">Code ou nom, dès deux lettres. Entrée choisit l'article, puis la quantité.</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot role="rowgroup">
+              <tr role="row"><td role="cell" colspan="5">3 articles</td></tr>
+            </tfoot>
+          </table>
+        </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette : ce qui change.</strong> Je lis : le client, le magasin et la date tiennent sur une seule ligne de trois champs sur ordinateur, et sur trois lignes courtes sur téléphone. Le récapitulatif est retiré : l'en-tête et la table en tiennent lieu. « Ajouter un article » est la dernière ligne de la table. Plus aucun rappel d'erreur en bas de page.</p>
+          <p>Le navigateur ne compare jamais la quantité au stock : seul le serveur juge, après l'envoi. Les boutons ci-dessous montrent des états dessinés d'avance ; ils ne calculent rien.</p>
+          <p><strong>Colonne Site, ligne 1 :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:l">Aujourd'hui : lecture seule, stock par site</button><button type="button" class="bouton" data-bascule="etat:a">A. Un seul site a du stock</button><button type="button" class="bouton" data-bascule="etat:b">B. Plusieurs sites, un choisi</button><button type="button" class="bouton" data-bascule="etat:c">C. Réparti sur deux sites</button><button type="button" class="bouton" data-bascule="etat:d">D. Refus du serveur, avec le bandeau</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><strong>Client :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="client:choisi">Choisi</button><button type="button" class="bouton" data-bascule="client:cherche">En recherche</button></div>
+          <p>À 320 px, une ligne passe sur trois rangs quand son site se choisit ou se répartit, ou quand elle porte un refus (site ou quantité) : deux pastilles de 44 px côte à côte, ou un message, ne tiennent pas à côté de la quantité. Une ligne à un seul site, sans refus, reste sur deux rangs. « Aujourd'hui » montre ce qui se code maintenant : le stock par site en lecture seule, sans choix. En C, la quantité de la ligne (100) et la répartition (40 et 60) sont deux saisies : laquelle fait foi est à décider avec le nouvel ADR.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>3 articles</strong> pour Fatoumata Keïta</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:l etat:a etat:b etat:c etat:d">Enregistrer la commande</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

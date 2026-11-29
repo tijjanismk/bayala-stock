@@ -22,6 +22,7 @@ import {
   PAR_PAGE,
   useRecherche,
 } from "@/pages/referentiels/recherche";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
  * Liste des clients (E-2, `clients.html`) : recherche dans le nom ou le
@@ -111,14 +112,11 @@ export function ListeClients() {
           </TableHeader>
           <TableBody>
             {data?.elements.map((client) => (
-              <TableRow key={client.id}>
+              <TableRow key={client.id} className="relative">
                 <th scope="row" className="px-3 py-0 text-left font-normal">
-                  <Link
-                    to={`/clients/${client.id}`}
-                    className="inline-block min-h-11 py-2.5 text-bleu underline underline-offset-4"
-                  >
+                  <LienDeLigne to={`/clients/${client.id}`} etire>
                     {client.nom}
-                  </Link>
+                  </LienDeLigne>
                 </th>
                 <TableCell className="whitespace-nowrap">
                   {client.telephone}

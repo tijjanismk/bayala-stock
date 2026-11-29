@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Page } from "@/coque/Page";
 import { useSession } from "@/coque/moi";
 import { SECTIONS_RAPPORTS, sectionsPermises } from "./liste";
+import { TITRE_DE_BLOC } from "@/components/LienDeLigne";
 
 /** La page « Rapports » (E-9) : un lien par rapport permis, rangé par section. */
 export function PageRapports() {
@@ -25,11 +26,9 @@ export function PageRapports() {
                 <li key={rapport.chemin}>
                   <Link
                     to={rapport.chemin}
-                    className="flex min-h-11 flex-col justify-center px-4 py-3 hover:bg-bleu-pale focus-visible:bg-bleu-pale"
+                    className="group flex min-h-11 flex-col justify-center px-4 py-3 hover:bg-bleu-pale focus-visible:bg-bleu-pale"
                   >
-                    <span className="font-semibold text-bleu underline underline-offset-4">
-                      {rapport.titre}
-                    </span>
+                    <span className={TITRE_DE_BLOC}>{rapport.titre}</span>
                     <span className="text-sm text-muted-foreground">
                       {rapport.detail}
                     </span>

@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { MessageDeChamp } from "@/components/formulaire/Champ";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,14 +25,24 @@ export function RechercheClient({
   champ,
   erreur,
   apres,
+  idChamp,
+  erreurAnnoncee = true,
 }: {
   client: Client | null;
   onChoisir: (client: Client | null) => void;
   champ?: Ref<HTMLInputElement>;
   erreur?: string;
   apres?: ReactNode;
+  /** L'`id` du champ, pour qu'un lien du bandeau des refus y mène (E-21). */
+  idChamp?: string;
+  /**
+   * L'erreur est une alerte, sauf sur un formulaire dont le bandeau des points
+   * à corriger l'annonce déjà (la commande, E-21).
+   */
+  erreurAnnoncee?: boolean;
 }) {
   const id = useId();
+  const champId = idChamp ?? `${id}-champ`;
   const [texte, setTexte] = useState("");
   const [actif, setActif] = useState(0);
   const [ferme, setFerme] = useState(false);
@@ -88,11 +99,13 @@ export function RechercheClient({
     }
   };
 
+  // Le client choisi : une pastille dans la même case, « Changer » à droite
+  // (maquette d'E-21). Le nom du bouton contient le mot visible (2.5.3).
   if (client) {
     return (
-      <div className="space-y-1.5">
-        <p className="font-medium">Client</p>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-input px-3 py-2">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="font-semibold">Client</p>
+        <div className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-input bg-bleu-pale py-1 pr-1 pl-3">
           <div className="min-w-0">
             <p className="font-semibold break-words">{client.nom}</p>
             <p className="text-sm text-muted-foreground">
@@ -101,10 +114,12 @@ export function RechercheClient({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="link"
+            aria-label="Changer de client"
+            className="px-2"
             onClick={() => onChoisir(null)}
           >
-            Changer de client
+            Changer
           </Button>
         </div>
       </div>
@@ -112,12 +127,12 @@ export function RechercheClient({
   }
 
   return (
-    <div className="relative space-y-1.5">
-      <Label htmlFor={`${id}-champ`}>Client</Label>
+    <div className="relative flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={champId}>Client</Label>
       <div className="flex flex-wrap items-start gap-2">
         <Input
           ref={champ}
-          id={`${id}-champ`}
+          id={champId}
           type="search"
           role="combobox"
           autoComplete="off"
@@ -143,13 +158,9 @@ export function RechercheClient({
         Nom, téléphone ou quartier, dès deux lettres.
       </p>
       {erreur && (
-        <p
-          id={`${id}-erreur`}
-          role="alert"
-          className="text-sm font-semibold text-refus"
-        >
+        <MessageDeChamp id={`${id}-erreur`} alerte={erreurAnnoncee}>
           {erreur}
-        </p>
+        </MessageDeChamp>
       )}
       <ul
         id={`${id}-liste`}

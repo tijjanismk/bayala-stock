@@ -129,6 +129,12 @@
     outline-offset: 2px;
   }
 
+  /* Barre de validation collée au bas de la fenêtre (E-21) : le champ qui
+     prend le focus s'arrête au-dessus d'elle, jamais dessous (2.4.11). */
+  html:has([data-barre-validation]) {
+    scroll-padding-bottom: calc(var(--hauteur-barre, 4.5rem) + 1rem);
+  }
+
   /* Sur le bleu nuit (menu, en-tête du téléphone), le focus est blanc. */
   .sur-sombre :focus-visible {
     outline-color: var(--blanc);

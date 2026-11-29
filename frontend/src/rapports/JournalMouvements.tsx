@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -53,6 +52,7 @@ import {
   useArticle,
   useFiltresDeLAdresse,
 } from "./journal";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
  * Journal des mouvements (E-10, A-5), ou ses seules corrections
@@ -178,12 +178,9 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
               {lignes.map((ligne) => (
                 <TableRow key={ligne.mouvement_id}>
                   <TableCell>
-                    <Link
-                      to={`/operations/${ligne.operation_id}`}
-                      className="inline-flex min-h-11 items-center whitespace-nowrap text-bleu underline underline-offset-4"
-                    >
+                    <LienDeLigne to={`/operations/${ligne.operation_id}`}>
                       {ligne.nature_libelle} {ligne.numero}
-                    </Link>
+                    </LienDeLigne>
                     {ligne.reference && (
                       <span className="block text-sm text-muted-foreground">
                         {ligne.reference}

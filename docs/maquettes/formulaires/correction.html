@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correction de stock, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="correction" data-role="chef" data-site="Dépôt BAC1" data-autre-site="BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil-chef.html">Accueil</a></li>
+            <li aria-current="page">Correction de stock</li>
+          </ol>
+        </nav>
+
+        <div class="titre-page">
+          <div>
+            <h1>Correction de stock</h1>
+          </div>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Site, date et motif</h2>
+          <div class="entete-doc entete-doc--egal">
+            <div class="champ">
+              <label for="site">Site</label>
+              <select id="site"><option selected>Dépôt BAC1</option><option>BAC1</option></select>
+            </div>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+            <div class="champ">
+              <label for="motif">Motif</label>
+              <input type="text" id="motif" value="Inventaire du 29 novembre" />
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de la correction">
+          <h2 id="titre-lignes" class="titre-section">Articles corrigés</h2>
+          <div class="cadre-table">
+            <table role="table" class="table table-ops" aria-labelledby="titre-lignes">
+              <thead role="rowgroup">
+                <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-sens">Sens</th>
+                <th role="columnheader" scope="col" class="c-saisie c-droite">Quantité</th>
+                <th role="columnheader" scope="col" class="c-retirer"><span class="visuellement-cache">Retirer</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              <tr role="row" class="avec-retirer">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Porte métallique 90 x 210</span><span class="table__code">ART-00011</span></th>
+                <td role="cell" class="c-sens p-12"><span class="libelle-repli" aria-hidden="true">Sens</span><fieldset class="sites"><legend class="visuellement-cache">Sens de la correction de Porte métallique 90 x 210</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="sens-1" /><span class="pastille-site__corps">Ajouter</span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="sens-1" checked /><span class="pastille-site__corps">Retirer</span></label></fieldset></td>
+                <td role="cell" class="c-saisie p-12"><span class="libelle-repli" aria-hidden="true">Quantité</span><div class="quantite"><label class="visuellement-cache" for="c-1">Quantité de Porte métallique 90 x 210, en pièce</label><input type="text" inputmode="decimal" id="c-1" value="3" /><span class="quantite__unite">pièce</span></div></td>
+                <td role="cell" class="c-retirer"><button type="button" class="bouton bouton--icone" aria-label="Retirer Porte métallique 90 x 210"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button></td>
+              </tr>
+              <tr role="row" class="avec-retirer">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article"><span class="table__nom">Pointes 8 cm</span><span class="table__code">ART-00015</span></th>
+                <td role="cell" class="c-sens p-12"><span class="libelle-repli" aria-hidden="true">Sens</span><fieldset class="sites"><legend class="visuellement-cache">Sens de la correction de Pointes 8 cm</legend><label class="pastille-site"><input type="radio" class="visuellement-cache" name="sens-2" checked /><span class="pastille-site__corps">Ajouter</span></label><label class="pastille-site"><input type="radio" class="visuellement-cache" name="sens-2" /><span class="pastille-site__corps">Retirer</span></label></fieldset></td>
+                <td role="cell" class="c-saisie p-12"><span class="libelle-repli" aria-hidden="true">Quantité</span><div class="quantite"><label class="visuellement-cache" for="c-2">Quantité de Pointes 8 cm, en carton</label><input type="text" inputmode="decimal" id="c-2" value="2" /><span class="quantite__unite">carton</span></div></td>
+                <td role="cell" class="c-retirer"><button type="button" class="bouton bouton--icone" aria-label="Retirer Pointes 8 cm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button></td>
+              </tr>
+              <tr role="row" class="ligne--ajout">
+                <td role="cell" class="c-numero">3</td>
+                <td role="cell" class="c-ajout" colspan="4">
+                  <div class="champ recherche">
+                    <label for="ajout-correction">Ajouter un article</label>
+                    <input type="search" id="ajout-correction" role="combobox" aria-expanded="false" aria-controls="propositions-correction" aria-autocomplete="list" autocomplete="off" aria-describedby="aide-ajout-correction" />
+                    <span class="aide" id="aide-ajout-correction">Code ou nom, dès deux lettres. Entrée choisit l'article, puis la quantité.</span>
+                  </div>
+                </td>
+              </tr>
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr role="row"><td role="cell" colspan="5">2 articles</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> Le sens se choisit par deux radios compactes ; « Retirer » est coché d'avance, comme dans la maquette du 26. Le motif est obligatoire. « Enregistrer la correction » ouvre la fenêtre de confirmation : Échap ou « Revenir à la saisie » la ferment sans rien perdre.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p>À 320 px : numéro, article et le bouton Retirer ; le sens ; puis la quantité.</p>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>2 articles</strong> corrigés à Dépôt BAC1</p>
+        <button type="button" class="bouton bouton--principal" data-ouvre="dialogue-confirmation" data-si="etat:saisie">Enregistrer la correction</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+    <dialog id="dialogue-confirmation" aria-labelledby="titre-confirmation">
+      <h2 id="titre-confirmation">Confirmer la correction</h2>
+      <p>Dépôt BAC1, 29 novembre 2026. Motif : Inventaire du 29 novembre.</p>
+      <ul class="puces">
+        <li>Retirer <strong>3 pièces</strong> de Porte métallique 90 x 210</li>
+        <li>Ajouter <strong>2 cartons</strong> de Pointes 8 cm</li>
+      </ul>
+      <p class="discret">Une correction enregistrée ne se modifie plus.</p>
+      <div class="actions">
+        <button type="button" class="bouton" data-ferme>Revenir à la saisie</button>
+        <button type="button" class="bouton bouton--principal" data-ferme>Confirmer la correction</button>
+      </div>
+    </dialog>
+  </body>
+</html>

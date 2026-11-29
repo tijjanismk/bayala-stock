@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { dateReelle, jourABamako, lireRefus, RefusLu } from "@/pages/saisie";
+import { nomAvecNature } from "@/lib/sites";
 
 /**
  * Aides du retour (E-5 ; H13, H42). Aucune règle métier : le livré, le déjà
@@ -130,5 +131,8 @@ export function siteDeLaLivraison(
   livraison: Pick<Livraison, "site_id" | "site_nom">,
   magasin: number,
 ): string {
-  return `${livraison.site_id === magasin ? "Magasin" : "Dépôt"} ${livraison.site_nom}`;
+  return nomAvecNature(
+    livraison.site_nom,
+    livraison.site_id === magasin ? "magasin" : "depot",
+  );
 }

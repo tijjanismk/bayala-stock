@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -38,6 +38,7 @@ import {
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
  * Rapport global des clients (E-9, A-6) : une ligne par client, avec ses
@@ -130,12 +131,9 @@ export function RapportClients() {
               {lignes.map((ligne) => (
                 <TableRow key={ligne.client_id}>
                   <TableCell>
-                    <Link
-                      to={lienClient(ligne.client_id)}
-                      className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
-                    >
+                    <LienDeLigne to={lienClient(ligne.client_id)}>
                       {ligne.client_nom}
-                    </Link>
+                    </LienDeLigne>
                   </TableCell>
                   <TableCell>{ligne.client_quartier}</TableCell>
                   <TableCell>{ligne.magasins}</TableCell>

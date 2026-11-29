@@ -3,15 +3,16 @@ import { useNavigate } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import {
-  BarreValidation,
-  BoutonsFiges,
-  ChoixSite,
-  DateDuGeste,
-  MessageEnvoi,
-} from "@/components/Saisie";
+  BandeauPoints,
+  type Point,
+} from "@/components/formulaire/BandeauPoints";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { Champ, ValeurLue } from "@/components/formulaire/Champ";
+import { BoutonsFiges, MessageEnvoi } from "@/components/Saisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
 import {
@@ -20,10 +21,8 @@ import {
   type Commande,
   articles,
 } from "@/pages/commandes/commandes";
-import {
-  LignesCommande,
-  Recapitulatif,
-} from "@/pages/commandes/LignesCommande";
+import { LignesCommande } from "@/pages/commandes/LignesCommande";
+import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { RechercheClient } from "@/pages/commandes/RechercheClient";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
@@ -38,12 +37,16 @@ import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes } from "@/pages/useLignes";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
+const ID_CLIENT = "commande-client";
+const SANS_CLIENT = "Choisissez le client, ou créez-le par « Nouveau client ».";
 
 type CorpsCommande = components["schemas"]["CommandeCreation"];
 
 /**
- * Saisie rapide d'une commande (E-3) : client cherché ou créé sans quitter
- * l'écran, magasin courant, date repliée, lignes au clavier, un seul bouton.
+ * Saisie rapide d'une commande (E-3, refaite par E-21 selon la maquette
+ * `docs/maquettes/formulaires/commande.html`) : client, magasin et date sur
+ * une ligne, la table des lignes dessous, la barre collée au bas de la
+ * fenêtre ; le récapitulatif est retiré (règle 2, changée le 2026-11-29).
  * Clé d'idempotence et saisie figée après une réponse non reçue : `useGeste`
  * (ADR 0007, T249). Le succès mène à la fiche de la commande enregistrée
  * (T154), d'où on la modifie ou la livre.
@@ -142,13 +145,18 @@ export function NouvelleCommande() {
     );
   }
 
+  // Le bandeau compte les points à corriger ; un refus qui ne vise aucune
+  // ligne (droit, client archivé, coupure) reste un message en tête.
+  const points: Point[] = [
+    ...(sansClient
+      ? [{ cible: ID_CLIENT, texte: `Client : ${SANS_CLIENT}` }]
+      : []),
+    ...pointsDesLignes(saisie),
+  ];
   const nombre = saisie.lignes.length;
+  const jourAffiche = jour ?? aujourdhui;
   return (
-    <Page
-      titre="Nouvelle commande"
-      fil={FIL}
-      sousTitre={`Magasin ${magasin.nom}`}
-    >
+    <Page titre="Nouvelle commande" fil={FIL}>
       <form
         onSubmit={enregistrer}
         noValidate
@@ -156,53 +164,84 @@ export function NouvelleCommande() {
         aria-label="Saisie de la commande"
         className="space-y-5"
       >
-        <fieldset
-          disabled={geste.figee}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-        >
-          <Card>
-            <h2 className="sr-only">Saisie</h2>
-            <RechercheClient
-              client={client}
-              onChoisir={choisirClient}
-              champ={champClient}
-              erreur={
-                sansClient
-                  ? "Choisissez le client, ou créez-le par « Nouveau client »."
-                  : undefined
-              }
-              apres={<NouveauClientRapide onCree={choisirClient} />}
-            />
-            <ChoixSite
-              sites={magasins ?? []}
-              site={magasin}
-              onChange={setMagasinChoisi}
-              libelle="Magasin"
-            />
-            <DateDuGeste
-              libelle="Date de la commande"
-              jour={jour}
-              aujourdhui={aujourdhui}
-              onChange={setJour}
-            />
-            <LignesCommande saisie={saisie} magasin={magasin.id} />
-          </Card>
-          <Recapitulatif
-            saisie={saisie}
-            entete={[
-              { terme: "Client", valeur: client?.nom ?? "à choisir" },
-              { terme: "Magasin", valeur: magasin.nom },
-              { terme: "Date", valeur: jourEnMots(jour ?? aujourdhui) },
-            ]}
+        {points.length > 0 && !geste.figee ? (
+          <BandeauPoints points={points} />
+        ) : (
+          <MessageEnvoi
+            // Un refus qui visait des lignes est dit sous elles et compté par
+            // le bandeau ; corrigées, il ne revient pas en message (E-21).
+            refus={
+              geste.figee || !geste.refus?.lignes.size ? geste.refus : null
+            }
+            figee={geste.figee}
+            abandonnee={geste.abandonnee}
+            geste="La commande"
+            verifier="Aucun écran ne liste encore les commandes : avant de la refaire, demandez au chef de vérifier."
           />
+        )}
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+          <Card className="@container">
+            <h2 className="sr-only">Client, magasin et date</h2>
+            <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[40rem]:items-start">
+              <RechercheClient
+                client={client}
+                onChoisir={choisirClient}
+                champ={champClient}
+                idChamp={ID_CLIENT}
+                erreurAnnoncee={false}
+                erreur={sansClient ? SANS_CLIENT : undefined}
+                apres={<NouveauClientRapide onCree={choisirClient} />}
+              />
+              {magasins && magasins.length > 1 ? (
+                <Champ id="commande-magasin" libelle="Magasin">
+                  {(attributs) => (
+                    <select
+                      {...attributs}
+                      value={magasin.id}
+                      onChange={(evenement) =>
+                        setMagasinChoisi(Number(evenement.target.value))
+                      }
+                      className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
+                    >
+                      {magasins.map((choix) => (
+                        <option key={choix.id} value={choix.id}>
+                          {choix.nom} ({choix.code})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Champ>
+              ) : (
+                <ValeurLue libelle="Magasin">
+                  <p>{magasin.nom}</p>
+                </ValeurLue>
+              )}
+              <Champ
+                id="commande-date"
+                libelle="Date de la commande"
+                aide={
+                  jourAffiche === aujourdhui
+                    ? "aujourd'hui"
+                    : jourEnMots(jourAffiche)
+                }
+              >
+                {(attributs) => (
+                  <Input
+                    {...attributs}
+                    type="date"
+                    value={jourAffiche}
+                    max={aujourdhui}
+                    onChange={(evenement) => {
+                      const choisi = evenement.target.value;
+                      setJour(!choisi || choisi === aujourdhui ? null : choisi);
+                    }}
+                  />
+                )}
+              </Champ>
+            </div>
+          </Card>
+          <LignesCommande saisie={saisie} magasin={magasin.id} />
         </fieldset>
-        <MessageEnvoi
-          refus={geste.refus}
-          figee={geste.figee}
-          abandonnee={geste.abandonnee}
-          geste="La commande"
-          verifier="Aucun écran ne liste encore les commandes : avant de la refaire, demandez au chef de vérifier."
-        />
         <BarreValidation
           resume={
             <>

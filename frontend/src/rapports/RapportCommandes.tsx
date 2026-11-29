@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
@@ -48,6 +48,7 @@ import {
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
+import { LienDeLigne } from "@/components/LienDeLigne";
 
 const ETATS = {
   ouvertes: "Commandes ouvertes",
@@ -178,12 +179,9 @@ export function RapportCommandes() {
                     {dateHeureCourte(ligne.date_reelle)}
                   </TableCell>
                   <TableCell>
-                    <Link
-                      to={`/commandes/${ligne.commande_id}`}
-                      className="inline-flex min-h-11 items-center whitespace-nowrap text-bleu underline underline-offset-4"
-                    >
+                    <LienDeLigne to={`/commandes/${ligne.commande_id}`}>
                       {ligne.commande_numero}
-                    </Link>
+                    </LienDeLigne>
                   </TableCell>
                   <TableCell>{ligne.magasin_nom}</TableCell>
                   <TableCell>

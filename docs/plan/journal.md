@@ -674,3 +674,28 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Précision du porteur : « et le changement de date seul le superutilisateur ». Comprise
   ainsi : le document corrigé peut changer de date réelle, par le superutilisateur seul ;
   la saisie ordinaire garde H35. Ajoutée à l'ADR 0020, à M-18 et à E-19.
+
+## 2026-11-29 — refonte des formulaires (E-21 à E-23)
+
+- Demande du porteur : « pour mes formulaires élabore un bon design, celle que j'ai est très
+  dégueulasse en termes d'expérience utilisateur ». Relevé fait au vrai serveur, à 320 et 1280 px :
+  deux jeux de pièces, erreur générale en bas de page et répétée, barre jusqu'à 25 % de l'écran à
+  320 px, rien ne dit l'obligatoire, lignes sans colonnes, « Dépôt Dépôt BAC1 ».
+- Ce qui le gêne, mot pour mot : « 3 lignes pour client magasin et date, une table pour le numero
+  nom de l'article nombre le choix du depot multi possible mais on faire quelque chose qui n'aucune
+  pas grande place et si l'article est dans un seul depot on fait en sorte que l'autre ne s'affiche
+  et notre formulaire ne bloque quand on saisit un nombre superieur a nos depots le nom de l'article
+  est sensible a la casse c quoi ca » ; « fais des collones pour mes formulaire » ; noms soulignés
+  des tables : « Gras, sans soulignement » ; « utiliser une ligne fine pour separer les collonnes ».
+- Dépôt : « le choix du depot est fait a la commande seulement pas la livraison qui peut etre
+  changer par le superutilisateur seulement » ; stock dépassé : « notre commande est la source ».
+  Contredit l'ADR 0015 (A1) : nouvel ADR à écrire, puis modèle et API ; A-16, E-17, E-12 à revoir.
+  Restent pour cet ADR : stock présent ou net des autres commandes ; qui change les dépôts.
+- Casse : la recherche ignore les majuscules, pas les accents (« tole » ne trouve pas « Tôle ») ;
+  deux articles peuvent s'appeler « fer 10 » et « Fer 10 ». Réponse : « Tâche serveur à part ».
+- Admin : « l'admin nous suivre aussi on enleve le style django et on fait pour nous » : tâche à
+  part, plus large qu'E-14.
+- Maquettes (`docs/maquettes/formulaires/`, dessinées par un sous-agent sur Fable 5.2, demande du
+  porteur) : lot 1 « Oui, lot 2 », lot 2 « Oui, code E-21 » ; règles 2, 3 et 4 de
+  `docs/interface.md` changées : « Oui, les trois » ; découpage : « Oui, ce découpage » ; Entrée
+  tapée avant les propositions : « Oui, dans E-21 ». E-20 était pris (ADR 0021) : E-21 à E-23.

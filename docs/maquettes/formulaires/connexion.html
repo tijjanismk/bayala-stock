@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connexion, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body data-etat="refus">
+    <main class="connexion">
+      <div class="connexion__pile">
+        <section class="carte" aria-labelledby="titre-connexion">
+          <p class="connexion__marque">
+            <svg class="marque" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="var(--bleu)"></rect>
+              <path d="M8 21h16M8 16h16M12 11h8" stroke="var(--blanc)" stroke-width="2.6" stroke-linecap="round"></path>
+              <circle cx="24" cy="9" r="3" fill="var(--ocre)"></circle>
+            </svg>
+            Bayala Stock
+          </p>
+          <h1 id="titre-connexion">Connexion</h1>
+          <p class="erreur" id="e-connexion" role="alert" data-si="etat:refus"><span>Identifiant ou mot de passe incorrect. Vérifiez les deux, puis réessayez.</span></p>
+          <div class="champ" data-si="etat:refus">
+            <label for="identifiant-refus">Identifiant</label>
+            <input type="text" id="identifiant-refus" value="awa.diarra" autocomplete="username" autocapitalize="none" aria-invalid="true" aria-describedby="e-connexion" />
+          </div>
+          <div class="champ" data-si="etat:refus">
+            <label for="mdp-refus">Mot de passe</label>
+            <div class="champ-mdp">
+              <input type="password" id="mdp-refus" autocomplete="current-password" aria-invalid="true" aria-describedby="e-connexion" />
+              <button type="button" class="bouton" data-affiche="mdp-refus" aria-pressed="false">Afficher</button>
+            </div>
+          </div>
+          <div class="champ" data-si="etat:saisie etat:envoi">
+            <label for="identifiant">Identifiant</label>
+            <input type="text" id="identifiant" value="awa.diarra" autocomplete="username" autocapitalize="none" />
+          </div>
+          <div class="champ" data-si="etat:saisie etat:envoi">
+            <label for="mdp">Mot de passe</label>
+            <div class="champ-mdp">
+              <input type="password" id="mdp" autocomplete="current-password" />
+              <button type="button" class="bouton" data-affiche="mdp" aria-pressed="false">Afficher</button>
+            </div>
+          </div>
+          <button type="button" class="bouton bouton--principal" data-si="etat:saisie etat:refus">Se connecter</button>
+          <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Connexion…</button>
+          <p class="discret">Mot de passe oublié ? Demandez-en un nouveau à l'administrateur.</p>
+        </section>
+
+        <div class="note-maquette note-maquette--sombre">
+          <p><strong>Note de maquette.</strong> « Afficher » est un bouton en texte, sans œil dessiné ; il devient « Masquer ». L'erreur est rattachée aux deux champs (bord refus, message lu avec chaque champ) : le serveur ne dit pas lequel est faux. Les champs de mot de passe sont vides : la maquette n'en contient aucun.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:refus">Refus du serveur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

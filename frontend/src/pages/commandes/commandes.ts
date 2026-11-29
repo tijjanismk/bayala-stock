@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { nomAvecNature } from "@/lib/sites";
 import {
   lireRefus,
   quantitePourEnvoi,
@@ -168,7 +169,10 @@ export function useEmplacements(magasin: number | undefined, ids: number[]) {
   });
 }
 
-/** « Magasin Médine », « Dépôt Kalaban » : la nature dite par le serveur. */
+/**
+ * « Magasin Médine », « Dépôt Kalaban » : la nature dite par le serveur, sauf
+ * si le nom la porte déjà (« Dépôt BAC1 », jamais « Dépôt Dépôt BAC1 », E-21).
+ */
 export function nomDuSite(site: Pick<Emplacement, "nature" | "site_nom">) {
-  return `${site.nature === "magasin" ? "Magasin" : "Dépôt"} ${site.site_nom}`;
+  return nomAvecNature(site.site_nom, site.nature);
 }

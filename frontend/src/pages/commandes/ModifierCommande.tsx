@@ -2,7 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
-import { BarreValidation, MessageRefus } from "@/components/Saisie";
+import { BandeauPoints } from "@/components/formulaire/BandeauPoints";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { ValeurLue } from "@/components/formulaire/Champ";
+import { MessageRefus } from "@/components/Saisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,10 +22,8 @@ import {
   type Etape,
   articles,
 } from "@/pages/commandes/commandes";
-import {
-  LignesCommande,
-  Recapitulatif,
-} from "@/pages/commandes/LignesCommande";
+import { LignesCommande } from "@/pages/commandes/LignesCommande";
+import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { lireRefus, retenirEntree } from "@/pages/saisie";
 import { useLignes } from "@/pages/useLignes";
 import { dateHeureLongue } from "@/stock/formats";
@@ -66,7 +67,7 @@ async function envoyerEtape(
 }
 
 type Arret =
-  | { genre: "refus"; detail: string; faites: number }
+  | { genre: "refus"; detail: string; faites: number; surLigne: boolean }
   | { genre: "figee"; detail: string }
   | { genre: "coupure"; relue: boolean }
   | { genre: "inchangee" };
@@ -211,12 +212,14 @@ function Modification({ depart }: { depart: Commande }) {
           detail: refus.detail,
           lignes: new Map([[1, refus.detail]]),
         };
+        let surLigne = false;
         if (
           statut === 422 &&
           etape.genre !== "retrait" &&
           saisie.lignes.some((vue) => vue.article.id === etape.article)
         ) {
           saisie.montrerRefus(sousLaLigne, [etape.article]);
+          surLigne = true;
         }
         // Un retrait refusé (la dernière ligne) : la ligne est encore
         // enregistrée, elle revient à l'écran avec sa quantité (point 4).
@@ -229,8 +232,9 @@ function Modification({ depart }: { depart: Commande }) {
             quantite: quantiteDeDepart(gardee.quantite),
           });
           saisie.montrerRefus(sousLaLigne, [gardee.article_id]);
+          surLigne = true;
         }
-        setArret({ genre: "refus", detail: refus.detail, faites });
+        setArret({ genre: "refus", detail: refus.detail, faites, surLigne });
         return;
       }
       navigate(`/commandes/${courante.id}`, {
@@ -247,6 +251,7 @@ function Modification({ depart }: { depart: Commande }) {
   }
 
   const nombre = saisie.lignes.length;
+  const points = pointsDesLignes(saisie);
   return (
     <form
       onSubmit={enregistrer}
@@ -255,27 +260,9 @@ function Modification({ depart }: { depart: Commande }) {
       aria-label="Modification de la commande"
       className="space-y-5"
     >
-      {/* Pas de fieldset désactivé pendant l'envoi : le focus doit pouvoir
-          aller à la ligne refusée ; un changement tapé pendant l'envoi partira
-          au prochain enregistrement, comparé à la commande rendue (T275). */}
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <Card>
-          <h2 className="sr-only">Saisie</h2>
-          <p>
-            <strong>{base.client_nom}</strong>, magasin {base.magasin_nom},{" "}
-            {dateHeureLongue(base.date_reelle)}. Le client, le magasin et la
-            date ne se changent pas.
-          </p>
-          <LignesCommande saisie={saisie} magasin={base.magasin_id} />
-        </Card>
-        <Recapitulatif
-          saisie={saisie}
-          entete={[
-            { terme: "Client", valeur: base.client_nom },
-            { terme: "Magasin", valeur: base.magasin_nom },
-          ]}
-        />
-      </div>
+      {/* Le bandeau compte les lignes refusées ; les autres arrêts (droit,
+          coupure, rien de changé) restent des messages en tête (E-21). */}
+      <BandeauPoints points={points} />
       {arret?.genre === "inchangee" && (
         <Alert>
           <AlertTitle>Rien n'a changé</AlertTitle>
@@ -284,10 +271,12 @@ function Modification({ depart }: { depart: Commande }) {
           </AlertDescription>
         </Alert>
       )}
-      {arret?.genre === "refus" && (
+      {/* Un refus dit sous sa ligne n'est pas répété ici : seul ce qui est
+          déjà enregistré reste à dire (E-21). */}
+      {arret?.genre === "refus" && !(arret.surLigne && arret.faites === 0) && (
         <MessageRefus
           titre="Enregistrement arrêté"
-          detail={`${arret.detail} ${
+          detail={`${arret.surLigne ? "" : `${arret.detail} `}${
             arret.faites === 0
               ? "Rien n'est enregistré."
               : arret.faites === 1
@@ -306,6 +295,27 @@ function Modification({ depart }: { depart: Commande }) {
           </AlertDescription>
         </Alert>
       )}
+      {/* Pas de fieldset désactivé pendant l'envoi : le focus doit pouvoir
+          aller à la ligne refusée ; un changement tapé pendant l'envoi partira
+          au prochain enregistrement, comparé à la commande rendue (T275). */}
+      <Card className="@container">
+        <h2 className="sr-only">Client, magasin et date</h2>
+        <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <ValeurLue libelle="Client">
+            <p>{base.client_nom}</p>
+          </ValeurLue>
+          <ValeurLue libelle="Magasin">
+            <p>{base.magasin_nom}</p>
+          </ValeurLue>
+          <ValeurLue libelle="Date de la commande">
+            <p>{dateHeureLongue(base.date_reelle)}</p>
+          </ValeurLue>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Le client, le magasin et la date ne se changent pas.
+        </p>
+      </Card>
+      <LignesCommande saisie={saisie} magasin={base.magasin_id} />
       <BarreValidation
         resume={
           <>

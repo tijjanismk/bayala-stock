@@ -45,8 +45,9 @@ import {
   type TableAudit,
 } from "./journal";
 
+// Liens de ligne : en gras, sans soulignement hors survol et focus (E-21).
 const LIEN =
-  "inline-flex min-h-11 items-center text-bleu underline underline-offset-4";
+  "inline-flex min-h-11 items-center font-semibold text-foreground no-underline underline-offset-4 hover:underline focus-visible:underline";
 
 /**
  * Journal d'audit (E-10, A-7) : changements de référentiel, de droits et de

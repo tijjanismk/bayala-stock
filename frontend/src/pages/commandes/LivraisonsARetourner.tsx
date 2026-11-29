@@ -17,6 +17,7 @@ import {
 } from "@/pages/commandes/retour";
 import { RefusLu } from "@/pages/saisie";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+import { nomAvecNature } from "@/lib/sites";
 
 /** Une lecture de livraisons qui échoue : le message du serveur, ou la connexion. */
 export function LivraisonsEnEchec({ erreur }: { erreur: unknown }) {
@@ -93,7 +94,7 @@ export function LivraisonsARetourner() {
     <Page
       titre={titre}
       fil={fil}
-      sousTitre={`${lue.client_nom}, magasin ${lue.magasin_nom}. Choisissez la livraison d'où vient la marchandise rendue.`}
+      sousTitre={`${lue.client_nom}, ${nomAvecNature(lue.magasin_nom, "magasin", false)}. Choisissez la livraison d'où vient la marchandise rendue.`}
     >
       {liste.length === 0 ? (
         <Card>

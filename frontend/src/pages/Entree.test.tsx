@@ -298,7 +298,7 @@ test("un article choisi deux fois n'ajoute pas de ligne : le focus va à la sien
   expect((quantites[0] as HTMLInputElement).value).toBe("4");
 });
 
-test("Entrée avant l'arrivée des propositions le dit, sans rien choisir", async () => {
+test("Entrée avant l'arrivée des propositions choisit le premier article dès qu'il arrive (E-21)", async () => {
   let repondre: (reponse: Response) => void = () => {};
   vi.stubGlobal(
     "fetch",
@@ -316,14 +316,47 @@ test("Entrée avant l'arrivée des propositions le dit, sans rien choisir", asyn
   fireEvent.keyDown(champ, { key: "Enter" });
   expect(
     await screen.findByText(
-      "Recherche en cours : attendez les propositions, puis Entrée.",
+      "Recherche en cours : le premier article proposé sera choisi.",
     ),
   ).toBeDefined();
   expect(actif()).toBe(champ);
   await act(async () =>
     repondre(json(200, { elements: [ARTICLES[0]], total: 1 })),
   );
-  await screen.findByRole("option", { name: /Article 01/ });
+  // Porteur : « Oui, dans E-21 » ; la quantité tapée vite ne part plus dans
+  // la recherche.
+  const quantite = await screen.findByLabelText(/^Quantité de Article 01/);
+  expect(actif()).toBe(quantite);
+  expect((champ as HTMLInputElement).value).toBe("");
+});
+
+test("les chiffres tapés dans la recherche après une Entrée trop tôt deviennent la quantité (E-21)", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (requete: Request) => {
+      const url = new URL(requete.url);
+      if (url.pathname === "/api/sites") return json(200, [SITE]);
+      return new Promise<Response>((resolve) => (repondre = resolve));
+    }),
+  );
+  afficher();
+  const champ = await recherche();
+  champ.focus();
+  fireEvent.change(champ, { target: { value: "ART-01" } });
+  await screen.findByText("Recherche en cours…");
+  fireEvent.keyDown(champ, { key: "Enter" });
+  // La personne tape déjà sa quantité, et Entrée de nouveau.
+  fireEvent.change(champ, { target: { value: "ART-01 12" } });
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await act(async () =>
+    repondre(json(200, { elements: [ARTICLES[0]], total: 1 })),
+  );
+  const quantite = (await screen.findByLabelText(
+    /^Quantité de Article 01/,
+  )) as HTMLInputElement;
+  expect(quantite.value).toBe("12");
+  expect(actif()).toBe(quantite);
 });
 
 test("une recherche qui échoue le dit", async () => {

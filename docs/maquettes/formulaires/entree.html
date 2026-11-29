@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Entrée, Bayala Stock (maquette des formulaires)</title>
+    <link rel="stylesheet" href="../maquettes.css" />
+    <link rel="stylesheet" href="formulaires.css" />
+    <script defer src="../maquettes.js"></script>
+    <script defer src="formulaires.js"></script>
+  </head>
+  <body class="coque formulaire" data-page="entree" data-role="magasin" data-site="Dépôt BAC1" data-autre-site="BAC1" data-etat="saisie">
+    <main id="contenu" class="page">
+      <div class="page__corps">
+        <nav aria-label="Fil d'Ariane">
+          <ol class="fil">
+            <li><a href="../accueil.html">Accueil</a></li>
+            <li aria-current="page">Entrée</li>
+          </ol>
+        </nav>
+
+        <h1>Entrée</h1>
+
+        <div class="bandeau" role="alert" data-si="etat:refus">
+          <p class="bandeau__titre"><span>1 point à corriger avant d'enregistrer</span></p>
+          <ul>
+            <li><a href="#q-2d">Ligne 2, Pointes 8 cm : une quantité est plus grande que zéro</a></li>
+          </ul>
+        </div>
+
+        <section class="carte" aria-labelledby="titre-entete">
+          <h2 id="titre-entete" class="visuellement-cache">Site, référence et date</h2>
+          <div class="entete-doc entete-doc--egal">
+            <div class="champ">
+              <label for="site">Site</label>
+              <select id="site">
+                <option selected>Dépôt BAC1</option>
+                <option>BAC1</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="reference">Référence <span class="facultatif">(facultatif)</span></label>
+              <input type="text" id="reference" value="BL 2291" aria-describedby="aide-reference" />
+              <span class="aide" id="aide-reference">Bon de livraison, conteneur, bon du transporteur.</span>
+            </div>
+            <div class="champ">
+              <label for="date">Date</label>
+              <input type="date" id="date" value="2026-11-29" aria-describedby="aide-date" />
+              <span class="aide" id="aide-date">aujourd'hui</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Lignes de l'entrée">
+          <h2 id="titre-lignes" class="titre-section">Articles entrés</h2>
+        <div class="cadre-table" id="table-entree">
+          <table role="table" class="table table-lignes" aria-labelledby="titre-lignes">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" class="c-numero">N°</th>
+                <th role="columnheader" scope="col" class="c-article">Article</th>
+                <th role="columnheader" scope="col" class="c-quantite c-droite">Quantité</th>
+                <th role="columnheader" scope="col" class="c-retirer"><span class="visuellement-cache">Retirer</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row" class="ligne--sans-site">
+                <td role="cell" class="c-numero">1</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Porte métallique 90 x 210</span>
+                  <span class="table__code">ART-00011</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-1">Quantité de Porte métallique 90 x 210, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-1" value="20" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Porte métallique 90 x 210"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--sans-site" data-si="etat:saisie etat:envoi">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Pointes 8 cm</span>
+                  <span class="table__code">ART-00015</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-2">Quantité de Pointes 8 cm, en carton</label>
+                    <input type="text" inputmode="decimal" id="q-2" value="8" />
+                    <span class="quantite__unite">carton</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Pointes 8 cm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--fautive ligne--sans-site" data-si="etat:refus">
+                <td role="cell" class="c-numero">2</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Pointes 8 cm</span>
+                  <span class="table__code">ART-00015</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-2d">Quantité de Pointes 8 cm, en carton</label>
+                    <input type="text" inputmode="decimal" id="q-2d" value="0" aria-invalid="true" aria-describedby="e-2d" />
+                    <span class="quantite__unite">carton</span>
+                  </div>
+                  <p class="erreur" id="e-2d"><span>Une quantité est plus grande que zéro.</span></p>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Pointes 8 cm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--sans-site">
+                <td role="cell" class="c-numero">3</td>
+                <th role="rowheader" scope="row" class="c-article">
+                  <span class="table__nom">Fer à béton 8 mm</span>
+                  <span class="table__code">ART-00005</span>
+                </th>
+                <td role="cell" class="c-quantite">
+                  <span class="libelle-repli" aria-hidden="true">Quantité</span>
+                  <div class="quantite">
+                    <label class="visuellement-cache" for="q-3">Quantité de Fer à béton 8 mm, en pièce</label>
+                    <input type="text" inputmode="decimal" id="q-3" value="200" />
+                    <span class="quantite__unite">pièce</span>
+                  </div>
+                </td>
+                <td role="cell" class="c-retirer">
+                  <button type="button" class="bouton bouton--icone" aria-label="Retirer Fer à béton 8 mm"><svg class="icone" aria-hidden="true"><use href="#i-fermer"></use></svg></button>
+                </td>
+              </tr>
+              <tr role="row" class="ligne--ajout">
+                <td role="cell" class="c-numero">4</td>
+                <td role="cell" class="c-ajout" colspan="3">
+                  <div class="champ recherche">
+                    <label for="ajout-entree">Ajouter un article</label>
+                    <input type="search" id="ajout-entree" role="combobox" aria-expanded="false" aria-controls="propositions-entree" aria-autocomplete="list" autocomplete="off" value="" aria-describedby="aide-ajout-entree" />
+                    <span class="aide" id="aide-ajout-entree">Code ou nom, dès deux lettres. Entrée choisit l'article, puis la quantité.</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot role="rowgroup">
+              <tr role="row"><td role="cell" colspan="4">3 articles</td></tr>
+            </tfoot>
+          </table>
+        </div>
+        </section>
+
+        <div class="note-maquette">
+          <p><strong>Note de maquette.</strong> Même gabarit que la commande, sans la colonne Site : le site de l'entrée est dans l'en-tête. « (facultatif) » est tiré du schéma de l'API, pas écrit à la main. À 320 px, une ligne tient sur deux rangs : numéro, article et retirer, puis la quantité.</p>
+          <p><strong>État :</strong></p><div class="actions"><button type="button" class="bouton" data-bascule="etat:saisie">Saisie</button><button type="button" class="bouton" data-bascule="etat:refus">Refus du serveur</button><button type="button" class="bouton" data-bascule="etat:envoi">Envoi en cours</button></div>
+          <p><a href="index.html">Retour à la direction</a></p>
+        </div>
+      </div>
+
+      <div class="barre">
+        <p class="barre__resume"><strong>3 articles</strong> entrent à Dépôt BAC1</p>
+        <button type="button" class="bouton bouton--principal" data-si="etat:saisie etat:refus">Enregistrer l'entrée</button>
+        <button type="button" class="bouton bouton--principal" aria-busy="true" aria-disabled="true" data-si="etat:envoi">Enregistrement…</button>
+        <p class="visuellement-cache" role="status" data-si="etat:envoi">Enregistrement en cours.</p>
+      </div>
+    </main>
+  </body>
+</html>

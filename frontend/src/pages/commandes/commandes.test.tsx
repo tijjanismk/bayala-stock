@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -6,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -15,6 +18,7 @@ import {
   quantiteComparable,
   type Commande,
 } from "@/pages/commandes/commandes";
+import { jourABamako } from "@/pages/saisie";
 
 // Tests d'E-3 : saisie, fiche et modification d'une commande, réseau simulé
 // (CONTEXT.md, Tests). Le faux serveur garde les commandes par clé
@@ -291,7 +295,8 @@ describe("nouvelle commande", () => {
       // Entrée dans la quantité ramène à la recherche, jamais à l'envoi.
       expect(actif()).toBe(recherche);
     }
-    expect(screen.getByText("10 articles")).toBeDefined();
+    // Au pied de la table des lignes, et dans le résumé de la barre (E-21).
+    expect(screen.getAllByText("10 articles")).toHaveLength(2);
 
     await valider("Enregistrer la commande");
 
@@ -310,7 +315,7 @@ describe("nouvelle commande", () => {
     });
   }, 60_000);
 
-  test("E-12 : l'article choisi montre son stock dans le magasin et chaque dépôt, sans rien réserver", async () => {
+  test("E-12 : l'article choisi montre son stock dans le magasin et ses dépôts qui en ont, sans rien réserver", async () => {
     const serveur = fauxServeur({ creations: ["ok"] });
     afficher("/commandes/nouvelle");
     await choisirClient();
@@ -318,9 +323,10 @@ describe("nouvelle commande", () => {
     const liste = await waitFor(() =>
       screen.getByLabelText("Stock de Article 01 par site"),
     );
-    // Le magasin d'abord, tel que le serveur l'ordonne ; l'écran ne calcule rien.
+    // Le magasin d'abord, tel que le serveur l'ordonne ; l'écran ne calcule
+    // rien. Un site sans stock ne s'affiche pas (porteur, E-21) : Kalaban, à 0.
     expect(liste.textContent).toBe(
-      "Magasin Médine :3 sacsDépôt Sogoniko :10 sacsDépôt Kalaban :0 sac",
+      "Magasin Médine,3 sacs en stockDépôt Sogoniko,10 sacs en stock",
     );
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
     // La ligne de la commande part sans site : il se choisit à la livraison.
@@ -926,5 +932,136 @@ describe("relecture du 2026-11-28", () => {
     const champ = await screen.findByRole("combobox", { name: "Client" });
     fireEvent.change(champ, { target: { value: "sidi" } });
     await screen.findByText(/La recherche ne répond pas/);
+  });
+});
+
+describe("E-21 : le formulaire de la commande refait", () => {
+  test("un refus sur une ligne : message sous la ligne, bandeau qui compte et mène à elle", async () => {
+    fauxServeur({
+      creations: [
+        json(422, {
+          detail: "Une ligne est refusée.",
+          lignes: [
+            { rang: 2, message: "Une quantité a deux décimales au plus." },
+          ],
+        }),
+      ],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await saisirLigne("ART-02", "Article 02", "3,555");
+    await valider("Enregistrer la commande");
+
+    const bandeau = await screen.findByRole("alert");
+    expect(bandeau.textContent).toContain(
+      "1 point à corriger avant d'enregistrer",
+    );
+    const lien = within(bandeau).getByRole("link", {
+      name: "Ligne 2, Article 02 : Une quantité a deux décimales au plus.",
+    });
+    const ligne = champQuantite("Article 02");
+    expect(ligne.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(ligne.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("Une quantité a deux décimales au plus.");
+    // Le message n'est dit qu'une fois en tête : plus de rappel en bas.
+    expect(screen.queryByText("Rien n'est enregistré")).toBeNull();
+    champQuantite("Article 01").focus();
+    fireEvent.click(lien);
+    expect(actif()).toBe(ligne);
+  });
+
+  test("la ligne corrigée, le refus ne revient pas en message", async () => {
+    fauxServeur({
+      creations: [
+        json(422, {
+          detail: "Une ligne est refusée.",
+          lignes: [
+            { rang: 1, message: "Une quantité a deux décimales au plus." },
+          ],
+        }),
+      ],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "3,555");
+    await valider("Enregistrer la commande");
+    await screen.findByText("1 point à corriger avant d'enregistrer");
+    fireEvent.change(champQuantite("Article 01"), { target: { value: "3,5" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Une ligne est refusée.")).toBeNull();
+  });
+
+  test("modification : un refus dit sous sa ligne n'est pas répété en tête", async () => {
+    fauxServeur({
+      lue: () => commande(42, [{ article: 101, quantite: "20.000" }]),
+      modifications: [
+        () =>
+          json(422, {
+            detail: "Une quantité a deux décimales au plus.",
+          }),
+      ],
+    });
+    afficher("/commandes/42/modifier");
+    fireEvent.change(await waitFor(() => champQuantite("Article 01")), {
+      target: { value: "3,555" },
+    });
+    await valider("Enregistrer les modifications");
+    await screen.findByText("1 point à corriger avant d'enregistrer");
+    expect(screen.queryByText("Enregistrement arrêté")).toBeNull();
+    expect(
+      screen.getAllByText(/Une quantité a deux décimales au plus/),
+    ).toHaveLength(2);
+  });
+
+  test("sans client, le bandeau mène au champ du client", async () => {
+    fauxServeur();
+    afficher("/commandes/nouvelle");
+    const champ = await screen.findByRole("combobox", { name: "Client" });
+    await valider("Enregistrer la commande");
+    const lien = within(screen.getByRole("alert")).getByRole("link", {
+      name: /^Client : Choisissez le client/,
+    });
+    expect(lien.getAttribute("href")).toBe(`#${champ.id}`);
+    expect(champ.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("client, magasin et date en tête ; la date est un champ, aujourd'hui d'avance", async () => {
+    fauxServeur();
+    afficher("/commandes/nouvelle");
+    const date = (await screen.findByLabelText(
+      "Date de la commande",
+    )) as HTMLInputElement;
+    expect(date.type).toBe("date");
+    expect(date.value).toBe(jourABamako());
+    expect(
+      document.getElementById(date.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("aujourd'hui");
+    // Un seul magasin où écrire : son nom, sans liste.
+    expect(screen.queryByRole("combobox", { name: "Magasin" })).toBeNull();
+    expect(screen.getByText("Magasin")).toBeDefined();
+    // Le récapitulatif est retiré (règle 2, changée le 2026-11-29).
+    expect(screen.queryByRole("heading", { name: "Récapitulatif" })).toBeNull();
+  });
+
+  test("« (facultatif) » suit le schéma de l'API : client, magasin et lignes y sont obligatoires", async () => {
+    const schema = JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, "../../api/openapi.json"),
+        "utf8",
+      ),
+    ) as { components: { schemas: Record<string, { required?: string[] }> } };
+    const obligatoires = schema.components.schemas.CommandeCreation.required;
+    expect(obligatoires).toEqual(
+      expect.arrayContaining(["client", "magasin", "lignes"]),
+    );
+    // La date a une valeur d'avance (aujourd'hui) : rien à marquer.
+    fauxServeur();
+    afficher("/commandes/nouvelle");
+    await screen.findByRole("combobox", { name: "Client" });
+    expect(screen.queryByText(/\(facultatif\)/)).toBeNull();
   });
 });

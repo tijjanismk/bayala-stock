@@ -21,18 +21,21 @@ export function Page({
       <title>{`${titre}, Bayala Stock`}</title>
       {fil && (
         <nav aria-label="Fil d'Ariane" className="pas-a-l-impression">
-          <ol className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <ol className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             {fil.map((etape) => (
-              <li key={etape.chemin} className="after:ml-2 after:content-['/']">
+              <li
+                key={etape.chemin}
+                className="flex items-center after:ml-2 after:content-['/']"
+              >
                 <Link
                   to={etape.chemin}
-                  className="inline-block py-1 text-bleu underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center text-bleu underline underline-offset-4"
                 >
                   {etape.texte}
                 </Link>
               </li>
             ))}
-            <li aria-current="page" className="py-1">
+            <li aria-current="page" className="flex min-h-11 items-center">
               {titre}
             </li>
           </ol>
