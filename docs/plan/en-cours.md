@@ -3,7 +3,7 @@ Tâche : E-16 fusionnée dans main ; ADR 0019, 0020 et leurs tâches écrits   B
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-16, A-1 à A-7, A-11 à A-15, E-0 à E-4, E-1b, E-5 à E-10, E-12 à E-16, I-1 à I-3.
 E-16 : les écrans montrent `numero` du serveur (CMD-42, LIV-90, ENV-88…) ; `lib/numeros.test.ts` refuse « n° » suivi d'une valeur.
 E-16 vue à 320 px sur le vrai serveur (b5a3b61, « Tout est vert »). Non vus : création réelle d'un article ; modification à 320 px ; Excel.
-Reste (`taches.md`) : A-16, E-17 ; M-17, A-17, E-18 (référence, ADR 0019) ; M-18 à M-20, A-18, E-19 (ADR 0020) ; I-4 ; D-1 à D-9.
+Reste (`taches.md`) : A-16, E-17 ; M-17, A-17, E-18 (référence, ADR 0019) ; M-18 à M-20, A-18, E-19 (ADR 0020) ; E-20 (ADR 0021, après la refonte) ; I-4 ; D-1 à D-9.
 Non vérifié, pour les écrans d'avant E-15 : chronométrages, Excel ouvert, impression ; vrai serveur seulement pour E-13, E-14, E-15.
 À ouvrir : quantité vide à la création d'une commande, côté serveur (décision du porteur ; T298 jamais commitée, worktree d'E-3).
 À harmoniser : deux exports Excel (lien d'E-8, requête d'E-9) ; aides en double (`pages/referentiels/saisie.ts`, `pages/saisie.ts`, `src/stock/`) ; `useGeste`.
@@ -15,5 +15,5 @@ Bloqué : rien. `test_transferts.py` reste sensible à l'heure de 0 h 00 à 0 h 
 Pièges : `CONTEXT.md` à 120 lignes sur 120 ; `hypotheses.md` à 150 sur 150 ; depuis la racine : `uv run --directory backend`.
 Hypothèses à valider : T264, T315 à T322, T326 à T328, T401, T405, T410, T415, T420 et les plus anciennes.
 Décisions à prendre : pousser main ; ordre du journal des mouvements ; données personnelles dans le journal d'audit ; T318 contre T154.
-Décisions (porteur, le 29) : « Oui, un seul geste » (A-16) ; ADR 0019, 0020, « Superutilisateur seul » ; E-16 garde les « n° » hors documents.
+Décisions (porteur, le 29) : « Oui, un seul geste » (A-16) ; ADR 0019, 0020, « Superutilisateur seul » ; E-16 garde les « n° » hors documents ; ADR 0021 « Oui, option B ».
 Pièges E-16 : un titre bâti sur l'adresse reste générique avant la lecture ; une donnée d'essai sans `numero` affiche « undefined » sans échec de type.

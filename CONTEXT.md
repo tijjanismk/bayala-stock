@@ -59,7 +59,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 - Allure de TailPanel (tailpanel.dashboardpack.com) : barre latérale, cartes de
   chiffres, tableaux ; composants shadcn/ui, aucun code de TailPanel sans licence (H31).
 - Responsive dès 320 px, téléphone comme portable ; la mise en page part de l'écran étroit (porteur, 2026-11-22).
-- Lisibilité (porteur, 2026-11-26) : AA partout, texte à 7:1, cibles de 44 px ; bleu principal ; règles et clics : `docs/interface.md`.
+- Lisibilité (porteur, 2026-11-26) : AA partout, texte à 7:1, cibles de 44 px ; bleu principal ; ni emoji ni signe d'alerte dessiné dans un message ou sous un champ, l'état se dit en mots (ADR 0021) ; règles et clics : `docs/interface.md`.
 - Impression : feuille de style d'impression du navigateur. Export Excel :
   produit par le serveur, depuis la même requête que l'écran.
 
