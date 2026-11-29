@@ -1,5 +1,5 @@
 # En cours — 2026-11-29
-Tâche : E-21 faite (formulaires : pièces communes et commande), non commitée, sur main   Branche : main (rien de poussé)
+Tâche : E-21 faite (formulaires : pièces communes et commande), commit 7bd2070   Branche : main (rien de poussé)
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-16, A-1 à A-7, A-11 à A-15, E-0 à E-4, E-1b, E-5 à E-10, E-12 à E-16, I-1 à I-3.
 E-21 : `components/formulaire/` (champ, bandeau, barre collée en bas, table de lignes), commande refaite, filet des tables, liens en gras.
 Vu au vrai serveur : commande 1280 et 320 px, modification 320 à 1024, articles et sites 1280, stock, envoi, entrée 320 ; maquettes acceptées.
