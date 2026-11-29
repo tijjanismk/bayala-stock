@@ -2,7 +2,7 @@
 Tâche : E-16 fusionnée dans main ; ADR 0019, 0020 et leurs tâches écrits   Branche : main (rien de poussé)
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-16, A-1 à A-7, A-11 à A-15, E-0 à E-4, E-1b, E-5 à E-10, E-12 à E-16, I-1 à I-3.
 E-16 : les écrans montrent `numero` du serveur (CMD-42, LIV-90, ENV-88…) ; `lib/numeros.test.ts` refuse « n° » suivi d'une valeur.
-E-15 et E-16 non vus : création réelle d'un article ; modification d'un article à 320 px ; fichiers Excel non relus.
+E-16 vue à 320 px sur le vrai serveur (b5a3b61, « Tout est vert »). Non vus : création réelle d'un article ; modification à 320 px ; Excel.
 Reste (`taches.md`) : A-16, E-17 ; M-17, A-17, E-18 (référence, ADR 0019) ; M-18 à M-20, A-18, E-19 (ADR 0020) ; I-4 ; D-1 à D-9.
 Non vérifié, pour les écrans d'avant E-15 : chronométrages, Excel ouvert, impression ; vrai serveur seulement pour E-13, E-14, E-15.
 À ouvrir : quantité vide à la création d'une commande, côté serveur (décision du porteur ; T298 jamais commitée, worktree d'E-3).
