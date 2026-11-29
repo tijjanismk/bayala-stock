@@ -646,3 +646,16 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   délai de Vitest, serveurs lancés en plein passage à la demande du porteur ; seuls, les
   fichiers passent. Troisième : « Tout est vert » (1581 et 644 tests).
 - Parcours à 320 px et au clavier sur le vrai serveur, compte du porteur : rien écrit en base.
+
+## 2026-11-29 — écran de commande : demande du porteur, réponses de son client
+
+- Demande du porteur : client, magasin et date sur une ligne ; recherche d'article dessous ;
+  articles et quantités en bas ; à la saisie d'un article présent dans plusieurs sites, choisir
+  le dépôt et la quantité à prendre dans chacun.
+- Ses réponses : « on ajoute commande et on peut enchainer la livraison si on veut » ; commande
+  sans livraison possible aussi (« Oui, les deux cas »). Avis de l'assistant : un seul geste
+  serveur (commande et livraison par site dans une transaction), non encore choisi.
+- Le client répète que « le magasin est différent » du dépôt. Questions posées par le porteur,
+  réponses mot pour mot : marchandise rangée dans la boutique, là où on vend : « oui » ; boutique
+  vide, dépôt servi : on vend quand même : « oui ». Cela confirme H2 infirmée et l'ADR 0015.
+  Restent sans réponse : d'où sortent physiquement les fers d'une vente ; sens du mot « magasin ».
