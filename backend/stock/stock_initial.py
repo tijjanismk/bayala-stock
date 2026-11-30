@@ -107,12 +107,15 @@ def reference_du_fichier(nom_fichier: object, empreinte: object) -> str:
     return nom + suffixe
 
 
-def _exiger_fichier_neuf(reference: str) -> None:
+def _exiger_fichier_neuf(reference: str, sauf_site: int | None = None) -> None:
     """Un fichier déjà importé pour un site (même empreinte) est refusé pour un autre,
-    avec le nom du site déjà fait (H61). La référence finit par l'empreinte (T91)."""
+    avec le nom du site déjà fait (H61). La référence finit par l'empreinte (T91).
+    `sauf_site` : le site dont on remplace le stock initial, qui peut reprendre son fichier
+    (ADR 0020, M-18)."""
     empreinte = reference[reference.rindex(" (SHA-256 ") :]
     deja = (
         Operation.objects.filter(nature=Nature.STOCK_INITIAL, reference__endswith=empreinte)
+        .exclude(site_id=sauf_site)
         .select_related("site")
         .first()
     )

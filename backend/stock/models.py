@@ -33,10 +33,11 @@ class Nature(models.TextChoices):
     RETOUR = "retour", "retour"
     ENVOI = "envoi", "envoi"
     RECEPTION = "reception", "réception"
+    CONTRE_PASSATION = "contre_passation", "contre-passation"  # ADR 0020, M-18
 
 
-# Natures dont le motif est obligatoire (H5, H9, H13).
-AVEC_MOTIF = [Nature.CORRECTION, Nature.ANNULATION, Nature.RETOUR]
+# Natures dont le motif est obligatoire (H5, H9, H13, ADR 0020).
+AVEC_MOTIF = [Nature.CORRECTION, Nature.ANNULATION, Nature.RETOUR, Nature.CONTRE_PASSATION]
 
 
 class Operation(models.Model):
@@ -59,6 +60,28 @@ class Operation(models.Model):
     motif = models.TextField("motif", blank=True, default="", db_default="")
     reference = models.CharField("référence", max_length=200, blank=True, default="", db_default="")
     cle = models.UUIDField("clé d'idempotence")  # ADR 0007, créée par l'écran ; unique (Meta)
+    # Annuler et remplacer (ADR 0020, M-18) : les liens sont posés à l'insertion de la
+    # contre-passation et du document corrigé, car l'original ne change jamais. Uniques :
+    # un original n'est remplacé qu'une fois. Lus à l'envers : `remplacee_par`,
+    # `contre_passee_par`.
+    remplace = models.OneToOneField(
+        "self",
+        verbose_name="remplace",
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="remplacee_par",
+    )
+    annule = models.OneToOneField(
+        "self",
+        verbose_name="annule",
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="contre_passee_par",
+    )
 
     class Meta:
         verbose_name = "opération"
@@ -87,7 +110,8 @@ class Operation(models.Model):
                 | models.Q(GreaterThan(Length(Trim("motif")), 0)),
                 name="stock_operation_motif_obligatoire",
                 violation_error_message=(
-                    "Une correction, une annulation ou un retour porte un motif."
+                    "Une correction, une annulation, un retour ou une contre-passation "
+                    "porte un motif."
                 ),
             ),
             # Nommée, pour que M-3 reconnaisse un doublon de clé par `constraint_name`.
@@ -96,11 +120,24 @@ class Operation(models.Model):
                 name="stock_operation_cle_unique",
                 violation_error_message="Ce geste est déjà enregistré (même clé, ADR 0007).",
             ),
+            # Un stock initial corrigé (`remplace` non nul) vient après l'original (ADR 0020).
             models.UniqueConstraint(
                 fields=["site"],
-                condition=models.Q(nature="stock_initial"),
+                condition=models.Q(nature="stock_initial", remplace__isnull=True),
                 name="stock_operation_un_stock_initial_par_site",
                 violation_error_message="Ce site a déjà son stock initial (H34).",
+            ),
+            # Une contre-passation annule un original ; elle ne remplace rien (ADR 0020).
+            models.CheckConstraint(
+                condition=models.Q(nature="contre_passation", annule__isnull=False)
+                | models.Q(~models.Q(nature="contre_passation"), annule__isnull=True),
+                name="stock_operation_annule_si_contre_passation",
+                violation_error_message="Seule une contre-passation annule un original.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(remplace__isnull=True) | ~models.Q(nature="contre_passation"),
+                name="stock_operation_contre_passation_sans_remplace",
+                violation_error_message="Une contre-passation ne remplace rien.",
             ),
         ]
         indexes = [

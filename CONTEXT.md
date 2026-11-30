@@ -47,7 +47,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   (H21). Référentiels, droits et commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
-- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008) ou transfert (T98), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
+- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008), transfert (T98) ou document remplacé (ADR 0020, T477), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).

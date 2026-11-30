@@ -11,4 +11,4 @@ docs/plan/journal.md = 0             # historique daté, on y cherche
 docs/plan/consignes.md = 0           # une section par tâche, lue seule
 docs/plan/decisions-a-prendre.md = 0 # document du porteur
 docs/choix-techniques.md = 0         # choix validés, on y cherche
-docs/hypotheses.md = 150             # hypothèses et choix encore à trancher
+docs/hypotheses.md = 165             # hypothèses et choix encore à trancher

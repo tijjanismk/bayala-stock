@@ -34,12 +34,18 @@ def controler_date_reelle(
     *,
     antidater: bool,
     antidater_long: bool,
+    libre: bool = False,
 ) -> None:
-    """Refuse le futur et l'antidatage que les droits de l'utilisateur ne couvrent pas."""
+    """Refuse le futur et l'antidatage que les droits de l'utilisateur ne couvrent pas.
+
+    `libre` : aucun plafond d'antidatage, seul le futur est refusé. Réservé par l'appelant à
+    « annuler et remplacer » du superutilisateur (ADR 0020, M-18)."""
     _exiger_fuseau(date_reelle, "date réelle")
     _exiger_fuseau(maintenant, "maintenant")
     if date_reelle > maintenant:
         raise RefusMetier("La date réelle ne peut pas être dans le futur.")
+    if libre:
+        return
 
     jours = (jour_a_bamako(maintenant) - jour_a_bamako(date_reelle)).days
     if jours == 0:

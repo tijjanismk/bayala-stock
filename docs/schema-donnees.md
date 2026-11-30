@@ -107,6 +107,7 @@ avoir.
 | Retour | `commandes.Retour`, `LigneRetour` + opération `retour` | H13 |
 | Transfert | `stock.Transfert` (envoi) et `stock.Reception` | H11 |
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
+| Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original | ADR 0020, M-18 |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
 | Stock | calculé ; le stock présent est tenu dans `stock.Solde` | ADR 0004 |
 | Utilisateur | `comptes.Utilisateur` (existe) ; identifiant unique sans la casse (`upper(username)`) ; jamais supprimé, désactivé ; `SiteAutorise.utilisateur` en PROTECT | T3, ADR 0010, T129 |
@@ -249,19 +250,21 @@ pourquoi. Insertion seule. De l'ordre de 1 000 à 1 500 lignes par jour.
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire ; numéro affiché avec le préfixe de la nature | T24 |
-| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception` (CHECK) | ADR 0003 |
+| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation` (CHECK) | ADR 0003, 0020 |
 | site | → Site | | chaque opération porte son site |
 | auteur | → Utilisateur | | traçabilité |
 | date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée, H45 |
 | date_saisie | timestamptz | posée par la base (heure de l'insertion), sauf pour un auteur superutilisateur, dont le service la borne (déclencheur, T163, T164) | H21, H58 |
-| motif | text | défaut vide ; non vide pour `correction`, `annulation`, `retour` (CHECK) ; exigé par le service pour une réception avec écart et pour tout retour à l'expéditeur (H60) | H5, H9, H13, H37 |
+| motif | text | défaut vide ; non vide pour `correction`, `annulation`, `retour`, `contre_passation` (CHECK) ; exigé par le service pour une réception avec écart et pour tout retour à l'expéditeur (H60) | H5, H9, H13, H37 |
 | reference | varchar(200) | défaut vide ; référence libre d'une entrée ; nom et empreinte SHA-256 du fichier d'un stock initial | H8, H10 |
 | cle | uuid | unique, obligatoire ; créée par l'écran (B6) | ADR 0007 |
+| remplace | → Operation | facultatif, unique ; sur le document corrigé, l'original qu'il remplace ; jamais sur une contre-passation (CHECK) ; lu à l'envers : `remplacee_par` | ADR 0020, M-18 |
+| annule | → Operation | unique ; renseigné si et seulement si la nature est `contre_passation` (CHECK) : l'original qu'elle défait ; lu à l'envers : `contre_passee_par` | ADR 0020, M-18 |
 
 Index : `(site, date_reelle)`, `(nature, date_reelle)`, `(auteur,
-date_saisie)` ; unique partiel `(site) WHERE nature = 'stock_initial'`
-(H34) ; unique partiel sur l'empreinte lue à la fin de `reference`, `WHERE
-nature = 'stock_initial'` (H61, T165). Déclencheurs : refus de UPDATE et de
+date_saisie)` ; unique partiel `(site) WHERE nature = 'stock_initial' AND
+remplace IS NULL` (H34 ; un stock initial corrigé est exclu, T470) ; unique partiel sur l'empreinte lue à la fin de `reference`, `WHERE
+nature = 'stock_initial' AND remplace_id IS NULL` (H61, T165). Déclencheurs : refus de UPDATE et de
 DELETE ; `BEFORE INSERT` qui pose `date_saisie` (H58).
 
 ### 7. `stock.Mouvement` — variation de stock

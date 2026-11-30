@@ -31,7 +31,8 @@ Règles pour les gestes (M-4 et après) :
 - un geste lit la clé (`operation_deja_enregistree`) avant ses propres
   contrôles, et n'écrit pas ses lignes de détail si l'opération est déjà
   enregistrée (`Enregistrement.deja_enregistree`) ;
-- un seul appel à ce service par transaction ;
+- un seul appel à ce service par transaction, sauf deux appels après `verrouiller_ensemble`
+  (annuler et remplacer, ADR 0020) ou un appel par site après verrouillage (M-15, T341) ;
 - le geste juge ses droits et s'il exige des lignes ; il lit les quantités
   saisies avec `metier.quantites.lire_quantite`.
 """
@@ -122,6 +123,9 @@ def enregistrer_operation(
     maintenant: datetime | None = None,
     date_saisie: datetime | None = None,
     magasin_de_la_commande: Site | int | None = None,
+    remplace: int | None = None,
+    annule: int | None = None,
+    date_libre: bool = False,
 ) -> Enregistrement:
     """Enregistre l'opération et ses mouvements, ou lève l'erreur qui dit pourquoi.
 
@@ -134,17 +138,29 @@ def enregistrer_operation(
     juge alors par `exiger_site_de_livraison` (le magasin ou l'un de ses dépôts) au lieu
     d'`exiger_site`. Pour toute autre nature, `RuntimeError` : erreur de programme.
 
+    `remplace`, `annule`, `date_libre` : « annuler et remplacer » (ADR 0020, M-18), réservés au
+    superutilisateur actif : `annule` (id de l'original) est celui d'une contre-passation,
+    `remplace` celui d'un document corrigé ; `date_libre` supprime le plafond d'antidatage (le
+    futur reste refusé). Un seul des deux liens à la fois ; `annule` si et seulement si la
+    nature est `contre_passation`, sinon `RuntimeError` : erreur de programme.
+
     Erreurs : `SiteNonAutorise` (403), `CleDejaUtilisee` (409), `RefusMetier`
     (saisie refusée ; `details["lignes"]` liste les lignes refusées).
     """
     if magasin_de_la_commande is not None and nature not in PAR_SITE_DE_LIVRAISON:
         raise RuntimeError("Seules la livraison et le retour se jugent par le magasin.")
+    if remplace is not None and annule is not None:
+        raise RuntimeError("Un document remplace ou annule un original, pas les deux.")
+    if (annule is not None) != (nature == Nature.CONTRE_PASSATION):
+        raise RuntimeError("Seule une contre-passation annule un original, et elle l'annule.")
     if not isinstance(cle, UUID):
         raise RefusMetier("La clé d'un geste est un UUID.")
     if nature not in Nature.values:
         raise RefusMetier("Nature d'opération inconnue.", nature=nature)
     if not utilisateur.is_authenticated or not utilisateur.is_active:
         raise SiteNonAutorise()
+    if (remplace or annule or date_libre) and not utilisateur.is_superuser:  # inactif : refusé
+        raise RefusMetier("Seul le superutilisateur annule et remplace un document (ADR 0020).")
 
     deja = operation_deja_enregistree(utilisateur, cle, nature)
     if deja is not None:
@@ -160,6 +176,7 @@ def enregistrer_operation(
         maintenant,
         antidater=utilisateur.has_perm("stock.antidater"),
         antidater_long=utilisateur.has_perm("stock.antidater_long"),
+        libre=date_libre,
     )
     if date_saisie is not None:
         if not utilisateur.is_superuser:  # inactif : refusé plus haut
@@ -189,6 +206,8 @@ def enregistrer_operation(
                 motif,
                 reference,
                 date_saisie,
+                remplace,
+                annule,
             )
     except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
         return deja.enregistrement
@@ -248,6 +267,8 @@ def _enregistrer(
     motif: str,
     reference: str,
     date_saisie: datetime | None,
+    remplace: int | None,
+    annule: int | None,
 ) -> Enregistrement:
     sites = _verrouiller(Site, {site_operation} | {ligne.site for ligne in lignes}, "Site inconnu.")
     if sites[site_operation].archive:  # archivé entre le contrôle et le verrou (T130)
@@ -308,6 +329,8 @@ def _enregistrer(
                 motif=motif,
                 reference=reference,
                 cle=cle,
+                remplace_id=remplace,
+                annule_id=annule,
                 # Sans valeur, le défaut de la colonne ; la base juge l'auteur (H58).
                 **({"date_saisie": date_saisie} if date_saisie is not None else {}),
             )
@@ -343,6 +366,17 @@ def _enregistrer(
     return Enregistrement(Operation.objects.get(pk=operation.pk), deja_enregistree=False)
 
 
+def verrouiller_ensemble(sites: set[int], articles: set[int], soldes: set[tuple[int, int]]) -> None:
+    """Prend d'un coup les verrous de plusieurs appels du service dans la même transaction :
+    sites, articles puis soldes, chacun trié, comme un appel seul (ADR 0004, T70). Un geste qui
+    appelle le service deux fois (« annuler et remplacer », ADR 0020) le fait avant le premier
+    appel, pour que les verrous du second ne viennent pas après ceux du premier en désordre.
+    Crée les soldes manquants à zéro, comme le service."""
+    _verrouiller(Site, sites, "Site inconnu.")
+    _verrouiller(Article, articles, "Article inconnu.")
+    _verrouiller_soldes(soldes)
+
+
 def _verrouiller(modele, ids: set[int], inconnu: str) -> dict:
     """Verrou partagé (`FOR SHARE`), trié par id, puis lecture des lignes (T70).
 
@@ -363,11 +397,17 @@ def _verrouiller(modele, ids: set[int], inconnu: str) -> dict:
 
 
 def _controler_stock_initial(nature: str, site_operation: int, date_reelle: datetime) -> None:
-    """Aucun geste avant le stock initial de son site ; sans stock initial, rien (B7)."""
-    if nature == Nature.STOCK_INITIAL:
+    """Aucun geste avant le stock initial de son site ; sans stock initial, rien (B7).
+
+    Le stock initial qui compte est le vivant, celui qu'aucun autre ne remplace (ADR 0020).
+    Une contre-passation garde la date de son original, déjà jugée : elle n'est pas contrôlée.
+    """
+    if nature in (Nature.STOCK_INITIAL, Nature.CONTRE_PASSATION):
         return
     initial = (
-        Operation.objects.filter(site_id=site_operation, nature=Nature.STOCK_INITIAL)
+        Operation.objects.filter(
+            site_id=site_operation, nature=Nature.STOCK_INITIAL, remplacee_par__isnull=True
+        )
         .values_list("date_reelle", flat=True)
         .first()
     )
