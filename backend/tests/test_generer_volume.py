@@ -14,6 +14,8 @@ from stock.models import Mouvement, Nature, Operation
 
 pytestmark = pytest.mark.django_db
 
+# Le générateur joue les huit gestes d'origine ; la contre-passation (M-18) vient du remplacement.
+NATURES_JOUEES = set(Nature.values) - {Nature.CONTRE_PASSATION}
 PETIT = {"mouvements": 600, "jours": 6, "magasins": 2, "depots_par_magasin": 1, "articles": 12}
 
 
@@ -28,7 +30,7 @@ def test_un_petit_volume_joue_les_huit_natures_sans_ecart():
     sortie = generer(**PETIT)
 
     assert Mouvement.objects.count() >= PETIT["mouvements"]
-    assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
+    assert set(Operation.objects.values_list("nature", flat=True)) == NATURES_JOUEES
     assert "mouvements" in sortie
     # Le dernier jour simulé est la veille : rien n'est daté dans le futur.
     assert Operation.objects.aggregate(d=Max("date_reelle"))["d"] < timezone.now()
@@ -172,6 +174,6 @@ def test_la_meme_graine_donne_le_meme_volume_quelles_que_soient_les_cles():
 
 def test_chaque_nature_des_le_plus_petit_volume():
     generer(**{**PETIT, "mouvements": 1, "jours": 1})
-    assert set(Operation.objects.values_list("nature", flat=True)) == set(Nature.values)
+    assert set(Operation.objects.values_list("nature", flat=True)) == NATURES_JOUEES
     assert not Operation.objects.filter(nature=Nature.LIVRAISON, livraison__isnull=True).exists()
     assert not Operation.objects.filter(nature=Nature.ANNULATION, annulation__isnull=True).exists()

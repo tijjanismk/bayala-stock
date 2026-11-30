@@ -21,6 +21,7 @@ PREFIXES = {
     "retour": "RET",
     "envoi": "ENV",
     "reception": "REC",
+    "contre_passation": "CTR",
 }
 
 MESSAGE_NUMERO_INVALIDE = "Numéro de commande invalide."

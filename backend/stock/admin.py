@@ -49,6 +49,10 @@ class MouvementEnLigne(admin.TabularInline):
 @admin.register(Operation)
 class OperationAdmin(LectureSeule):
     list_display = ["id", "nature", "site", "auteur", "date_reelle", "date_saisie"]
+    readonly_fields = [
+        "remplace",
+        "annule",
+    ]  # ADR 0020 : liens non modifiables, donc cachés du formulaire
     list_filter = ["nature", "site"]
     list_select_related = ["site", "auteur"]
     date_hierarchy = "date_reelle"

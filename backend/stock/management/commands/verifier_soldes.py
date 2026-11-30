@@ -18,6 +18,10 @@ hors transit, sur le site de l'opération), retourné au-delà du livré d'une l
 livraison, ligne de retour d'une autre livraison que celle de son retour, retour daté
 avant sa livraison. Les tables des commandes sont lues en SQL :
 `stock` n'importe pas `commandes`.
+Remplacements aussi (M-18, ADR 0020) : contre-passation sans document corrigé, document
+corrigé sans contre-passation ou d'une autre nature que son original, contre-passation dont
+les mouvements ne sont pas l'inverse de ceux de son original, ou d'une autre date ou d'un
+autre site.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -228,6 +232,58 @@ ECARTS_DES_COMMANDES = {
 }
 
 
+# Chaque requête rend des lignes (site, opération) ; le libellé dit l'écart (M-18).
+ECARTS_DES_REMPLACEMENTS = {
+    "contre-passation sans document corrigé": """
+        SELECT site.code, o.id
+        FROM stock_operation o
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature = 'contre_passation'
+          AND NOT EXISTS (SELECT 1 FROM stock_operation r WHERE r.remplace_id = o.annule_id)
+    """,
+    "document corrigé sans contre-passation de son original": """
+        SELECT site.code, r.id
+        FROM stock_operation r
+        JOIN referentiels_site site ON site.id = r.site_id
+        WHERE r.remplace_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM stock_operation o WHERE o.annule_id = r.remplace_id)
+    """,
+    "document corrigé d'une autre nature que son original": """
+        SELECT site.code, r.id
+        FROM stock_operation r
+        JOIN stock_operation o ON o.id = r.remplace_id
+        JOIN referentiels_site site ON site.id = r.site_id
+        WHERE r.nature <> o.nature
+    """,
+    "contre-passation d'une autre date ou d'un autre site que son original": """
+        SELECT site.code, c.id
+        FROM stock_operation c
+        JOIN stock_operation o ON o.id = c.annule_id
+        JOIN referentiels_site site ON site.id = c.site_id
+        WHERE c.date_reelle <> o.date_reelle OR c.site_id <> o.site_id
+    """,
+    "contre-passation dont les mouvements ne sont pas l'inverse de ceux de son original": """
+        SELECT DISTINCT site.code, c.id
+        FROM stock_operation c
+        JOIN stock_mouvement m ON m.operation_id IN (c.id, c.annule_id)
+        JOIN referentiels_site site ON site.id = c.site_id
+        WHERE c.nature = 'contre_passation'
+        GROUP BY site.code, c.id, m.site_id, m.article_id, m.en_transit
+        HAVING SUM(m.quantite) <> 0
+    """,
+}
+
+
+def ecarts_des_remplacements() -> list[tuple[str, str, int]]:
+    """(écart, site, opération) pour chaque écart des remplacements."""
+    ecarts = []
+    with connection.cursor() as curseur:
+        for libelle, requete in ECARTS_DES_REMPLACEMENTS.items():
+            curseur.execute(requete + " ORDER BY 1, 2")
+            ecarts += [(libelle, *ligne) for ligne in curseur.fetchall()]
+    return ecarts
+
+
 def ecarts_des_commandes() -> list[tuple[str, str, int]]:
     """(écart, site, opération) pour chaque écart des livraisons, annulations et retours."""
     ecarts = []
@@ -274,13 +330,19 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"Écart des commandes : {libelle} (opération n° {operation}) : site {site}"
             )
-        if ecarts or transit or commandes:
+        remplacements = ecarts_des_remplacements()
+        for libelle, site, operation in remplacements:
+            self.stdout.write(
+                f"Écart des remplacements : {libelle} (opération n° {operation}) : site {site}"
+            )
+        if ecarts or transit or commandes or remplacements:
             raise CommandError(
                 f"{len(ecarts)} écart(s) entre les soldes et les mouvements, "
                 f"{len(transit)} écart(s) de transit, "
-                f"{len(commandes)} écart(s) des livraisons, annulations et retours."
+                f"{len(commandes)} écart(s) des livraisons, annulations et retours, "
+                f"{len(remplacements)} écart(s) des remplacements."
             )
         self.stdout.write(
             "Aucun écart entre les soldes et les mouvements, ni dans le transit, "
-            "ni dans les livraisons, annulations et retours."
+            "ni dans les livraisons, annulations et retours, ni dans les remplacements."
         )

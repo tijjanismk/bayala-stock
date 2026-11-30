@@ -200,3 +200,20 @@ def test_une_date_hors_du_calendrier_est_un_refus_pas_une_erreur():
         jour_a_bamako(extreme)
     with pytest.raises(RefusMetier, match="hors du calendrier"):
         controler_date_reelle(extreme, MAINTENANT, antidater=True, antidater_long=True)
+
+
+# Date libre : « annuler et remplacer » du superutilisateur, sans plafond (ADR 0020, M-18)
+
+
+def test_une_date_libre_n_a_pas_de_plafond_d_antidatage():
+    for jours in (3, 8, 400):
+        controler_date_reelle(il_y_a(jours), MAINTENANT, libre=True, **SANS_DROIT)
+
+
+def test_une_date_libre_refuse_encore_le_futur_et_l_absence_de_fuseau():
+    with pytest.raises(RefusMetier, match="futur"):
+        controler_date_reelle(
+            MAINTENANT + timedelta(seconds=1), MAINTENANT, libre=True, **SANS_DROIT
+        )
+    with pytest.raises(RefusMetier, match="fuseau"):
+        controler_date_reelle(datetime(2026, 1, 1), MAINTENANT, libre=True, **SANS_DROIT)
