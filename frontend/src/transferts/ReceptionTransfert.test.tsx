@@ -1,6 +1,13 @@
 import { focusManager } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 import { quantitePourEnvoi } from "@/pages/saisie";
 import { quantiteLisible } from "@/stock/formats";
 import type { TransfertDetail } from "@/transferts/donnees";
@@ -82,7 +89,7 @@ test("envoi puis réception avec écart : confirmation, motif exigé par le serv
 
   // Le dépôt envoie 60 sacs au magasin.
   const routeur = afficher("/transferts/envoi");
-  fireEvent.change(await screen.findByLabelText("Site"), {
+  fireEvent.change(await screen.findByLabelText("Départ"), {
     target: { value: String(DEPOT.id) },
   });
   fireEvent.click(await screen.findByRole("radio", { name: "Magasin Médine" }));
@@ -212,11 +219,14 @@ test("un champ vidé part vide, jamais changé en zéro ; le refus du serveur va
   });
   await cliquer("Confirmer la réception avec écart");
 
-  const message = (
-    await screen.findAllByText("Une quantité s'écrit en décimal exact.")
-  ).find((element) => element.tagName === "P" && element.closest("li"))!;
-  expect(message.getAttribute("role")).toBe("alert");
-  expect(document.activeElement).toBe(champ("Reçu : Article 01"));
+  await screen.findByText("1 point à corriger avant d'enregistrer");
+  const recu01 = champ("Reçu : Article 01");
+  const message = document.getElementById(
+    recu01.getAttribute("aria-describedby")!,
+  )!;
+  expect(message.textContent).toBe("Une quantité s'écrit en décimal exact.");
+  attendreSousLeChamp(message, recu01.id, "Ligne 1, Article 01");
+  expect(document.activeElement).toBe(recu01);
   const corps = requetes.find((r) => r.methode === "POST")!.corps!;
   expect((corps.lignes as unknown[])[0]).toEqual({
     article: 101,
@@ -471,8 +481,8 @@ test("l'unité de chaque article s'affiche avec l'envoyé et à côté du reçu"
   const champ = await screen.findByLabelText("Reçu : Article 02", {
     selector: "input",
   });
-  const ligne = champ.closest("li")!;
-  expect(ligne.textContent).toContain("envoyé : 1 284,5 sacs");
+  const ligne = champ.closest("tr")!;
+  expect(ligne.textContent).toContain("1 284,5 sacs");
   expect(champ.nextElementSibling?.textContent).toBe("sac");
 });
 
@@ -504,4 +514,44 @@ test("un retour figé s'accorde au masculin, une réception au féminin", async 
   expect(
     await screen.findByText(/La réception est peut-être déjà enregistrée\./),
   ).toBeTruthy();
+});
+
+test("un double appui sur « Enregistrer la réception » n'envoie qu'une fois (E-23)", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  const requetes = fauxServeur({
+    "GET /api/transferts/90": () => json(200, detail()),
+    "POST /api/transferts/90/reception": () =>
+      new Promise<Response>((resolve) => {
+        repondre = resolve;
+      }),
+    "GET /api/transferts": () => json(200, { elements: [], total: 0 }),
+  });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  const formulaire = screen
+    .getByRole("button", { name: "Enregistrer la réception" })
+    .closest("form")!;
+  await act(async () => {
+    fireEvent.submit(formulaire);
+    fireEvent.submit(formulaire);
+  });
+  await act(async () => {
+    repondre(json(201, recu(detail())));
+  });
+  await screen.findByText("Réception enregistrée");
+  expect(requetes.filter((r) => r.methode === "POST")).toHaveLength(1);
+});
+
+test("les colonnes N°, Article, Envoyé, Reçu ; le récapitulatif est retiré (E-23)", async () => {
+  fauxServeur({ "GET /api/transferts/90": () => json(200, detail()) });
+  afficher("/transferts/90/reception");
+  await screen.findByLabelText("Reçu : Article 01", { selector: "input" });
+  const tete = within(screen.getByRole("table")).getAllByRole("columnheader");
+  expect(tete.map((colonne) => colonne.textContent)).toEqual([
+    "N°",
+    "Article",
+    "Envoyé",
+    "Reçu",
+  ]);
+  expect(screen.queryByText("Récapitulatif")).toBeNull();
 });

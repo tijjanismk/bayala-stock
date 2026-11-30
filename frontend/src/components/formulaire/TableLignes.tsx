@@ -12,7 +12,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import type { Article } from "@/pages/saisie";
 
 /**
  * La table des lignes d'un geste (E-21, porteur : « fais des collones pour
@@ -23,10 +22,26 @@ import type { Article } from "@/pages/saisie";
  * colonne du geste sur son rang, avec son petit libellé, sous un filet. Côte
  * à côte, un champ de quantité et un site ne tiennent pas dans 288 px.
  * Les rôles sont écrits : une table repliée en grille garde sa sémantique.
+ * Sans `ajout`, la table a des lignes fixes (réception, retour, livraison, E-23) :
+ * ni « Ajouter un article », ni « Retirer ».
  */
 
 /** Une colonne propre au geste : « Quantité », « Site ». */
-export type Colonne = { entete: string; className?: string };
+export type Colonne = {
+  entete: string;
+  className?: string;
+  /**
+   * La case repliée (sous 640 px) : par défaut un rang entier, sous un filet.
+   * Une table de lecture (E-23) met trois chiffres sur un même rang.
+   */
+  repli?: string;
+};
+
+/** Ce que la table sait d'un article : son nom et son code. */
+export type NomDeLigne = { nom: string; code: string };
+
+const REPLI_PAR_DEFAUT =
+  "@max-[40rem]:col-span-6 @max-[40rem]:w-auto! @max-[40rem]:border-t @max-[40rem]:border-l-0!";
 
 export function TableLignes({
   titre,
@@ -41,12 +56,13 @@ export function TableLignes({
   idTitre: string;
   colonnes: Colonne[];
   /** Le numéro qu'aura la prochaine ligne, affiché devant « Ajouter un article ». */
-  prochain: number;
-  ajout: ReactNode;
+  prochain?: number;
+  ajout?: ReactNode;
   pied?: ReactNode;
   children: ReactNode;
 }) {
-  const toutes = colonnes.length + 3;
+  const retirable = ajout !== undefined;
+  const toutes = colonnes.length + (retirable ? 3 : 2);
   return (
     <section aria-labelledby={idTitre} className="min-w-0 space-y-2">
       <h2 id={idTitre} className="text-lg font-bold">
@@ -58,7 +74,9 @@ export function TableLignes({
             <TableHead role="columnheader" className="w-12 text-right">
               N°
             </TableHead>
-            <TableHead role="columnheader">Article</TableHead>
+            <TableHead role="columnheader" className="min-w-44">
+              Article
+            </TableHead>
             {colonnes.map((colonne) => (
               <TableHead
                 key={colonne.entete}
@@ -68,31 +86,35 @@ export function TableLignes({
                 {colonne.entete}
               </TableHead>
             ))}
-            <TableHead role="columnheader" className="w-16">
-              <span className="sr-only">Retirer</span>
-            </TableHead>
+            {retirable && (
+              <TableHead role="columnheader" className="w-16">
+                <span className="sr-only">Retirer</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody role="rowgroup">
           {children}
-          <TableRow
-            role="row"
-            className="bg-fond hover:bg-fond @max-[40rem]:grid @max-[40rem]:grid-cols-6"
-          >
-            <TableCell
-              role="cell"
-              className="w-12 pt-11 text-right text-muted-foreground tabular-nums @max-[40rem]:col-span-1 @max-[40rem]:text-left"
+          {retirable && (
+            <TableRow
+              role="row"
+              className="bg-fond hover:bg-fond @max-[40rem]:grid @max-[40rem]:grid-cols-6"
             >
-              {prochain}
-            </TableCell>
-            <TableCell
-              role="cell"
-              colSpan={toutes - 1}
-              className="@max-[40rem]:col-span-5 @max-[40rem]:border-l-0!"
-            >
-              {ajout}
-            </TableCell>
-          </TableRow>
+              <TableCell
+                role="cell"
+                className="w-12 pt-11 text-right text-muted-foreground tabular-nums @max-[40rem]:col-span-1 @max-[40rem]:text-left"
+              >
+                {prochain}
+              </TableCell>
+              <TableCell
+                role="cell"
+                colSpan={toutes - 1}
+                className="@max-[40rem]:col-span-5 @max-[40rem]:border-l-0!"
+              >
+                {ajout}
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
         {pied && (
           <tfoot role="rowgroup">
@@ -121,25 +143,34 @@ export function LigneTable({
   cases,
   erreur,
   idErreur,
+  messages,
   onRetirer,
 }: {
   numero: number;
-  article: Article;
+  article: NomDeLigne;
   colonnes: Colonne[];
   cases: ReactNode[];
   erreur?: string;
   idErreur: string;
-  onRetirer: () => void;
+  /**
+   * Plusieurs refus pour une ligne (un par site d'une livraison, E-23), chacun
+   * relié à son champ ; remplace `erreur`.
+   */
+  messages?: { id: string; texte: string }[];
+  /** Absent d'une table à lignes fixes : pas de bouton « Retirer ». */
+  onRetirer?: () => void;
 }) {
-  const toutes = colonnes.length + 3;
-  const repere = erreur && "border-l-4 border-l-refus";
+  const toutes = colonnes.length + (onRetirer ? 3 : 2);
+  const refus = messages ?? (erreur ? [{ id: idErreur, texte: erreur }] : []);
+  const enErreur = refus.length > 0;
+  const repere = enErreur && "border-l-4 border-l-refus";
   return (
     <>
       <TableRow
         role="row"
         className={cn(
           "hover:bg-transparent @max-[40rem]:grid @max-[40rem]:grid-cols-6",
-          erreur && "border-b-0",
+          enErreur && "border-b-0",
         )}
       >
         <TableCell
@@ -153,7 +184,10 @@ export function LigneTable({
         </TableCell>
         <TableCell
           role="cell"
-          className="@max-[40rem]:col-span-4 @max-[40rem]:border-l-0!"
+          className={cn(
+            "min-w-44 @max-[40rem]:border-l-0!",
+            onRetirer ? "@max-[40rem]:col-span-4" : "@max-[40rem]:col-span-5",
+          )}
         >
           <p className="font-semibold break-words">{article.nom}</p>
           <p className="text-sm text-muted-foreground">{article.code}</p>
@@ -164,8 +198,10 @@ export function LigneTable({
             role="cell"
             className={cn(
               colonnes[rang]?.className,
-              "@max-[40rem]:col-span-6 @max-[40rem]:w-auto! @max-[40rem]:border-t @max-[40rem]:border-l-0!",
-              repere && "@max-[40rem]:border-l-4! @max-[40rem]:border-l-refus",
+              colonnes[rang]?.repli ?? REPLI_PAR_DEFAUT,
+              repere &&
+                !colonnes[rang]?.repli &&
+                "@max-[40rem]:border-l-4! @max-[40rem]:border-l-refus",
             )}
           >
             <span
@@ -177,29 +213,35 @@ export function LigneTable({
             {contenu}
           </TableCell>
         ))}
-        <TableCell
-          role="cell"
-          className="w-16 @max-[40rem]:col-start-6 @max-[40rem]:row-start-1 @max-[40rem]:justify-self-end @max-[40rem]:border-l-0!"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={`Retirer ${article.nom}`}
-            onClick={onRetirer}
+        {onRetirer && (
+          <TableCell
+            role="cell"
+            className="w-16 @max-[40rem]:col-start-6 @max-[40rem]:row-start-1 @max-[40rem]:justify-self-end @max-[40rem]:border-l-0!"
           >
-            <Icone nom="fermer" />
-          </Button>
-        </TableCell>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={`Retirer ${article.nom}`}
+              onClick={onRetirer}
+            >
+              <Icone nom="fermer" />
+            </Button>
+          </TableCell>
+        )}
       </TableRow>
-      {erreur && (
+      {enErreur && (
         <TableRow role="row" className="hover:bg-transparent @max-[40rem]:grid">
           <TableCell
             role="cell"
             colSpan={toutes}
-            className="border-l-4 border-l-refus pt-0 pb-3"
+            className="space-y-1 border-l-4 border-l-refus pt-0 pb-3"
           >
-            <MessageDeChamp id={idErreur}>{erreur}</MessageDeChamp>
+            {refus.map((message) => (
+              <MessageDeChamp key={message.id} id={message.id}>
+                {message.texte}
+              </MessageDeChamp>
+            ))}
           </TableCell>
         </TableRow>
       )}
@@ -218,22 +260,26 @@ export function CaseQuantite({
   erreur,
   idErreur,
   champ,
+  libelle,
   onChange,
   onSuivante,
 }: {
   id: string;
-  article: Article;
+  article: { nom: string; unite: string };
   valeur: string;
   erreur?: string;
   idErreur: string;
-  champ: Ref<HTMLInputElement>;
+  champ?: Ref<HTMLInputElement>;
+  /** Le nom du champ pour un lecteur d'écran ; par défaut « Quantité de … ». */
+  libelle?: string;
   onChange: (valeur: string) => void;
-  onSuivante: () => void;
+  /** Absent : Entrée ne fait rien (le formulaire ne se valide jamais ainsi). */
+  onSuivante?: () => void;
 }) {
   return (
     <div className="flex items-center gap-2">
       <label htmlFor={id} className="sr-only">
-        Quantité de {article.nom}, en {article.unite}
+        {libelle ?? `Quantité de ${article.nom}, en ${article.unite}`}
       </label>
       <Input
         ref={champ}
@@ -248,7 +294,7 @@ export function CaseQuantite({
         onKeyDown={(evenement) => {
           if (evenement.key !== "Enter") return;
           evenement.preventDefault();
-          onSuivante();
+          onSuivante?.();
         }}
       />
       <span className="text-muted-foreground">{article.unite}</span>

@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 import { BandeauPoints } from "@/components/formulaire/BandeauPoints";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { ValeurLue } from "@/components/formulaire/Champ";
-import { MessageRefus } from "@/components/Saisie";
+import { MessageRefus } from "@/components/formulaire/MessageEnvoi";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

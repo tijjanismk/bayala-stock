@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { ChoixSite } from "@/components/Saisie";
+import { ChoixSite } from "@/components/formulaire/ChoixSite";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

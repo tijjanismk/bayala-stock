@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -13,6 +14,7 @@ import { routes } from "@/App";
 import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 import type { Commande } from "@/pages/commandes/commandes";
 import { dateDuRetour, type Livraison } from "@/pages/commandes/retour";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 
 // Tests d'E-5 : retour sur une livraison, réseau simulé (CONTEXT.md, Tests).
 // Le faux serveur garde les gestes par clé d'idempotence (ADR 0007) ; il ne
@@ -218,7 +220,7 @@ function champ(article: typeof RIZ) {
 }
 
 async function ouvrirFormulaire() {
-  await screen.findByRole("heading", { name: "Quantités rendues" });
+  await screen.findByRole("heading", { name: "Articles rendus" });
 }
 
 async function enregistrer() {
@@ -334,7 +336,9 @@ describe("enregistrer un retour", () => {
     fireEvent.change(screen.getByLabelText("Motif"), {
       target: { value: "Deux sacs humides" },
     });
-    expect(screen.getByText("1 article")).toBeTruthy();
+    expect(
+      within(screen.getByRole("table")).getByText("1 article"),
+    ).toBeTruthy();
     await enregistrer();
     await screen.findByText("Retour enregistré : 1 article rendu.");
     expect(routeur.state.location.pathname).toBe("/commandes/42");
@@ -375,10 +379,8 @@ describe("enregistrer un retour", () => {
     });
     afficher(FORMULAIRE, MAGASINIER);
     await ouvrirFormulaire();
-    // Le site d'origine est dit avant la saisie, et dans le récapitulatif.
-    screen.getByText(/Livrée depuis : Dépôt Kalaban\./);
-    const recap = screen.getByText("Rentre dans le stock de").parentElement;
-    expect(recap?.textContent).toBe("Rentre dans le stock deDépôt Kalaban");
+    // Le site d'origine est dit avant la saisie, et dans l'en-tête (E-23).
+    screen.getByText("la marchandise rentre dans le stock de Dépôt Kalaban");
     fireEvent.change(champ(RIZ), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Motif"), {
       target: { value: "Deux sacs humides" },
@@ -421,11 +423,13 @@ describe("enregistrer un retour", () => {
     const avant = serveur.lectures.livraisons;
     await enregistrer();
     // Rang 1 des lignes envoyées = le thé, deuxième ligne affichée.
-    const message = await screen.findByText(/on ne rend pas plus que le livré/);
-    expect(champ(THE).getAttribute("aria-describedby")).toBe(message.id);
-    expect(champ(THE).getAttribute("aria-invalid")).toBe("true");
+    const message = (
+      await screen.findAllByText(/on ne rend pas plus que le livré/)
+    ).find((element) => element.tagName === "P")!;
+    attendreSousLeChamp(message, champ(THE).id, `Ligne 2, ${THE.nom}`);
     expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
-    expect(screen.getByText("Retour refusé.")).toBeTruthy();
+    // Le détail général ne se répète pas : le bandeau compte le point (E-23).
+    expect(screen.queryByText("Retour refusé.")).toBeNull();
     // La saisie reste ; le déjà rendu se relit (un autre poste a pu rendre).
     expect((champ(THE) as HTMLInputElement).value).toBe("9");
     await waitFor(() =>
@@ -450,6 +454,9 @@ describe("enregistrer un retour", () => {
     const message = await screen.findByText("Ce champ ne peut pas être vide.");
     expect(motif.getAttribute("aria-describedby")).toContain(message.id);
     expect(motif.getAttribute("aria-invalid")).toBe("true");
+    // Le bandeau compte le point, y mène, et le focus y va (E-23).
+    attendreSousLeChamp(message, motif.id, "Motif");
+    expect(document.activeElement).toBe(motif);
     // Le motif part tel quel : l'écran ne juge pas, le serveur refuse.
     expect(serveur.appels[0].corps).toMatchObject({ motif: "" });
     expect((champ(RIZ) as HTMLInputElement).value).toBe("1");
@@ -473,9 +480,9 @@ describe("enregistrer un retour", () => {
     afficher(FORMULAIRE, MAGASINIER);
     await ouvrirFormulaire();
     fireEvent.click(screen.getByLabelText("Erreur de saisie de la livraison"));
-    expect(document.querySelector("summary")?.textContent).toContain(
-      "Date du retour : 26 novembre 2026",
-    );
+    expect(
+      (screen.getByLabelText("Date du retour") as HTMLInputElement).value,
+    ).toBe("2026-11-26");
     fireEvent.change(champ(RIZ), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Motif"), {
       target: { value: "Deux sacs saisis en trop" },
@@ -486,6 +493,21 @@ describe("enregistrer un retour", () => {
       cause: "erreur_saisie",
       date_reelle: DATE_LIVRAISON,
     });
+  });
+
+  test("les colonnes N°, Article, Livré, Déjà rendu, Rendu ; le récapitulatif est retiré (E-23)", async () => {
+    fauxServeur();
+    afficher(FORMULAIRE, MAGASINIER);
+    await ouvrirFormulaire();
+    const tete = within(screen.getByRole("table")).getAllByRole("columnheader");
+    expect(tete.map((colonne) => colonne.textContent)).toEqual([
+      "N°",
+      "Article",
+      "Livré",
+      "Déjà rendu",
+      "Rendu",
+    ]);
+    expect(screen.queryByText("Récapitulatif")).toBeNull();
   });
 
   test("ligne toute rendue : aucun champ, l'état en mots", async () => {
@@ -542,7 +564,7 @@ describe("envoi incertain et refus", () => {
     expect(
       screen.getByText(/Le retour est peut-être déjà enregistré/),
     ).toBeTruthy();
-    expect((champ(RIZ) as HTMLInputElement).disabled).toBe(true);
+    expect(champ(RIZ).matches(":disabled")).toBe(true);
     await act(async () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Réessayer le même envoi" }),

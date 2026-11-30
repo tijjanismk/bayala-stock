@@ -1,30 +1,16 @@
-import { RechercheArticle } from "@/components/RechercheArticle";
-import {
-  CaseQuantite,
-  LigneTable,
-  TableLignes,
-  type Colonne,
-} from "@/components/formulaire/TableLignes";
-import {
-  articles,
-  nomDuSite,
-  useEmplacements,
-} from "@/pages/commandes/commandes";
+import type { Colonne } from "@/components/formulaire/TableLignes";
+import { nomDuSite, useEmplacements } from "@/pages/commandes/commandes";
+import type { Saisie } from "@/pages/commandes/lignes";
+import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import { avecUnite, type Article } from "@/pages/saisie";
 import { quantiteLisible } from "@/stock/formats";
-import { idQuantite, type Saisie } from "@/pages/commandes/lignes";
 
-const COLONNES: Colonne[] = [
-  { entete: "Quantité", className: "w-48" },
-  { entete: "Site", className: "w-[34%]" },
-];
+const COLONNES: Colonne[] = [{ entete: "Site", className: "w-[34%]" }];
 
 /**
- * Les lignes d'une commande (E-21, maquette `commande.html`) : une table
- * N° | Article | Quantité | Site, « Ajouter un article » en dernière ligne.
- * Au clavier, comme avant (E-3, E-6) : la recherche, Entrée choisit, la
- * quantité, Entrée revient à la recherche ; un article déjà dans la liste
- * ramène à sa ligne (T248).
+ * Les lignes d'une commande (E-21, maquette `commande.html`) : la table des
+ * lignes d'un geste (`LignesDeSaisie`) et, dans la colonne Site, le stock de
+ * l'article par site, en lecture seule.
  */
 export function LignesCommande({
   saisie,
@@ -34,58 +20,15 @@ export function LignesCommande({
   /** Le magasin de la commande : son stock et celui de ses dépôts (E-12). */
   magasin: number;
 }) {
-  const nombre = saisie.lignes.length;
   return (
-    <TableLignes
+    <LignesDeSaisie
+      saisie={saisie}
       titre="Articles commandés"
-      idTitre="titre-lignes"
       colonnes={COLONNES}
-      prochain={nombre + 1}
-      pied={<strong>{articles(nombre)}</strong>}
-      ajout={
-        <RechercheArticle
-          champ={saisie.recherche}
-          onChoisir={saisie.ajouter}
-          enLigne
-        />
-      }
-    >
-      {saisie.lignes.map((ligne, rang) => {
-        const id = idQuantite(ligne.article.id);
-        const erreur = saisie.erreurs.get(ligne.article.id);
-        return (
-          <LigneTable
-            key={ligne.article.id}
-            numero={rang + 1}
-            article={ligne.article}
-            colonnes={COLONNES}
-            erreur={erreur}
-            idErreur={`${id}-erreur`}
-            onRetirer={() => saisie.retirer(ligne.article.id)}
-            cases={[
-              <CaseQuantite
-                key="quantite"
-                id={id}
-                article={ligne.article}
-                valeur={ligne.quantite}
-                erreur={erreur}
-                idErreur={`${id}-erreur`}
-                champ={saisie.champQuantite(ligne.article.id)}
-                onChange={(quantite) =>
-                  saisie.changer(ligne.article.id, { quantite })
-                }
-                onSuivante={() => saisie.recherche.current?.focus()}
-              />,
-              <StockParSite
-                key="site"
-                magasin={magasin}
-                article={ligne.article}
-              />,
-            ]}
-          />
-        );
-      })}
-    </TableLignes>
+      cases={(ligne) => [
+        <StockParSite key="site" magasin={magasin} article={ligne.article} />,
+      ]}
+    />
   );
 }
 

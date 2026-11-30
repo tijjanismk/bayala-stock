@@ -3,24 +3,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { Champ, ValeurLue } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
+import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
+import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import {
-  BarreValidation,
-  BoutonsFiges,
-  DateDuGeste,
-  MessageEnvoi,
-} from "@/components/Saisie";
+  CaseQuantite,
+  LigneTable,
+  TableLignes,
+  type Colonne,
+} from "@/components/formulaire/TableLignes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import {
   avecUnite,
   dateReelle,
   jourABamako,
-  jourEnMots,
   quantitePourEnvoi,
   retenirEntree,
 } from "@/pages/saisie";
@@ -96,6 +98,8 @@ export function ReceptionTransfert({ retour }: { retour: boolean }) {
   );
 }
 
+const idRecu = (article: number) => `recu-${article}`;
+
 function MessageLecture({ detail }: { detail: string }) {
   return (
     <Alert variant="refus">
@@ -166,6 +170,10 @@ function FormulaireReception({
       quantites.get(ligne.article_id) !== proposees.get(ligne.article_id),
   );
   const geste_ = retour ? "Le retour" : "La réception";
+  const colonnes: Colonne[] = [
+    { entete: "Envoyé", className: "w-48" },
+    { entete: retour ? "Revenu" : "Reçu", className: "w-56" },
+  ];
   const nombre = transfert.lignes.length;
 
   const conclure = (issue: Issue<TransfertDetail>) => {
@@ -254,7 +262,7 @@ function FormulaireReception({
       sousTitre={
         retour
           ? `Retour à l'expéditeur : la marchandise revient au site ${transfert.origine_nom} au lieu d'entrer au site ${transfert.destination_nom}.`
-          : `Du site ${transfert.origine_nom} vers le site ${transfert.destination_nom}. Envoyé le ${dateHeureCourte(transfert.date_reelle)} par ${transfert.auteur}.`
+          : undefined
       }
     >
       {avecConfirmation && (
@@ -276,115 +284,18 @@ function FormulaireReception({
         aria-label={retour ? "Saisie du retour" : "Saisie de la réception"}
         className="space-y-5"
       >
-        <fieldset
-          disabled={geste.figee}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-        >
-          <Card>
-            <h2 id="titre-lignes" className="text-lg font-bold">
-              {retour ? "Quantités revenues" : "Quantités reçues"}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Les quantités envoyées sont proposées. Changez celles qui ne
-              correspondent pas à ce que vous avez compté.
-            </p>
-            <DateDuGeste
-              libelle={retour ? "Date du retour" : "Date de la réception"}
-              jour={jour}
-              aujourdhui={aujourdhui}
-              onChange={setJour}
-            />
-            <ol aria-labelledby="titre-lignes">
-              {transfert.lignes.map((ligne) => (
-                <LigneRecue
-                  key={ligne.article_id}
-                  nom={ligne.nom}
-                  code={ligne.code}
-                  envoye={quantiteLisible(ligne.envoye)}
-                  unite={ligne.unite}
-                  libelle={retour ? "Revenu" : "Reçu"}
-                  quantite={quantites.get(ligne.article_id) ?? ""}
-                  erreur={erreurs.get(ligne.article_id)}
-                  champ={(champ) => {
-                    if (champ) champs.current.set(ligne.article_id, champ);
-                    else champs.current.delete(ligne.article_id);
-                  }}
-                  onQuantite={(quantite) => changer(ligne.article_id, quantite)}
-                />
-              ))}
-            </ol>
-            {montrerMotif && (
-              <div className="space-y-1.5">
-                <Label htmlFor={idMotif}>
-                  {retour
-                    ? "Motif du retour à l'expéditeur"
-                    : "Motif de l'écart"}
-                </Label>
-                <Textarea
-                  ref={champMotif}
-                  id={idMotif}
-                  value={motif}
-                  maxLength={500}
-                  aria-describedby={`${idMotif}-aide`}
-                  onChange={(evenement) => setMotif(evenement.target.value)}
-                />
-                <p
-                  id={`${idMotif}-aide`}
-                  className="text-sm text-muted-foreground"
-                >
-                  {retour
-                    ? "Toujours obligatoire. Un écart sur un retour demande aussi le droit de corriger le stock."
-                    : "Obligatoire dès qu'une quantité reçue diffère de l'envoi."}
-                </p>
-              </div>
-            )}
-            {!retour && (
-              <p className="text-sm text-muted-foreground">
-                Envoi arrivé par erreur ou refusé ? Ne le recevez pas : le site{" "}
-                {transfert.origine_nom} le reprend, par un retour à
-                l'expéditeur.
-              </p>
-            )}
-          </Card>
-          <Card aria-labelledby="titre-recap" className="lg:sticky lg:top-4">
-            <h2 id="titre-recap" className="text-lg font-bold">
-              Récapitulatif
-            </h2>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-              <dt className="text-muted-foreground">
-                {retour ? "Parti de" : "Vient de"}
-              </dt>
-              <dd>{transfert.origine_nom}</dd>
-              <dt className="text-muted-foreground">
-                {retour ? "Revient à" : "Entre dans le stock de"}
-              </dt>
-              <dd>{site.nom}</dd>
-              <dt className="text-muted-foreground">Date</dt>
-              <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
-            </dl>
-            <ol className="space-y-1">
-              {transfert.lignes.map((ligne) => (
-                <li
-                  key={ligne.article_id}
-                  className="flex justify-between gap-3"
-                >
-                  <span className="min-w-0 break-words">{ligne.nom}</span>
-                  <span className="shrink-0 tabular-nums">
-                    {avecUnite(
-                      quantites.get(ligne.article_id) ?? "",
-                      ligne.unite,
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-sm text-muted-foreground">
-              {retour ? "Le retour à l'expéditeur" : "Une réception"} clôt
-              l'envoi et ne se modifie plus.
-            </p>
-          </Card>
-        </fieldset>
-        <MessageEnvoi
+        <RefusDeLaSaisie
+          points={transfert.lignes.flatMap((ligne, rang) => {
+            const erreur = erreurs.get(ligne.article_id);
+            return erreur
+              ? [
+                  {
+                    cible: idRecu(ligne.article_id),
+                    texte: `Ligne ${rang + 1}, ${ligne.nom} : ${erreur}`,
+                  },
+                ]
+              : [];
+          })}
           refus={geste.refus}
           figee={geste.figee}
           abandonnee={geste.abandonnee}
@@ -396,6 +307,105 @@ function FormulaireReception({
               : "Vérifiez dans les arrivées avant de la refaire."
           }
         />
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+          <Card className="@container">
+            <h2 className="sr-only">Départ, destination et date</h2>
+            <div className="grid gap-4 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
+              <ValeurLue libelle="Départ">
+                <p>{transfert.origine_nom}</p>
+                <p className="text-muted-foreground">
+                  envoyé le {dateHeureCourte(transfert.date_reelle)} par{" "}
+                  {transfert.auteur}
+                </p>
+              </ValeurLue>
+              <ValeurLue libelle={retour ? "Revient à" : "Destination"}>
+                <p>
+                  {retour ? transfert.origine_nom : transfert.destination_nom}
+                </p>
+              </ValeurLue>
+              <ChampDate
+                id="date-reception"
+                libelle={retour ? "Date du retour" : "Date de la réception"}
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
+            </div>
+          </Card>
+          <TableLignes
+            titre={retour ? "Articles revenus" : "Articles reçus"}
+            idTitre="titre-lignes"
+            colonnes={colonnes}
+            pied={<strong>{articles(nombre)}</strong>}
+          >
+            {transfert.lignes.map((ligne, rang) => {
+              const id = idRecu(ligne.article_id);
+              const erreur = erreurs.get(ligne.article_id);
+              return (
+                <LigneTable
+                  key={ligne.article_id}
+                  numero={rang + 1}
+                  article={{ nom: ligne.nom, code: ligne.code }}
+                  colonnes={colonnes}
+                  erreur={erreur}
+                  idErreur={`${id}-erreur`}
+                  cases={[
+                    <p key="envoye" className="tabular-nums">
+                      {avecUnite(quantiteLisible(ligne.envoye), ligne.unite)}
+                    </p>,
+                    <CaseQuantite
+                      key="recu"
+                      id={id}
+                      article={{ nom: ligne.nom, unite: ligne.unite }}
+                      libelle={`${retour ? "Revenu" : "Reçu"} : ${ligne.nom}`}
+                      valeur={quantites.get(ligne.article_id) ?? ""}
+                      erreur={erreur}
+                      idErreur={`${id}-erreur`}
+                      champ={(champ) => {
+                        if (champ) champs.current.set(ligne.article_id, champ);
+                        else champs.current.delete(ligne.article_id);
+                      }}
+                      onChange={(quantite) =>
+                        changer(ligne.article_id, quantite)
+                      }
+                    />,
+                  ]}
+                />
+              );
+            })}
+          </TableLignes>
+          {montrerMotif && (
+            <Card>
+              <Champ
+                id={idMotif}
+                libelle={
+                  retour ? "Motif du retour à l'expéditeur" : "Motif de l'écart"
+                }
+                aide={
+                  retour
+                    ? "Toujours obligatoire. Un écart sur un retour demande aussi le droit de corriger le stock."
+                    : "Obligatoire dès qu'une quantité reçue diffère de l'envoi."
+                }
+              >
+                {(attributs) => (
+                  <Textarea
+                    {...attributs}
+                    ref={champMotif}
+                    value={motif}
+                    maxLength={500}
+                    onChange={(evenement) => setMotif(evenement.target.value)}
+                  />
+                )}
+              </Champ>
+            </Card>
+          )}
+          {!retour && (
+            <p className="text-sm text-muted-foreground">
+              Envoi arrivé par erreur ou refusé ? Ne le recevez pas : le site{" "}
+              {transfert.origine_nom} le reprend, par un retour à l'expéditeur.
+            </p>
+          )}
+        </fieldset>
         <BarreValidation
           resume={
             <>
@@ -434,69 +444,5 @@ function FormulaireReception({
         </BarreValidation>
       </form>
     </Page>
-  );
-}
-
-/** Une ligne de l'envoi : l'envoyé, et le reçu à saisir ; le refus sous elle. */
-function LigneRecue({
-  nom,
-  code,
-  envoye,
-  unite,
-  libelle,
-  quantite,
-  erreur,
-  champ,
-  onQuantite,
-}: {
-  nom: string;
-  code: string;
-  envoye: string;
-  unite: string;
-  libelle: string;
-  quantite: string;
-  erreur?: string;
-  champ: (champ: HTMLInputElement | null) => void;
-  onQuantite: (quantite: string) => void;
-}) {
-  const id = useId();
-  return (
-    <li className="space-y-2 border-b border-input py-3 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="font-semibold">{nom}</p>
-          <p className="text-sm text-muted-foreground">
-            {code}, envoyé : {avecUnite(envoye, unite)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Label htmlFor={id}>
-            {libelle}
-            <span className="sr-only"> : {nom}</span>
-          </Label>
-          <Input
-            ref={champ}
-            id={id}
-            inputMode="decimal"
-            autoComplete="off"
-            className="w-28 text-right"
-            value={quantite}
-            aria-invalid={!!erreur}
-            aria-describedby={erreur ? `${id}-erreur` : undefined}
-            onChange={(evenement) => onQuantite(evenement.target.value)}
-          />
-          <span className="text-sm">{unite}</span>
-        </div>
-      </div>
-      {erreur && (
-        <p
-          id={`${id}-erreur`}
-          role="alert"
-          className="text-sm font-semibold text-refus"
-        >
-          {erreur}
-        </p>
-      )}
-    </li>
   );
 }

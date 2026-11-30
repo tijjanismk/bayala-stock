@@ -8,7 +8,10 @@ import {
 } from "@/components/formulaire/BandeauPoints";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Champ, ValeurLue } from "@/components/formulaire/Champ";
-import { BoutonsFiges, MessageEnvoi } from "@/components/Saisie";
+import {
+  BoutonsFiges,
+  MessageEnvoi,
+} from "@/components/formulaire/MessageEnvoi";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

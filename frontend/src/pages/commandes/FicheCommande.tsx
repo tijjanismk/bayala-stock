@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams } from "react-router";
-import { BarreValidation } from "@/components/Saisie";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -156,6 +156,7 @@ export function FicheCommande() {
         </div>
       </Card>
       <BarreValidation
+        fixe={false}
         resume={
           <>
             <strong>{articles(lue.lignes.length)}</strong> pour {lue.client_nom}

@@ -1,15 +1,13 @@
 import { useId, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { RechercheArticle } from "@/components/RechercheArticle";
-import {
-  BarreValidation,
-  BoutonsFiges,
-  ChoixSite,
-  DateDuGeste,
-  LigneArticle,
-  MessageEnvoi,
-} from "@/components/Saisie";
+import { Champ } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
+import { SiteDuGeste } from "@/components/formulaire/ChoixSite";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
+import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
+import type { Colonne } from "@/components/formulaire/TableLignes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,10 +20,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
+import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { EtatDesSites } from "@/pages/EtatDesSites";
+import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import {
   avecUnite,
   dateReelle,
@@ -47,6 +46,8 @@ const FIL = [{ texte: "Accueil", chemin: "/" }];
 type CorpsCorrection = components["schemas"]["CorrectionSaisie"];
 type Sens = "retirer" | "ajouter";
 type Ligne = LigneSaisie<{ sens: Sens }>;
+
+const COLONNES: Colonne[] = [{ entete: "Sens", className: "w-72" }];
 
 function majuscule(texte: string) {
   return texte.charAt(0).toUpperCase() + texte.slice(1);
@@ -151,113 +152,80 @@ export function Correction() {
             </AlertDescription>
           </Alert>
         )}
-        <fieldset
-          disabled={geste.figee}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-        >
-          <Card>
-            <h2 className="sr-only">Saisie</h2>
-            <ChoixSite
-              sites={sites.data ?? []}
-              site={site}
-              onChange={setSiteChoisi}
-            />
-            <DateDuGeste
-              libelle="Date de la correction"
-              jour={jour}
-              aujourdhui={aujourdhui}
-              onChange={setJour}
-            />
-            <div>
-              <h3 id="titre-lignes" className="font-bold">
-                Articles corrigés
-              </h3>
-              <ol aria-labelledby="titre-lignes">
-                {saisie.lignes.map((ligne) => (
-                  <LigneArticle
-                    key={ligne.article.id}
-                    article={ligne.article}
-                    quantite={ligne.quantite}
-                    erreur={saisie.erreurs.get(ligne.article.id)}
-                    champ={saisie.champQuantite(ligne.article.id)}
-                    onQuantite={(quantite) =>
-                      saisie.changer(ligne.article.id, {
-                        quantite: sansSigne(quantite),
-                      })
-                    }
-                    onSuivante={() => saisie.recherche.current?.focus()}
-                    onRetirer={() => saisie.retirer(ligne.article.id)}
-                  >
-                    <fieldset className="flex flex-wrap gap-x-4">
-                      <legend className="sr-only">
-                        Sens de la correction de {ligne.article.nom}
-                      </legend>
-                      {(["retirer", "ajouter"] as const).map((sens) => (
-                        <label
-                          key={sens}
-                          className="flex min-h-11 cursor-pointer items-center gap-2"
-                        >
-                          <input
-                            type="radio"
-                            name={`sens-${ligne.article.id}`}
-                            value={sens}
-                            checked={ligne.sens === sens}
-                            className="size-5 accent-bleu"
-                            onChange={() =>
-                              saisie.changer(ligne.article.id, { sens })
-                            }
-                          />
-                          {sens === "retirer"
-                            ? "Retirer du stock"
-                            : "Ajouter au stock"}
-                        </label>
-                      ))}
-                    </fieldset>
-                  </LigneArticle>
-                ))}
-              </ol>
-              <RechercheArticle
-                champ={saisie.recherche}
-                onChoisir={saisie.ajouter}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={idMotif}>Motif</Label>
-              <Textarea
-                id={idMotif}
-                value={motif}
-                aria-required="true"
-                aria-describedby={`${idMotif}-aide`}
-                onChange={(evenement) => setMotif(evenement.target.value)}
-              />
-              <p
-                id={`${idMotif}-aide`}
-                className="text-sm text-muted-foreground"
-              >
-                Obligatoire. Il paraît au rapport des corrections.
-              </p>
-            </div>
-          </Card>
-          <Card aria-labelledby="titre-recap" className="lg:sticky lg:top-4">
-            <h2 id="titre-recap" className="text-lg font-bold">
-              Récapitulatif
-            </h2>
-            <Recapitulatif
-              site={site.nom}
-              jour={jour ?? aujourdhui}
-              lignes={saisie.lignes}
-            />
-            <p className="text-sm text-muted-foreground">
-              Une correction enregistrée ne se modifie plus.
-            </p>
-          </Card>
-        </fieldset>
-        <MessageEnvoi
+        <RefusDeLaSaisie
+          points={pointsDesLignes(saisie)}
           refus={geste.refus}
           figee={geste.figee}
           abandonnee={geste.abandonnee}
           geste="La correction"
         />
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+          <Card className="@container">
+            <h2 className="sr-only">Site, date et motif</h2>
+            <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] @min-[40rem]:items-start">
+              <SiteDuGeste
+                sites={sites.data ?? []}
+                site={site}
+                onChange={setSiteChoisi}
+              />
+              <ChampDate
+                id="date-correction"
+                libelle="Date de la correction"
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
+              <Champ
+                id={idMotif}
+                libelle="Motif"
+                aide="Obligatoire. Il paraît au rapport des corrections."
+              >
+                {(attributs) => (
+                  <Textarea
+                    {...attributs}
+                    value={motif}
+                    aria-required="true"
+                    onChange={(evenement) => setMotif(evenement.target.value)}
+                  />
+                )}
+              </Champ>
+            </div>
+          </Card>
+          <LignesDeSaisie
+            saisie={saisie}
+            titre="Articles corrigés"
+            colonnes={COLONNES}
+            avantQuantite
+            nettoyer={sansSigne}
+            cases={(ligne) => [
+              <fieldset key="sens" className="flex flex-wrap gap-x-4">
+                <legend className="sr-only">
+                  Sens de la correction de {ligne.article.nom}
+                </legend>
+                {(["retirer", "ajouter"] as const).map((sens) => (
+                  <label
+                    key={sens}
+                    className="flex min-h-11 cursor-pointer items-center gap-2"
+                  >
+                    <input
+                      type="radio"
+                      name={`sens-${ligne.article.id}`}
+                      value={sens}
+                      checked={ligne.sens === sens}
+                      className="size-5 accent-bleu"
+                      onChange={() =>
+                        saisie.changer(ligne.article.id, { sens })
+                      }
+                    />
+                    {sens === "retirer"
+                      ? "Retirer du stock"
+                      : "Ajouter au stock"}
+                  </label>
+                ))}
+              </fieldset>,
+            ]}
+          />
+        </fieldset>
         <BarreValidation
           resume={
             <>

@@ -3,25 +3,24 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { RechercheArticle } from "@/components/RechercheArticle";
+import { MessageDeChamp } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
+import { SiteDuGeste } from "@/components/formulaire/ChoixSite";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import {
-  BarreValidation,
   BoutonsFiges,
-  ChoixSite,
-  DateDuGeste,
-  LigneArticle,
-  MessageEnvoi,
   MessageRefus,
-} from "@/components/Saisie";
+} from "@/components/formulaire/MessageEnvoi";
+import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/coque/Page";
+import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { EtatDesSites } from "@/pages/EtatDesSites";
+import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import {
-  avecUnite,
   dateReelle,
   jourABamako,
-  jourEnMots,
   nomDuSite,
   quantitePourEnvoi,
   retenirEntree,
@@ -42,6 +41,7 @@ import type { Annonce, Retour } from "@/transferts/ListeTransferts";
 import { nomAvecNature } from "@/lib/sites";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
+const SANS_DESTINATION = "Choisissez la destination de l'envoi.";
 
 type CorpsEnvoi = components["schemas"]["EnvoiSaisie"];
 
@@ -157,20 +157,46 @@ export function EnvoiTransfert() {
         aria-label="Saisie de l'envoi"
         className="space-y-5"
       >
-        <fieldset
-          disabled={geste.figee}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-        >
-          <Card>
-            <h2 className="sr-only">Saisie</h2>
-            <ChoixSite
-              sites={sitesEcriture.data ?? []}
-              site={site}
-              onChange={(id) => {
-                setSiteChoisi(id);
-                if (id === destination) setDestination(undefined);
-              }}
-            />
+        <RefusDeLaSaisie
+          points={[
+            ...(sansDestination && !versSite
+              ? [
+                  {
+                    cible: "destination-0",
+                    texte: `Destination : ${SANS_DESTINATION}`,
+                  },
+                ]
+              : []),
+            ...pointsDesLignes(saisie),
+          ]}
+          refus={geste.refus}
+          figee={geste.figee}
+          abandonnee={geste.abandonnee}
+          geste="L'envoi"
+          masculin
+          verifier="Vérifiez dans Mes envois en transit avant de le refaire."
+        />
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+          <Card className="@container">
+            <h2 className="sr-only">Site, destination et date</h2>
+            <div className="grid gap-4 @min-[40rem]:grid-cols-2 @min-[40rem]:items-start">
+              <SiteDuGeste
+                sites={sitesEcriture.data ?? []}
+                site={site}
+                libelle="Départ"
+                onChange={(id) => {
+                  setSiteChoisi(id);
+                  if (id === destination) setDestination(undefined);
+                }}
+              />
+              <ChampDate
+                id="date-envoi"
+                libelle="Date de l'envoi"
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
+            </div>
             <ChoixDestination
               sites={destinations}
               choisi={versSite?.id}
@@ -181,89 +207,16 @@ export function EnvoiTransfert() {
                   : undefined
               }
               erreur={
-                sansDestination && !versSite
-                  ? "Choisissez la destination de l'envoi."
-                  : undefined
+                sansDestination && !versSite ? SANS_DESTINATION : undefined
               }
               onChange={(id) => {
                 setDestination(id);
                 setSansDestination(false);
               }}
             />
-            <DateDuGeste
-              libelle="Date de l'envoi"
-              jour={jour}
-              aujourdhui={aujourdhui}
-              onChange={setJour}
-            />
-            <div>
-              <h3 id="titre-lignes" className="font-bold">
-                Articles envoyés
-              </h3>
-              <ol aria-labelledby="titre-lignes">
-                {saisie.lignes.map((ligne) => (
-                  <LigneArticle
-                    key={ligne.article.id}
-                    article={ligne.article}
-                    quantite={ligne.quantite}
-                    erreur={saisie.erreurs.get(ligne.article.id)}
-                    champ={saisie.champQuantite(ligne.article.id)}
-                    onQuantite={(quantite) =>
-                      saisie.changer(ligne.article.id, { quantite })
-                    }
-                    onSuivante={() => saisie.recherche.current?.focus()}
-                    onRetirer={() => saisie.retirer(ligne.article.id)}
-                  />
-                ))}
-              </ol>
-              <RechercheArticle
-                champ={saisie.recherche}
-                onChoisir={saisie.ajouter}
-              />
-            </div>
           </Card>
-          <Card aria-labelledby="titre-recap" className="lg:sticky lg:top-4">
-            <h2 id="titre-recap" className="text-lg font-bold">
-              Récapitulatif
-            </h2>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-              <dt className="text-muted-foreground">Part de</dt>
-              <dd>{site.nom}</dd>
-              <dt className="text-muted-foreground">Va à</dt>
-              <dd>{versSite?.nom ?? "à choisir"}</dd>
-              <dt className="text-muted-foreground">Date</dt>
-              <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
-            </dl>
-            <ol className="space-y-1">
-              {saisie.lignes.map((ligne) => (
-                <li
-                  key={ligne.article.id}
-                  className="flex justify-between gap-3"
-                >
-                  <span className="min-w-0 break-words">
-                    {ligne.article.nom}
-                  </span>
-                  <span className="shrink-0 tabular-nums">
-                    {avecUnite(ligne.quantite, ligne.article.unite)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-sm text-muted-foreground">
-              La marchandise sort du disponible dès l'envoi et reste « en
-              transit » jusqu'à la réception. Un envoi enregistré ne s'annule
-              pas.
-            </p>
-          </Card>
+          <LignesDeSaisie saisie={saisie} titre="Articles envoyés" />
         </fieldset>
-        <MessageEnvoi
-          refus={geste.refus}
-          figee={geste.figee}
-          abandonnee={geste.abandonnee}
-          geste="L'envoi"
-          masculin
-          verifier="Vérifiez dans Mes envois en transit avant de le refaire."
-        />
         <BarreValidation
           resume={
             <>
@@ -351,13 +304,7 @@ function ChoixDestination({
         ))}
       </div>
       {erreur && (
-        <p
-          id="destination-erreur"
-          role="alert"
-          className="text-sm font-semibold text-refus"
-        >
-          {erreur}
-        </p>
+        <MessageDeChamp id="destination-erreur">{erreur}</MessageDeChamp>
       )}
     </fieldset>
   );

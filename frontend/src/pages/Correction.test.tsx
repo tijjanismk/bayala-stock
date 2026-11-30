@@ -10,6 +10,7 @@ import {
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "@/App";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 
 // Réseau simulé (CONTEXT.md, Tests) : sites, recherche d'articles, corrections.
 
@@ -24,6 +25,12 @@ const SITE = {
 const ARTICLES = [
   { id: 7, code: "RIZ-050", nom: "Riz brisé 50 kg", unite: "sac" },
   { id: 9, code: "SAV-048", nom: "Savon de ménage", unite: "carton" },
+  ...Array.from({ length: 10 }, (_, rang) => ({
+    id: 20 + rang,
+    code: `LOT-${String(rang + 1).padStart(2, "0")}`,
+    nom: `Lot ${String(rang + 1).padStart(2, "0")}`,
+    unite: "sac",
+  })),
 ].map((article) => ({ ...article, archive: false }));
 
 function json(statut: number, corps: unknown) {
@@ -65,6 +72,26 @@ function fauxServeur(reponses: (() => Response)[]) {
     }),
   );
   return envois;
+}
+
+function operation(lignes: number) {
+  return {
+    id: 51,
+    numero: "COR-51",
+    nature: "correction",
+    site_id: 1,
+    site_code: "MED",
+    site_nom: "Médine",
+    auteur: "chef",
+    date_reelle: "2026-11-27T10:00:00Z",
+    date_saisie: "2026-11-27T10:00:00Z",
+    motif: "Comptage du matin",
+    reference: "",
+    lignes: Array.from({ length: lignes }, (_, rang) => ({
+      article_id: rang + 1,
+      quantite: "1.000",
+    })),
+  };
 }
 
 function afficher() {
@@ -209,16 +236,20 @@ test("un refus de stock négatif s'affiche sous chaque ligne fautive", async () 
   await saisirDeuxLignes();
   await confirmer(await demander());
 
-  const titre = await screen.findByText("Rien n'est enregistré");
-  expect(titre.closest("[role=alert]")?.textContent).toContain(
-    "2 lignes refusées.",
-  );
-  for (const [nom, unite, message] of [
-    ["Riz brisé 50 kg", "sac", riz],
-    ["Savon de ménage", "carton", savon],
+  // Le bandeau compte les deux points et mène à chacun ; le détail général
+  // ne se répète pas en message (E-23).
+  await screen.findByText("2 points à corriger avant d'enregistrer");
+  expect(screen.queryByText("Rien n'est enregistré")).toBeNull();
+  for (const [nom, unite, message, ligne] of [
+    ["Riz brisé 50 kg", "sac", riz, "Ligne 1, Riz brisé 50 kg"],
+    ["Savon de ménage", "carton", savon, "Ligne 2, Savon de ménage"],
   ]) {
     const champ = quantite(nom, unite);
-    expect(champ.getAttribute("aria-invalid")).toBe("true");
+    attendreSousLeChamp(
+      document.getElementById(champ.getAttribute("aria-describedby")!)!,
+      champ.id,
+      ligne,
+    );
     expect(
       document.getElementById(champ.getAttribute("aria-describedby")!)
         ?.textContent,
@@ -339,4 +370,69 @@ test("après une coupure, la correction se fige et se renvoie telle quelle, sans
   expect(envois[1]).toEqual(envois[0]);
   // Le 422 dit que rien n'est enregistré : la saisie redevient corrigeable.
   expect(screen.getByLabelText("Motif").matches(":disabled")).toBe(false);
+});
+
+test("une correction de dix lignes se saisit au clavier seul, avec le sens et le motif (E-23)", async () => {
+  const envois = fauxServeur([() => json(201, operation(10))]);
+  afficher();
+  const champ = await screen.findByRole("combobox", {
+    name: "Ajouter un article",
+  });
+  champ.focus();
+  for (let rang = 1; rang <= 10; rang += 1) {
+    const nom = `Lot ${String(rang).padStart(2, "0")}`;
+    fireEvent.change(actif(), {
+      target: { value: `LOT-${String(rang).padStart(2, "0")}` },
+    });
+    await screen.findByRole("option", { name: new RegExp(nom) });
+    fireEvent.keyDown(actif(), { key: "Enter" });
+    expect(actif()).toBe(quantite(nom, "sac"));
+    fireEvent.change(actif(), { target: { value: `${rang}` } });
+    fireEvent.keyDown(actif(), { key: "Enter" });
+    // Entrée dans la quantité ramène à la recherche, jamais à l'envoi.
+    expect(actif()).toBe(champ);
+  }
+  fireEvent.change(screen.getByLabelText("Motif"), {
+    target: { value: "Comptage du matin" },
+  });
+  await confirmer(await demander());
+
+  expect(envois).toHaveLength(1);
+  expect(envois[0].corps.lignes).toEqual(
+    ARTICLES.slice(2).map((article, rang) => ({
+      article: article.id,
+      quantite: `-${rang + 1}`,
+    })),
+  );
+});
+
+test("un double appui sur « Confirmer la correction » n'envoie qu'une fois (E-23)", async () => {
+  const envois = fauxServeur([() => json(201, operation(2))]);
+  afficher();
+  await saisirDeuxLignes();
+  const dialogue = await demander();
+  const confirmation = within(dialogue).getByRole("button", {
+    name: "Confirmer la correction",
+  });
+  await act(async () => {
+    fireEvent.click(confirmation);
+    fireEvent.click(confirmation);
+  });
+  await screen.findByText("Correction enregistrée");
+  expect(envois).toHaveLength(1);
+});
+
+test("les colonnes N°, Article, Sens, Quantité ; le récapitulatif est retiré (E-23)", async () => {
+  fauxServeur([]);
+  afficher();
+  await screen.findByRole("combobox", { name: "Ajouter un article" });
+  const tete = within(screen.getByRole("table")).getAllByRole("columnheader");
+  expect(tete.map((colonne) => colonne.textContent)).toEqual([
+    "N°",
+    "Article",
+    "Sens",
+    "Quantité",
+    "Retirer",
+  ]);
+  expect(screen.queryByText("Récapitulatif")).toBeNull();
 });
