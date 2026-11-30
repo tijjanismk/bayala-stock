@@ -39,6 +39,12 @@ class Commande(models.Model):
     soldee_le = models.DateTimeField("soldée le", null=True, blank=True)
     # Posée par la première livraison ou annulation, sous le verrou ; ne change plus (ADR 0008).
     figee_le = models.DateTimeField("figée le", null=True, blank=True)
+    # Ce que dit la pièce de l'autre logiciel (ADR 0019) : libre, nulle, non unique, jamais ''.
+    # Seule colonne, avec `soldee_le`, que le déclencheur de figeage laisse changer (`0007`) ;
+    # après le figeage, le service la réserve au superutilisateur (ADR 0020).
+    reference = models.CharField(  # noqa: DJ001 : NULL voulu, la base refuse '' (ADR 0019)
+        "référence", max_length=50, null=True, blank=True
+    )
     cle = models.UUIDField("clé d'idempotence")  # ADR 0007, créée par l'écran ; unique (Meta)
 
     class Meta:
@@ -54,6 +60,11 @@ class Commande(models.Model):
                 name="commandes_commande_cle_unique",
                 violation_error_message="Cette commande est déjà enregistrée (même clé, ADR 0007).",
             ),
+            models.CheckConstraint(
+                condition=~models.Q(reference=""),
+                name="commandes_commande_reference_non_vide",
+                violation_error_message="La référence d'une commande n'est jamais vide (ADR 0019).",
+            ),
         ]
         indexes = [
             models.Index(fields=["magasin", "date_reelle"], name="cmd_magasin_date"),
@@ -63,6 +74,7 @@ class Commande(models.Model):
                 condition=models.Q(soldee_le__isnull=True),
                 name="cmd_magasin_date_non_soldee",
             ),
+            models.Index(fields=["reference"], name="cmd_reference"),
         ]
 
     def __str__(self) -> str:

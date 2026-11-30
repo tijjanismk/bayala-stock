@@ -346,12 +346,13 @@ pas une opération : elle ne bouge aucun stock. 300 à 500 par jour.
 | date_saisie | timestamptz | posée par la base (`statement_timestamp()`), sauf auteur superutilisateur (déclencheur, M-13) | H21, H58, T170 |
 | soldee_le | timestamptz | nul tant qu'une ligne a un reste à livrer ; redevient nul si une reprise pour erreur rouvre un reste (B12) | T28, T33 |
 | figee_le | timestamptz | nul à la création ; posée par la première livraison ou annulation ; ne change plus ensuite (B10) | ADR 0008 |
+| reference | varchar(50) | nulle par défaut ; texte libre (pièce de l'autre logiciel), bords retirés par le serveur ; non unique ; la base refuse `''` ; seule colonne, avec `soldee_le`, modifiable après le figeage : le service la réserve au superutilisateur actif (M-17) | ADR 0019, 0020 |
 | cle | uuid | unique, obligatoire ; créée par l'écran (B6) | ADR 0007 |
 
 Index : `(magasin, date_reelle)` ; `(client, date_reelle)` (rapport
-client) ; partiel `(magasin, date_reelle) WHERE soldee_le IS NULL`
+client) ; `(reference)` ; partiel `(magasin, date_reelle) WHERE soldee_le IS NULL`
 (commandes et reste à livrer). Déclencheur : dès que `figee_le` est posée,
-la base refuse toute modification de la commande (sauf `soldee_le`) et de
+la base refuse toute modification de la commande (sauf `soldee_le` et `reference`) et de
 ses lignes (B10, ADR 0008). La base refuse d'effacer une commande, figée ou
 non, et impose l'heure de l'insertion à sa date de saisie sauf pour un
 superutilisateur (M-13, H58). Tout geste qui lit ou change un reste
@@ -550,6 +551,7 @@ ceux de la base.
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |
+| référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |

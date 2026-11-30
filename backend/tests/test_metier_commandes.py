@@ -20,6 +20,7 @@ from metier.commandes import (
     controler_site_de_livraison,
     controler_site_du_retour,
     controler_sites_du_geste,
+    lire_reference,
     reste_a_livrer,
 )
 from metier.erreurs import RefusMetier
@@ -282,3 +283,28 @@ def test_un_retour_jusqu_au_livre_passe_au_dela_est_refuse():
     controler_retour(D("10"), D("6"), D("4"))
     with pytest.raises(RefusMetier, match=r"reste à rendre \(4\)"):
         controler_retour(D("10"), D("6"), D("4.001"))
+
+
+# Référence de la commande (M-17, ADR 0019)
+
+
+@pytest.mark.parametrize("vide", [None, "", "   ", "\t\n "])
+def test_une_reference_vide_ou_absente_devient_nulle(vide):
+    assert lire_reference(vide) is None
+
+
+def test_une_reference_perd_ses_bords_et_garde_l_interieur():
+    assert lire_reference("  FAC 2026-0042 \n") == "FAC 2026-0042"
+
+
+def test_une_reference_de_cinquante_caracteres_passe_cinquante_et_un_est_refuse():
+    assert lire_reference("A" * 50) == "A" * 50
+    assert lire_reference(" " + "A" * 50 + " ") == "A" * 50  # les bords ne comptent pas
+    with pytest.raises(RefusMetier, match="50 caractères"):
+        lire_reference("A" * 51)
+
+
+@pytest.mark.parametrize("autre", [42, 4.5, True, b"FAC", ["FAC"]])
+def test_une_reference_qui_n_est_pas_du_texte_est_refusee(autre):
+    with pytest.raises(RefusMetier, match="texte"):
+        lire_reference(autre)

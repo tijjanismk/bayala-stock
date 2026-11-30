@@ -25,6 +25,7 @@ from commandes.services import (
     LigneDemandee,
     ajouter_ligne,
     changer_quantite,
+    changer_reference,
     creer_commande,
     refuser_si_figee,
     restes_a_livrer,
@@ -752,3 +753,175 @@ def test_l_auteur_pose_par_le_service_ne_change_pas_celui_du_middleware(
     changer_quantite(gestionnaire, commande, article=riz.pk, quantite=D("12"))
     assert reglage("bayala.auteur_id") == ""
     assert [e.auteur for e in journal_des_commandes()] == [gestionnaire, gestionnaire]
+
+
+# Référence (M-17, ADR 0019, 0020)
+
+
+def avec_reference(utilisateur, client, site, article, reference):
+    return creer_commande(
+        utilisateur,
+        client=client,
+        magasin=site,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=article.pk, quantite=D("1"))],
+        reference=reference,
+    )
+
+
+def figer(commande):
+    Commande.objects.filter(pk=commande.pk).update(figee_le=timezone.now())
+    return Commande.objects.get(pk=commande.pk)
+
+
+def test_la_reference_se_saisit_a_la_creation_sans_ses_bords_et_sans_journal(
+    gestionnaire, client_awa, magasin, riz
+):
+    creation = avec_reference(gestionnaire, client_awa, magasin, riz, "  FAC-2026-42 ")
+
+    assert Commande.objects.get(pk=creation.commande.pk).reference == "FAC-2026-42"
+    assert journal_des_commandes() == []
+
+
+@pytest.mark.parametrize("vide", [None, "", "   "])
+def test_une_reference_vide_a_la_creation_est_nulle(gestionnaire, client_awa, magasin, riz, vide):
+    creation = avec_reference(gestionnaire, client_awa, magasin, riz, vide)
+
+    assert Commande.objects.get(pk=creation.commande.pk).reference is None
+
+
+def test_une_reference_trop_longue_ou_pas_du_texte_refuse_la_creation(
+    gestionnaire, client_awa, magasin, riz
+):
+    with pytest.raises(RefusMetier, match="50 caractères"):
+        avec_reference(gestionnaire, client_awa, magasin, riz, "A" * 51)
+    with pytest.raises(RefusMetier, match="texte"):
+        avec_reference(gestionnaire, client_awa, magasin, riz, 42)
+
+    assert Commande.objects.count() == 0
+
+
+def test_la_reference_se_change_tant_que_la_commande_n_est_pas_figee(
+    gestionnaire, client_awa, magasin, riz
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+
+    changer_reference(gestionnaire, commande, " BC-7 ")
+    changer_reference(gestionnaire, commande, "BC-8")
+    changer_reference(gestionnaire, commande, "")
+
+    assert Commande.objects.get(pk=commande.pk).reference is None
+    assert [(e.avant["reference"], e.apres["reference"]) for e in journal_des_commandes()] == [
+        (None, "BC-7"),
+        ("BC-7", "BC-8"),
+        ("BC-8", None),
+    ]
+    assert {e.auteur_id for e in journal_des_commandes()} == {gestionnaire.pk}
+
+
+def test_la_meme_reference_n_ecrit_rien(gestionnaire, client_awa, magasin, riz):
+    commande = avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande
+
+    changer_reference(gestionnaire, commande, " FAC-1 ")
+    changer_reference(gestionnaire, commande.pk, "FAC-1")
+
+    assert journal_des_commandes() == []
+
+
+def test_le_superutilisateur_change_une_reference_figee_et_l_audit_garde_avant_et_apres(
+    chef, gestionnaire, client_awa, magasin, riz
+):
+    commande = avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande
+    commande = figer(commande)
+    deja = len(journal_des_commandes())  # figee_le posée en SQL hors geste : une entrée
+
+    changer_reference(chef, commande, "FAC-2")
+
+    assert Commande.objects.get(pk=commande.pk).reference == "FAC-2"
+    (entree,) = journal_des_commandes()[deja:]
+    assert entree.action == "modification"
+    assert (entree.avant["reference"], entree.apres["reference"]) == ("FAC-1", "FAC-2")
+    assert entree.auteur_id == chef.pk
+    assert entree.objet_id == commande.pk
+
+
+def test_le_superutilisateur_peut_effacer_la_reference_d_une_commande_figee(
+    chef, gestionnaire, client_awa, magasin, riz
+):
+    commande = figer(avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande)
+
+    changer_reference(chef, commande, None)
+
+    assert Commande.objects.get(pk=commande.pk).reference is None
+
+
+def test_un_utilisateur_ordinaire_ne_change_pas_la_reference_d_une_commande_figee(
+    gestionnaire, client_awa, magasin, riz
+):
+    commande = figer(avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande)
+    deja = len(journal_des_commandes())
+
+    with pytest.raises(RefusMetier, match="superutilisateur") as refus:
+        changer_reference(gestionnaire, commande, "FAC-2")
+
+    assert refus.value.details["droit"]  # l'API le rend en 403
+    assert Commande.objects.get(pk=commande.pk).reference == "FAC-1"
+    assert len(journal_des_commandes()) == deja
+
+
+def test_un_superutilisateur_inactif_ne_change_rien(
+    django_user_model, gestionnaire, client_awa, magasin, riz
+):
+    commande = figer(avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande)
+    ancien = django_user_model.objects.create_superuser("ancien", password="essai-local")
+    django_user_model.objects.filter(pk=ancien.pk).update(is_active=False)
+    ancien = django_user_model.objects.get(pk=ancien.pk)
+
+    with pytest.raises(RefusMetier):
+        changer_reference(ancien, commande, "FAC-2")
+
+    assert Commande.objects.get(pk=commande.pk).reference == "FAC-1"
+
+
+def test_sans_le_droit_de_saisir_ou_hors_du_magasin_la_reference_ne_change_pas(
+    django_user_model, gestionnaire, client_awa, magasin, riz
+):
+    commande = avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande
+    sans_droit = django_user_model.objects.create_user("lecteur", password="essai-local")
+    SiteAutorise.objects.create(utilisateur=sans_droit, site=magasin)
+    ailleurs = django_user_model.objects.create_user("autre", password="essai-local")
+    ailleurs.user_permissions.add(
+        Permission.objects.get(content_type__app_label="commandes", codename="saisir_commande")
+    )
+
+    with pytest.raises(RefusMetier, match="droit") as refus:
+        changer_reference(django_user_model.objects.get(pk=sans_droit.pk), commande, "X")
+    assert refus.value.details["droit"]
+    with pytest.raises(SiteNonAutorise):
+        changer_reference(django_user_model.objects.get(pk=ailleurs.pk), commande, "X")
+
+    assert Commande.objects.get(pk=commande.pk).reference == "FAC-1"
+
+
+def test_une_reference_refusee_ou_une_commande_inconnue_ne_changent_rien(
+    gestionnaire, client_awa, magasin, riz
+):
+    commande = avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande
+
+    with pytest.raises(RefusMetier, match="50 caractères"):
+        changer_reference(gestionnaire, commande, "A" * 51)
+    with pytest.raises(RefusMetier, match="inconnue"):
+        changer_reference(gestionnaire, 999999, "FAC-2")
+
+    assert Commande.objects.get(pk=commande.pk).reference == "FAC-1"
+
+
+def test_apres_le_figeage_la_base_refuse_toute_autre_colonne_meme_au_chef(
+    chef, gestionnaire, client_awa, magasin, riz
+):
+    commande = figer(avec_reference(gestionnaire, client_awa, magasin, riz, "FAC-1").commande)
+
+    changer_reference(chef, commande, "FAC-2")
+    with pytest.raises(IntegrityError, match="figée"), transaction.atomic():
+        Commande.objects.filter(pk=commande.pk).update(date_reelle=timezone.now())
