@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ChoixSite } from "@/components/Saisie";
+import { ChoixSite } from "@/components/formulaire/ChoixSite";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/coque/Page";

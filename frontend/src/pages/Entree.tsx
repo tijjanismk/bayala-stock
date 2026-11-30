@@ -1,27 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { RechercheArticle } from "@/components/RechercheArticle";
-import {
-  BarreValidation,
-  BoutonsFiges,
-  ChoixSite,
-  DateDuGeste,
-  LigneArticle,
-  MessageEnvoi,
-} from "@/components/Saisie";
+import { Champ } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
+import { SiteDuGeste } from "@/components/formulaire/ChoixSite";
+import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Page } from "@/coque/Page";
+import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { EtatDesSites } from "@/pages/EtatDesSites";
+import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import {
-  avecUnite,
   dateReelle,
   jourABamako,
-  jourEnMots,
   nomDuSite,
   quantitePourEnvoi,
   phraseDuSite,
@@ -120,100 +116,49 @@ export function Entree() {
             </AlertDescription>
           </Alert>
         )}
-        <fieldset
-          disabled={geste.figee}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-        >
-          <Card>
-            <h2 className="sr-only">Saisie</h2>
-            <ChoixSite
-              sites={sites.data ?? []}
-              site={site}
-              onChange={setSiteChoisi}
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="reference">Référence</Label>
-              <Input
-                id="reference"
-                value={reference}
-                aria-describedby="aide-reference"
-                onChange={(evenement) => setReference(evenement.target.value)}
-              />
-              <p id="aide-reference" className="text-sm text-muted-foreground">
-                Libre : provenance, numéro de conteneur, bon du transporteur.
-              </p>
-            </div>
-            <DateDuGeste
-              libelle="Date de l'entrée"
-              jour={jour}
-              aujourdhui={aujourdhui}
-              onChange={setJour}
-            />
-            <div>
-              <h3 id="titre-lignes" className="font-bold">
-                Articles entrés
-              </h3>
-              <ol aria-labelledby="titre-lignes">
-                {saisie.lignes.map((ligne) => (
-                  <LigneArticle
-                    key={ligne.article.id}
-                    article={ligne.article}
-                    quantite={ligne.quantite}
-                    erreur={saisie.erreurs.get(ligne.article.id)}
-                    champ={saisie.champQuantite(ligne.article.id)}
-                    onQuantite={(quantite) =>
-                      saisie.changer(ligne.article.id, { quantite })
-                    }
-                    onSuivante={() => saisie.recherche.current?.focus()}
-                    onRetirer={() => saisie.retirer(ligne.article.id)}
-                  />
-                ))}
-              </ol>
-              <RechercheArticle
-                champ={saisie.recherche}
-                onChoisir={saisie.ajouter}
-              />
-            </div>
-          </Card>
-          <Card aria-labelledby="titre-recap" className="lg:sticky lg:top-4">
-            <h2 id="titre-recap" className="text-lg font-bold">
-              Récapitulatif
-            </h2>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-              <dt className="text-muted-foreground">Entre dans le stock de</dt>
-              <dd>{site.nom}</dd>
-              <dt className="text-muted-foreground">Référence</dt>
-              <dd className="break-words">{reference.trim() || "aucune"}</dd>
-              <dt className="text-muted-foreground">Date</dt>
-              <dd>{jourEnMots(jour ?? aujourdhui)}</dd>
-            </dl>
-            <ol className="space-y-1">
-              {saisie.lignes.map((ligne) => (
-                <li
-                  key={ligne.article.id}
-                  className="flex justify-between gap-3"
-                >
-                  <span className="min-w-0 break-words">
-                    {ligne.article.nom}
-                  </span>
-                  <span className="shrink-0 tabular-nums">
-                    {avecUnite(ligne.quantite, ligne.article.unite)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-sm text-muted-foreground">
-              Une entrée enregistrée ne se modifie plus. Une erreur se répare
-              par une correction du chef.
-            </p>
-          </Card>
-        </fieldset>
-        <MessageEnvoi
+        <RefusDeLaSaisie
+          points={pointsDesLignes(saisie)}
           refus={geste.refus}
           figee={geste.figee}
           abandonnee={geste.abandonnee}
           geste="L'entrée"
         />
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+          <Card className="@container">
+            <h2 className="sr-only">Site, référence et date</h2>
+            <div className="grid gap-4 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
+              <SiteDuGeste
+                sites={sites.data ?? []}
+                site={site}
+                onChange={setSiteChoisi}
+              />
+              <Champ
+                id="reference"
+                libelle="Référence"
+                facultatif
+                aide="Libre : provenance, numéro de conteneur, bon du transporteur."
+              >
+                {(attributs) => (
+                  <Input
+                    {...attributs}
+                    value={reference}
+                    onChange={(evenement) =>
+                      setReference(evenement.target.value)
+                    }
+                  />
+                )}
+              </Champ>
+              <ChampDate
+                id="date-entree"
+                libelle="Date de l'entrée"
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
+            </div>
+          </Card>
+          <LignesDeSaisie saisie={saisie} titre="Articles entrés" />
+        </fieldset>
         <BarreValidation
           resume={
             <>

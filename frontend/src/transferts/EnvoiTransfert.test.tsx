@@ -4,8 +4,10 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 import {
   afficher,
   BADALABOUGOU,
@@ -161,9 +163,18 @@ test("sans destination, rien ne part et l'écran le dit", async () => {
   await saisirLigne("ART-01", "Article 01", "5");
   await valider();
 
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Choisissez la destination de l'envoi.",
-  );
+  const bandeau = await screen.findByRole("alert");
+  expect(bandeau.textContent).toContain("1 point à corriger");
+  expect(
+    within(bandeau)
+      .getByRole("link", {
+        name: "Destination : Choisissez la destination de l'envoi.",
+      })
+      .getAttribute("href"),
+  ).toBe("#destination-0");
+  expect(
+    document.getElementById("destination-erreur")?.getAttribute("role"),
+  ).toBeNull();
   expect(requetes.some((r) => r.methode === "POST")).toBe(false);
 });
 
@@ -191,15 +202,18 @@ test("un refus de ligne du serveur s'affiche sous la ligne", async () => {
   await saisirLigne("ART-02", "Article 02", "9");
   await valider();
 
-  const message = (
-    await screen.findAllByText("Stock insuffisant : disponible 3, manque 6.")
-  ).find((element) => element.tagName === "P" && element.closest("li"))!;
-  expect(message.getAttribute("role")).toBe("alert");
-  expect(actif()).toBe(
-    screen.getByLabelText("Quantité de Article 02, en sac", {
-      selector: "input",
-    }),
+  await screen.findByText("1 point à corriger avant d'enregistrer");
+  const fautive = screen.getByLabelText("Quantité de Article 02, en sac", {
+    selector: "input",
+  });
+  const message = document.getElementById(
+    fautive.getAttribute("aria-describedby")!,
+  )!;
+  expect(message.textContent).toBe(
+    "Stock insuffisant : disponible 3, manque 6.",
   );
+  attendreSousLeChamp(message, fautive.id, "Ligne 2, Article 02");
+  expect(actif()).toBe(fautive);
 });
 
 test("un envoi coupé se fige ; le nouvel essai repart avec la même clé et le même corps", async () => {
@@ -256,7 +270,7 @@ test("après un envoi depuis le deuxième site, la liste s'ouvre sur ce site ; l
     "POST /api/transferts": () => json(201, detail(90, DEPOT, MEDINE)),
   });
   afficher("/transferts/envoi");
-  fireEvent.change(await screen.findByLabelText("Site"), {
+  fireEvent.change(await screen.findByLabelText("Départ"), {
     target: { value: String(DEPOT.id) },
   });
   fireEvent.click(await screen.findByRole("radio", { name: "Magasin Médine" }));

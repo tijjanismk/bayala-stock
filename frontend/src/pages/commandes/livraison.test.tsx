@@ -11,6 +11,7 @@ import {
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { routes } from "@/App";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 import type { Commande } from "@/pages/commandes/commandes";
 import {
@@ -297,6 +298,12 @@ async function enregistrer() {
   });
 }
 
+/** Le refus d'une ligne, dit sous elle : le <p>, pas le lien du bandeau. */
+async function refusSousLaLigne(texte: string | RegExp) {
+  const trouves = await screen.findAllByText(texte);
+  return trouves.find((element) => element.tagName === "P")!;
+}
+
 async function ouvrirAnnulation() {
   fireEvent.click(
     screen.getByRole("button", { name: "Annuler le non-livré…" }),
@@ -361,7 +368,9 @@ describe("livrer", () => {
     await screen.findByDisplayValue("20");
     fireEvent.change(champ(RIZ), { target: { value: "" } });
     fireEvent.change(champ(THE), { target: { value: "2,5" } });
-    expect(screen.getByText("1 article")).toBeTruthy();
+    expect(
+      within(screen.getByRole("table")).getByText("1 article"),
+    ).toBeTruthy();
     await enregistrer();
     await screen.findByText("Livraison enregistrée : 1 article livré.");
     expect(serveur.livraisons()[0].corps).toMatchObject({
@@ -384,6 +393,39 @@ describe("livrer", () => {
     });
     await screen.findByText("Livraison enregistrée : 2 articles livrés.");
     expect(serveur.livraisons()).toHaveLength(1);
+  });
+
+  test("les colonnes N°, Article, Commandé, Déjà livré, Reste, Site, À livrer ; le récapitulatif est retiré (E-23)", async () => {
+    fauxServeur();
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    const tete = within(screen.getByRole("table")).getAllByRole("columnheader");
+    expect(tete.map((colonne) => colonne.textContent)).toEqual([
+      "N°",
+      "Article",
+      "Commandé",
+      "Déjà livré",
+      "Reste",
+      "Site",
+      "À livrer",
+    ]);
+    expect(screen.queryByText("Récapitulatif")).toBeNull();
+  });
+
+  test("« Annuler le non-livré… » est sous la table, hors de la barre, et le chef seul le voit (E-23)", async () => {
+    fauxServeur();
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    const annuler = screen.getByRole("button", {
+      name: "Annuler le non-livré…",
+    });
+    const barre = document.querySelector("[data-barre-validation]")!;
+    expect(barre.contains(annuler)).toBe(false);
+    expect(
+      screen.getByRole("table").compareDocumentPosition(annuler) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(barre as HTMLElement).getAllByRole("button")).toHaveLength(1);
   });
 
   test("commande soldée : plus rien à livrer, aucun bouton d'envoi", async () => {
@@ -429,7 +471,7 @@ describe("relecture après un refus", () => {
     await screen.findByDisplayValue("20");
     await enregistrer();
     await screen.findByText("La livraison dépasse le reste à livrer (5).");
-    await screen.findByText("5 sacs");
+    await screen.findByText("5");
     expect((champ(RIZ) as HTMLInputElement).value).toBe("20");
   });
 
@@ -467,8 +509,11 @@ describe("refus pour manque de stock", () => {
     const message = await screen.findByText(
       "Riz brisé 50 kg : Stock insuffisant : disponible 8, manque 12.",
     );
-    expect(champ(RIZ).getAttribute("aria-describedby")).toBe(message.id);
-    expect(champ(RIZ).getAttribute("aria-invalid")).toBe("true");
+    // Le bandeau compte les deux points, mène à chacun ; le focus va au
+    // premier ; le message est sous le champ, sans alerte (E-23).
+    await screen.findByText("2 points à corriger avant d'enregistrer");
+    attendreSousLeChamp(message, champ(RIZ).id, "Ligne 1, Riz brisé 50 kg");
+    expect(document.activeElement).toBe(champ(RIZ));
     expect(
       screen.getByText(
         "Thé vert : Stock insuffisant : disponible 4, manque 2.5.",
@@ -491,7 +536,7 @@ describe("refus pour manque de stock", () => {
     await screen.findByDisplayValue("20");
     fireEvent.change(champ(RIZ), { target: { value: "0" } });
     await enregistrer();
-    const message = await screen.findByText(/Thé vert : Stock insuffisant/);
+    const message = await refusSousLaLigne(/Thé vert : Stock insuffisant/);
     expect(champ(THE).getAttribute("aria-describedby")).toBe(message.id);
     expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
   });
@@ -509,7 +554,7 @@ describe("refus pour manque de stock", () => {
     afficher("/commandes/42/livraison", GESTIONNAIRE);
     await screen.findByDisplayValue("20");
     await enregistrer();
-    await screen.findByText(/disponible 8, manque 12/);
+    await refusSousLaLigne(/disponible 8, manque 12/);
     expect(
       screen.queryByRole("button", { name: /Annuler le non-livré/ }),
     ).toBeNull();
@@ -528,7 +573,7 @@ describe("refus pour manque de stock", () => {
     afficher("/commandes/42/livraison");
     await screen.findByDisplayValue("20");
     await enregistrer();
-    await screen.findByText(/disponible 8, manque 12/);
+    await refusSousLaLigne(/disponible 8, manque 12/);
     expect(
       screen.queryByRole("button", { name: /Annuler le non-livré/ }),
     ).toBeNull();
@@ -548,7 +593,7 @@ describe("refus pour manque de stock", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     await enregistrer();
-    await screen.findByText(/disponible 8, manque 12/);
+    await refusSousLaLigne(/disponible 8, manque 12/);
     expect(
       screen.getByText(/annulez le non-livré de ces articles/),
     ).toBeTruthy();
@@ -808,7 +853,7 @@ describe("pannes et refus du serveur", () => {
     expect(
       screen.getByText(/La livraison est peut-être déjà enregistrée/),
     ).toBeTruthy();
-    expect((champ(RIZ) as HTMLInputElement).disabled).toBe(true);
+    expect(champ(RIZ).matches(":disabled")).toBe(true);
     await act(async () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Réessayer le même envoi" }),
@@ -1218,7 +1263,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     await enregistrer();
-    await screen.findByText(/disponible 8, manque 12/);
+    await refusSousLaLigne(/disponible 8, manque 12/);
     const dialogue = await ouvrirAnnulation();
     expect(
       within(dialogue).getByLabelText(
@@ -1353,7 +1398,9 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
 
   /** Les champs d'une ligne, dans l'ordre où la touche Tab les parcourt. */
   function champsDeLaLigne(article: typeof RIZ) {
-    const liste = screen.getByRole("list", { name: `Sites de ${article.nom}` });
+    const liste = screen.getByRole("list", {
+      name: `Quantités à livrer de ${article.nom}`,
+    });
     return within(liste).getAllByRole("textbox") as HTMLInputElement[];
   }
 
@@ -1372,9 +1419,9 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     const liste = screen.getByRole("list", { name: `Sites de ${RIZ.nom}` });
     expect(
       within(liste)
-        .getAllByText(/^Stock/)
-        .map((stock) => stock.parentElement?.textContent),
-    ).toEqual(["Stock 0 sac", "Stock 10 sacs", "Stock 5 sacs"]);
+        .getAllByText(/en stock$/)
+        .map((stock) => stock.textContent),
+    ).toEqual(["0 sac en stock", "10 sacs en stock", "5 sacs en stock"]);
     expect(liste.textContent?.indexOf("Magasin Médine")).toBeLessThan(
       liste.textContent?.indexOf("Dépôt Sogoniko") ?? 0,
     );
@@ -1399,13 +1446,10 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
       fireEvent.keyDown(un, { key: "Enter" });
     }
     expect(serveur.livraisons()).toHaveLength(0);
-    expect(screen.getByText("1 article").parentElement?.textContent).toBe(
-      "1 article à livrer, depuis 2 sites",
-    );
-    const recap = screen.getByRole("list", {
-      name: "Quantités à livrer depuis Dépôt Sogoniko",
-    });
-    expect(recap.textContent).toBe(`${RIZ.nom}7 sacs`);
+    expect(
+      within(screen.getByRole("table")).getByText("1 article").parentElement
+        ?.textContent,
+    ).toBe("1 article à livrer, depuis 2 sites");
     await enregistrer();
     await screen.findByText(
       "Livraison enregistrée : 1 article livré, depuis 2 sites.",
@@ -1418,6 +1462,30 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
         { site: DEPOT_KAL.id, lignes: [{ article: RIZ.id, quantite: "5" }] },
       ],
     });
+  });
+
+  test("un dépôt sans stock ne s'affiche pas ; le magasin reste, même à zéro (E-23)", async () => {
+    fauxServeur({
+      lue: RIZ_SEUL,
+      sites: [
+        [MAGASIN, "0.000"],
+        [DEPOT_SOG, "10.000"],
+        [DEPOT_KAL, "0.000"],
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByLabelText(
+      `À livrer depuis Dépôt Sogoniko : ${RIZ.nom}, en ${RIZ.unite}`,
+    );
+    expect(champsDeLaLigne(RIZ)).toEqual([
+      champ(RIZ),
+      champ(RIZ, "Dépôt Sogoniko"),
+    ]);
+    expect(
+      screen.queryByLabelText(
+        `À livrer depuis Dépôt Kalaban : ${RIZ.nom}, en ${RIZ.unite}`,
+      ),
+    ).toBeNull();
   });
 
   test("le manque s'affiche sous le site en cause, d'après le rang du geste", async () => {
@@ -1463,7 +1531,7 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     fireEvent.change(champ(THE), { target: { value: "" } });
     fireEvent.change(champ(THE, "Dépôt Kalaban"), { target: { value: "1" } });
     await enregistrer();
-    await screen.findByText("2 lignes refusées, sur 2 sites.");
+    await screen.findByText("2 points à corriger avant d'enregistrer");
     const sous = (un: HTMLElement) =>
       document.getElementById(un.getAttribute("aria-describedby") ?? "")
         ?.textContent;
@@ -1516,7 +1584,7 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     );
     fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), { target: { value: "2" } });
     await enregistrer();
-    await screen.findByText(/3 lignes refusées/);
+    await screen.findByText("3 points à corriger avant d'enregistrer");
     const dialogue = await ouvrirAnnulation();
     // L'écran n'additionne pas les manques de deux sites (T381).
     expect(
@@ -1548,7 +1616,7 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     fireEvent.change(champ(THE), { target: { value: "" } });
     fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), { target: { value: "2" } });
     await enregistrer();
-    await screen.findByText(/2 lignes refusées/);
+    await screen.findByText("2 points à corriger avant d'enregistrer");
     const dialogue = await ouvrirAnnulation();
     for (const article of [RIZ, THE]) {
       const un = within(dialogue).getByLabelText(
@@ -1637,13 +1705,15 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     const liste = await screen.findByRole("list", {
       name: `Sites de ${RIZ.nom}`,
     });
-    await waitFor(() => expect(liste.textContent).toContain("Stock 10 sacs"));
+    await waitFor(() =>
+      expect(liste.textContent).toContain("10 sacs en stock"),
+    );
     await enregistrer();
-    await screen.findByText(/disponible 8, manque 12/);
+    await refusSousLaLigne(/disponible 8, manque 12/);
     await waitFor(() =>
       expect(
         screen.getByRole("list", { name: `Sites de ${RIZ.nom}` }).textContent,
-      ).toContain("Stock 8 sacs"),
+      ).toContain("8 sacs en stock"),
     );
   });
 

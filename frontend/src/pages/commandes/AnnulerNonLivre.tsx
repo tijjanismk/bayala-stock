@@ -1,5 +1,8 @@
 import { useId, useState, type RefObject } from "react";
-import { BoutonsFiges, MessageEnvoi } from "@/components/Saisie";
+import {
+  BoutonsFiges,
+  MessageEnvoi,
+} from "@/components/formulaire/MessageEnvoi";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

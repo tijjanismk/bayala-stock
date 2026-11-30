@@ -1,17 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { BarreValidation } from "@/components/formulaire/BarreValidation";
+import { Champ, ValeurLue } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
 import {
-  BarreValidation,
   BoutonsFiges,
-  DateDuGeste,
   MessageEnvoi,
-} from "@/components/Saisie";
+} from "@/components/formulaire/MessageEnvoi";
+import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
+import { useFocusSurLeRefus } from "@/components/formulaire/useFocusSurLeRefus";
+import {
+  CaseQuantite,
+  LigneTable,
+  TableLignes,
+  type Colonne,
+} from "@/components/formulaire/TableLignes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
@@ -42,14 +49,17 @@ import {
   type RetourSortie,
   siteDeLaLivraison,
 } from "@/pages/commandes/retour";
-import {
-  avecUnite,
-  jourABamako,
-  jourEnMots,
-  retenirEntree,
-} from "@/pages/saisie";
+import { avecUnite, jourABamako, retenirEntree } from "@/pages/saisie";
 import { useGeste } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+
+const COLONNES: Colonne[] = [
+  { entete: "Livré", className: "w-40" },
+  { entete: "Déjà rendu", className: "w-40" },
+  { entete: "Rendu", className: "w-56" },
+];
+
+const idRendu = (article: number) => `rendu-${article}`;
 
 /** « Retour enregistré : 2 articles rendus » : compté dans ce que la route rend. */
 function annonceRetour(rendu: RetourSortie): string {
@@ -143,11 +153,7 @@ export function RetourLivraison() {
   }
 
   return (
-    <Page
-      titre={titre}
-      fil={fil}
-      sousTitre={`${lue.client_nom}. ${nomDeLaCommande(lue.numero)}, livrée le ${dateHeureLongue(livraison.date_reelle)}. Livrée depuis : ${siteDeLaLivraison(livraison, lue.magasin_id)}.`}
-    >
+    <Page titre={titre} fil={fil}>
       {abandon && (
         <MessageEnvoi
           refus={null}
@@ -264,14 +270,35 @@ function FormulaireRetour({
     if (issue && "enregistre" in issue) apresRetour(issue.enregistre);
   };
 
+  const idMotif = `${id}-motif`;
+  const points = [
+    ...livraison.lignes.flatMap((ligne, rang) => {
+      const erreur = erreurs.get(ligne.article_id);
+      return erreur
+        ? [
+            {
+              cible: idRendu(ligne.article_id),
+              texte: `Ligne ${rang + 1}, ${ligne.article_nom} : ${erreur}`,
+            },
+          ]
+        : [];
+    }),
+    ...(erreurMotif
+      ? [{ cible: idMotif, texte: `Motif : ${erreurMotif}` }]
+      : []),
+  ];
+
+  useFocusSurLeRefus(geste.refus, geste.figee, points);
+
   return (
     <form
       onSubmit={(evenement) => void enregistrer(evenement)}
       onKeyDown={retenirEntree}
-      className="space-y-4"
+      className="space-y-5"
       noValidate
     >
-      <MessageEnvoi
+      <RefusDeLaSaisie
+        points={points}
         refus={geste.refus}
         figee={geste.figee}
         abandonnee={geste.abandonnee}
@@ -279,208 +306,124 @@ function FormulaireRetour({
         masculin
         verifier="Vérifiez le déjà rendu de la livraison avant de refaire le retour."
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card aria-labelledby={`${id}-titre`}>
-          <h2 id={`${id}-titre`} className="text-lg font-bold">
-            Quantités rendues
-          </h2>
-          <fieldset className="space-y-1" disabled={geste.figee}>
-            <legend className="font-semibold">Cause</legend>
-            {CAUSES_RETOUR.map((choix) => (
-              <label
-                key={choix.valeur}
-                className="flex min-h-11 cursor-pointer items-center gap-2"
-              >
-                <input
-                  type="radio"
-                  name={`${id}-cause`}
-                  value={choix.valeur}
-                  className="size-5 accent-bleu"
-                  checked={cause === choix.valeur}
-                  onChange={() => setCause(choix.valeur)}
+      <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+        <Card className="@container">
+          <h2 className="sr-only">Cause, date et motif</h2>
+          <div className="grid gap-4 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
+            <fieldset className="flex min-w-0 flex-col gap-1.5">
+              <legend className="mb-1.5 font-semibold">Cause</legend>
+              {CAUSES_RETOUR.map((choix) => (
+                <label
+                  key={choix.valeur}
+                  className="flex min-h-11 cursor-pointer items-center gap-2"
+                >
+                  <input
+                    type="radio"
+                    name={`${id}-cause`}
+                    value={choix.valeur}
+                    className="size-5 accent-bleu"
+                    checked={cause === choix.valeur}
+                    onChange={() => setCause(choix.valeur)}
+                  />
+                  {choix.texte}
+                </label>
+              ))}
+            </fieldset>
+            <ValeurLue libelle="Livraison">
+              <p>
+                {livraison.numero}, {commande.client_nom}
+              </p>
+              <p className="text-muted-foreground">
+                livrée le {dateHeureLongue(livraison.date_reelle)}
+              </p>
+              <p className="text-muted-foreground">
+                la marchandise rentre dans le stock de{" "}
+                {siteDeLaLivraison(livraison, commande.magasin_id)}
+              </p>
+            </ValeurLue>
+            <ChampDate
+              id={`${id}-date`}
+              libelle="Date du retour"
+              jour={date.jour === aujourdhui ? null : date.jour}
+              aujourdhui={aujourdhui}
+              onChange={setJourChoisi}
+            />
+            <Champ
+              id={idMotif}
+              libelle="Motif"
+              erreur={erreurMotif}
+              aide="Obligatoire. Exemple : « Deux sacs humides, repris au client. »"
+              className="@min-[40rem]:col-span-3"
+            >
+              {(attributs) => (
+                <Textarea
+                  {...attributs}
+                  value={motif}
+                  maxLength={500}
+                  onChange={(evenement) => setMotif(evenement.target.value)}
                 />
-                {choix.texte}
-              </label>
-            ))}
-          </fieldset>
+              )}
+            </Champ>
+          </div>
           {cause === "erreur_saisie" && (
             <p className="text-sm">
               La date proposée est celle de la livraison. Le reste à livrer de
               la commande se rouvre pour les quantités reprises.
             </p>
           )}
-          <DateDuGeste
-            libelle="Date du retour"
-            jour={date.jour === aujourdhui ? null : date.jour}
-            aujourdhui={aujourdhui}
-            onChange={setJourChoisi}
-          />
-          {/* Le champ qui prend le focus ne passe pas sous la barre du bas (T279). */}
-          <ul
-            aria-label="Articles livrés"
-            className="[&_input]:scroll-mt-4 [&_input]:scroll-mb-48"
-          >
-            {livraison.lignes.map((ligne) => {
-              const champ = `${id}-q-${ligne.article_id}`;
-              const erreur = erreurs.get(ligne.article_id);
-              const fermee = estVide(ligne.retournable);
-              return (
-                <li
-                  key={ligne.article_id}
-                  className="space-y-2 border-b border-input py-3 last:border-b-0"
-                >
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <div className="min-w-0 flex-1 basis-40">
-                      <p className="font-semibold">{ligne.article_nom}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {ligne.article_code}
-                      </p>
-                    </div>
-                    <dl className="flex gap-4 text-sm tabular-nums">
-                      <div>
-                        <dt className="text-muted-foreground">Livré</dt>
-                        <dd>
-                          {avecUnite(
-                            quantiteLisible(ligne.livre),
-                            unite(ligne.article_id),
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Déjà rendu</dt>
-                        <dd>{quantiteLisible(ligne.retourne)}</dd>
-                      </div>
-                    </dl>
-                    {fermee ? (
-                      <p className="text-sm font-semibold">
-                        Tout est déjà rendu.
-                      </p>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Label htmlFor={champ} className="text-sm">
-                          Rendu
-                          <span className="sr-only">
-                            {" "}
-                            : {ligne.article_nom}, en {unite(ligne.article_id)}
-                          </span>
-                        </Label>
-                        <Input
-                          id={champ}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          className="w-28 text-right"
-                          disabled={geste.figee}
-                          value={quantites[ligne.article_id] ?? ""}
-                          aria-invalid={!!erreur}
-                          aria-describedby={
-                            erreur ? `${champ}-erreur` : undefined
-                          }
-                          onChange={(evenement) =>
-                            setQuantites((avant) => ({
-                              ...avant,
-                              [ligne.article_id]: evenement.target.value,
-                            }))
-                          }
-                        />
-                        <span className="text-sm">
-                          {unite(ligne.article_id)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  {erreur && (
-                    <p
-                      id={`${champ}-erreur`}
-                      role="alert"
-                      className="text-sm font-semibold text-refus"
-                    >
-                      {erreur}
+        </Card>
+        <TableLignes
+          titre="Articles rendus"
+          idTitre="titre-lignes"
+          colonnes={COLONNES}
+          pied={<strong>{articles(aEnvoyer.envoyes.length)}</strong>}
+        >
+          {livraison.lignes.map((ligne, rang) => {
+            const champ = idRendu(ligne.article_id);
+            const erreur = erreurs.get(ligne.article_id);
+            const uniteDeLigne = unite(ligne.article_id);
+            return (
+              <LigneTable
+                key={ligne.article_id}
+                numero={rang + 1}
+                article={{ nom: ligne.article_nom, code: ligne.article_code }}
+                colonnes={COLONNES}
+                erreur={erreur}
+                idErreur={`${champ}-erreur`}
+                cases={[
+                  <p key="livre" className="tabular-nums">
+                    {avecUnite(quantiteLisible(ligne.livre), uniteDeLigne)}
+                  </p>,
+                  <p key="rendu" className="tabular-nums">
+                    {quantiteLisible(ligne.retourne)}
+                  </p>,
+                  estVide(ligne.retournable) ? (
+                    <p key="fermee" className="font-semibold">
+                      Tout est déjà rendu.
                     </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-motif`}>Motif</Label>
-            <p
-              id={`${id}-motif-aide`}
-              className="text-sm text-muted-foreground"
-            >
-              Obligatoire. Exemple : « Deux sacs humides, repris au client. »
-            </p>
-            <Textarea
-              id={`${id}-motif`}
-              value={motif}
-              maxLength={500}
-              disabled={geste.figee}
-              className="scroll-mb-48"
-              aria-invalid={!!erreurMotif}
-              aria-describedby={`${id}-motif-aide${erreurMotif ? ` ${id}-motif-erreur` : ""}`}
-              onChange={(evenement) => setMotif(evenement.target.value)}
-            />
-            {erreurMotif && (
-              <p
-                id={`${id}-motif-erreur`}
-                role="alert"
-                className="text-sm font-semibold text-refus"
-              >
-                {erreurMotif}
-              </p>
-            )}
-          </div>
-        </Card>
-        <Card aria-labelledby={`${id}-recap`} className="h-fit">
-          <h2 id={`${id}-recap`} className="text-lg font-bold">
-            Récapitulatif
-          </h2>
-          <dl className="space-y-1">
-            <div>
-              <dt className="text-sm text-muted-foreground">Client</dt>
-              <dd>{commande.client_nom}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">
-                Rentre dans le stock de
-              </dt>
-              <dd>{siteDeLaLivraison(livraison, commande.magasin_id)}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Cause</dt>
-              <dd>
-                {cause === "client"
-                  ? "Retour du client"
-                  : "Reprise pour erreur de saisie"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Date</dt>
-              <dd>{jourEnMots(date.jour)}</dd>
-            </div>
-          </dl>
-          <ul className="space-y-1" aria-label="Quantités rendues">
-            {livraison.lignes
-              .filter((ligne) => aEnvoyer.envoyes.includes(ligne.article_id))
-              .map((ligne) => (
-                <li
-                  key={ligne.article_id}
-                  className="flex justify-between gap-2"
-                >
-                  <span>{ligne.article_nom}</span>
-                  <span className="tabular-nums">
-                    {avecUnite(
-                      quantites[ligne.article_id] ?? "",
-                      unite(ligne.article_id),
-                    )}
-                  </span>
-                </li>
-              ))}
-          </ul>
-          <p className="text-sm text-muted-foreground">
-            Un retour enregistré ne se modifie plus.
-          </p>
-        </Card>
-      </div>
+                  ) : (
+                    <CaseQuantite
+                      key="saisie"
+                      id={champ}
+                      article={{ nom: ligne.article_nom, unite: uniteDeLigne }}
+                      libelle={`Rendu : ${ligne.article_nom}, en ${uniteDeLigne}`}
+                      valeur={quantites[ligne.article_id] ?? ""}
+                      erreur={erreur}
+                      idErreur={`${champ}-erreur`}
+                      onChange={(valeur) =>
+                        setQuantites((avant) => ({
+                          ...avant,
+                          [ligne.article_id]: valeur,
+                        }))
+                      }
+                    />
+                  ),
+                ]}
+              />
+            );
+          })}
+        </TableLignes>
+      </fieldset>
       <BarreValidation
         resume={
           <>

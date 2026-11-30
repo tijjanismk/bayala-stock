@@ -6,10 +6,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "@/App";
+import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 import { jourABamako } from "@/pages/saisie";
 
 // Réseau simulé (CONTEXT.md, Tests) : sites, recherche d'articles, entrées.
@@ -156,7 +158,9 @@ test("une entrée de 10 lignes se saisit au clavier seul", async () => {
     // Entrée dans la quantité ramène à la recherche, jamais à l'envoi.
     expect(actif()).toBe(champ);
   }
-  expect(screen.getByText("10 articles")).toBeDefined();
+  expect(
+    within(screen.getByRole("table")).getByText("10 articles"),
+  ).toBeDefined();
 
   await valider();
 
@@ -211,7 +215,7 @@ test("la référence, la date et la virgule partent comme le serveur les attend"
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "12,5");
 
-  fireEvent.change(screen.getByLabelText("Référence"), {
+  fireEvent.change(screen.getByLabelText(/^Référence/), {
     target: { value: "Conteneur MSKU 448 201" },
   });
   fireEvent.change(screen.getByLabelText("Date de l'entrée"), {
@@ -236,7 +240,7 @@ test("Entrée dans un champ ne valide jamais le formulaire", async () => {
   // Un navigateur envoie un formulaire sur Entrée dans un champ (envoi
   // implicite) ; jsdom ne le fait pas : on vérifie que l'écran l'empêche.
   for (const cible of [
-    screen.getByLabelText("Référence"),
+    screen.getByLabelText(/^Référence/),
     screen.getByLabelText("Date de l'entrée"),
     screen.getByLabelText("Quantité de Article 01, en sac", {
       selector: "input",
@@ -385,7 +389,7 @@ function coupure(): Response {
 /** Tous les contrôles de la saisie (hors barre de validation). */
 function controlesDeSaisie() {
   return [
-    screen.getByLabelText("Référence"),
+    screen.getByLabelText(/^Référence/),
     screen.getByLabelText("Date de l'entrée"),
     screen.getByRole("combobox", { name: "Ajouter un article" }),
     ...screen.getAllByLabelText(/^Quantité de/, { selector: "input" }),
@@ -412,7 +416,7 @@ test("après une coupure, la saisie se fige ; le nouvel essai renvoie le même c
   const champ = await recherche();
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "4");
-  fireEvent.change(screen.getByLabelText("Référence"), {
+  fireEvent.change(screen.getByLabelText(/^Référence/), {
     target: { value: "Bon 12" },
   });
 
@@ -441,7 +445,7 @@ test("après une coupure, la saisie se fige ; le nouvel essai renvoie le même c
   });
 
   // Après le succès : saisie libre et vide, nouvelle clé au geste suivant.
-  expect(screen.getByLabelText("Référence").matches(":disabled")).toBe(false);
+  expect(screen.getByLabelText(/^Référence/).matches(":disabled")).toBe(false);
   champ.focus();
   await saisirLigne("ART-02", "Article 02", "1");
   await valider();
@@ -515,7 +519,7 @@ test("un 422 au nouvel essai rend la saisie corrigeable, sous la même clé", as
   await screen.findByText("Réponse non reçue");
 
   await reessayer();
-  await screen.findByText("Rien n'est enregistré");
+  await screen.findByText("1 point à corriger avant d'enregistrer");
   const quantiteRefusee = screen.getByLabelText(
     "Quantité de Article 01, en sac",
     { selector: "input" },
@@ -615,8 +619,7 @@ test("une ligne refusée parmi d'autres : son refus sous elle, le détail en ale
 
   await valider();
 
-  const titre = await screen.findByText("Rien n'est enregistré");
-  expect(titre.closest("[role=alert]")?.textContent).toContain(message);
+  await screen.findByText("1 point à corriger avant d'enregistrer");
   const fautive = screen.getByLabelText("Quantité de Article 02, en sac", {
     selector: "input",
   });
@@ -625,7 +628,7 @@ test("une ligne refusée parmi d'autres : son refus sous elle, le détail en ale
     fautive.getAttribute("aria-describedby")!,
   );
   expect(sousLaLigne?.textContent).toBe(message);
-  expect(sousLaLigne?.getAttribute("role")).toBe("alert");
+  attendreSousLeChamp(sousLaLigne!, fautive.id, "Ligne 2, Article 02");
   expect(actif()).toBe(fautive);
   for (const nom of ["Article 01", "Article 03"]) {
     const bonne = screen.getByLabelText(`Quantité de ${nom}, en sac`, {
@@ -656,7 +659,7 @@ test("une ligne laissée vide part telle quelle ; le serveur dit pourquoi, sous 
   await saisirLigne("ART-01", "Article 01", "");
   await valider();
 
-  await screen.findByText("Rien n'est enregistré");
+  await screen.findByText("1 point à corriger avant d'enregistrer");
   expect(envois[0].corps.lignes).toEqual([{ article: 101, quantite: "" }]);
   const ligne = screen.getByLabelText("Quantité de Article 01, en sac", {
     selector: "input",
@@ -683,7 +686,7 @@ test("trois décimales partent telles quelles ; le refus du serveur s'affiche so
   await saisirLigne("ART-01", "Article 01", "2,255");
   await valider();
 
-  await screen.findByText("Rien n'est enregistré");
+  await screen.findByText("1 point à corriger avant d'enregistrer");
   expect(envois[0].corps.lignes).toEqual([{ article: 101, quantite: "2.255" }]);
   const quantite = screen.getByLabelText("Quantité de Article 01, en sac", {
     selector: "input",
@@ -693,7 +696,7 @@ test("trois décimales partent telles quelles ; le refus du serveur s'affiche so
     quantite.getAttribute("aria-describedby")!,
   );
   expect(sousLaLigne?.textContent).toBe(message);
-  expect(sousLaLigne?.getAttribute("role")).toBe("alert");
+  attendreSousLeChamp(sousLaLigne!, quantite.id, "Ligne 1, Article 01");
 });
 
 test("une ligne retirée puis remise ne garde pas son ancien refus", async () => {
@@ -710,7 +713,7 @@ test("une ligne retirée puis remise ne garde pas son ancien refus", async () =>
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "0");
   await valider();
-  await screen.findByText("Rien n'est enregistré");
+  await screen.findByText("1 point à corriger avant d'enregistrer");
 
   fireEvent.click(screen.getByRole("button", { name: "Retirer Article 01" }));
   await saisirLigne("ART-01", "Article 01", "3");
