@@ -15,7 +15,7 @@ from unites import unite
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
-from commandes.models import LigneCommande
+from commandes.models import Commande, LigneCommande
 from commandes.retours import recevoir_retour
 from commandes.services import LigneDemandee, creer_commande, restes_a_livrer
 from comptes.models import Utilisateur
@@ -444,3 +444,26 @@ def test_l_etat_et_la_periode_se_lisent_dans_le_nom_du_fichier(chef):
     assert reponse["Content-Disposition"] == fichier.format("ouvertes", "debut", aujourdhui())
     reponse = lire(chef, f"/rapports/commandes.xlsx?etat=soldees&{SEPTEMBRE}")
     assert reponse["Content-Disposition"] == fichier.format("soldees", "2026-09-01", "2026-09-30")
+
+
+# A-17 : la référence de la commande (ADR 0019)
+
+
+def test_la_reference_de_la_commande_est_dans_le_rapport_et_dans_le_fichier(chef, scenario, kone):
+    cmd = scenario["c1"]
+    Commande.objects.filter(pk=cmd.pk).update(reference="FAC-2026-118")  # figée : permis
+
+    elements, _ = toutes_les_pages(chef, "/rapports/commandes?depuis=2000-01-01", par_page=2)
+
+    du_c1 = [e for e in elements if e["commande_id"] == cmd.pk]
+    assert len(du_c1) == 2 and {e["commande_reference"] for e in du_c1} == {"FAC-2026-118"}
+    autres = [e for e in elements if e["commande_id"] != cmd.pk]
+    assert autres and {e["commande_reference"] for e in autres} == {None}
+    feuille = feuille_de(chef, "/rapports/commandes.xlsx?depuis=2000-01-01")
+    titres = [c.value for c in feuille[1]]
+    rang = titres.index("Référence")
+    assert titres[rang - 1] == "Numéro"
+    valeurs = [ligne[rang] for ligne in feuille.iter_rows(min_row=2, values_only=True)]
+    assert valeurs.count("FAC-2026-118") == 2
+    assert valeurs.count(None) == len(valeurs) - 2
+    assert any(colonne.cle == "commande_reference" for colonne in COLONNES_COMMANDES)

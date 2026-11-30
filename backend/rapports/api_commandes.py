@@ -56,6 +56,7 @@ class PageRapportCommandesFiltres(FiltresRapportCommandes, Pagination):
 class LigneCommandeRapport(Schema):
     commande_id: int
     commande_numero: str  # « CMD-42 » (ADR 0018)
+    commande_reference: str | None  # ADR 0019 : la pièce de l'autre logiciel, si saisie
     date_reelle: datetime
     magasin_id: int
     magasin_code: str

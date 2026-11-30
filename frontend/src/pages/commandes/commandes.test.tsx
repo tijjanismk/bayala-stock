@@ -77,6 +77,7 @@ function commande(
     date_saisie: "2026-11-27T10:00:00Z",
     figee_le,
     soldee_le: null,
+    reference: null,
     lignes: lignes.map(({ article, quantite }) => {
       const trouve = ARTICLES.find((choix) => choix.id === article)!;
       return {

@@ -124,6 +124,7 @@ def commandes_et_restes(
         "retourne",
         "reste",
         commande_numero=numero_de_commande("commande_id"),
+        commande_reference=F("commande__reference"),
         date_reelle=F("commande__date_reelle"),
         magasin_id=F("commande__magasin_id"),
         magasin_code=F("commande__magasin__code"),
@@ -238,6 +239,7 @@ COLONNES_QUANTITES = [
 COLONNES_COMMANDES = [
     Colonne("date_reelle", "Date de la commande", "date_heure", 19),
     Colonne("commande_numero", "Numéro", "texte", 12),
+    Colonne("commande_reference", "Référence", "texte", 20),
     Colonne("magasin_code", "Magasin", "texte", 10),
     Colonne("client_nom", "Client", "texte", 28),
     Colonne("client_quartier", "Quartier", "texte", 18),

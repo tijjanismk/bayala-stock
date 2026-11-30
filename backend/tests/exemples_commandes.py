@@ -59,6 +59,10 @@ def changer(m: balayage.Monde) -> balayage.Appel:
     return balayage.Appel(f"/commandes/{_commande(m)}/lignes/{m.article.pk}", {"quantite": "3"})
 
 
+def changer_la_reference(m: balayage.Monde) -> balayage.Appel:  # A-17
+    return balayage.Appel(f"/commandes/{_commande(m)}", {"reference": "FAC-1"})
+
+
 def retirer(m: balayage.Monde) -> balayage.Appel:
     autre = Article.objects.create(code=f"BAL{uuid.uuid4().hex[:6]}", nom="Retrait du balayage")
     return balayage.Appel(
@@ -111,6 +115,7 @@ EXEMPLES = {
     ("POST", "/commandes"): creer,
     ("GET", "/commandes"): lambda m: balayage.Appel("/commandes"),
     ("GET", "/commandes/{commande_id}"): lire,
+    ("PATCH", "/commandes/{commande_id}"): changer_la_reference,  # A-17
     ("POST", "/commandes/{commande_id}/lignes"): ajouter,
     ("PATCH", "/commandes/{commande_id}/lignes/{article_id}"): changer,
     ("POST", "/commandes/{commande_id}/lignes/{article_id}/retrait"): retirer,
