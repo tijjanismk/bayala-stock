@@ -853,7 +853,7 @@ test("journal : la page 2 en panne garde les lignes, le compte et « Afficher le
     await screen.findByRole("button", { name: "Afficher les suivants" }),
   );
   expect(
-    await screen.findByText(`La suite n'a pas pu être lue. ${MESSAGE_RESEAU}`),
+    await screen.findByText("La suite du rapport n'a pas pu être lue."),
   ).toBeDefined();
   expect(lignesDuTableau()).toHaveLength(1);
   expect(

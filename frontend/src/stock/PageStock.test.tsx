@@ -212,7 +212,7 @@ test("panne du réseau : un message en français, pas celui du navigateur", asyn
 
   const alertes = await screen.findAllByRole("alert");
   expect(alertes.map((a) => a.textContent)).toContain(
-    "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+    "Le stock n'a pas pu être lu.Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
   );
   expect(screen.queryByText(/Failed to fetch/)).toBeNull();
 });

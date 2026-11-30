@@ -760,9 +760,7 @@ test.each(PAGES_EN_DEUX)(
       await screen.findByRole("button", { name: "Afficher les suivants" }),
     );
     expect(
-      await screen.findByText(
-        "La suite n'a pas pu être lue. Erreur du serveur.",
-      ),
+      await screen.findByText("La suite du rapport n'a pas pu être lue."),
     ).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Afficher les suivants" }),

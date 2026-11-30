@@ -388,7 +388,9 @@ test.each([
   });
   afficher();
 
-  expect((await screen.findByRole("alert")).textContent).toBe(detail);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    `Les mouvements n'ont pas pu être lus.${detail}`,
+  );
 });
 
 test("panne du réseau : un message en français, pas celui du navigateur", async () => {
@@ -396,7 +398,7 @@ test("panne du réseau : un message en français, pas celui du navigateur", asyn
   afficher();
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+    "Les mouvements n'ont pas pu être lus.Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
   );
   expect(screen.queryByText(/Failed to fetch/)).toBeNull();
 });
@@ -456,7 +458,7 @@ test("de la fiche au détail de l'opération : qui, où, quand (deux dates), pou
 });
 
 test.each([
-  ["/operations/1", "Opération", "Inconnu."],
+  ["/operations/1", "Opération", "L'opération n'a pas pu être lue.Inconnu."],
   [
     "/operations/1.5",
     "Opération introuvable",

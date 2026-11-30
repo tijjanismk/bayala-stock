@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -97,7 +97,8 @@ export function PageOperation() {
         )}
         {operation.isError && (
           <Alert variant="refus">
-            <p>{operation.error.message}</p>
+            <AlertTitle>L'opération n'a pas pu être lue.</AlertTitle>
+            <AlertDescription>{operation.error.message}</AlertDescription>
           </Alert>
         )}
         <p role="status">

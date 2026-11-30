@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -193,7 +193,8 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
 
       {fiche.isError && (
         <Alert variant="refus">
-          <p>{fiche.error.message}</p>
+          <AlertTitle>Les mouvements n'ont pas pu être lus.</AlertTitle>
+          <AlertDescription>{fiche.error.message}</AlertDescription>
         </Alert>
       )}
 

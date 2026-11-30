@@ -123,7 +123,8 @@ describe("un refus s'affiche en toutes lettres, en role=alert", () => {
     remplir();
 
     const alerte = await screen.findByRole("alert");
-    expect(alerte.textContent).toBe(message);
+    // Le titre dit l'échec, le texte du serveur dit pourquoi (ADR 0021).
+    expect(alerte.textContent).toBe(`La connexion a échoué.${message}`);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "Connexion",
     );
@@ -149,7 +150,7 @@ test("un jeton refusé (403) est relu et l'écran invite à réessayer", async (
   remplir();
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "La page a expiré. Réessayez : elle vient d'être renouvelée.",
+    "La connexion a échoué.La page a expiré. Réessayez : elle vient d'être renouvelée.",
   );
   expect(reseau.pour("GET /api/moi")).toHaveLength(2);
 });

@@ -40,6 +40,8 @@ etape() {
 
 # Tailles des fichiers de contexte (.contexte-budgets) : une limite que rien ne controle finit depassee.
 etape "contexte : tailles" . "$python" scripts/mesurer_contexte.py .
+# Aucun emoji dans les fichiers du depot, hors docs/ (ADR 0021).
+etape "aucun emoji" . "$python" scripts/sans_emoji.py .
 etape "serveur : lint" backend "$python" -m ruff check .
 etape "serveur : format" backend "$python" -m ruff format --check .
 etape "serveur : migrations manquantes" backend "$python" manage.py makemigrations --check --dry-run
