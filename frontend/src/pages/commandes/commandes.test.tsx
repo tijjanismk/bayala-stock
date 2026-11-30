@@ -13,12 +13,13 @@ import {
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { routes } from "@/App";
+import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 import {
   etapesDeModification,
   quantiteComparable,
   type Commande,
 } from "@/pages/commandes/commandes";
-import { jourABamako } from "@/pages/saisie";
+import { jourABamako, lireRefus } from "@/pages/saisie";
 
 // Tests d'E-3 : saisie, fiche et modification d'une commande, réseau simulé
 // (CONTEXT.md, Tests). Le faux serveur garde les commandes par clé
@@ -221,14 +222,25 @@ function fauxServeur({
   };
 }
 
-function afficher(adresse: string) {
+/** Affiche l'adresse ; `droits` absent : pas de session (tests des écrans, T265). */
+function afficher(adresse: string, droits?: string[]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const routeur = createMemoryRouter(routes, { initialEntries: [adresse] });
+  const site = { ...MAGASIN, nature: "magasin" as const };
+  const session: SessionOuverte | null = droits
+    ? {
+        moi: { identifiant: "awa", nom: "Awa", droits, sites: [site] },
+        site,
+        deconnecter: async () => null,
+      }
+    : null;
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={routeur} />
+      <ContexteSession.Provider value={session}>
+        <RouterProvider router={routeur} />
+      </ContexteSession.Provider>
     </QueryClientProvider>,
   );
   return routeur;
@@ -309,6 +321,7 @@ describe("nouvelle commande", () => {
       // Le dépôt est masqué : le magasin courant est le seul magasin.
       magasin: MAGASIN.id,
       date_reelle: null,
+      reference: null,
       lignes: ARTICLES.slice(0, 10).map((article, rang) => ({
         article: article.id,
         quantite: `${rang + 1}.5`,
@@ -1061,10 +1074,288 @@ describe("E-21 : le formulaire de la commande refait", () => {
     expect(obligatoires).toEqual(
       expect.arrayContaining(["client", "magasin", "lignes"]),
     );
-    // La date a une valeur d'avance (aujourd'hui) : rien à marquer.
+    expect(obligatoires).not.toContain("reference");
+    // La date a une valeur d'avance (aujourd'hui) : rien à marquer. Seule la
+    // référence (E-18, ADR 0019) est facultative.
     fauxServeur();
     afficher("/commandes/nouvelle");
     await screen.findByRole("combobox", { name: "Client" });
-    expect(screen.queryByText(/\(facultatif\)/)).toBeNull();
+    expect(screen.getAllByText(/\(facultatif\)/)).toHaveLength(1);
+    expect(
+      screen.getByLabelText(/Référence/, { selector: "input" }),
+    ).toBeDefined();
+  });
+});
+
+describe("E-18 : la référence de la commande", () => {
+  const UNE_LIGNE = [{ article: 101, quantite: "20.000" }];
+  const FIGEE = "2026-11-27T11:00:00Z";
+  const GESTIONNAIRE = ["commandes.livrer", "commandes.saisir_commande"];
+  // Le droit que seul le superutilisateur porte (T561) en plus des siens.
+  const SUPER = [...GESTIONNAIRE, "referentiels.gerer_sites"];
+  const TROP_LONGUE = "La référence tient en 50 caractères au plus (ici 60).";
+  const avecReference = (reference: string | null, figee_le?: string) => ({
+    ...commande(42, UNE_LIGNE, figee_le ?? null),
+    reference,
+  });
+  const champReference = () =>
+    screen.getByLabelText(/Référence/, { selector: "input" });
+
+  /** Les messages reliés au champ par `aria-describedby`. */
+  const messagesDuChamp = (champ: HTMLElement) =>
+    (champ.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "");
+
+  test("saisie : le champ est facultatif, aidé, et part sans espaces de bord", async () => {
+    const serveur = fauxServeur({ creations: ["ok"] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "3");
+    const champ = champReference();
+    expect(champ.closest("div")?.textContent).toContain("(facultatif)");
+    expect(messagesDuChamp(champ)).toEqual([
+      "n° de facture ou de commande de l'autre logiciel",
+    ]);
+    fireEvent.change(champ, { target: { value: "  FAC-2026-118 " } });
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({
+      reference: "FAC-2026-118",
+    });
+  });
+
+  test("saisie : le refus du serveur se dit sous le champ, compté par le bandeau, le focus y va", async () => {
+    const serveur = fauxServeur({
+      creations: [json(422, { detail: TROP_LONGUE })],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "3");
+    const champ = champReference();
+    fireEvent.change(champ, { target: { value: "X".repeat(60) } });
+    await valider("Enregistrer la commande");
+
+    await waitFor(() =>
+      expect(champ.getAttribute("aria-invalid")).toBe("true"),
+    );
+    expect(messagesDuChamp(champ)).toContain(TROP_LONGUE);
+    expect(
+      screen.getByText("1 point à corriger avant d'enregistrer"),
+    ).toBeDefined();
+    // Dit une fois : pas de second message en tête.
+    expect(screen.queryByText("Rien n'est enregistré")).toBeNull();
+    expect(actif()).toBe(champ);
+    expect(serveur.creations()).toHaveLength(1);
+  });
+
+  test("fiche : la référence s'affiche, ou « Aucune »", async () => {
+    fauxServeur({ lue: () => avecReference("FAC-2026-118") });
+    afficher("/commandes/42", SUPER);
+    await screen.findByRole("heading", { name: "Référence" });
+    expect(screen.getByText("FAC-2026-118")).toBeDefined();
+    cleanup();
+    fauxServeur({ lue: () => avecReference(null) });
+    afficher("/commandes/42", SUPER);
+    await screen.findByText("Aucune");
+  });
+
+  test.each([
+    ["sans session", undefined],
+    ["gestionnaire", GESTIONNAIRE],
+  ])(
+    "fiche figée, %s : pas de « Changer la référence »",
+    async (_nom, droits) => {
+      fauxServeur({ lue: () => avecReference("FAC-1", FIGEE) });
+      afficher("/commandes/42", droits);
+      await screen.findByText("FAC-1");
+      expect(
+        screen.queryByRole("button", { name: "Changer la référence" }),
+      ).toBeNull();
+    },
+  );
+
+  test("fiche non figée : même le superutilisateur change par « Modifier la commande »", async () => {
+    fauxServeur({ lue: () => avecReference("FAC-1") });
+    afficher("/commandes/42", SUPER);
+    await screen.findByText("FAC-1");
+    expect(
+      screen.queryByRole("button", { name: "Changer la référence" }),
+    ).toBeNull();
+  });
+
+  test("fiche figée, superutilisateur : le changement part et la fiche le montre", async () => {
+    const serveur = fauxServeur({
+      lue: () => avecReference("FAC-1", FIGEE),
+      modifications: [() => json(200, avecReference("FAC-2026-118", FIGEE))],
+    });
+    afficher("/commandes/42", SUPER);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Changer la référence" }),
+    );
+    const champ = champReference();
+    expect(champ).toHaveProperty("value", "FAC-1");
+    fireEvent.change(champ, { target: { value: " FAC-2026-118 " } });
+    await act(async () => {
+      fireEvent.submit(champ.closest("form")!);
+    });
+    await screen.findByText("Référence changée.");
+    expect(screen.getByText("FAC-2026-118")).toBeDefined();
+    expect(
+      screen.queryByRole("form", { name: "Changer la référence" }),
+    ).toBeNull();
+    expect(serveur.appels).toEqual([
+      expect.objectContaining({
+        methode: "PATCH",
+        chemin: "/api/commandes/42",
+        corps: { reference: "FAC-2026-118" },
+      }),
+    ]);
+  });
+
+  test("fiche figée : effacer la référence envoie null", async () => {
+    const serveur = fauxServeur({
+      lue: () => avecReference("FAC-1", FIGEE),
+      modifications: [() => json(200, avecReference(null, FIGEE))],
+    });
+    afficher("/commandes/42", SUPER);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Changer la référence" }),
+    );
+    const champ = champReference();
+    fireEvent.change(champ, { target: { value: "  " } });
+    await act(async () => {
+      fireEvent.submit(champ.closest("form")!);
+    });
+    await screen.findByText("Aucune");
+    expect(serveur.appels[0].corps).toEqual({ reference: null });
+  });
+
+  test.each([
+    [
+      403,
+      "La commande CMD-42 est figée : seul un superutilisateur change sa référence (ADR 0019, 0020).",
+    ],
+    [422, TROP_LONGUE],
+  ])(
+    "fiche figée : le refus %i du serveur s'affiche sous le champ",
+    async (statut, detail) => {
+      fauxServeur({
+        lue: () => avecReference("FAC-1", FIGEE),
+        modifications: [() => json(statut, { detail })],
+      });
+      afficher("/commandes/42", SUPER);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Changer la référence" }),
+      );
+      const champ = champReference();
+      fireEvent.change(champ, { target: { value: "AUTRE" } });
+      await act(async () => {
+        fireEvent.submit(champ.closest("form")!);
+      });
+      await waitFor(() =>
+        expect(champ.getAttribute("aria-invalid")).toBe("true"),
+      );
+      expect(messagesDuChamp(champ)).toContain(detail);
+      expect(actif()).toBe(champ);
+      // La référence enregistrée n'a pas bougé.
+      expect(screen.getByText("FAC-1")).toBeDefined();
+    },
+  );
+
+  test("modification : le champ montre la référence et un changement part en premier", async () => {
+    let enregistree = avecReference("FAC-1");
+    const serveur = fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = avecReference("FAC-2");
+          return json(200, enregistree);
+        },
+        () => {
+          enregistree = {
+            ...commande(42, [{ article: 101, quantite: "25" }]),
+            reference: "FAC-2",
+          };
+          return json(200, enregistree);
+        },
+      ],
+    });
+    afficher("/commandes/42/modifier");
+    await waitFor(() => champQuantite("Article 01"));
+    const champ = champReference();
+    expect(champ).toHaveProperty("value", "FAC-1");
+    fireEvent.change(champ, { target: { value: "FAC-2" } });
+    fireEvent.change(champQuantite("Article 01"), { target: { value: "25" } });
+    await valider("Enregistrer les modifications");
+    await screen.findByText("Commande CMD-42 modifiée.");
+    expect(
+      serveur.appels.map(({ methode, chemin, corps }) => [
+        methode,
+        chemin,
+        corps,
+      ]),
+    ).toEqual([
+      ["PATCH", "/api/commandes/42", { reference: "FAC-2" }],
+      ["PATCH", "/api/commandes/42/lignes/101", { quantite: "25" }],
+    ]);
+  });
+
+  test("modification : référence inchangée, rien ne part", async () => {
+    const serveur = fauxServeur({ lue: () => avecReference("FAC-1") });
+    afficher("/commandes/42/modifier");
+    await waitFor(() => champQuantite("Article 01"));
+    await valider("Enregistrer les modifications");
+    await screen.findByText("Rien n'a changé");
+    expect(serveur.appels).toHaveLength(0);
+  });
+
+  test("modification : le refus de la référence se dit sous son champ, et rien d'autre ne part", async () => {
+    const serveur = fauxServeur({
+      lue: () => avecReference("FAC-1"),
+      modifications: [() => json(422, { detail: TROP_LONGUE })],
+    });
+    afficher("/commandes/42/modifier");
+    await waitFor(() => champQuantite("Article 01"));
+    const champ = champReference();
+    fireEvent.change(champ, { target: { value: "X".repeat(60) } });
+    fireEvent.change(champQuantite("Article 01"), { target: { value: "25" } });
+    await valider("Enregistrer les modifications");
+    await waitFor(() =>
+      expect(champ.getAttribute("aria-invalid")).toBe("true"),
+    );
+    expect(messagesDuChamp(champ)).toContain(TROP_LONGUE);
+    expect(
+      screen.getByText("1 point à corriger avant d'enregistrer"),
+    ).toBeDefined();
+    expect(screen.queryByText("Enregistrement arrêté")).toBeNull();
+    expect(actif()).toBe(champ);
+    expect(serveur.appels).toHaveLength(1);
+  });
+
+  test("étapes : la référence change d'abord, vide devient null, absente n'est pas touchée", () => {
+    const depart = avecReference("FAC-1");
+    const saisie = [{ article: ARTICLES[0], quantite: "25" }];
+    const quantite = { genre: "quantite", article: 101, quantite: "25" };
+    expect(etapesDeModification(depart, saisie, " FAC-2 ")).toEqual([
+      { genre: "reference", reference: "FAC-2" },
+      quantite,
+    ]);
+    expect(etapesDeModification(depart, saisie, "")).toEqual([
+      { genre: "reference", reference: null },
+      quantite,
+    ]);
+    expect(etapesDeModification(depart, saisie, "FAC-1")).toEqual([quantite]);
+    expect(etapesDeModification(depart, saisie)).toEqual([quantite]);
+  });
+
+  test("lireRefus garde les messages par champ quand le serveur les nomme", () => {
+    expect(
+      lireRefus(422, {
+        detail: "x",
+        champs: { reference: "Trop longue", n: 3 },
+      }).champs,
+    ).toEqual({ reference: "Trop longue" });
+    expect(lireRefus(422, { detail: "x" }).champs).toEqual({});
   });
 });

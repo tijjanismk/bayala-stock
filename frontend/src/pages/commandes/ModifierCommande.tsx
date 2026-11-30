@@ -11,12 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/coque/Page";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
+import { ChampReference, ID_REFERENCE } from "@/pages/commandes/ChampReference";
 import {
   articleDeLaLigne,
   etapesDeModification,
   lireCommande,
   nomDeLaCommande,
   quantiteDeDepart,
+  refusDeLaReference,
   useCommande,
   type Commande,
   type Etape,
@@ -31,6 +33,12 @@ import { dateHeureLongue } from "@/stock/formats";
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
 function appeler(id: number, etape: Etape) {
+  if (etape.genre === "reference") {
+    return api.PATCH("/api/commandes/{commande_id}", {
+      params: { path: { commande_id: id } },
+      body: { reference: etape.reference },
+    });
+  }
   const chemin = { commande_id: id, article_id: etape.article };
   if (etape.genre === "ajout") {
     return api.POST("/api/commandes/{commande_id}/lignes", {
@@ -67,6 +75,7 @@ async function envoyerEtape(
 }
 
 type Arret =
+  // `surLigne` : le refus est déjà dit sous sa ligne ou sous le champ de la référence.
   | { genre: "refus"; detail: string; faites: number; surLigne: boolean }
   | { genre: "figee"; detail: string }
   | { genre: "coupure"; relue: boolean }
@@ -152,6 +161,8 @@ function Modification({ depart }: { depart: Commande }) {
   const [envoi, setEnvoi] = useState(false);
   const [arret, setArret] = useState<Arret | null>(null);
   const enCours = useRef(false);
+  const [reference, setReference] = useState(depart.reference ?? "");
+  const [refusReference, setRefusReference] = useState<string | null>(null);
   const saisie = useLignes(
     () => ({}),
     depart.lignes.map((ligne) => ({
@@ -168,8 +179,9 @@ function Modification({ depart }: { depart: Commande }) {
   const enregistrer = async (evenement: FormEvent) => {
     evenement.preventDefault();
     if (enCours.current || arret?.genre === "figee") return;
-    const etapes = etapesDeModification(base, saisie.lignes);
+    const etapes = etapesDeModification(base, saisie.lignes, reference);
     saisie.montrerRefus(null, []);
+    setRefusReference(null);
     if (!etapes.length) {
       setArret({ genre: "inchangee" });
       return;
@@ -201,6 +213,22 @@ function Modification({ depart }: { depart: Commande }) {
           return;
         }
         const refus = lireRefus(statut, error);
+        // Un 422 de la référence se dit sous son champ ; rien d'autre n'est
+        // parti avant elle (c'est la première étape).
+        if (etape.genre === "reference") {
+          const surChamp = statut === 422;
+          if (surChamp) {
+            setRefusReference(refusDeLaReference(refus) ?? refus.detail);
+            document.getElementById(ID_REFERENCE)?.focus();
+          }
+          setArret({
+            genre: "refus",
+            detail: refus.detail,
+            faites,
+            surLigne: surChamp,
+          });
+          return;
+        }
         if (statut === 409) {
           setArret({ genre: "figee", detail: refus.detail });
           return;
@@ -251,7 +279,12 @@ function Modification({ depart }: { depart: Commande }) {
   }
 
   const nombre = saisie.lignes.length;
-  const points = pointsDesLignes(saisie);
+  const points = [
+    ...(refusReference
+      ? [{ cible: ID_REFERENCE, texte: `Référence : ${refusReference}` }]
+      : []),
+    ...pointsDesLignes(saisie),
+  ];
   return (
     <form
       onSubmit={enregistrer}
@@ -311,6 +344,15 @@ function Modification({ depart }: { depart: Commande }) {
             <p>{dateHeureLongue(base.date_reelle)}</p>
           </ValeurLue>
         </div>
+        <ChampReference
+          valeur={reference}
+          onChange={(texte) => {
+            setReference(texte);
+            setRefusReference(null);
+          }}
+          erreur={refusReference ?? undefined}
+          className="@min-[40rem]:max-w-sm"
+        />
         <p className="text-sm text-muted-foreground">
           Le client, le magasin et la date ne se changent pas.
         </p>

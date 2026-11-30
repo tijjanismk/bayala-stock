@@ -160,6 +160,7 @@ export function RapportCommandes() {
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Commande</TableHead>
+                <TableHead>Référence</TableHead>
                 <TableHead>Magasin</TableHead>
                 <TableHead>Client</TableHead>
                 <TableHead>Article</TableHead>
@@ -182,6 +183,9 @@ export function RapportCommandes() {
                     <LienDeLigne to={`/commandes/${ligne.commande_id}`}>
                       {ligne.commande_numero}
                     </LienDeLigne>
+                  </TableCell>
+                  <TableCell className="break-words">
+                    {ligne.commande_reference}
                   </TableCell>
                   <TableCell>{ligne.magasin_nom}</TableCell>
                   <TableCell>

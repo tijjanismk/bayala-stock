@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
+import { ReferenceDeLaCommande } from "@/pages/commandes/ReferenceDeLaCommande";
 import {
   nomDeLaCommande,
   useCommande,
@@ -110,6 +111,7 @@ export function FicheCommande() {
           </AlertDescription>
         </Alert>
       )}
+      <ReferenceDeLaCommande commande={lue} />
       <Card aria-labelledby="titre-lignes">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="titre-lignes" className="text-lg font-bold">

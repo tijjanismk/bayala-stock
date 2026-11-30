@@ -446,6 +446,7 @@ function ligneCommande(soldee: boolean) {
   return {
     commande_id: 42,
     commande_numero: "CMD-42",
+    commande_reference: "FAC-2026-118",
     date_reelle: "2026-11-26T09:50:00Z",
     magasin_id: 3,
     magasin_code: "MED",
@@ -483,6 +484,7 @@ test("commandes sans filtre : le serveur choisit (ouvertes, toute date), l'écra
   expect(cellules(ligne)).toEqual([
     "26/11/2026 09 h 50",
     "CMD-42",
+    "FAC-2026-118",
     "Magasin Médine",
     "Boutique SidibéNiaréla",
     "Riz brisé 50 kgRIZ-50",

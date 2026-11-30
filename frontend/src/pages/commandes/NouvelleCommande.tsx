@@ -20,10 +20,13 @@ import { Page } from "@/coque/Page";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
 import {
   nomDeLaCommande,
+  referencePourEnvoi,
+  refusDeLaReference,
   type Client,
   type Commande,
   articles,
 } from "@/pages/commandes/commandes";
+import { ChampReference, ID_REFERENCE } from "@/pages/commandes/ChampReference";
 import { LignesCommande } from "@/pages/commandes/LignesCommande";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { RechercheClient } from "@/pages/commandes/RechercheClient";
@@ -67,6 +70,7 @@ export function NouvelleCommande() {
   const [jour, setJour] = useState<string | null>(null);
   const [client, setClient] = useState<Client | null>(null);
   const [sansClient, setSansClient] = useState(false);
+  const [reference, setReference] = useState("");
   const champClient = useRef<HTMLInputElement>(null);
   const saisie = useLignes(() => ({}));
   const geste = useGeste((corps: CorpsCommande, cle: string) =>
@@ -102,7 +106,13 @@ export function NouvelleCommande() {
           message: `${nomDeLaCommande(issue.enregistre.numero)} enregistrée.`,
         },
       });
-    } else saisie.montrerRefus(issue.refus, issue.envoyes);
+    } else {
+      saisie.montrerRefus(issue.refus, issue.envoyes);
+      // Le refus de la référence se dit sous son champ : le focus y va.
+      if (refusDeLaReference(issue.refus)) {
+        document.getElementById(ID_REFERENCE)?.focus();
+      }
+    }
   };
 
   const enregistrer = async (evenement: FormEvent) => {
@@ -118,6 +128,7 @@ export function NouvelleCommande() {
       client: client.id,
       magasin: magasin.id,
       date_reelle: dateReelle(jour),
+      reference: referencePourEnvoi(reference),
       lignes: saisie.lignes.map((ligne) => ({
         article: ligne.article.id,
         quantite: quantitePourEnvoi(ligne.quantite),
@@ -150,9 +161,15 @@ export function NouvelleCommande() {
 
   // Le bandeau compte les points à corriger ; un refus qui ne vise aucune
   // ligne (droit, client archivé, coupure) reste un message en tête.
+  const refusReference = geste.figee
+    ? undefined
+    : refusDeLaReference(geste.refus);
   const points: Point[] = [
     ...(sansClient
       ? [{ cible: ID_CLIENT, texte: `Client : ${SANS_CLIENT}` }]
+      : []),
+    ...(refusReference
+      ? [{ cible: ID_REFERENCE, texte: `Référence : ${refusReference}` }]
       : []),
     ...pointsDesLignes(saisie),
   ];
@@ -174,7 +191,9 @@ export function NouvelleCommande() {
             // Un refus qui visait des lignes est dit sous elles et compté par
             // le bandeau ; corrigées, il ne revient pas en message (E-21).
             refus={
-              geste.figee || !geste.refus?.lignes.size ? geste.refus : null
+              geste.figee || !(geste.refus?.lignes.size || refusReference)
+                ? geste.refus
+                : null
             }
             figee={geste.figee}
             abandonnee={geste.abandonnee}
@@ -242,6 +261,12 @@ export function NouvelleCommande() {
                 )}
               </Champ>
             </div>
+            <ChampReference
+              valeur={reference}
+              onChange={setReference}
+              erreur={refusReference}
+              className="@min-[40rem]:max-w-sm"
+            />
           </Card>
           <LignesCommande saisie={saisie} magasin={magasin.id} />
         </fieldset>
