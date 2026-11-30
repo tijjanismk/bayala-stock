@@ -187,3 +187,27 @@ def controler_sites_du_geste(site_ids: list[object]) -> None:
         raise RefusMetier("Une livraison porte au moins un article.")
     if len(set(site_ids)) != len(site_ids):
         raise RefusMetier("Un site ne figure qu'une fois dans un geste de livraison.")
+
+
+# Référence de la commande (M-17, ADR 0019) : ce que dit la pièce de l'autre logiciel.
+
+LONGUEUR_REFERENCE = 50
+
+
+def lire_reference(valeur: object) -> str | None:
+    """La référence saisie : bords retirés, vide (ou absente) → `None` ; jamais `''`.
+
+    Libre et non unique (ADR 0019) ; plus de 50 caractères, ou autre chose que du
+    texte, est refusé.
+    """
+    if valeur is None:
+        return None
+    if not isinstance(valeur, str):
+        raise RefusMetier("La référence est un texte.")
+    texte = valeur.strip()
+    if len(texte) > LONGUEUR_REFERENCE:
+        raise RefusMetier(
+            f"La référence tient en {LONGUEUR_REFERENCE} caractères au plus (ici {len(texte)}).",
+            longueur=len(texte),
+        )
+    return texte or None

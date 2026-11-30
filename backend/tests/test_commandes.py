@@ -7,7 +7,7 @@ par l'ORM, sans le service, pour montrer que la base refuse d'elle-même.
 import uuid
 
 import pytest
-from django.db import IntegrityError, connection, transaction
+from django.db import DataError, IntegrityError, connection, transaction
 from django.utils import timezone
 from unites import unite
 
@@ -120,6 +120,90 @@ def test_seule_soldee_le_change_sur_une_commande_figee(figee):
     sql("UPDATE commandes_commande SET soldee_le = NULL WHERE id = %s", figee.pk)  # reprise (B12)
 
     assert Commande.objects.get(pk=figee.pk).soldee_le is None
+
+
+# Référence (M-17, ADR 0019)
+
+
+def test_seules_soldee_le_et_reference_changent_sur_une_commande_figee(figee):
+    sql("UPDATE commandes_commande SET reference = 'FAC-42' WHERE id = %s", figee.pk)
+    sql("UPDATE commandes_commande SET reference = 'FAC-43' WHERE id = %s", figee.pk)
+    sql("UPDATE commandes_commande SET reference = NULL WHERE id = %s", figee.pk)
+
+    assert Commande.objects.get(pk=figee.pk).reference is None
+
+
+def test_toute_autre_colonne_d_une_commande_figee_reste_refusee_meme_avec_la_reference(
+    figee, auteur
+):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature=Site.Nature.MAGASIN)
+    for colonne, valeur in [
+        ("magasin_id", autre.pk),
+        ("auteur_id", auteur.pk + 1000),
+        ("date_reelle", "'2026-01-01 00:00:00+00'"),
+        ("figee_le", "NULL"),
+        ("cle", "gen_random_uuid()"),
+    ]:
+        refuse(f"UPDATE commandes_commande SET {colonne} = {valeur} WHERE id = %s", figee.pk)
+    # une colonne permise et une refusée dans le même UPDATE : refusé en entier
+    refuse(
+        "UPDATE commandes_commande SET reference = 'FAC-1', magasin_id = %s WHERE id = %s",
+        autre.pk,
+        figee.pk,
+    )
+
+    assert Commande.objects.get(pk=figee.pk).reference is None
+
+
+@pytest.mark.parametrize("figer", [False, True])
+def test_la_base_refuse_une_reference_vide(client_awa, magasin, auteur, riz, figer):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+    if figer:
+        sql("UPDATE commandes_commande SET figee_le = now() WHERE id = %s", commande.pk)
+
+    refuse(
+        "UPDATE commandes_commande SET reference = '' WHERE id = %s",
+        commande.pk,
+        motif="commandes_commande_reference_non_vide",
+    )
+    refuse(
+        """INSERT INTO commandes_commande (client_id, magasin_id, auteur_id, date_reelle,
+                                          reference, cle)
+           VALUES (%s, %s, %s, now(), '', gen_random_uuid())""",
+        client_awa.pk,
+        magasin.pk,
+        auteur.pk,
+        motif="commandes_commande_reference_non_vide",
+    )
+
+
+def test_la_base_refuse_une_reference_de_plus_de_cinquante_caracteres(
+    client_awa, magasin, auteur, riz
+):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+
+    with pytest.raises(DataError), transaction.atomic():
+        sql("UPDATE commandes_commande SET reference = %s WHERE id = %s", "A" * 51, commande.pk)
+    sql("UPDATE commandes_commande SET reference = %s WHERE id = %s", "A" * 50, commande.pk)
+
+
+def test_la_reference_n_est_pas_unique(client_awa, magasin, auteur, riz):
+    une = creer(client_awa, magasin, auteur, (riz, 10))
+    deux = creer(client_awa, magasin, auteur, (riz, 5))
+
+    sql("UPDATE commandes_commande SET reference = 'FAC-7' WHERE id IN (%s, %s)", une.pk, deux.pk)
+
+    assert Commande.objects.filter(reference="FAC-7").count() == 2
+
+
+def test_la_reference_est_indexee():
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE tablename = 'commandes_commande' AND indexname = 'cmd_reference'"
+        )
+        (definition,) = curseur.fetchone()
+    assert "(reference)" in definition
 
 
 # Date de saisie tenue par la base (M-13 ; H58, ADR 0010, T170)

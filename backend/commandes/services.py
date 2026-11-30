@@ -48,6 +48,7 @@ from metier.commandes import (
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
+    lire_reference,
     reste_a_livrer,
 )
 from metier.dates import controler_date_reelle, controler_date_saisie
@@ -81,6 +82,7 @@ __all__ = [
     "LigneDemandee",
     "ajouter_ligne",
     "changer_quantite",
+    "changer_reference",
     "commande_deja_enregistree",
     "creer_commande",
     "figer_et_solder",
@@ -167,11 +169,14 @@ def creer_commande(
     date_reelle: datetime,
     cle: UUID,
     lignes: list[LigneDemandee],
+    reference: object = None,
     maintenant: datetime | None = None,
     date_saisie: datetime | None = None,
 ) -> Creation:
     """Crée la commande et ses lignes, ou lève l'erreur qui dit pourquoi.
 
+    `reference` : texte libre de 50 caractères au plus, bords retirés, vide → aucune
+    (ADR 0019).
     `date_saisie` : réservée à un superutilisateur (reprise de données, réparation ;
     H58) ; absente, la base pose l'heure de l'insertion.
 
@@ -201,11 +206,14 @@ def creer_commande(
             )
         controler_date_saisie(date_saisie, date_reelle, instant)
     client_id = _identifiant(client.pk if isinstance(client, Client) else client, "Client inconnu.")
+    texte = lire_reference(reference)
     lues = _lire_lignes(list(lignes), site.pk)
 
     try:
         with transaction.atomic():
-            return _creer(utilisateur, client_id, site.pk, date_reelle, cle, lues, date_saisie)
+            return _creer(
+                utilisateur, client_id, site.pk, date_reelle, cle, lues, date_saisie, texte
+            )
     except _DejaEnregistree as trouvee:
         return trouvee.creation
 
@@ -248,6 +256,7 @@ def _creer(
     cle: UUID,
     lues: list[tuple[int, int, Decimal]],
     date_saisie: datetime | None,
+    reference: str | None,
 ) -> Creation:
     clients = _verrouiller(Client, {client_id})
     if client_id not in clients:
@@ -282,6 +291,7 @@ def _creer(
                 auteur=utilisateur,
                 date_reelle=date_reelle,
                 cle=cle,
+                reference=reference,
                 **({} if date_saisie is None else {"date_saisie": date_saisie}),
             )
     except IntegrityError as erreur:
@@ -446,6 +456,34 @@ def retirer_ligne(utilisateur, commande: Commande | int, *, article: object) -> 
         ligne = _ligne(commande, article)
         controler_retrait_de_ligne(LigneCommande.objects.filter(commande=commande).count())
         ligne.delete()
+
+
+def changer_reference(utilisateur, commande: Commande | int, reference: object) -> Commande:
+    """Pose, change ou efface (vide → aucune) la référence de la commande (ADR 0019).
+
+    Tant que la commande n'est pas figée : comme le reste, avec le droit de saisir une
+    commande. Figée : le superutilisateur actif seul (ADR 0020). La même valeur n'écrit
+    rien ; tout changement va au journal d'audit, avant et après, au nom de l'utilisateur.
+
+    Erreurs : `RefusMetier` (droit absent ou commande figée sans superutilisateur :
+    `details["droit"]` ; référence refusée ; commande inconnue), `SiteNonAutorise`.
+    """
+    texte = lire_reference(reference)
+    exiger_droit(utilisateur, DROIT, GESTE)
+    with transaction.atomic():
+        commande = verrouiller_commande(utilisateur, commande)
+        if commande.figee_le is not None and not (
+            utilisateur.is_superuser and utilisateur.is_active
+        ):
+            raise RefusMetier(
+                f"La {commande} est figée : seul un superutilisateur change sa référence "
+                "(ADR 0019, 0020).",
+                droit="superutilisateur",
+            )
+        if commande.reference != texte:
+            commande.reference = texte
+            commande.save(update_fields=["reference"])
+        return commande
 
 
 def _somme_par_ligne(modele, lien: str = "ligne_commande", **filtre) -> Coalesce:
