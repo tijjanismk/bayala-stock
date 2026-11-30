@@ -19,6 +19,9 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   comme une inconnue (404, T183) ; saisie stricte (T201) ; sans date, l'heure du serveur,
   y compris pour une reprise, dont l'écran propose la date de la livraison (T203) ; les
   livraisons d'une commande se lisent avec le retournable de chaque ligne (T200).
+- Référence (A-17, ADR 0019) : `reference` à la création et dans les sorties ; `PATCH
+  /commandes/{id}` la pose, la change ou l'efface, y compris figée, où le service exige un
+  superutilisateur (403, `droit`) ; `GET /commandes?reference=` cherche un morceau, sans casse.
 - Sites (A-13, ADR 0015, 0016) : `POST …/livraisons/sites` livre depuis le magasin et ses
   dépôts en un geste ; `GET /magasins/{id}/emplacements` dit le stock présent des articles
   dans le magasin et ses dépôts, sans rien réserver ; le retour revient au site livreur.
@@ -57,6 +60,7 @@ from .services import (
     LigneDemandee,
     ajouter_ligne,
     changer_quantite,
+    changer_reference,
     creer_commande,
     retirer_ligne,
     sommes_annulees,
@@ -103,6 +107,7 @@ class CommandeResume(Schema):
     date_saisie: datetime
     figee_le: datetime | None
     soldee_le: datetime | None
+    reference: str | None  # texte libre, 50 caractères au plus (ADR 0019)
 
     @staticmethod
     def resolve_numero(obj) -> str:
@@ -219,6 +224,7 @@ class FiltresCommandes(Pagination):
     client: int | None = None
     etat: Literal["ouvertes", "soldees", "toutes"] = "toutes"
     numero: str | None = Field(None, max_length=30)  # « CMD-42 » ou « 42 » (ADR 0018)
+    reference: str | None = Field(None, max_length=50)  # un morceau, sans casse (ADR 0019)
 
 
 @router.get(
@@ -226,7 +232,7 @@ class FiltresCommandes(Pagination):
     auth=porte(site=PERIMETRE),
     response={200: PageCommandes, **ERREURS},
     operation_id="lister_commandes",
-    summary="Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro",
+    summary="Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence",
 )
 def lister_commandes(request, filtres: Query[FiltresCommandes]):
     requete = avec_noms(
@@ -238,6 +244,8 @@ def lister_commandes(request, filtres: Query[FiltresCommandes]):
         requete = requete.filter(client_id=filtres.client)
     if filtres.numero is not None:  # dans le périmètre lu, comme le reste de la liste
         requete = requete.filter(pk=cle_de_commande(filtres.numero))
+    if filtres.reference is not None and filtres.reference.strip():
+        requete = requete.filter(reference__icontains=filtres.reference.strip())
     if filtres.etat == "ouvertes":
         requete = requete.filter(soldee_le__isnull=True)
     elif filtres.etat == "soldees":
@@ -263,7 +271,12 @@ class CommandeCreation(Saisie):
     client: int
     magasin: int
     date_reelle: datetime | None = None
+    reference: StrictStr | None = None  # ADR 0019 : vide ou absente, aucune référence
     lignes: list[LigneSaisie]
+
+
+class ReferenceModification(Saisie):
+    reference: StrictStr | None  # obligatoire : `null` ou « » l'efface (ADR 0019)
 
 
 class LigneAjout(Saisie):
@@ -291,8 +304,22 @@ def creer(request, saisie: CommandeCreation):
         **dater(saisie.date_reelle),
         cle=cle,
         lignes=[LigneDemandee(article=a, quantite=q) for a, q in paires(saisie.lignes)],
+        reference=saisie.reference,
     )
     return Status(201, detail(creation.commande.pk))
+
+
+@router.patch(
+    "/commandes/{commande_id}",
+    auth=porte("commandes.saisir_commande", site=OBJET),
+    response={200: CommandeDetail, **ECRITURE},
+    operation_id="changer_reference",
+    summary="Pose, change ou efface la référence ; figée : superutilisateur seul (403 sinon)",
+)
+def changer_la_reference(request, commande_id: int, saisie: ReferenceModification):
+    commande = commande_lue(request, commande_id)
+    changer_reference(request.user, commande.pk, saisie.reference)
+    return detail(commande.pk)
 
 
 @router.post(

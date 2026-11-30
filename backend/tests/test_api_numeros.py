@@ -411,7 +411,7 @@ AVANT_A15 = {
     "retour_expediteur site_reception_code transfert_id",
 }
 AJOUTS = {
-    "CommandeResume": {"numero"},
+    "CommandeResume": {"numero", "reference"},  # A-17 : reference (ADR 0019)
     "LivraisonSortie": {"numero", "commande_numero"},
     "AnnulationSortie": {"numero", "commande_numero"},
     "LivraisonDetail": {"numero", "commande_numero"},
@@ -421,7 +421,7 @@ AJOUTS = {
     "TransfertResume": {"numero", "reception_numero"},
     "ReceptionSortie": {"numero"},
     "LigneJournal": {"numero"},
-    "LigneCommandeRapport": {"commande_numero"},
+    "LigneCommandeRapport": {"commande_numero", "commande_reference"},  # A-17
     "LigneTransit": {"transfert_numero"},
     "LigneEcart": {"transfert_numero", "reception_numero"},
 }

@@ -2474,7 +2474,7 @@
     "/api/commandes": {
       "get": {
         "operationId": "lister_commandes",
-        "summary": "Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro",
+        "summary": "Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence",
         "parameters": [
           {
             "in": "query",
@@ -2560,6 +2560,23 @@
                 }
               ],
               "title": "Numero"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
             },
             "required": false
           }
@@ -2781,6 +2798,111 @@
         "tags": [
           "commandes"
         ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "changer_reference",
+        "summary": "Pose, change ou efface la référence ; figée : superutilisateur seul (403 sinon)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceModification"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "Porte": []
@@ -9201,6 +9323,18 @@
               }
             ],
             "title": "Numero"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
           }
         },
         "title": "FiltresCommandes",
@@ -9269,6 +9403,17 @@
               }
             ],
             "title": "Soldee Le"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
           }
         },
         "required": [
@@ -9282,7 +9427,8 @@
           "date_reelle",
           "date_saisie",
           "figee_le",
-          "soldee_le"
+          "soldee_le",
+          "reference"
         ],
         "title": "CommandeResume",
         "type": "object"
@@ -9372,6 +9518,17 @@
             ],
             "title": "Soldee Le"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
           "lignes": {
             "items": {
               "$ref": "#/components/schemas/LigneDetail"
@@ -9392,6 +9549,7 @@
           "date_saisie",
           "figee_le",
           "soldee_le",
+          "reference",
           "lignes"
         ],
         "title": "CommandeDetail",
@@ -9473,6 +9631,17 @@
             ],
             "title": "Date Reelle"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
           "lignes": {
             "items": {
               "$ref": "#/components/schemas/LigneSaisie"
@@ -9487,6 +9656,27 @@
           "lignes"
         ],
         "title": "CommandeCreation",
+        "type": "object"
+      },
+      "ReferenceModification": {
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "title": "ReferenceModification",
         "type": "object"
       },
       "LigneAjout": {
@@ -10963,6 +11153,17 @@
             "title": "Commande Numero",
             "type": "string"
           },
+          "commande_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Reference"
+          },
           "date_reelle": {
             "format": "date-time",
             "title": "Date Reelle",
@@ -11040,6 +11241,7 @@
         "required": [
           "commande_id",
           "commande_numero",
+          "commande_reference",
           "date_reelle",
           "magasin_id",
           "magasin_code",

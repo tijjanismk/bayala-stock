@@ -42,6 +42,7 @@ def test_aucune_route_delete_et_aucun_put_ni_patch_hors_des_referentiels():
     assert {m for m in modifiantes if m[0] == "PATCH"} == {
         ("PATCH", "/articles/{article_id}"),
         ("PATCH", "/clients/{client_id}"),
+        ("PATCH", "/commandes/{commande_id}"),  # A-17 : la référence (ADR 0019)
         ("PATCH", "/commandes/{commande_id}/lignes/{article_id}"),  # A-3
         ("PATCH", "/sites/{site_id}"),  # A-14 : nom et archivage
     }

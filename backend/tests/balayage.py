@@ -69,6 +69,7 @@ PUBLIQUES = {("GET", "/sante"), ("GET", "/moi"), ("POST", "/connexion")}
 # journal d'audit : insertion seule, jamais de PUT ni de PATCH (critère « Intégrité »).
 MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_id}")}
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}/lignes/{article_id}"))  # A-3, non figée
+MODIFIABLES.add(("PATCH", "/commandes/{commande_id}"))  # A-17 : la référence (ADR 0019)
 MODIFIABLES.add(("PATCH", "/sites/{site_id}"))  # A-14 : nom et archivage
 
 EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {

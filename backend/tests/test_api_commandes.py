@@ -13,6 +13,7 @@ from django.test import Client as Navigateur
 from django.utils import timezone
 from unites import unite
 
+from audit.models import JournalAudit
 from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise, Utilisateur
 from referentiels.models import Article, Client, Site
@@ -401,3 +402,148 @@ def test_une_livraison_sur_un_autre_site_que_le_magasin_est_refusee(m1, m2, riz,
     reponse = livrer(vendeur, commande["id"], m2, (riz, "1"))
 
     assert reponse.status_code == 422 and Livraison.objects.count() == 0
+
+
+# A-17 : la référence de la commande (ADR 0019)
+
+
+def avec_reference(navigateur, client, magasin, article, reference, **autres):
+    corps = {
+        "client": client.pk,
+        "magasin": magasin.pk,
+        "lignes": [{"article": article.pk, "quantite": "1"}],
+        "reference": reference,
+        **autres,
+    }
+    return envoyer(navigateur, "post", "/commandes", corps, uuid.uuid4())
+
+
+def test_la_creation_porte_la_reference_bords_retires_et_la_rend_partout(m1, riz, awa):
+    vendeur = connecte(m1)
+
+    creee = avec_reference(vendeur, awa, m1, riz, "  FAC-2026-118 ")
+    sans = commander(vendeur, awa, m1, (riz, "1"))
+    vide = avec_reference(vendeur, awa, m1, riz, "   ")
+
+    assert creee.status_code == 201 and creee.json()["reference"] == "FAC-2026-118"
+    assert sans["reference"] is None and vide.json()["reference"] is None
+    assert Commande.objects.get(pk=creee.json()["id"]).reference == "FAC-2026-118"
+    lue = vendeur.get(f"/api/commandes/{creee.json()['id']}").json()
+    assert lue["reference"] == "FAC-2026-118"
+    liste = vendeur.get("/api/commandes").json()["elements"]
+    assert {e["id"]: e["reference"] for e in liste}[creee.json()["id"]] == "FAC-2026-118"
+
+
+@pytest.mark.parametrize("reference", ["x" * 51, 12, ["a"]])
+def test_une_reference_trop_longue_ou_qui_n_est_pas_du_texte_est_refusee_en_422(
+    m1, riz, awa, reference
+):
+    vendeur = connecte(m1)
+
+    reponse = avec_reference(vendeur, awa, m1, riz, reference)
+
+    assert reponse.status_code == 422
+    assert Commande.objects.count() == 0
+
+
+def test_la_reference_d_une_commande_non_figee_se_pose_se_change_et_s_efface(m1, riz, awa):
+    vendeur = connecte(m1)
+    commande = commander(vendeur, awa, m1, (riz, "3"))
+    chemin = f"/commandes/{commande['id']}"
+
+    posee = envoyer(vendeur, "patch", chemin, {"reference": " CMD-77 "})
+    changee = envoyer(vendeur, "patch", chemin, {"reference": "CMD-78"})
+    effacee = envoyer(vendeur, "patch", chemin, {"reference": None})
+
+    assert posee.status_code == 200 and posee.json()["reference"] == "CMD-77"
+    assert changee.json()["reference"] == "CMD-78" and par_article(changee.json())[riz.pk]
+    assert effacee.status_code == 200 and effacee.json()["reference"] is None
+
+
+def test_le_corps_du_changement_exige_la_reference_et_refuse_le_reste(m1, riz, awa):
+    vendeur = connecte(m1)
+    commande = commander(vendeur, awa, m1, (riz, "3"))
+    chemin = f"/commandes/{commande['id']}"
+    avec = envoyer(vendeur, "patch", chemin, {"reference": "A-1"})
+
+    sans_champ = envoyer(vendeur, "patch", chemin, {})
+    en_trop = envoyer(vendeur, "patch", chemin, {"reference": "B", "client": 1})
+    longue = envoyer(vendeur, "patch", chemin, {"reference": "x" * 51})
+
+    assert avec.status_code == 200
+    assert sans_champ.status_code == 422 and en_trop.status_code == 422
+    assert longue.status_code == 422
+    assert Commande.objects.get(pk=commande["id"]).reference == "A-1"
+
+
+def test_changer_la_reference_demande_le_droit_de_saisir_et_le_site(m1, m2, riz, awa):
+    vendeur = connecte(m1)
+    commande = commander(vendeur, awa, m1, (riz, "3"))
+    chemin = f"/commandes/{commande['id']}"
+
+    sans_droit = envoyer(connecte(m1, droits=(LIVRER,)), "patch", chemin, {"reference": "X"})
+    autre_site = envoyer(connecte(m2), "patch", chemin, {"reference": "X"})
+    inconnue = envoyer(vendeur, "patch", "/commandes/999999", {"reference": "X"})
+
+    assert sans_droit.status_code == 403
+    assert autre_site.status_code == 404 and inconnue.status_code == 404
+    assert Commande.objects.get(pk=commande["id"]).reference is None
+
+
+def test_sur_une_commande_figee_la_reference_ne_change_que_par_le_superutilisateur(
+    m1, riz, mil, awa
+):
+    stock(m1, riz, "5")
+    vendeur = connecte(m1)
+    commande = commander(vendeur, awa, m1, (riz, "3"), (mil, "2"))
+    chemin = f"/commandes/{commande['id']}"
+    assert envoyer(vendeur, "patch", chemin, {"reference": "AVANT"}).status_code == 200
+    assert livrer(vendeur, commande["id"], m1, (riz, "1")).status_code == 201
+
+    refus = envoyer(vendeur, "patch", chemin, {"reference": "APRES"})
+
+    assert refus.status_code == 403
+    assert refus.json()["droit"] == "superutilisateur" and "figée" in refus.json()["detail"]
+    assert Commande.objects.get(pk=commande["id"]).reference == "AVANT"
+
+    chef = Navigateur()
+    chef.force_login(Utilisateur.objects.create_superuser("chef-a17"))
+    accepte = envoyer(chef, "patch", chemin, {"reference": "APRES"})
+
+    assert accepte.status_code == 200 and accepte.json()["reference"] == "APRES"
+    assert accepte.json()["figee_le"] is not None
+    avant_apres = JournalAudit.objects.filter(
+        table_suivie="commandes_commande", objet_id=commande["id"]
+    )
+    dernier = avant_apres.order_by("-pk").first()
+    assert dernier.avant["reference"] == "AVANT" and dernier.apres["reference"] == "APRES"
+
+
+def test_la_liste_se_cherche_par_un_morceau_de_reference_sans_casse(m1, m2, riz, awa):
+    vendeur = connecte(m1, m2)
+    a = avec_reference(vendeur, awa, m1, riz, "FAC-2026-118").json()
+    b = avec_reference(vendeur, awa, m1, riz, "fac-2026-200").json()
+    c = avec_reference(vendeur, awa, m2, riz, "BL-77").json()
+    avec_reference(vendeur, awa, m1, riz, None)
+
+    def ids(requete):
+        reponse = vendeur.get(f"/api/commandes?{requete}")
+        assert reponse.status_code == 200
+        return {e["id"] for e in reponse.json()["elements"]}
+
+    assert ids("reference=2026") == {a["id"], b["id"]}
+    assert ids("reference=FAC-2026-118") == {a["id"]}
+    assert ids("reference=bl-") == {c["id"]}
+    assert ids("reference=%25") == set()  # « % » est cherché tel quel, pas comme un joker
+    assert ids("reference=2026&magasin=" + str(m2.pk)) == set()
+    assert ids("reference=") == ids("")  # vide : pas de filtre
+
+
+def test_la_recherche_par_reference_reste_dans_le_perimetre_lu(m1, m2, riz, awa):
+    chef = connecte(m1, m2)
+    cachee = avec_reference(chef, awa, m2, riz, "SECRET-1").json()
+
+    voit = connecte(m1).get("/api/commandes?reference=SECRET").json()
+
+    assert voit["elements"] == [] and voit["total"] == 0
+    assert cachee["reference"] == "SECRET-1"

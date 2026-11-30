@@ -68,6 +68,7 @@ function commande(changes: Partial<Commande> = {}): Commande {
     date_saisie: "2026-11-27T10:00:00Z",
     figee_le: null,
     soldee_le: null,
+    reference: null,
     lignes: [ligne(RIZ, "20.000"), ligne(THE, "6.500")],
     ...changes,
   };

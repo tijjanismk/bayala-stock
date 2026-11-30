@@ -425,7 +425,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Commandes des magasins lus, plus récentes d'abord ; par magasin, client, état, numéro */
+        /** Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence */
         get: operations["lister_commandes"];
         put?: never;
         /** Crée une commande (en-tête Idempotency-Key) */
@@ -450,7 +450,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Pose, change ou efface la référence ; figée : superutilisateur seul (403 sinon) */
+        patch: operations["changer_reference"];
         trace?: never;
     };
     "/api/commandes/{commande_id}/lignes": {
@@ -1777,6 +1778,8 @@ export interface components {
             etat: "ouvertes" | "soldees" | "toutes";
             /** Numero */
             numero?: string | null;
+            /** Reference */
+            reference?: string | null;
         };
         /** CommandeResume */
         CommandeResume: {
@@ -1808,6 +1811,8 @@ export interface components {
             figee_le: string | null;
             /** Soldee Le */
             soldee_le: string | null;
+            /** Reference */
+            reference: string | null;
         };
         /** PageCommandes */
         PageCommandes: {
@@ -1846,6 +1851,8 @@ export interface components {
             figee_le: string | null;
             /** Soldee Le */
             soldee_le: string | null;
+            /** Reference */
+            reference: string | null;
             /** Lignes */
             lignes: components["schemas"]["LigneDetail"][];
         };
@@ -1878,8 +1885,15 @@ export interface components {
             magasin: number;
             /** Date Reelle */
             date_reelle?: string | null;
+            /** Reference */
+            reference?: string | null;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** ReferenceModification */
+        ReferenceModification: {
+            /** Reference */
+            reference: string | null;
         };
         /** LigneAjout */
         LigneAjout: {
@@ -2357,6 +2371,8 @@ export interface components {
             commande_id: number;
             /** Commande Numero */
             commande_numero: string;
+            /** Commande Reference */
+            commande_reference: string | null;
             /**
              * Date Reelle
              * Format: date-time
@@ -4576,6 +4592,7 @@ export interface operations {
                 client?: number | null;
                 etat?: "ouvertes" | "soldees" | "toutes";
                 numero?: string | null;
+                reference?: string | null;
             };
             header?: never;
             path?: never;
@@ -4739,6 +4756,86 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    changer_reference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceModification"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
