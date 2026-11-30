@@ -11,6 +11,7 @@ from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
 
 from comptes.models import SiteAutorise, Utilisateur
+from config.admin_texte import colonne_oui_non
 
 
 def est_superutilisateur(request) -> bool:
@@ -53,6 +54,9 @@ class SiteAutoriseEnLigne(ReserveAuxSuperutilisateurs, admin.TabularInline):
 @admin.register(Utilisateur)
 class UtilisateurAdmin(ReserveAuxSuperutilisateurs, UserAdmin):
     inlines = [SiteAutoriseEnLigne]
+    # La colonne « statut équipe » de Django serait une coche ou une croix (ADR 0021).
+    list_display = ("username", "email", "first_name", "last_name", "statut_equipe")
+    statut_equipe = colonne_oui_non("is_staff", "Statut équipe")
 
     def has_delete_permission(self, request, obj=None):
         # Un compte se désactive, il ne se supprime pas (ADR 0010) : ni bouton,

@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.db.models import Q
 
 from comptes.admin import ReserveAuxSuperutilisateurs
+from config.admin_texte import colonne_oui_non
 from referentiels.models import Article, Client, Site, Unite
 
 
@@ -16,8 +17,9 @@ class SansSuppression(admin.ModelAdmin):
 
 @admin.register(Site)
 class SiteAdmin(SansSuppression):
-    list_display = ["code", "nom", "nature", "magasin", "archive"]
+    list_display = ["code", "nom", "nature", "magasin", "archivee"]
     list_filter = ["nature", "archive"]
+    archivee = colonne_oui_non("archive", "Archivée")
     search_fields = ["code", "nom"]
 
     def get_readonly_fields(self, request, obj=None):
@@ -39,7 +41,8 @@ class SiteAdmin(SansSuppression):
 
 @admin.register(Article)
 class ArticleAdmin(SansSuppression):
-    list_display = ["code", "nom", "unite", "archive"]
+    list_display = ["code", "nom", "unite", "archive_en_mots"]
+    archive_en_mots = colonne_oui_non("archive", "Archivé")
     list_filter = ["archive"]
     search_fields = ["code", "nom"]
     readonly_fields = ["code"]  # donné par le serveur (ADR 0017)
@@ -57,7 +60,8 @@ class ArticleAdmin(SansSuppression):
 
 @admin.register(Client)
 class ClientAdmin(SansSuppression):
-    list_display = ["code", "nom", "telephone", "quartier", "archive"]
+    list_display = ["code", "nom", "telephone", "quartier", "archive_en_mots"]
+    archive_en_mots = colonne_oui_non("archive", "Archivé")
     readonly_fields = ["code"]  # donné par le serveur (ADR 0018)
     list_filter = ["archive"]
     search_fields = ["code", "nom", "telephone", "quartier"]
@@ -68,7 +72,8 @@ class UniteAdmin(ReserveAuxSuperutilisateurs, SansSuppression):
     """Unités des articles (ADR 0017, 0010) : superutilisateurs seuls ; le nom ne change
     pas (déclencheur), on archive."""
 
-    list_display = ["nom", "archive"]
+    list_display = ["nom", "archive_en_mots"]
+    archive_en_mots = colonne_oui_non("archive", "Archivé")
     list_filter = ["archive"]
     search_fields = ["nom"]
 

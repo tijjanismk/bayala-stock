@@ -10,6 +10,7 @@ par la base (ADR 0003, 0004).
 from django.contrib import admin
 
 from comptes.admin import ReserveAuxSuperutilisateurs
+from config.admin_texte import colonne_oui_non
 from stock.models import Mouvement, Operation, Reception, Solde, Transfert
 
 
@@ -28,8 +29,9 @@ class LectureSeule(ReserveAuxSuperutilisateurs, admin.ModelAdmin):
 
 class MouvementEnLigne(admin.TabularInline):
     model = Mouvement
-    fields = ["site", "article", "quantite", "en_transit"]
+    fields = ["site", "article", "quantite", "en_transit_en_mots"]
     readonly_fields = fields
+    en_transit_en_mots = colonne_oui_non("en_transit", "En transit")
     extra = 0
     can_delete = False
 
@@ -55,7 +57,19 @@ class OperationAdmin(LectureSeule):
 
 @admin.register(Mouvement)
 class MouvementAdmin(LectureSeule):
-    list_display = ["id", "operation", "site", "article", "quantite", "en_transit", "date_reelle"]
+    list_display = [
+        "id",
+        "operation",
+        "site",
+        "article",
+        "quantite",
+        "en_transit_en_mots",
+        "date_reelle",
+    ]
+    # La fiche, en lecture seule, dessinerait elle aussi la coche : le champ y est dit en mots.
+    fields = ["operation", "site", "article", "quantite", "en_transit_en_mots", "date_reelle"]
+    readonly_fields = ["en_transit_en_mots"]
+    en_transit_en_mots = colonne_oui_non("en_transit", "En transit")
     list_filter = ["en_transit", "site"]
     list_select_related = ["operation", "site", "article"]
     search_fields = ["article__code", "article__nom"]

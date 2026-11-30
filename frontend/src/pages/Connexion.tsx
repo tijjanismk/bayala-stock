@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api, lireJetonCsrf } from "@/api/client";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,6 +118,7 @@ export function Connexion() {
         </div>
         {erreur && (
           <Alert variant="refus">
+            <AlertTitle>La connexion a échoué.</AlertTitle>
             <AlertDescription>{erreur}</AlertDescription>
           </Alert>
         )}

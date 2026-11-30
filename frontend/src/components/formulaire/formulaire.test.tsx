@@ -59,6 +59,11 @@ describe("Champ", () => {
     const message = document.getElementById("nom-erreur")!;
     expect(message.textContent).toBe("Ce champ ne peut pas être vide.");
     expect(message.querySelector("svg")).toBeNull();
+    // Le gras est le repère qui n'est pas la couleur (1.4.1) ; l'aide voisine est maigre.
+    expect(message.className).toContain("font-semibold");
+    expect(
+      document.getElementById("nom-aide")!.className.includes("font-semibold"),
+    ).toBe(false);
     // Le bandeau en tête est la seule alerte de l'écran.
     expect(screen.queryByRole("alert")).toBeNull();
   });

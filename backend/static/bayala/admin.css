@@ -46,12 +46,13 @@ html[data-theme="dark"] {
     --message-success-bg: #e2f3e9; /* succes-fond */
     --message-warning-bg: #fdf0d3; /* attention-fond */
     --message-error-bg: #fdeaea; /* refus-fond */
-    /* Icônes du thème clair, que dark_mode.css remplace sinon. */
-    --message-debug-icon: url(../admin/img/icon-debug.svg);
-    --message-info-icon: url(../admin/img/icon-info.svg);
-    --message-success-icon: url(../admin/img/icon-yes.svg);
-    --message-warning-icon: url(../admin/img/icon-alert.svg);
-    --message-error-icon: url(../admin/img/icon-no.svg);
+    /* Aucune icône dans les messages (ADR 0021) : l'état se dit en mots, le fond le
+       redouble. Que dark_mode.css les remplace ou non, elles restent vides. */
+    --message-debug-icon: none;
+    --message-info-icon: none;
+    --message-success-icon: none;
+    --message-warning-icon: none;
+    --message-error-icon: none;
 
     --darkened-bg: #f2f5fb;
     --selected-bg: #e3eafa;
@@ -85,6 +86,12 @@ html[data-theme="dark"] {
 .calendar caption,
 .calendarbox h2 {
     color: var(--body-fg);
+}
+
+/* Django réserve 65 px à gauche des messages pour leur icône : retirée, le texte
+   part de la marge du bloc, comme le reste du contenu. */
+ul.messagelist li {
+    padding: 10px 20px;
 }
 
 /* Sans thème sombre, la bascule du thème ne sert plus. */

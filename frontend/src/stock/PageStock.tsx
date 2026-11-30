@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -165,7 +165,8 @@ export function PageStock() {
 
         {stock.isError && (
           <Alert variant="refus">
-            <p>{stock.error.message}</p>
+            <AlertTitle>Le stock n'a pas pu être lu.</AlertTitle>
+            <AlertDescription>{stock.error.message}</AlertDescription>
           </Alert>
         )}
 

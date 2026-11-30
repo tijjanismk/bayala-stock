@@ -1,4 +1,4 @@
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /**
  * Le refus d'un rapport : la première page en échec remplace le tableau ;
@@ -18,11 +18,12 @@ export function ErreurRapport({
   if (!rapport.isError || !rapport.error) return null;
   return (
     <Alert variant="refus">
-      <p>
+      <AlertTitle>
         {rapport.isFetchNextPageError && rapport.data
-          ? `La suite n'a pas pu être lue. ${rapport.error.message}`
-          : rapport.error.message}
-      </p>
+          ? "La suite du rapport n'a pas pu être lue."
+          : "Le rapport n'a pas pu être lu."}
+      </AlertTitle>
+      <AlertDescription>{rapport.error.message}</AlertDescription>
     </Alert>
   );
 }
