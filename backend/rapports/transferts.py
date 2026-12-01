@@ -27,6 +27,7 @@ from django.db.models import (
     OuterRef,
     QuerySet,
     Subquery,
+    Sum,
     Value,
     When,
 )
@@ -38,6 +39,7 @@ from stock.requetes import transferts_lisibles
 
 from .commun import MESSAGE_PERIODE_INVERSEE, Periode, debut, fin, numero_d_operation, sites_lus
 from .export import Colonne
+from .tri import Sens, ordonner, ordre_de, par_code_et_nom, par_jour, sous_totaux
 
 QUANTITE = DecimalField(max_digits=12, decimal_places=3)  # comme `stock_mouvement.quantite`
 ZERO = Decimal("0.000")
@@ -110,7 +112,7 @@ def _valeurs(lignes: QuerySet) -> QuerySet:
     )
 
 
-def transit(
+def transit_filtre(
     utilisateur,
     *,
     site: int | None = None,
@@ -118,7 +120,7 @@ def transit(
     depuis: date | None = None,
     jusqua: date | None = None,
 ) -> QuerySet:
-    """Articles envoyés et pas encore reçus, du plus ancien envoi au plus récent."""
+    """Articles envoyés et pas encore reçus : la base du rapport et de ses sous-totaux."""
     lignes = lignes_de_transfert(utilisateur, site=site, article=article).filter(
         **{f"{RECEPTION}__isnull": True}
     )
@@ -126,10 +128,10 @@ def transit(
         lignes = lignes.filter(operation__date_reelle__gte=debut(depuis))
     if jusqua is not None:
         lignes = lignes.filter(operation__date_reelle__lt=fin(jusqua))
-    return _valeurs(lignes.order_by("operation__date_reelle", "operation_id", "article__code"))
+    return lignes
 
 
-def ecarts(
+def ecarts_filtres(
     utilisateur,
     *,
     site: int | None = None,
@@ -137,7 +139,8 @@ def ecarts(
     depuis: date | None = None,
     jusqua: date | None = None,
 ) -> QuerySet:
-    """Articles reçus pour moins que l'envoyé, dans l'ordre des réceptions (H37)."""
+    """Articles reçus pour une autre quantité que l'envoyé : la base du rapport et de ses
+    sous-totaux."""
     lignes = lignes_de_transfert(utilisateur, site=site, article=article).filter(
         **{f"{RECEPTION}__isnull": False}
     )
@@ -146,7 +149,55 @@ def ecarts(
         lignes = lignes.filter(**{f"{RECEPTION}__date_reelle__gte": debut(depuis)})
     if jusqua is not None:
         lignes = lignes.filter(**{f"{RECEPTION}__date_reelle__lt": fin(jusqua)})
-    return _valeurs(lignes.order_by(f"{RECEPTION}__date_reelle", "operation_id", "article__code"))
+    return lignes
+
+
+def transit(
+    utilisateur,
+    *,
+    tri: str | None = None,
+    sens: Sens | None = None,
+    groupe: str | None = None,
+    **filtres,
+) -> QuerySet:
+    """Articles envoyés et pas encore reçus, du plus récent envoi au plus ancien, sauf `tri`
+    ou `sens` (A-20 ; `sens=asc` redonne l'envoi le plus ancien d'abord, T220)."""
+    lignes = _valeurs(transit_filtre(utilisateur, **filtres))
+    return ordonner(lignes, ORDRE_TRANSIT, tri, sens, groupe)
+
+
+def ecarts(
+    utilisateur,
+    *,
+    tri: str | None = None,
+    sens: Sens | None = None,
+    groupe: str | None = None,
+    **filtres,
+) -> QuerySet:
+    """Articles reçus pour moins que l'envoyé, de la réception la plus récente à la plus
+    ancienne, sauf `tri` ou `sens` (H37, A-20)."""
+    lignes = _valeurs(ecarts_filtres(utilisateur, **filtres))
+    return ordonner(lignes, ORDRE_ECARTS, tri, sens, groupe)
+
+
+def sous_totaux_du_transit(utilisateur, *, groupe: str, **filtres) -> list[dict]:
+    """Lignes par groupe ; l'envoyé seulement par article (une seule unité)."""
+    return sous_totaux(
+        transit_filtre(utilisateur, **filtres),
+        ORDRE_TRANSIT,
+        groupe,
+        sommes={"envoye": Sum("quantite")},
+    )
+
+
+def sous_totaux_des_ecarts(utilisateur, *, groupe: str, **filtres) -> list[dict]:
+    """Lignes par groupe ; envoyé, reçu et écart seulement par article."""
+    return sous_totaux(
+        ecarts_filtres(utilisateur, **filtres),
+        ORDRE_ECARTS,
+        groupe,
+        sommes={"envoye": Sum("quantite"), "recu": Sum("recu"), "ecart": Sum("ecart")},
+    )
 
 
 COLONNES_TRANSIT = [
@@ -174,3 +225,32 @@ COLONNES_ECARTS = [
     Colonne("auteur_reception", "Auteur de la réception", "texte", 16),
     Colonne("motif_reception", "Motif", "texte", 40),
 ]
+
+# Tri et regroupements (A-20) : les colonnes permises sont celles du fichier.
+
+_GROUPES_COMMUNS = {
+    "origine": par_code_et_nom("operation__site__code", "operation__site__nom"),
+    "destination": par_code_et_nom(
+        "operation__transfert__site_destination__code",
+        "operation__transfert__site_destination__nom",
+    ),
+    "article": par_code_et_nom("article__code", "article__nom", additionne=True),
+}
+_DEPART = ("transfert_id", "article_code")
+
+ORDRE_TRANSIT = ordre_de(
+    COLONNES_TRANSIT,
+    defaut="date_envoi",
+    sens="desc",
+    depart=("date_envoi", *_DEPART),
+    champs={"transfert_numero": ("transfert_id",)},
+    groupes={"jour": par_jour("operation__date_reelle"), **_GROUPES_COMMUNS},
+)
+ORDRE_ECARTS = ordre_de(
+    COLONNES_ECARTS,
+    defaut="date_reception",
+    sens="desc",
+    depart=("date_reception", *_DEPART),
+    champs={"transfert_numero": ("transfert_id",), "reception_numero": ("reception_id",)},
+    groupes={"jour": par_jour(f"{RECEPTION}__date_reelle"), **_GROUPES_COMMUNS},
+)

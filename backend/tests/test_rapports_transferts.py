@@ -24,6 +24,7 @@ from stock.entrees import saisir_entree
 from stock.models import Transfert
 from stock.requetes import lignes_du_transfert
 from stock.transferts import envoyer_transfert, recevoir_transfert
+from tests.test_rapports_mouvements import comparer, feuille_des_sous_totaux
 
 pytestmark = pytest.mark.django_db
 
@@ -151,13 +152,13 @@ def test_le_transit_du_scenario_est_exact(scenario):
     assert corps["depuis"] is None and corps["jusqua"] is None  # sans défaut (T220)
     assert corps["total"] == 3
     assert resume(corps["elements"], "origine_code", "destination_code", "envoye") == [
-        (t2, "X", "TA", "TB", "4.000"),
+        (t5, "X", "TA", "TC", "1.000"),  # du plus récent au plus ancien (A-20)
         (t2, "Z", "TA", "TB", "6.000"),
-        (t5, "X", "TA", "TC", "1.000"),
+        (t2, "X", "TA", "TB", "4.000"),
     ]
-    premiere = corps["elements"][0]
-    assert premiere["auteur_envoi"] == scenario["chef"].username
-    assert datetime.fromisoformat(premiere["date_envoi"]) == a(3)
+    derniere = corps["elements"][-1]
+    assert derniere["auteur_envoi"] == scenario["chef"].username
+    assert datetime.fromisoformat(derniere["date_envoi"]) == a(3)
 
 
 def test_les_ecarts_du_scenario_sont_exacts(scenario):
@@ -167,16 +168,16 @@ def test_les_ecarts_du_scenario_sont_exacts(scenario):
     assert resume(
         corps["elements"], "envoye", "recu", "ecart", "site_reception_code", "retour_expediteur"
     ) == [
-        (t1, "Y", "5.000", "3.000", "2.000", "TB", False),
+        (t3, "X", "2.000", "1.000", "1.000", "TB", True),  # réception la plus récente d'abord
         (t1, "Z", "2.000", "0.000", "2.000", "TB", False),
-        (t3, "X", "2.000", "1.000", "1.000", "TB", True),
+        (t1, "Y", "5.000", "3.000", "2.000", "TB", False),
     ]
     assert [e["motif_reception"] for e in corps["elements"]] == [
-        "cartons abîmés",
-        "cartons abîmés",
         "perdu en route",
+        "cartons abîmés",
+        "cartons abîmés",
     ]
-    assert datetime.fromisoformat(corps["elements"][2]["date_reception"]) == a(5)
+    assert datetime.fromisoformat(corps["elements"][0]["date_reception"]) == a(5)
 
 
 def test_les_ecarts_valent_ceux_du_detail_d_un_transfert(scenario):
@@ -240,7 +241,7 @@ def test_le_filtre_article(scenario):
 def test_la_periode_du_transit_porte_sur_l_envoi(scenario):
     t2 = scenario["t"][1]
     corps = json_de(scenario["a"], "/rapports/transit?depuis=2026-09-03&jusqua=2026-09-03")
-    assert resume(corps["elements"]) == [(t2, "X"), (t2, "Z")]
+    assert resume(corps["elements"]) == [(t2, "Z"), (t2, "X")]
     assert json_de(scenario["a"], "/rapports/transit?depuis=2026-09-09")["total"] == 0
 
 
@@ -298,3 +299,102 @@ def test_le_fichier_porte_les_lignes_de_l_ecran(scenario, rapport, colonnes, fil
 def test_le_nom_du_fichier_dit_la_periode(scenario):
     reponse = lire(scenario["a"], "/rapports/transit.xlsx?depuis=2026-09-01&jusqua=2026-09-30")
     assert 'filename="transit_2026-09-01_au_2026-09-30.xlsx"' in reponse["Content-Disposition"]
+
+
+# A-20 : du plus récent au plus ancien, tri et regroupements
+
+
+def test_le_transit_vient_du_plus_recent_envoi_et_sens_asc_redonne_l_ancien(scenario):
+    t1, t2, t3, t4, t5 = scenario["t"]
+    corps = json_de(scenario["a"], "/rapports/transit")
+    assert (corps["tri"], corps["sens"]) == ("date_envoi", "desc")
+    assert resume(corps["elements"]) == [(t5, "X"), (t2, "Z"), (t2, "X")]
+    ancien = json_de(scenario["a"], "/rapports/transit?sens=asc")
+    assert resume(ancien["elements"]) == [(t2, "X"), (t2, "Z"), (t5, "X")]
+    comparer(
+        ancien["elements"],
+        feuille_de(scenario["a"], "/rapports/transit.xlsx?sens=asc"),
+        COLONNES_TRANSIT,
+    )
+
+
+def test_tri_du_transit_et_des_ecarts_par_une_quantite(scenario):
+    t1, t2, t3, t4, t5 = scenario["t"]
+    corps = json_de(scenario["a"], "/rapports/transit?tri=envoye&sens=asc")
+    assert resume(corps["elements"], "envoye") == [
+        (t5, "X", "1.000"),
+        (t2, "X", "4.000"),
+        (t2, "Z", "6.000"),
+    ]
+    ecarts = json_de(scenario["a"], f"/rapports/ecarts?{TOUT}&tri=ecart&sens=desc")
+    assert resume(ecarts["elements"], "ecart") == [
+        (t1, "Z", "2.000"),  # à égalité, la réception et l'article départagent, en décroissant
+        (t1, "Y", "2.000"),
+        (t3, "X", "1.000"),
+    ]
+    comparer(
+        ecarts["elements"],
+        feuille_de(scenario["a"], f"/rapports/ecarts.xlsx?{TOUT}&tri=ecart&sens=desc"),
+        COLONNES_ECARTS,
+    )
+
+
+@pytest.mark.parametrize(
+    "chemin",
+    [
+        "/rapports/transit?tri=recu",  # pas une colonne du transit
+        "/rapports/transit.xlsx?tri=inconnue",
+        "/rapports/transit?groupe=site",
+        "/rapports/ecarts?tri=envoi",
+        "/rapports/ecarts.xlsx?groupe=nature",
+        "/rapports/ecarts?sens=descendant",
+    ],
+)
+def test_tri_ou_regroupement_inconnu_des_transferts_en_422(scenario, chemin):
+    assert lire(scenario["a"], chemin).status_code == 422
+
+
+def test_sous_totaux_du_transit(scenario):
+    a_ = scenario["a"]
+    par_article = json_de(a_, "/rapports/transit?groupe=article")
+    assert [(t["groupe"], t["lignes"], t["quantites"]) for t in par_article["sous_totaux"]] == [
+        ("X", 2, {"envoye": "5.000"}),
+        ("Z", 1, {"envoye": "6.000"}),
+    ]
+    assert [e["groupe"] for e in par_article["elements"]] == ["X", "X", "Z"]
+    par_destination = json_de(a_, "/rapports/transit?groupe=destination")["sous_totaux"]
+    assert [(t["libelle"], t["lignes"], t["quantites"]) for t in par_destination] == [
+        ("TB — Magasin TB", 2, None),
+        ("TC — Magasin TC", 1, None),
+    ]
+    par_origine = json_de(a_, "/rapports/transit?groupe=origine")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"]) for t in par_origine] == [("TA", 3)]
+    par_jour = json_de(a_, "/rapports/transit?groupe=jour")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"]) for t in par_jour] == [("2026-09-08", 1), ("2026-09-03", 2)]
+    assert json_de(a_, "/rapports/transit")["sous_totaux"] is None
+
+
+def test_sous_totaux_des_ecarts_somment_envoye_recu_et_ecart_par_article(scenario):
+    corps = json_de(scenario["a"], f"/rapports/ecarts?{TOUT}&groupe=article")
+    assert [(t["groupe"], t["lignes"], t["quantites"]) for t in corps["sous_totaux"]] == [
+        ("X", 1, {"envoye": "2.000", "recu": "1.000", "ecart": "1.000"}),
+        ("Y", 1, {"envoye": "5.000", "recu": "3.000", "ecart": "2.000"}),
+        ("Z", 1, {"envoye": "2.000", "recu": "0.000", "ecart": "2.000"}),
+    ]
+    par_jour = json_de(scenario["a"], f"/rapports/ecarts?{TOUT}&groupe=jour")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"]) for t in par_jour] == [("2026-09-05", 1), ("2026-09-02", 2)]
+
+
+def test_les_sous_totaux_du_transit_respectent_le_perimetre_et_l_export(scenario):
+    # B ne voit pas t5 (A→C) : le transit de B, par destination, est celui de t2 seulement.
+    corps = json_de(scenario["b"], "/rapports/transit?groupe=destination")
+    assert [(t["groupe"], t["lignes"]) for t in corps["sous_totaux"]] == [("TB", 2)]
+    lignes = feuille_des_sous_totaux(scenario["a"], "/rapports/transit.xlsx?groupe=article")
+    assert lignes[0] == ("Groupe", "Lignes", "Envoyé")
+    assert [(g, n, D(str(q))) for g, n, q in lignes[1:]] == [
+        ("X — Article X", 2, D("5")),
+        ("Z — Article Z", 1, D("6")),
+    ]
+    ecarts = feuille_des_sous_totaux(scenario["a"], f"/rapports/ecarts.xlsx?{TOUT}&groupe=article")
+    assert ecarts[0] == ("Groupe", "Lignes", "Envoyé", "Reçu", "Écart")
+    assert len(ecarts) == 4

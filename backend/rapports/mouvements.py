@@ -21,6 +21,7 @@ from stock.models import Mouvement, Nature, Operation
 
 from .commun import debut, fin, numero_d_operation, sites_lus
 from .export import Colonne
+from .tri import Groupe, Ordre, Sens, ordonner, ordre_de, par_code_et_nom, par_jour, sous_totaux
 
 # Libellé français de la nature (« entrée »), calculé par la base : l'écran et le
 # fichier lisent les mêmes lignes, sans retouche en Python.
@@ -48,7 +49,7 @@ def _mouvements_lisibles(utilisateur, site):
     )
 
 
-def journal_des_mouvements(
+def mouvements_filtres(
     utilisateur,
     *,
     site: int | None = None,
@@ -58,7 +59,7 @@ def journal_des_mouvements(
     depuis: date | None = None,
     jusqua: date | None = None,
 ) -> QuerySet:
-    """Chaque mouvement lisible, avec son opération, dans l'ordre (date réelle, id)."""
+    """Les mouvements lisibles, filtrés : la base du journal et de ses sous-totaux."""
     mouvements = _mouvements_lisibles(utilisateur, site)
     if article is not None:
         mouvements = mouvements.filter(article_id=article)
@@ -70,7 +71,21 @@ def journal_des_mouvements(
         mouvements = mouvements.filter(date_reelle__gte=debut(depuis))
     if jusqua is not None:
         mouvements = mouvements.filter(date_reelle__lt=fin(jusqua))
-    return mouvements.order_by("date_reelle", "id").values(
+    return mouvements
+
+
+def journal_des_mouvements(
+    utilisateur,
+    *,
+    ordre: Ordre | None = None,
+    tri: str | None = None,
+    sens: Sens | None = None,
+    groupe: str | None = None,
+    **filtres,
+) -> QuerySet:
+    """Chaque mouvement lisible, avec son opération : du plus récent au plus ancien, sauf
+    `tri` ou `sens` (A-20, `rapports/tri.py`)."""
+    lignes = mouvements_filtres(utilisateur, **filtres).values(
         "date_reelle",
         "quantite",
         "en_transit",
@@ -90,6 +105,19 @@ def journal_des_mouvements(
         motif=F("operation__motif"),
         reference=F("operation__reference"),
     )
+    return ordonner(lignes, ordre or ORDRE_JOURNAL, tri, sens, groupe)
+
+
+def sous_totaux_du_journal(
+    utilisateur, *, groupe: str, ordre: Ordre | None = None, **filtres
+) -> list[dict]:
+    """Une ligne par groupe sur tout le jeu filtré ; la quantité nette seulement par article."""
+    return sous_totaux(
+        mouvements_filtres(utilisateur, **filtres),
+        ordre or ORDRE_JOURNAL,
+        groupe,
+        sommes={"quantite": Sum("quantite")},
+    )
 
 
 def ruptures(
@@ -99,6 +127,8 @@ def ruptures(
     article: int | None = None,
     depuis: date | None = None,
     jusqua: date | None = None,
+    tri: str | None = None,
+    sens: Sens | None = None,
 ) -> QuerySet:
     """Quantités annulées pour rupture (H43, B11), par magasin et par article ; les
     annulations de cause `client` ou `erreur` n'y entrent pas."""
@@ -112,18 +142,15 @@ def ruptures(
         lignes = lignes.filter(annulation__operation__date_reelle__gte=debut(depuis))
     if jusqua is not None:
         lignes = lignes.filter(annulation__operation__date_reelle__lt=fin(jusqua))
-    return (
-        lignes.values(
-            site_id=F("annulation__operation__site_id"),
-            site_code=F("annulation__operation__site__code"),
-            site_nom=F("annulation__operation__site__nom"),
-            article_id=F("ligne_commande__article_id"),
-            article_code=F("ligne_commande__article__code"),
-            article_nom=F("ligne_commande__article__nom"),
-        )
-        .annotate(quantite=Sum("quantite"), annulations=Count("annulation", distinct=True))
-        .order_by("site_code", "article_code")
-    )
+    regroupees = lignes.values(
+        site_id=F("annulation__operation__site_id"),
+        site_code=F("annulation__operation__site__code"),
+        site_nom=F("annulation__operation__site__nom"),
+        article_id=F("ligne_commande__article_id"),
+        article_code=F("ligne_commande__article__code"),
+        article_nom=F("ligne_commande__article__nom"),
+    ).annotate(quantite=Sum("quantite"), annulations=Count("annulation", distinct=True))
+    return ordonner(regroupees, ORDRE_RUPTURES, tri, sens)
 
 
 COLONNES_JOURNAL = [
@@ -154,3 +181,35 @@ COLONNES_RUPTURES = [
     Colonne("quantite", "Quantité annulée", "quantite", 16),
     Colonne("annulations", "Annulations", "entier", 12),
 ]
+
+# Tri et regroupements (A-20) : les colonnes permises sont celles du fichier.
+
+_GROUPES_COMMUNS = {
+    "jour": par_jour("date_reelle"),
+    "site": par_code_et_nom("site__code", "site__nom"),
+    "article": par_code_et_nom("article__code", "article__nom", additionne=True),
+}
+_NUMERO = {"numero": ("operation__nature", "operation_id")}
+
+ORDRE_JOURNAL = ordre_de(
+    COLONNES_JOURNAL,
+    defaut="date_reelle",
+    sens="desc",
+    depart=("date_reelle", "id"),
+    champs=_NUMERO,
+    groupes={
+        **_GROUPES_COMMUNS,
+        "nature": Groupe(F("operation__nature"), NATURE_LIBELLE),
+    },
+)
+ORDRE_CORRECTIONS = ordre_de(
+    COLONNES_CORRECTIONS,
+    defaut="date_reelle",
+    sens="desc",
+    depart=("date_reelle", "id"),
+    champs=_NUMERO,
+    groupes=_GROUPES_COMMUNS,
+)
+ORDRE_RUPTURES = ordre_de(
+    COLONNES_RUPTURES, defaut="site_code", sens="asc", depart=("site_code", "article_code")
+)

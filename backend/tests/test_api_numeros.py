@@ -431,13 +431,18 @@ AJOUTS = {
     "LigneTransit": {"transfert_numero"},
     "LigneEcart": {"transfert_numero", "reception_numero"},
 }
+# A-20 : une ligne de rapport regroupé porte sa clé de groupe ; facultatifs, rien d'avant ne casse.
+FACULTATIFS_A20 = {"groupe", "groupe_libelle"}
+AVEC_GROUPE = {"LigneJournal", "LigneCommandeRapport", "LigneTransit", "LigneEcart"}
 
 
 @pytest.mark.parametrize("nom", sorted(AVANT_A15))
 def test_le_schema_n_a_fait_qu_ajouter(nom):
     schemas = api.get_openapi_schema()["components"]["schemas"]
     avant = set(AVANT_A15[nom].split())
-    assert set(schemas[nom]["properties"]) == avant | AJOUTS[nom]
+    facultatifs = FACULTATIFS_A20 if nom in AVEC_GROUPE else set()
+    assert set(schemas[nom]["properties"]) == avant | AJOUTS[nom] | facultatifs
+    assert not facultatifs & set(schemas[nom].get("required", []))
     # Les champs de toujours gardent leur obligation ; les numéros sont toujours écrits.
     requis = set(schemas[nom].get("required", []))
     assert AJOUTS[nom] <= requis

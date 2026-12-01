@@ -178,7 +178,10 @@ def scenario(chef, magasin, magasin2, riz, sucre):
 def test_le_journal_et_son_fichier_ont_les_memes_lignes(chef, scenario):
     elements, total = toutes_les_pages(chef, f"/rapports/mouvements?{TOUT}")
     assert total == 9
-    assert [e["date_reelle"] for e in elements] == sorted(e["date_reelle"] for e in elements)
+    # Du plus récent au plus ancien par défaut (A-20).
+    assert [e["date_reelle"] for e in elements] == sorted(
+        (e["date_reelle"] for e in elements), reverse=True
+    )
     comparer(elements, feuille_de(chef, f"/rapports/mouvements.xlsx?{TOUT}"), COLONNES_JOURNAL)
 
 
@@ -190,7 +193,7 @@ def test_memes_lignes_sous_filtres(chef, scenario, magasin, riz):
 
 
 def test_le_fichier_relu_quantites_dates_en_tetes_et_motif(chef, scenario, magasin):
-    feuille = feuille_de(chef, f"/rapports/mouvements.xlsx?{TOUT}&site={magasin.pk}")
+    feuille = feuille_de(chef, f"/rapports/mouvements.xlsx?{TOUT}&site={magasin.pk}&sens=asc")
     assert feuille["A1"].value == "Date réelle" and feuille["A1"].font.bold
     assert feuille["A2"].value == datetime(2026, 9, 1, 10, 0)
     assert feuille["A2"].number_format == "dd/mm/yyyy hh:mm"
@@ -203,7 +206,9 @@ def test_le_fichier_relu_quantites_dates_en_tetes_et_motif(chef, scenario, magas
 
 
 def test_json_quantites_en_chaines_et_dates_a_bamako(chef, scenario, magasin):
-    premier = json_de(chef, f"/rapports/mouvements?{TOUT}&site={magasin.pk}")["elements"][0]
+    premier = json_de(chef, f"/rapports/mouvements?{TOUT}&site={magasin.pk}&sens=asc")["elements"][
+        0
+    ]
     assert premier["quantite"] == "10.000"
     assert premier["date_reelle"] == "2026-09-01T10:00:00Z"
     assert premier["nature"] == "entree" and premier["nature_libelle"] == "entrée"
@@ -232,7 +237,7 @@ def test_filtre_par_periode_jours_compris_a_bamako(chef, magasin, riz):
     entree(chef, magasin, datetime(2026, 9, 4, 0, 0, tzinfo=FUSEAU), (riz, "3"))
     entree(chef, magasin, datetime(2026, 9, 1, 23, 59, tzinfo=FUSEAU), (riz, "4"))
     corps = json_de(chef, "/rapports/mouvements?depuis=2026-09-02&jusqua=2026-09-03")
-    assert [e["quantite"] for e in corps["elements"]] == ["1.000", "2.000"]
+    assert [e["quantite"] for e in corps["elements"]] == ["2.000", "1.000"]
     assert (corps["depuis"], corps["jusqua"]) == ("2026-09-02", "2026-09-03")
 
 
@@ -242,7 +247,7 @@ def test_sans_periode_les_90_derniers_jours(chef, magasin, riz):
         moment = maintenant - timedelta(days=jours, minutes=5)
         entree(chef, magasin, moment, (riz, quantite))
     corps = json_de(chef, "/rapports/mouvements")
-    assert [e["quantite"] for e in corps["elements"]] == ["3.000", "4.000"]
+    assert [e["quantite"] for e in corps["elements"]] == ["4.000", "3.000"]
     assert corps["depuis"] == (jour_a_bamako(maintenant) - timedelta(days=90)).isoformat()
     assert corps["jusqua"] is None
     assert feuille_de(chef, "/rapports/mouvements.xlsx").max_row == 3
@@ -351,14 +356,14 @@ def test_un_transfert_se_lit_des_deux_cotes_et_pas_d_un_troisieme(
     vus_origine = json_de(origine, f"/rapports/mouvements?{TOUT}")["elements"]
     vus_destination = json_de(destination, f"/rapports/mouvements?{TOUT}")["elements"]
     transfert = [(e["nature"], e["site_code"], e["quantite"], e["en_transit"]) for e in vus_origine]
-    assert transfert == [
-        ("entree", "MAG1", "10.000", False),
-        ("envoi", "MAG1", "-4.000", False),
-        ("envoi", "MAG2", "4.000", True),
-        ("reception", "MAG2", "-4.000", True),
+    assert transfert == [  # du plus récent au plus ancien (A-20)
         ("reception", "MAG2", "4.000", False),
+        ("reception", "MAG2", "-4.000", True),
+        ("envoi", "MAG2", "4.000", True),
+        ("envoi", "MAG1", "-4.000", False),
+        ("entree", "MAG1", "10.000", False),
     ]
-    assert [e["nature"] for e in vus_destination] == ["envoi"] * 2 + ["reception"] * 2
+    assert [e["nature"] for e in vus_destination] == ["reception"] * 2 + ["envoi"] * 2
     assert json_de(tiers, f"/rapports/mouvements?{TOUT}")["total"] == 0
     # Le filtre `site` garde les mouvements posés sur ce site.
     sur_origine = json_de(origine, f"/rapports/mouvements?{TOUT}&site={magasin.pk}")
@@ -371,8 +376,8 @@ def test_un_transfert_se_lit_des_deux_cotes_et_pas_d_un_troisieme(
 def test_le_rapport_des_corrections(chef, scenario, magasin):
     elements, total = toutes_les_pages(chef, f"/rapports/corrections?{TOUT}", par_page=1)
     assert total == 2
-    assert [e["motif"] for e in elements] == ["=SOMME(A1:A9) casse", "Casse au déchargement"]
-    assert [e["quantite"] for e in elements] == ["-1.500", "0.250"]
+    assert [e["motif"] for e in elements] == ["Casse au déchargement", "=SOMME(A1:A9) casse"]
+    assert [e["quantite"] for e in elements] == ["0.250", "-1.500"]
     feuille = feuille_de(chef, f"/rapports/corrections.xlsx?{TOUT}")
     comparer(elements, feuille, COLONNES_CORRECTIONS)
     assert lire(chef, f"/rapports/corrections?{TOUT}&nature=entree").json()["total"] == 2
@@ -508,3 +513,195 @@ def test_au_dela_du_plafond_la_requete_est_comptee_sans_etre_lue(chef, scenario,
     with CaptureQueriesContext(connection) as requetes, pytest.raises(RefusMetier):
         export.classeur("R", COLONNES_JOURNAL, requete)
     assert len(requetes) == 1 and "COUNT(" in requetes[0]["sql"]
+
+
+# A-20 : du plus récent au plus ancien, tri et regroupements
+
+
+def classeur_de(utilisateur, chemin):
+    reponse = lire(utilisateur, chemin)
+    assert reponse.status_code == 200, reponse.content
+    return load_workbook(BytesIO(reponse.content))
+
+
+def feuille_des_sous_totaux(utilisateur, chemin):
+    """Les lignes de la seconde feuille, en-têtes comprises."""
+    classeur = classeur_de(utilisateur, chemin)
+    assert classeur.sheetnames[1] == "Sous-totaux"
+    return list(classeur["Sous-totaux"].iter_rows(values_only=True))
+
+
+def test_la_premiere_ligne_du_journal_est_la_plus_recente(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}")
+    assert corps["elements"][0]["date_reelle"] == "2026-09-06T10:00:00Z"
+    assert corps["elements"][-1]["date_reelle"] == "2026-09-01T10:00:00Z"
+    assert (corps["tri"], corps["sens"], corps["groupe"]) == ("date_reelle", "desc", None)
+    assert corps["sous_totaux"] is None
+
+
+def test_sens_seul_renverse_la_colonne_par_defaut(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&sens=asc")
+    dates = [e["date_reelle"] for e in corps["elements"]]
+    assert dates == sorted(dates)
+    assert dates[0] == "2026-09-01T10:00:00Z"
+
+
+def test_tri_par_quantite_depart_par_la_date_dans_le_meme_sens(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&tri=quantite&sens=asc")
+    assert (corps["tri"], corps["sens"]) == ("quantite", "asc")
+    assert [e["quantite"] for e in corps["elements"]] == [
+        "-1.500", "0.250", "1.000", "1.000", "2.120", "3.000", "4.500", "7.000", "10.000",
+    ]  # fmt: skip
+    # Deux « 1 » : le sucre de MAG2 (le 2) avant le riz du 6, la date départage en croissant.
+    assert [e["article_code"] for e in corps["elements"][2:4]] == ["SUC", "RIZ"]
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&tri=quantite&sens=desc")
+    assert [e["quantite"] for e in corps["elements"]][:2] == ["10.000", "7.000"]
+    assert [e["article_code"] for e in corps["elements"][5:7]] == ["RIZ", "SUC"]
+
+
+def test_tri_sans_sens_est_croissant_et_tri_par_texte(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&tri=site_code")
+    assert (corps["tri"], corps["sens"]) == ("site_code", "asc")
+    assert [e["site_code"] for e in corps["elements"]] == ["MAG1"] * 7 + ["MAG2"] * 2
+
+
+def test_tri_par_numero_suit_l_identifiant_de_l_operation(chef, scenario):
+    elements = json_de(chef, f"/rapports/corrections?{TOUT}&tri=numero&sens=asc")["elements"]
+    identifiants = [e["operation_id"] for e in elements]
+    assert identifiants == sorted(identifiants) and len(identifiants) == 2
+
+
+def test_l_export_suit_le_meme_tri(chef, scenario):
+    chemin = f"{TOUT}&tri=quantite&sens=desc"
+    elements, _ = toutes_les_pages(chef, f"/rapports/mouvements?{chemin}", par_page=4)
+    comparer(elements, feuille_de(chef, f"/rapports/mouvements.xlsx?{chemin}"), COLONNES_JOURNAL)
+    assert elements[0]["quantite"] == "10.000"
+
+
+@pytest.mark.parametrize(
+    "chemin",
+    [
+        "/rapports/mouvements?tri=inconnue",
+        "/rapports/mouvements.xlsx?tri=inconnue",
+        "/rapports/mouvements?sens=de_travers",
+        "/rapports/mouvements?groupe=inconnu",
+        "/rapports/mouvements.xlsx?groupe=inconnu",
+        "/rapports/corrections?tri=nature_libelle",  # pas une colonne des corrections
+        "/rapports/corrections?groupe=nature",  # toutes sont des corrections
+        "/rapports/corrections.xlsx?groupe=nature",
+        "/rapports/ruptures?tri=numero",
+        "/rapports/ruptures.xlsx?sens=0",
+    ],
+)
+def test_une_colonne_ou_un_regroupement_inconnu_est_refuse_en_422(chef, chemin):
+    assert lire(chef, chemin).status_code == 422
+
+
+def test_sous_totaux_par_article_somment_la_quantite_nette(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&groupe=article")
+    assert corps["groupe"] == "article"
+    assert corps["sous_totaux"] == [
+        {
+            "groupe": "RIZ", "libelle": "RIZ — Riz 50 kg", "lignes": 5,
+            "commandes": None, "quantites": {"quantite": "18.620"},
+        },
+        {
+            "groupe": "SUC", "libelle": "SUC — Sucre 1 kg", "lignes": 4,
+            "commandes": None, "quantites": {"quantite": "8.750"},
+        },
+    ]  # fmt: skip
+    # Les lignes sont rangées par groupe, puis du plus récent au plus ancien.
+    assert [(e["groupe"], e["quantite"]) for e in corps["elements"]] == [
+        ("RIZ", "1.000"), ("RIZ", "-1.500"), ("RIZ", "7.000"), ("RIZ", "2.120"), ("RIZ", "10.000"),
+        ("SUC", "0.250"), ("SUC", "3.000"), ("SUC", "1.000"), ("SUC", "4.500"),
+    ]  # fmt: skip
+    assert corps["elements"][0]["groupe_libelle"] == "RIZ — Riz 50 kg"
+
+
+def test_sous_totaux_par_jour_site_et_nature_comptent_sans_additionner(chef, scenario):
+    par_jour = json_de(chef, f"/rapports/mouvements?{TOUT}&groupe=jour")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"], t["quantites"]) for t in par_jour] == [
+        ("2026-09-06", 1, None), ("2026-09-05", 1, None), ("2026-09-04", 1, None),
+        ("2026-09-03", 1, None), ("2026-09-02", 3, None), ("2026-09-01", 2, None),
+    ]  # fmt: skip
+    par_site = json_de(chef, f"/rapports/mouvements?{TOUT}&groupe=site")["sous_totaux"]
+    assert [(t["libelle"], t["lignes"]) for t in par_site] == [
+        ("MAG1 — Magasin 1", 7),
+        ("MAG2 — Magasin 2", 2),
+    ]
+    par_nature = json_de(chef, f"/rapports/mouvements?{TOUT}&groupe=nature")["sous_totaux"]
+    assert [(t["groupe"], t["libelle"], t["lignes"]) for t in par_nature] == [
+        ("correction", "correction", 2),
+        ("entree", "entrée", 7),
+    ]
+
+
+def test_le_tri_range_les_lignes_a_l_interieur_de_chaque_groupe(chef, scenario):
+    corps = json_de(chef, f"/rapports/mouvements?{TOUT}&groupe=site&tri=quantite&sens=asc")
+    assert [(e["groupe"], e["quantite"]) for e in corps["elements"]] == [
+        ("MAG1", "-1.500"), ("MAG1", "0.250"), ("MAG1", "1.000"), ("MAG1", "2.120"),
+        ("MAG1", "3.000"), ("MAG1", "4.500"), ("MAG1", "10.000"),
+        ("MAG2", "1.000"), ("MAG2", "7.000"),
+    ]  # fmt: skip
+
+
+def test_les_sous_totaux_couvrent_tout_le_jeu_filtre_pas_la_page(chef, scenario, magasin):
+    chemin = f"{TOUT}&site={magasin.pk}&groupe=article&tri=quantite&sens=asc"
+    elements, total = toutes_les_pages(chef, f"/rapports/mouvements?{chemin}", par_page=3)
+    assert total == 7
+    premiere = json_de(chef, f"/rapports/mouvements?{chemin}&par_page=3")
+    assert [t["quantites"]["quantite"] for t in premiere["sous_totaux"]] == ["11.620", "7.750"]
+    assert [t["lignes"] for t in premiere["sous_totaux"]] == [4, 3]  # MAG1 seulement
+    # Un groupe à cheval sur deux pages : les lignes se retrouvent dans le fichier, dans l'ordre.
+    comparer(elements, feuille_de(chef, f"/rapports/mouvements.xlsx?{chemin}"), COLONNES_JOURNAL)
+    assert [e["groupe"] for e in elements] == ["RIZ"] * 4 + ["SUC"] * 3
+
+
+def test_l_export_regroupe_porte_une_seconde_feuille_de_sous_totaux(chef, scenario):
+    chemin = f"/rapports/mouvements.xlsx?{TOUT}&groupe=article"
+    lignes = feuille_des_sous_totaux(chef, chemin)
+    assert lignes[0] == ("Groupe", "Lignes", "Quantité")
+    assert [(g, n, D(str(q))) for g, n, q in lignes[1:]] == [
+        ("RIZ — Riz 50 kg", 5, D("18.62")),
+        ("SUC — Sucre 1 kg", 4, D("8.75")),
+    ]
+    # Sans regroupement, le fichier garde sa seule feuille.
+    assert classeur_de(chef, f"/rapports/mouvements.xlsx?{TOUT}").sheetnames == [
+        "Journal des mouvements"
+    ]
+    jours = feuille_des_sous_totaux(chef, f"/rapports/mouvements.xlsx?{TOUT}&groupe=jour")
+    assert jours[0] == ("Groupe", "Lignes")
+    assert jours[1] == ("2026-09-06", 1)
+
+
+def test_les_sous_totaux_respectent_le_perimetre(chef, scenario, magasin2):
+    gerant = compte(magasin2)
+    corps = json_de(gerant, f"/rapports/mouvements?{TOUT}&groupe=article")
+    assert [
+        (t["groupe"], t["lignes"], t["quantites"]["quantite"]) for t in corps["sous_totaux"]
+    ] == [("RIZ", 1, "7.000"), ("SUC", 1, "1.000")]
+
+
+def test_les_corrections_se_regroupent_par_article_et_se_trient(chef, scenario):
+    corps = json_de(chef, f"/rapports/corrections?{TOUT}&groupe=article&tri=quantite&sens=desc")
+    assert [
+        (t["groupe"], t["lignes"], t["quantites"]["quantite"]) for t in corps["sous_totaux"]
+    ] == [("RIZ", 1, "-1.500"), ("SUC", 1, "0.250")]
+    assert [e["quantite"] for e in corps["elements"]] == ["-1.500", "0.250"]
+
+
+def test_les_ruptures_se_trient_par_quantite(chef, annulations):
+    corps = json_de(chef, f"/rapports/ruptures?{TOUT}&tri=quantite&sens=desc")
+    assert (corps["tri"], corps["sens"]) == ("quantite", "desc")
+    assert [(e["site_code"], e["article_code"]) for e in corps["elements"]] == [
+        ("MAG2", "RIZ"),
+        ("MAG1", "RIZ"),
+        ("MAG1", "SUC"),
+    ]
+    elements = json_de(chef, f"/rapports/ruptures?{TOUT}")["elements"]
+    assert [e["site_code"] for e in elements] == ["MAG1", "MAG1", "MAG2"]  # inchangé
+    comparer(
+        json_de(chef, f"/rapports/ruptures?{TOUT}&tri=annulations&sens=desc")["elements"],
+        feuille_de(chef, f"/rapports/ruptures.xlsx?{TOUT}&tri=annulations&sens=desc"),
+        COLONNES_RUPTURES,
+    )

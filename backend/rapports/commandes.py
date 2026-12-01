@@ -51,6 +51,7 @@ from stock.models import QUANTITE
 
 from .commun import debut, fin, numero_de_commande, sites_lus
 from .export import Colonne
+from .tri import Groupe, Sens, ordonner, ordre_de, par_code_et_nom, par_jour, sous_totaux
 
 QUANTITES = ["commandee", "livre", "annule", "retourne", "reste"]
 
@@ -101,7 +102,7 @@ def lignes_lisibles(
     )
 
 
-def commandes_et_restes(
+def commandes_filtrees(
     utilisateur,
     *,
     site: int | None = None,
@@ -111,7 +112,8 @@ def commandes_et_restes(
     jusqua: date | None = None,
     etat: str = "toutes",
 ) -> QuerySet:
-    """Une ligne par ligne de commande, de la plus ancienne commande à la plus récente."""
+    """Les lignes de commande lisibles, filtrées, avec leurs cumuls : la base du rapport et
+    de ses sous-totaux."""
     lignes = lignes_lisibles(
         utilisateur, site=site, client=client, article=article, depuis=depuis, jusqua=jusqua
     )
@@ -119,7 +121,20 @@ def commandes_et_restes(
         lignes = lignes.filter(commande__soldee_le__isnull=True)
     elif etat == "soldees":
         lignes = lignes.filter(commande__soldee_le__isnull=False)
-    return lignes.order_by("commande__date_reelle", "commande_id", "id").values(
+    return lignes
+
+
+def commandes_et_restes(
+    utilisateur,
+    *,
+    tri: str | None = None,
+    sens: Sens | None = None,
+    groupe: str | None = None,
+    **filtres,
+) -> QuerySet:
+    """Une ligne par ligne de commande, de la plus récente commande à la plus ancienne,
+    sauf `tri` ou `sens` (A-20, `rapports/tri.py`)."""
+    lignes = commandes_filtrees(utilisateur, **filtres).values(
         "commande_id",
         "article_id",
         "site_id",
@@ -144,6 +159,25 @@ def commandes_et_restes(
         commandee=F("quantite"),
         soldee=Q(commande__soldee_le__isnull=False),
         sites_livraison=Coalesce(_sites_de_livraison(), Value("")),
+    )
+    return ordonner(lignes, ORDRE_COMMANDES, tri, sens, groupe)
+
+
+def sous_totaux_des_commandes(utilisateur, *, groupe: str, **filtres) -> list[dict]:
+    """Une ligne par groupe sur tout le jeu filtré : lignes et commandes toujours ; les
+    cinq quantités seulement par article (une seule unité)."""
+    return sous_totaux(
+        commandes_filtrees(utilisateur, **filtres),
+        ORDRE_COMMANDES,
+        groupe,
+        sommes={
+            "commandee": _somme("quantite"),
+            "livre": _somme("livre"),
+            "annule": _somme("annule"),
+            "retourne": _somme("retourne"),
+            "reste": _somme("reste"),
+        },
+        commandes=Count("commande_id", distinct=True),
     )
 
 
@@ -173,30 +207,29 @@ def rapport_client(
     site: int | None = None,
     depuis: date | None = None,
     jusqua: date | None = None,
+    tri: str | None = None,
+    sens: Sens | None = None,
 ) -> QuerySet:
     """Les commandes d'un client sur la période, totalisées par magasin et par article :
     un client commun à deux magasins a un seul rapport, avec les deux (H26)."""
     lignes = lignes_lisibles(utilisateur, site=site, client=client, depuis=depuis, jusqua=jusqua)
-    return (
-        lignes.values(
-            "article_id",
-            magasin_id=F("commande__magasin_id"),
-            magasin_code=F("commande__magasin__code"),
-            magasin_nom=F("commande__magasin__nom"),
-            article_code=F("article__code"),
-            article_nom=F("article__nom"),
-            unite=F("article__unite"),
-        )
-        .annotate(
-            commandee=_somme("quantite"),
-            livre=_somme("livre"),
-            annule=_somme("annule"),
-            retourne=_somme("retourne"),
-            reste=_somme("reste"),
-            commandes=Count("commande_id", distinct=True),
-        )
-        .order_by("magasin_code", "article_code")
+    regroupees = lignes.values(
+        "article_id",
+        magasin_id=F("commande__magasin_id"),
+        magasin_code=F("commande__magasin__code"),
+        magasin_nom=F("commande__magasin__nom"),
+        article_code=F("article__code"),
+        article_nom=F("article__nom"),
+        unite=F("article__unite"),
+    ).annotate(
+        commandee=_somme("quantite"),
+        livre=_somme("livre"),
+        annule=_somme("annule"),
+        retourne=_somme("retourne"),
+        reste=_somme("reste"),
+        commandes=Count("commande_id", distinct=True),
     )
+    return ordonner(regroupees, ORDRE_CLIENT, tri, sens)
 
 
 def rapport_clients(
@@ -205,33 +238,32 @@ def rapport_clients(
     site: int | None = None,
     depuis: date | None = None,
     jusqua: date | None = None,
+    tri: str | None = None,
+    sens: Sens | None = None,
 ) -> QuerySet:
     """Une ligne par client qui a commandé sur la période, dans les magasins lus, avec la
     liste de ces magasins (H26, T214). Sans quantité : des articles d'unités différentes
     ne s'additionnent pas."""
     lignes = lignes_lisibles(utilisateur, site=site, depuis=depuis, jusqua=jusqua)
-    return (
-        lignes.values(
-            client_id=F("commande__client_id"),
-            client_nom=F("commande__client__nom"),
-            client_quartier=F("commande__client__quartier"),
-        )
-        .annotate(
-            magasins=StringAgg(
-                "commande__magasin__code",
-                Value(", "),
-                distinct=True,
-                order_by="commande__magasin__code",
-            ),
-            commandes=Count("commande_id", distinct=True),
-            commandes_ouvertes=Count(
-                "commande_id", distinct=True, filter=Q(commande__soldee_le__isnull=True)
-            ),
-            lignes_a_livrer=Count("id", filter=Q(reste__gt=0)),
-            derniere_commande=Max("commande__date_reelle"),
-        )
-        .order_by("client_nom", "client_id")
+    regroupees = lignes.values(
+        client_id=F("commande__client_id"),
+        client_nom=F("commande__client__nom"),
+        client_quartier=F("commande__client__quartier"),
+    ).annotate(
+        magasins=StringAgg(
+            "commande__magasin__code",
+            Value(", "),
+            distinct=True,
+            order_by="commande__magasin__code",
+        ),
+        commandes=Count("commande_id", distinct=True),
+        commandes_ouvertes=Count(
+            "commande_id", distinct=True, filter=Q(commande__soldee_le__isnull=True)
+        ),
+        lignes_a_livrer=Count("id", filter=Q(reste__gt=0)),
+        derniere_commande=Max("commande__date_reelle"),
     )
+    return ordonner(regroupees, ORDRE_CLIENTS, tri, sens)
 
 
 COLONNES_QUANTITES = [
@@ -277,3 +309,29 @@ COLONNES_CLIENTS = [
     Colonne("lignes_a_livrer", "Lignes à livrer", "entier", 15),
     Colonne("derniere_commande", "Dernière commande", "date_heure", 19),
 ]
+
+# Tri et regroupements (A-20) : les colonnes permises sont celles du fichier.
+
+ORDRE_COMMANDES = ordre_de(
+    COLONNES_COMMANDES,
+    defaut="date_reelle",
+    sens="desc",
+    depart=("date_reelle", "commande_id", "id"),
+    champs={"commande_numero": ("commande_id",)},
+    vides=("commande_reference",),
+    groupes={
+        "jour": par_jour("commande__date_reelle"),
+        "magasin": par_code_et_nom("commande__magasin__code", "commande__magasin__nom"),
+        "client": Groupe(F("commande__client_id"), F("commande__client__nom")),
+        "article": par_code_et_nom("article__code", "article__nom", additionne=True),
+    },
+)
+ORDRE_CLIENT = ordre_de(
+    COLONNES_CLIENT,
+    defaut="magasin_code",
+    sens="asc",
+    depart=("magasin_code", "article_code"),
+)
+ORDRE_CLIENTS = ordre_de(
+    COLONNES_CLIENTS, defaut="client_nom", sens="asc", depart=("client_nom", "client_id")
+)

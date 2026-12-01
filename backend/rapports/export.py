@@ -112,8 +112,42 @@ def cellule(feuille, colonne: Colonne, valeur) -> WriteOnlyCell:
     return c
 
 
-def classeur(titre: str, colonnes: Sequence[Colonne], lignes: Iterable[Mapping]) -> bytes:
-    """Le fichier `.xlsx` des lignes ; refuse au-delà de `MAX_LIGNES` (`RefusMetier`)."""
+def _feuille_des_sous_totaux(livre, colonnes: Sequence[Colonne], sous_totaux: Sequence[Mapping]):
+    """Seconde feuille d'un export regroupé (A-20, T704) : une ligne par groupe, dans l'ordre
+    de l'écran ; la première feuille garde les lignes, donc son filtre automatique."""
+    feuille = livre.create_sheet("Sous-totaux")
+    avec_commandes = any(t.get("commandes") is not None for t in sous_totaux)
+    cles = list(next((t["quantites"] for t in sous_totaux if t.get("quantites")), {}))
+    sommes = [
+        next((c for c in colonnes if c.cle == cle), Colonne(cle, cle, "quantite")) for cle in cles
+    ]
+    entetes = [Colonne("libelle", "Groupe", "texte", 40), Colonne("lignes", "Lignes", "entier", 10)]
+    if avec_commandes:
+        entetes.append(Colonne("commandes", "Commandes", "entier", 12))
+    entetes += [Colonne(c.cle, c.titre, "quantite", 16) for c in sommes]
+    for rang, colonne in enumerate(entetes, start=1):
+        feuille.column_dimensions[get_column_letter(rang)].width = colonne.largeur or 14
+    feuille.freeze_panes = "A2"
+    gras = Font(bold=True)
+    ligne = []
+    for colonne in entetes:
+        c = WriteOnlyCell(feuille, value=colonne.titre)
+        c.font = gras
+        ligne.append(c)
+    feuille.append(ligne)
+    for total in sous_totaux:
+        valeurs = {**total, **(total.get("quantites") or {})}
+        feuille.append([cellule(feuille, colonne, valeurs.get(colonne.cle)) for colonne in entetes])
+
+
+def classeur(
+    titre: str,
+    colonnes: Sequence[Colonne],
+    lignes: Iterable[Mapping],
+    sous_totaux: Sequence[Mapping] | None = None,
+) -> bytes:
+    """Le fichier `.xlsx` des lignes ; refuse au-delà de `MAX_LIGNES` (`RefusMetier`).
+    Regroupé, une seconde feuille « Sous-totaux » suit la première (A-20)."""
     # Une requête se compte avant d'être lue : rien n'est chargé au-delà du plafond.
     if isinstance(lignes, QuerySet):
         nombre = lignes.count()
@@ -139,15 +173,21 @@ def classeur(titre: str, colonnes: Sequence[Colonne], lignes: Iterable[Mapping])
     feuille.append(en_tetes)
     for ligne in lignes.iterator(chunk_size=2000) if isinstance(lignes, QuerySet) else lignes:
         feuille.append([cellule(feuille, colonne, ligne.get(colonne.cle)) for colonne in colonnes])
+    if sous_totaux is not None:
+        _feuille_des_sous_totaux(livre, colonnes, sous_totaux)
     tampon = BytesIO()
     livre.save(tampon)
     return tampon.getvalue()
 
 
 def telecharger(
-    nom: str, titre: str, colonnes: Sequence[Colonne], lignes: Iterable[Mapping]
+    nom: str,
+    titre: str,
+    colonnes: Sequence[Colonne],
+    lignes: Iterable[Mapping],
+    sous_totaux: Sequence[Mapping] | None = None,
 ) -> HttpResponse:
     """Réponse 200 qui porte le fichier `<nom>.xlsx` en pièce jointe."""
-    reponse = HttpResponse(classeur(titre, colonnes, lignes), content_type=TYPE_XLSX)
+    reponse = HttpResponse(classeur(titre, colonnes, lignes, sous_totaux), content_type=TYPE_XLSX)
     reponse["Content-Disposition"] = f'attachment; filename="{nom}.xlsx"'
     return reponse

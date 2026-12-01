@@ -1580,14 +1580,30 @@ export interface components {
         };
         /** FiltresTransferts */
         FiltresTransferts: {
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /**
+             * Sens
+             * @default tous
+             * @enum {string}
+             */
+            sens: "envois" | "arrivees" | "tous";
+            /**
+             * Etat
+             * @default en_cours
+             * @enum {string}
+             */
+            etat: "en_cours" | "recus" | "tous";
             /** Site */
             site?: number | null;
-            /** Article */
-            article?: number | null;
         };
         /** PageTransferts */
         PageTransferts: {
@@ -2240,6 +2256,12 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "site" | "article" | "nature") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2255,6 +2277,10 @@ export interface components {
         };
         /** LigneJournal */
         LigneJournal: {
+            /** Groupe */
+            groupe?: string | null;
+            /** Groupe Libelle */
+            groupe_libelle?: string | null;
             /** Mouvement Id */
             mouvement_id: number;
             /**
@@ -2302,6 +2328,14 @@ export interface components {
         PageJournal: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2309,8 +2343,29 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneJournal"][];
         };
-        /** FiltresJournal */
-        FiltresJournal: {
+        /** SousTotal */
+        SousTotal: {
+            /** Groupe */
+            groupe: string;
+            /** Libelle */
+            libelle: string;
+            /** Lignes */
+            lignes: number;
+            /** Commandes */
+            commandes?: number | null;
+            /** Quantites */
+            quantites?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** ParametresJournal */
+        ParametresJournal: {
+            /** Tri */
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "site" | "article" | "nature") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2336,6 +2391,12 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "site" | "article") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2347,8 +2408,14 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
         };
-        /** FiltresCorrections */
-        FiltresCorrections: {
+        /** ParametresCorrections */
+        ParametresCorrections: {
+            /** Tri */
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "site" | "article") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2372,6 +2439,10 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "annulations") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2404,6 +2475,14 @@ export interface components {
         PageRuptures: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2411,8 +2490,12 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneRupture"][];
         };
-        /** FiltresPeriode */
-        FiltresPeriode: {
+        /** ParametresRuptures */
+        ParametresRuptures: {
+            /** Tri */
+            tri?: ("site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "annulations") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2434,6 +2517,12 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("date_reelle" | "commande_numero" | "commande_reference" | "magasin_code" | "client_nom" | "client_quartier" | "article_code" | "article_nom" | "unite" | "site_code" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "sites_livraison" | "soldee") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "magasin" | "client" | "article") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2449,6 +2538,10 @@ export interface components {
         };
         /** LigneCommandeRapport */
         LigneCommandeRapport: {
+            /** Groupe */
+            groupe?: string | null;
+            /** Groupe Libelle */
+            groupe_libelle?: string | null;
             /** Commande Id */
             commande_id: number;
             /** Commande Numero */
@@ -2505,6 +2598,14 @@ export interface components {
         PageCommandesRapport: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2514,8 +2615,14 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneCommandeRapport"][];
         };
-        /** FiltresRapportCommandes */
-        FiltresRapportCommandes: {
+        /** ParametresCommandes */
+        ParametresCommandes: {
+            /** Tri */
+            tri?: ("date_reelle" | "commande_numero" | "commande_reference" | "magasin_code" | "client_nom" | "client_quartier" | "article_code" | "article_nom" | "unite" | "site_code" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "sites_livraison" | "soldee") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "magasin" | "client" | "article") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2541,6 +2648,10 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("magasin_code" | "magasin_nom" | "article_code" | "article_nom" | "unite" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "commandes") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2592,6 +2703,14 @@ export interface components {
         PageRapportClient: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             client: components["schemas"]["ClientRapport"];
             /** Depuis */
             depuis: string | null;
@@ -2600,8 +2719,12 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneRapportClient"][];
         };
-        /** FiltresRapportClient */
-        FiltresRapportClient: {
+        /** ParametresClient */
+        ParametresClient: {
+            /** Tri */
+            tri?: ("magasin_code" | "magasin_nom" | "article_code" | "article_nom" | "unite" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "commandes") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2623,6 +2746,10 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("client_nom" | "client_quartier" | "magasins" | "commandes" | "commandes_ouvertes" | "lignes_a_livrer" | "derniere_commande") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2656,6 +2783,14 @@ export interface components {
         PageRapportClients: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2663,8 +2798,12 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneRapportClients"][];
         };
-        /** FiltresRapportClients */
-        FiltresRapportClients: {
+        /** ParametresClients */
+        ParametresClients: {
+            /** Tri */
+            tri?: ("client_nom" | "client_quartier" | "magasins" | "commandes" | "commandes_ouvertes" | "lignes_a_livrer" | "derniere_commande") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2672,8 +2811,8 @@ export interface components {
             /** Site */
             site?: number | null;
         };
-        /** PageTransfertsFiltres */
-        PageTransfertsFiltres: {
+        /** PageTransitFiltres */
+        PageTransitFiltres: {
             /**
              * Page
              * @default 1
@@ -2684,6 +2823,12 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "origine" | "destination" | "article") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2695,6 +2840,10 @@ export interface components {
         };
         /** LigneTransit */
         LigneTransit: {
+            /** Groupe */
+            groupe?: string | null;
+            /** Groupe Libelle */
+            groupe_libelle?: string | null;
             /** Transfert Id */
             transfert_id: number;
             /** Transfert Numero */
@@ -2733,6 +2882,14 @@ export interface components {
         PageTransit: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2740,8 +2897,56 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneTransit"][];
         };
+        /** ParametresTransit */
+        ParametresTransit: {
+            /** Tri */
+            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "origine" | "destination" | "article") | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+        };
+        /** PageEcartsFiltres */
+        PageEcartsFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Tri */
+            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "origine" | "destination" | "article") | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
+        };
         /** LigneEcart */
         LigneEcart: {
+            /** Groupe */
+            groupe?: string | null;
+            /** Groupe Libelle */
+            groupe_libelle?: string | null;
             /** Transfert Id */
             transfert_id: number;
             /** Transfert Numero */
@@ -2801,12 +3006,37 @@ export interface components {
         PageEcarts: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
             jusqua: string | null;
             /** Elements */
             elements: components["schemas"]["LigneEcart"][];
+        };
+        /** ParametresEcarts */
+        ParametresEcarts: {
+            /** Tri */
+            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: ("jour" | "origine" | "destination" | "article") | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Article */
+            article?: number | null;
         };
         /** PageAuditFiltres */
         PageAuditFiltres: {
@@ -2820,6 +3050,10 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Tri */
+            tri?: ("quand" | "table_libelle" | "objet_id" | "action_libelle" | "auteur_nom") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -2867,6 +3101,14 @@ export interface components {
         PageAudit: {
             /** Total */
             total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
             /** Depuis */
             depuis: string | null;
             /** Jusqua */
@@ -2874,8 +3116,12 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["LigneAudit"][];
         };
-        /** FiltresAudit */
-        FiltresAudit: {
+        /** ParametresAudit */
+        ParametresAudit: {
+            /** Tri */
+            tri?: ("quand" | "table_libelle" | "objet_id" | "action_libelle" | "auteur_nom") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
             /** Depuis */
             depuis?: string | null;
             /** Jusqua */
@@ -5704,6 +5950,9 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -5758,6 +6007,9 @@ export interface operations {
     rapport_mouvements_xlsx: {
         parameters: {
             query?: {
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -5814,6 +6066,9 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -5867,6 +6122,9 @@ export interface operations {
     rapport_corrections_xlsx: {
         parameters: {
             query?: {
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -5922,6 +6180,8 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "annulations") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -5974,6 +6234,8 @@ export interface operations {
     rapport_ruptures_xlsx: {
         parameters: {
             query?: {
+                tri?: ("site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "annulations") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6028,6 +6290,9 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("date_reelle" | "commande_numero" | "commande_reference" | "magasin_code" | "client_nom" | "client_quartier" | "article_code" | "article_nom" | "unite" | "site_code" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "sites_livraison" | "soldee") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "magasin" | "client" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6082,6 +6347,9 @@ export interface operations {
     rapport_commandes_xlsx: {
         parameters: {
             query?: {
+                tri?: ("date_reelle" | "commande_numero" | "commande_reference" | "magasin_code" | "client_nom" | "client_quartier" | "article_code" | "article_nom" | "unite" | "site_code" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "sites_livraison" | "soldee") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "magasin" | "client" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6138,6 +6406,8 @@ export interface operations {
             query: {
                 page?: number;
                 par_page?: number;
+                tri?: ("magasin_code" | "magasin_nom" | "article_code" | "article_nom" | "unite" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "commandes") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 client: number;
@@ -6199,6 +6469,8 @@ export interface operations {
     rapport_client_xlsx: {
         parameters: {
             query: {
+                tri?: ("magasin_code" | "magasin_nom" | "article_code" | "article_nom" | "unite" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "commandes") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 client: number;
@@ -6262,6 +6534,8 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("client_nom" | "client_quartier" | "magasins" | "commandes" | "commandes_ouvertes" | "lignes_a_livrer" | "derniere_commande") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6313,6 +6587,8 @@ export interface operations {
     rapport_clients_xlsx: {
         parameters: {
             query?: {
+                tri?: ("client_nom" | "client_quartier" | "magasins" | "commandes" | "commandes_ouvertes" | "lignes_a_livrer" | "derniere_commande") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6366,6 +6642,9 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "origine" | "destination" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6418,6 +6697,9 @@ export interface operations {
     rapport_transit_xlsx: {
         parameters: {
             query?: {
+                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "origine" | "destination" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6472,6 +6754,9 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "origine" | "destination" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6524,6 +6809,9 @@ export interface operations {
     rapport_ecarts_xlsx: {
         parameters: {
             query?: {
+                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "origine" | "destination" | "article") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
@@ -6578,6 +6866,8 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                tri?: ("quand" | "table_libelle" | "objet_id" | "action_libelle" | "auteur_nom") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
@@ -6631,6 +6921,8 @@ export interface operations {
     rapport_audit_xlsx: {
         parameters: {
             query?: {
+                tri?: ("quand" | "table_libelle" | "objet_id" | "action_libelle" | "auteur_nom") | null;
+                sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
                 table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;

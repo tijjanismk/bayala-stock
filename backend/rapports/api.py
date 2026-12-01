@@ -16,7 +16,7 @@ from typing import Literal
 from ninja import Query, Router, Schema
 
 from comptes.portes import porte
-from config.pagination import Page, Pagination, paginer
+from config.pagination import Pagination, paginer
 from stock.models import Nature
 
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
@@ -25,9 +25,14 @@ from .mouvements import (
     COLONNES_CORRECTIONS,
     COLONNES_JOURNAL,
     COLONNES_RUPTURES,
+    ORDRE_CORRECTIONS,
+    ORDRE_JOURNAL,
+    ORDRE_RUPTURES,
     journal_des_mouvements,
     ruptures,
+    sous_totaux_du_journal,
 )
+from .tri import Groupee, Ordre, PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
 
@@ -37,6 +42,14 @@ NatureMouvement = Literal[
 
 
 # Journal des mouvements et corrections
+
+# Tri et regroupement (A-20) : les colonnes permises et les regroupements viennent des
+# `Ordre` de `mouvements.py` ; une valeur inconnue répond 422.
+TriJournal = Literal[tuple(ORDRE_JOURNAL.colonnes)]
+GroupeJournal = Literal[tuple(ORDRE_JOURNAL.groupes)]
+TriCorrections = Literal[tuple(ORDRE_CORRECTIONS.colonnes)]
+GroupeCorrections = Literal[tuple(ORDRE_CORRECTIONS.groupes)]
+TriRuptures = Literal[tuple(ORDRE_RUPTURES.colonnes)]
 
 
 class FiltresPeriode(Periode):
@@ -52,15 +65,35 @@ class FiltresJournal(FiltresCorrections):
     nature: NatureMouvement | None = None
 
 
-class PageJournalFiltres(FiltresJournal, Pagination):
+class ReglagesJournal(Schema):
+    tri: TriJournal | None = None
+    sens: Sens | None = None
+    groupe: GroupeJournal | None = None
+
+
+class ReglagesCorrections(Schema):
+    tri: TriCorrections | None = None
+    sens: Sens | None = None
+    groupe: GroupeCorrections | None = None
+
+
+class ParametresJournal(FiltresJournal, ReglagesJournal):
     pass
 
 
-class PageCorrectionsFiltres(FiltresCorrections, Pagination):
+class ParametresCorrections(FiltresCorrections, ReglagesCorrections):
     pass
 
 
-class LigneJournal(Schema):
+class PageJournalFiltres(ParametresJournal, Pagination):
+    pass
+
+
+class PageCorrectionsFiltres(ParametresCorrections, Pagination):
+    pass
+
+
+class LigneJournal(Groupee):
     mouvement_id: int
     date_reelle: datetime
     site_id: int
@@ -81,33 +114,64 @@ class LigneJournal(Schema):
     reference: str
 
 
-class PageJournal(Page):
+class PageJournal(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneJournal]
 
 
-def lignes_du_journal(request, filtres, nature: str | None):
+def lignes_du_journal(request, filtres, nature: str | None, ordre: Ordre):
+    """Les lignes, la période, et les filtres que les sous-totaux relisent (A-20)."""
     depuis, jusqua = periode(filtres)
+    selection = {
+        "site": filtres.site,
+        "article": filtres.article,
+        "nature": nature,
+        "auteur": filtres.auteur,
+        "depuis": depuis,
+        "jusqua": jusqua,
+    }
     requete = journal_des_mouvements(
         request.user,
-        site=filtres.site,
-        article=filtres.article,
-        nature=nature,
-        auteur=filtres.auteur,
-        depuis=depuis,
-        jusqua=jusqua,
+        ordre=ordre,
+        tri=filtres.tri,
+        sens=filtres.sens,
+        groupe=filtres.groupe,
+        **selection,
     )
-    return requete, depuis, jusqua
+    return requete, depuis, jusqua, selection
 
 
-def page_du_journal(request, filtres, nature: str | None) -> dict:
-    requete, depuis, jusqua = lignes_du_journal(request, filtres, nature)
+def totaux_du_journal(request, filtres, selection, ordre: Ordre) -> list[dict] | None:
+    if filtres.groupe is None:
+        return None
+    return sous_totaux_du_journal(request.user, groupe=filtres.groupe, ordre=ordre, **selection)
+
+
+def page_du_journal(request, filtres, nature: str | None, ordre: Ordre) -> dict:
+    requete, depuis, jusqua, selection = lignes_du_journal(request, filtres, nature, ordre)
     page = paginer(requete, filtres)
     page["elements"] = [
         en_json(ligne, ["quantite"], ["date_reelle", "date_saisie"]) for ligne in page["elements"]
     ]
-    return {"depuis": depuis, "jusqua": jusqua, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        **reglage(ordre, filtres.tri, filtres.sens, filtres.groupe),
+        "sous_totaux": totaux_du_journal(request, filtres, selection, ordre),
+        **page,
+    }
+
+
+def fichier_du_journal(request, filtres, nature: str | None, ordre: Ordre, nom, titre, colonnes):
+    requete, depuis, jusqua, selection = lignes_du_journal(request, filtres, nature, ordre)
+    return telecharger(
+        nom_de_fichier(nom, depuis, jusqua),
+        titre,
+        colonnes,
+        requete,
+        totaux_du_journal(request, filtres, selection, ordre),
+    )
 
 
 @router.get(
@@ -118,7 +182,7 @@ def page_du_journal(request, filtres, nature: str | None) -> dict:
     summary="Journal des mouvements : filtres site, article, nature, auteur, période",
 )
 def journal(request, filtres: Query[PageJournalFiltres]):
-    return page_du_journal(request, filtres, filtres.nature)
+    return page_du_journal(request, filtres, filtres.nature, ORDRE_JOURNAL)
 
 
 @router.get(
@@ -129,13 +193,15 @@ def journal(request, filtres: Query[PageJournalFiltres]):
     operation_id="rapport_mouvements_xlsx",
     summary="Journal des mouvements en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def journal_xlsx(request, filtres: Query[FiltresJournal]):
-    requete, depuis, jusqua = lignes_du_journal(request, filtres, filtres.nature)
-    return telecharger(
-        nom_de_fichier("mouvements", depuis, jusqua),
+def journal_xlsx(request, filtres: Query[ParametresJournal]):
+    return fichier_du_journal(
+        request,
+        filtres,
+        filtres.nature,
+        ORDRE_JOURNAL,
+        "mouvements",
         "Journal des mouvements",
         COLONNES_JOURNAL,
-        requete,
     )
 
 
@@ -147,7 +213,7 @@ def journal_xlsx(request, filtres: Query[FiltresJournal]):
     summary="Corrections de stock : filtres site, article, auteur, période",
 )
 def corrections(request, filtres: Query[PageCorrectionsFiltres]):
-    return page_du_journal(request, filtres, Nature.CORRECTION)
+    return page_du_journal(request, filtres, Nature.CORRECTION, ORDRE_CORRECTIONS)
 
 
 @router.get(
@@ -158,17 +224,31 @@ def corrections(request, filtres: Query[PageCorrectionsFiltres]):
     operation_id="rapport_corrections_xlsx",
     summary="Corrections de stock en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def corrections_xlsx(request, filtres: Query[FiltresCorrections]):
-    requete, depuis, jusqua = lignes_du_journal(request, filtres, Nature.CORRECTION)
-    return telecharger(
-        nom_de_fichier("corrections", depuis, jusqua), "Corrections", COLONNES_CORRECTIONS, requete
+def corrections_xlsx(request, filtres: Query[ParametresCorrections]):
+    return fichier_du_journal(
+        request,
+        filtres,
+        Nature.CORRECTION,
+        ORDRE_CORRECTIONS,
+        "corrections",
+        "Corrections",
+        COLONNES_CORRECTIONS,
     )
 
 
 # Ruptures
 
 
-class PageRupturesFiltres(FiltresPeriode, Pagination):
+class ReglagesRuptures(Schema):
+    tri: TriRuptures | None = None
+    sens: Sens | None = None
+
+
+class ParametresRuptures(FiltresPeriode, ReglagesRuptures):
+    pass
+
+
+class PageRupturesFiltres(ParametresRuptures, Pagination):
     pass
 
 
@@ -183,7 +263,7 @@ class LigneRupture(Schema):
     annulations: int
 
 
-class PageRuptures(Page):
+class PageRuptures(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneRupture]
@@ -192,7 +272,13 @@ class PageRuptures(Page):
 def lignes_des_ruptures(request, filtres):
     depuis, jusqua = periode(filtres)
     requete = ruptures(
-        request.user, site=filtres.site, article=filtres.article, depuis=depuis, jusqua=jusqua
+        request.user,
+        site=filtres.site,
+        article=filtres.article,
+        depuis=depuis,
+        jusqua=jusqua,
+        tri=filtres.tri,
+        sens=filtres.sens,
     )
     return requete, depuis, jusqua
 
@@ -208,7 +294,12 @@ def rapport_ruptures(request, filtres: Query[PageRupturesFiltres]):
     requete, depuis, jusqua = lignes_des_ruptures(request, filtres)
     page = paginer(requete, filtres)
     page["elements"] = [en_json(ligne, ["quantite"], []) for ligne in page["elements"]]
-    return {"depuis": depuis, "jusqua": jusqua, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        **reglage(ORDRE_RUPTURES, filtres.tri, filtres.sens, None),
+        **page,
+    }
 
 
 @router.get(
@@ -219,7 +310,7 @@ def rapport_ruptures(request, filtres: Query[PageRupturesFiltres]):
     operation_id="rapport_ruptures_xlsx",
     summary="Ruptures en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def rapport_ruptures_xlsx(request, filtres: Query[FiltresPeriode]):
+def rapport_ruptures_xlsx(request, filtres: Query[ParametresRuptures]):
     requete, depuis, jusqua = lignes_des_ruptures(request, filtres)
     return telecharger(
         nom_de_fichier("ruptures", depuis, jusqua), "Ruptures", COLONNES_RUPTURES, requete
