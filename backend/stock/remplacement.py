@@ -50,7 +50,8 @@ from .services import (
 from .stock_initial import _exiger_fichier_neuf, reference_du_fichier
 
 NATURES_REMPLACABLES = (Nature.ENTREE, Nature.CORRECTION, Nature.STOCK_INITIAL)  # M-18 ;
-# livraison, annulation, retour : M-19 ; envoi et réception : `remplacement_transferts` (M-20).
+# livraison, annulation, retour : `commandes/remplacement` (M-19) ;
+# envoi et réception : `remplacement_transferts` (M-20).
 LONGUEUR_REFERENCE = Operation._meta.get_field("reference").max_length
 ESPACE_DES_CLES = uuid.UUID("2d7a5a53-9c1c-4f0e-9d0e-6b3b1d9e6a11")  # clé de la contre-passation
 
@@ -199,6 +200,12 @@ def exiger_remplacable(original: Operation) -> None:
         raise RefusMetier(
             f"« {Nature(original.nature).label} » ne se remplace pas par ce geste : un envoi et "
             "sa réception se remplacent par le geste des transferts (M-20)."
+        )
+    if original.nature in (Nature.LIVRAISON, Nature.ANNULATION, Nature.RETOUR):
+        raise RefusMetier(
+            f"« {Nature(original.nature).label} » ne se remplace pas par ce geste : une "
+            "livraison, une annulation du non-livré et un retour se remplacent par le geste "
+            "des commandes (M-19, `commandes/remplacement.py`)."
         )
     if original.nature not in NATURES_REMPLACABLES:
         raise RefusMetier(

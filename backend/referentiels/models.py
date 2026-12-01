@@ -99,11 +99,14 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
             # Une sous-requête par cumul : deux `Sum` sur deux relations inverses dans un
             # même `annotate` gonfleraient les sommes. Le repris pour erreur (retours de
             # cause `erreur_saisie`) redevient dû (B12, H42).
-            livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"))
-            annule = _somme_par_ligne(apps.get_model("commandes", "LigneAnnulation"))
+            livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"), via="livraison")
+            annule = _somme_par_ligne(
+                apps.get_model("commandes", "LigneAnnulation"), via="annulation"
+            )
             repris = _somme_par_ligne(
                 apps.get_model("commandes", "LigneRetour"),
                 "ligne_livraison__ligne_commande",
+                via="retour",
                 retour__cause="erreur_saisie",
             )
             reste = (
@@ -119,11 +122,14 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
         raise ValidationError(refus.message) from refus
 
 
-def _somme_par_ligne(modele, lien: str = "ligne_commande", **filtre) -> Coalesce:
+def _somme_par_ligne(modele, lien: str = "ligne_commande", *, via: str, **filtre) -> Coalesce:
     """Somme des quantités de `modele` liées par `lien` à une ligne de commande, restreintes
-    par `filtre` (sous-requête corrélée, zéro si rien)."""
+    par `filtre` (sous-requête corrélée, zéro si rien) ; documents vivants seulement : `via`
+    est le détail qui porte l'opération, et un document remplacé ne compte plus (ADR 0020,
+    M-19, `commandes/0009`)."""
     somme = (
         modele.objects.filter(**{lien: models.OuterRef("pk")}, **filtre)
+        .filter(**{f"{via}__operation__remplacee_par__isnull": True})
         .values(lien)
         .annotate(total=models.Sum("quantite"))
         .values("total")

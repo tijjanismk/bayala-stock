@@ -14,6 +14,7 @@ Ordre (T116, comme `livrer`, T100, et `annuler_non_livre`, T105) :
    - livraison lue (insertion seule : elle ne change pas), puis `verrouiller_commande`
      sur sa commande (FOR UPDATE en premier, puis périmètre du magasin : ADR 0008, B10) ;
      la clé relue sous ce verrou ;
+   - livraison pas remplacée (M-19, ADR 0020) : le retour se rattache à la livraison corrigée ;
    - site saisi = site de la livraison (H32, T120) ; pas daté avant sa livraison (B7,
      H45) ;
    - chaque ligne (`lignes_dans_la_livraison`) : article de la livraison, article non
@@ -43,10 +44,11 @@ from metier.commandes import (
 )
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
+from metier.numeros import numero_operation
 from metier.quantites import lire_quantite
 from referentiels.models import Client, Site
 from stock.gestes import exiger_droit, lire_lignes, rejeu
-from stock.models import Nature
+from stock.models import Nature, Operation
 from stock.services import Enregistrement, Ligne, enregistrer_operation
 
 from .models import Commande, LigneRetour, Livraison, Retour
@@ -101,6 +103,14 @@ def recevoir_retour(
         if deja is not None:
             return _relu(deja)
         operation = livraison.operation
+        remplacante = Operation.objects.filter(remplace=operation).first()
+        if remplacante is not None:  # M-19 : comme `recevoir_transfert` pour un envoi remplacé
+            raise RefusMetier(
+                f"{numero_operation(operation.nature, operation.pk)} est remplacée par "
+                f"{numero_operation(remplacante.nature, remplacante.pk)} : le retour se "
+                "rattache à la livraison corrigée (ADR 0020).",
+                remplace_par=remplacante.pk,
+            )
         controler_site_du_retour(site_id, operation.site_id, str(operation.site))
         controler_ordre(date_reelle, operation.date_reelle, geste="retour", parent="livraison")
         rendues = lignes_dans_la_livraison(livraison, lues)
