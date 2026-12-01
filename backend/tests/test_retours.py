@@ -17,6 +17,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from restes import restes_par_article
 from unites import unite
 
 from audit.models import JournalAudit
@@ -27,7 +28,6 @@ from commandes.services import (
     CleDejaUtilisee,
     LigneDemandee,
     creer_commande,
-    restes_a_livrer,
     sommes_annulees,
     sommes_livrees,
     sommes_reprises,
@@ -356,7 +356,7 @@ def test_retour_du_client_le_solde_augmente_et_le_reste_ne_change_pas(
     fait = retour(gestionnaire, livree, (riz, "4"), cause="client")
 
     assert solde(magasin, riz) == D("4")
-    assert restes_a_livrer(commande)[riz.pk] == D("0")
+    assert restes_par_article(commande)[riz.pk] == D("0")
     assert relue(commande).soldee_le == soldee_le
     assert fait.retour.cause == "client" and not fait.deja_enregistree
     operation = fait.retour.operation
@@ -384,14 +384,14 @@ def test_reprise_pour_erreur_rouvre_le_reste_et_la_commande_puis_se_livre(
 
     assert fait.retour.cause == "erreur_saisie"
     assert solde(magasin, riz) == D("2")
-    assert restes_a_livrer(commande)[riz.pk] == D("2")
+    assert restes_par_article(commande)[riz.pk] == D("2")
     assert relue(commande).soldee_le is None
     assert relue(commande).figee_le == figee_le  # ne change plus (ADR 0008)
 
     livraison(gestionnaire, commande, (riz, "2"), date=timezone.now())
 
     assert solde(magasin, riz) == D("0")
-    assert restes_a_livrer(commande)[riz.pk] == D("0")
+    assert restes_par_article(commande)[riz.pk] == D("0")
     assert relue(commande).soldee_le is not None
 
 
@@ -404,7 +404,7 @@ def test_une_reprise_sur_une_commande_non_soldee_augmente_le_reste(
 
     retour(gestionnaire, livree, (riz, "1"), cause="erreur_saisie")
 
-    assert restes_a_livrer(commande)[riz.pk] == D("5")
+    assert restes_par_article(commande)[riz.pk] == D("5")
     assert relue(commande).soldee_le is None
 
 

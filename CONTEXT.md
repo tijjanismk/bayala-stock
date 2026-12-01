@@ -99,7 +99,7 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Article | marchandise suivie : code donné par le serveur (ADR 0017), nom, une seule unité choisie dans `Unite` (H14) | `referentiels.Article` |
 | Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | `referentiels.Client` |
 | Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | `commandes.Commande` |
-| Ligne de commande | un article et sa quantité ; reste à livrer = commandé − livré + repris pour erreur − annulé | `commandes.LigneCommande` |
+| Ligne de commande | un article, son site (magasin ou dépôt) et sa quantité ; une ligne se livre depuis son site, un autre est au superutilisateur, avec motif (ADR 0022) ; reste = commandé − livré + repris − annulé | `commandes.LigneCommande` |
 | Livraison | marchandise remise au client pour une commande ; plusieurs par commande | `commandes.Livraison` |
 | Annulation du non-livré | geste explicite, avec motif, qui solde le reste d'une ligne (H5) | `commandes.Annulation` |
 | Retour | marchandise rendue, rattachée à une livraison, remise en stock ; cause : client ou erreur de saisie (H13, H42) | `commandes.Retour` |

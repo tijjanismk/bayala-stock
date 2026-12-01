@@ -17,6 +17,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
 from fils import Fil
+from restes import restes_par_article
 from unites import unite
 
 from audit.models import JournalAudit
@@ -29,7 +30,6 @@ from commandes.services import (
     LigneDemandee,
     changer_quantite,
     creer_commande,
-    restes_a_livrer,
     sommes_annulees,
     sommes_livrees,
     sommes_reprises,
@@ -117,7 +117,7 @@ def commander(utilisateur, client, site, *lignes):
     ).commande
 
 
-def livraison(utilisateur, commande, *lignes, site=None, cle=None, date=None):
+def livraison(utilisateur, commande, *lignes, site=None, cle=None, date=None, motif=None):
     """`lignes` en (article, quantité) ; le site est le magasin de la commande par défaut."""
     return livrer(
         utilisateur,
@@ -126,6 +126,7 @@ def livraison(utilisateur, commande, *lignes, site=None, cle=None, date=None):
         date_reelle=date or timezone.now(),
         cle=cle or uuid.uuid4(),
         lignes=[(a.pk, q) for a, q in lignes],
+        motif=motif,
     )
 
 
@@ -227,14 +228,14 @@ def test_livraison_partielle_puis_complement_jusqu_a_un_reste_nul(
         gestionnaire,
     )
     assert premiere.livraison.commande == commande
-    assert restes_a_livrer(commande) == {riz.pk: D("4"), mil.pk: D("0")}
+    assert restes_par_article(commande) == {riz.pk: D("4"), mil.pk: D("0")}
     assert solde(magasin, riz) == D("14") and solde(magasin, mil) == D("16")
     apres_premiere = relue(commande)
     assert apres_premiere.figee_le is not None and apres_premiere.soldee_le is None
 
     seconde = livraison(gestionnaire, commande, (riz, "4"))
 
-    assert restes_a_livrer(commande) == {riz.pk: D("0"), mil.pk: D("0")}
+    assert restes_par_article(commande) == {riz.pk: D("0"), mil.pk: D("0")}
     soldee = relue(commande)
     assert soldee.soldee_le == seconde.livraison.operation.date_reelle  # T101
     assert soldee.figee_le == apres_premiere.figee_le  # posée une fois (ADR 0008)
@@ -341,7 +342,7 @@ def test_stock_insuffisant_donne_le_manque_et_propose_l_annulation_au_chef_seul(
     assert comptes() == (0, 0, 0)
     commande = relue(commande)
     assert commande.figee_le is None and commande.soldee_le is None
-    assert restes_a_livrer(commande) == {riz.pk: D("10"), mil.pk: D("4")}
+    assert restes_par_article(commande) == {riz.pk: D("10"), mil.pk: D("4")}
 
 
 def test_une_livraison_datee_avant_sa_commande_est_refusee(gestionnaire, commande, riz):
@@ -805,7 +806,7 @@ def test_reprises_sur_deux_livraisons_d_une_meme_ligne_rouvrent_leur_somme(
             lignes=[(riz.pk, q)],
         )
 
-    assert restes_a_livrer(commande)[riz.pk] == D("3")
+    assert restes_par_article(commande)[riz.pk] == D("3")
     assert sommes_reprises(commande)[ligne_riz.pk] == D("3")
     assert relue(commande).soldee_le is None
     corriger_stock(  # 4 remis en stock : la règle « encore du stock » refuserait avant

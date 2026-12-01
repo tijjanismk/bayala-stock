@@ -5,6 +5,8 @@ puis elle est figée en entier (H6, ADR 0008, B9) ; la base tient cette règle
 (déclencheurs « commande figée » de la migration `0001_initial`), même en SQL.
 Ses modifications vont au journal d'audit, pas sa création ni ses premières
 lignes (ADR 0005, T80). Le seul chemin d'écriture prévu est `commandes/services.py`.
+Chaque ligne porte son site, magasin ou dépôt de la commande, jugé par le service et par la
+base (`0008`, ADR 0022).
 Livraisons (tables 13 et 14) : M-7 ; annulations du non-livré (tables 15 et 16) :
 M-8 ; retours (tables 17 et 18) : M-9 ; insertion seule en base (ADR 0003).
 """
@@ -82,13 +84,20 @@ class Commande(models.Model):
 
 
 class LigneCommande(models.Model):
-    """Un article et sa quantité ; le reste à livrer se calcule, jamais stocké (B12)."""
+    """Un article, son site et sa quantité ; le reste à livrer se calcule, jamais stocké
+    (B12). Un article sorti de deux sites fait deux lignes (ADR 0022)."""
 
     commande = models.ForeignKey(
         Commande, verbose_name="commande", on_delete=models.PROTECT, related_name="lignes"
     )
     article = models.ForeignKey(
         Article, verbose_name="article", on_delete=models.PROTECT, related_name="lignes_commande"
+    )
+    # Le site d'où la ligne se livre : le magasin de la commande ou l'un de ses dépôts, jugé
+    # par le service et par la base (`0008`) ; ne change plus une fois la commande figée.
+    # Il dit où, pas combien est promis : rien n'est réservé (ADR 0022).
+    site = models.ForeignKey(
+        Site, verbose_name="site", on_delete=models.PROTECT, related_name="lignes_commande"
     )
     quantite = models.DecimalField("quantité", **QUANTITE)
 
@@ -104,16 +113,16 @@ class LigneCommande(models.Model):
                 violation_error_message="Une ligne de commande a une quantité positive.",
             ),
             models.UniqueConstraint(
-                fields=["commande", "article"],
-                name="commandes_lignecommande_article_une_fois",
+                fields=["commande", "article", "site"],
+                name="commandes_lignecommande_article_site_une_fois",
                 violation_error_message=(
-                    "Un article ne figure qu'une fois dans une commande (H36)."
+                    "Un article ne figure qu'une fois par site dans une commande (H36, ADR 0022)."
                 ),
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.article} : {self.quantite}"
+        return f"{self.article} ({self.site}) : {self.quantite}"
 
 
 class Livraison(models.Model):

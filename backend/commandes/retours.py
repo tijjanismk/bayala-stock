@@ -9,7 +9,7 @@ Ordre (T116, comme `livrer`, T100, et `annuler_non_livre`, T105) :
    cause connue (`client`, `erreur_saisie` ; la base le refuse aussi, B12) ; motif non
    vide (H13) ; lignes, paires (id de l'article, quantité) lues par
    `stock.gestes.lire_lignes` (au moins une ; l'article désigne la ligne de livraison,
-   unique par commande, H36, T120) ;
+   unique par livraison : un seul site, T120, ADR 0022) ;
 3. dans une seule transaction :
    - livraison lue (insertion seule : elle ne change pas), puis `verrouiller_commande`
      sur sa commande (FOR UPDATE en premier, puis périmètre du magasin : ADR 0008, B10) ;

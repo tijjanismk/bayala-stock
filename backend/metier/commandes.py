@@ -1,5 +1,6 @@
 """Règles d'une commande : reste à livrer d'une ligne, reprise pour erreur comprise
-(ADR 0008, H42, T44), et saisie (magasin, articles, lignes ; H2, H36, H51).
+(ADR 0008, H42, T44), et saisie (magasin, lignes par article et site ; H2, H36, H51,
+ADR 0022).
 
 Reste à livrer = commandé − livré + repris pour erreur − annulé.
 Un retour de cause « client » ne change pas le reste ; les retours des deux
@@ -139,14 +140,90 @@ def controler_au_moins_une_ligne(nombre_de_lignes: int) -> None:
         raise RefusMetier("Une commande porte au moins une ligne.")
 
 
-def controler_article_une_fois(article: object, deja_vus: set) -> None:
-    """Une commande ne porte pas deux fois le même article : on augmente la quantité de
-    la ligne (H36)."""
-    if article in deja_vus:
+def controler_ligne_une_fois(article: object, site: object, deja_vues: set) -> None:
+    """Une commande ne porte pas deux fois le même article au même site (H36, remplacée
+    par l'ADR 0022) : on augmente la quantité de la ligne ; un article sorti de deux sites
+    fait deux lignes."""
+    if (article, site) in deja_vues:
         raise RefusMetier(
-            "Un article ne figure qu'une fois dans une commande : "
-            "augmentez la quantité de sa ligne (H36).",
+            "Un article ne figure qu'une fois par site dans une commande : "
+            "augmentez la quantité de sa ligne (H36, ADR 0022).",
             article=article,
+            site=site,
+        )
+
+
+def controler_site_de_ligne(
+    site_id: object, rattachement_id: int | None, magasin_id: int, libelle_magasin: str
+) -> None:
+    """Le site d'une ligne est le magasin de la commande ou l'un de ses dépôts (ADR 0022,
+    schéma, table 12). `rattachement_id` : le magasin de rattachement du site, `None` pour
+    un magasin ou un site inconnu. Un id mal formé n'est jamais égal."""
+    if not isinstance(site_id, int) or isinstance(site_id, bool):
+        site_id = None
+    if site_id is None or (site_id != magasin_id and rattachement_id != magasin_id):
+        raise RefusMetier(
+            f"Une ligne se prend au magasin de la commande, « {libelle_magasin} », "
+            "ou dans l'un de ses dépôts (ADR 0022).",
+            magasin_id=magasin_id,
+        )
+
+
+def designer_ligne(sites_de_l_article: list[int], site: object) -> int:
+    """Le site de la ligne que désigne (article, site) parmi les lignes de cet article
+    dans la commande. Sans site : la ligne unique de l'article ; si l'article est sur
+    plusieurs lignes, le site est exigé (jamais deviné)."""
+    if not sites_de_l_article:
+        raise RefusMetier("cet article n'est pas dans la commande.")
+    if site is None:
+        if len(sites_de_l_article) > 1:
+            raise RefusMetier(
+                "cet article est sur plusieurs lignes de la commande : indiquez le site (ADR 0022)."
+            )
+        return sites_de_l_article[0]
+    if site not in sites_de_l_article:
+        raise RefusMetier("cet article n'est pas dans la commande à ce site.", site_id=site)
+    return site
+
+
+def designer_ligne_a_livrer(sites_de_l_article: list[int], site_livraison: object) -> int:
+    """Le site de la ligne qu'une livraison depuis `site_livraison` sert : la ligne de cet
+    article à ce site si elle existe (livraison depuis son site, pour tous) ; sinon la ligne
+    unique de l'article, livrée d'un autre site (superutilisateur, motif : `exiger_motif`) ;
+    sinon refus : plusieurs lignes, aucune à ce site, le site de la ligne est ambigu."""
+    if not sites_de_l_article:
+        raise RefusMetier("cet article n'est pas dans la commande.")
+    if site_livraison in sites_de_l_article:
+        return site_livraison
+    if len(sites_de_l_article) > 1:
+        raise RefusMetier(
+            "cet article est sur plusieurs lignes de la commande, aucune à ce site : "
+            "livrez chaque ligne depuis son site (ADR 0022)."
+        )
+    return sites_de_l_article[0]
+
+
+def lire_motif_de_livraison(valeur: object) -> str | None:
+    """Le motif d'une livraison : bords retirés, vide ou absent → `None` ; un texte seul."""
+    if valeur is None:
+        return None
+    if not isinstance(valeur, str):
+        raise RefusMetier("Le motif est un texte.")
+    return valeur.strip() or None
+
+
+def exiger_motif_hors_site(superutilisateur_actif: bool, motif: str | None) -> None:
+    """Livrer une ligne depuis un autre site que le sien : le superutilisateur actif seul
+    (`details["droit"]` : 403), avec un motif (422) ; la commande ne change pas (ADR 0022)."""
+    if not superutilisateur_actif:
+        raise RefusMetier(
+            "Une ligne se livre depuis son site : un autre site du magasin ou de ses dépôts "
+            "est réservé au superutilisateur (ADR 0022).",
+            droit="superutilisateur",
+        )
+    if not motif:
+        raise RefusMetier(
+            "Livrer une ligne depuis un autre site que le sien porte un motif (ADR 0022)."
         )
 
 
@@ -160,8 +237,9 @@ def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
         )
 
 
-# Livraison (M-7, M-15) : le magasin de la commande livre, depuis son propre stock et
-# celui de ses dépôts, jamais d'un autre magasin (H2 révisée, ADR 0015).
+# Livraison (M-7, M-15, M-21) : le magasin de la commande livre, depuis son propre stock et
+# celui de ses dépôts, jamais d'un autre magasin (H2 révisée, ADR 0015) ; une ligne se
+# livre depuis son site (ADR 0022).
 
 
 def controler_site_de_livraison(

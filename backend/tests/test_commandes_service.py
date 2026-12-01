@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from restes import restes_par_article
 from unites import unite
 
 from audit.middleware import poser_auteur
@@ -26,6 +27,7 @@ from commandes.services import (
     ajouter_ligne,
     changer_quantite,
     changer_reference,
+    changer_site,
     creer_commande,
     refuser_si_figee,
     restes_a_livrer,
@@ -135,7 +137,7 @@ def test_sans_livraison_le_reste_a_livrer_vaut_la_quantite_commandee(
 ):
     commande = commander(gestionnaire, client_awa, magasin, (riz, "10"), (mil, "2.5")).commande
 
-    assert restes_a_livrer(commande) == {riz.pk: D("10"), mil.pk: D("2.5")}
+    assert restes_par_article(commande) == {riz.pk: D("10"), mil.pk: D("2.5")}
 
 
 def test_la_creation_et_ses_premieres_lignes_ne_vont_pas_au_journal(
@@ -261,7 +263,7 @@ def test_les_ids_sont_des_entiers_et_les_lignes_fautives_sont_reunies(
 def test_les_quantites_sont_lues_par_lire_quantite(gestionnaire, client_awa, magasin, riz, mil):
     creation = demande(gestionnaire, client_awa.pk, magasin, (riz.pk, "2.5"), (mil.pk, 3))
 
-    assert restes_a_livrer(creation.commande) == {riz.pk: D("2.5"), mil.pk: D("3")}
+    assert restes_par_article(creation.commande) == {riz.pk: D("2.5"), mil.pk: D("3")}
 
 
 def test_sans_le_droit_la_saisie_est_refusee(django_user_model, client_awa, magasin, riz):
@@ -547,7 +549,9 @@ def test_une_modification_d_une_commande_nee_dans_la_meme_transaction_est_journa
             date_reelle=timezone.now(),
             cle=uuid.uuid4(),
         )
-        LigneCommande.objects.create(commande=commande, article=riz, quantite=D("1"))
+        LigneCommande.objects.create(
+            commande=commande, article=riz, site=commande.magasin, quantite=D("1")
+        )
         assert reglage("bayala.commande_naissante") == str(commande.pk)
         ajouter_ligne(gestionnaire, commande, article=mil.pk, quantite="2")
 
@@ -925,3 +929,210 @@ def test_apres_le_figeage_la_base_refuse_toute_autre_colonne_meme_au_chef(
     changer_reference(chef, commande, "FAC-2")
     with pytest.raises(IntegrityError, match="figée"), transaction.atomic():
         Commande.objects.filter(pk=commande.pk).update(date_reelle=timezone.now())
+
+
+# M-21 : le site de chaque ligne (ADR 0022)
+
+
+def commander_sites(utilisateur, client, magasin, *lignes):
+    """`lignes` en (article, quantité, site) ; un site `None` laisse le défaut (le magasin)."""
+    return creer_commande(
+        utilisateur,
+        client=client,
+        magasin=magasin,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[
+            LigneDemandee(article=a.pk, quantite=D(q), site=None if s is None else s.pk)
+            for a, q, s in lignes
+        ],
+    )
+
+
+def test_un_article_sorti_de_deux_sites_fait_deux_lignes_chacune_avec_son_reste(
+    gestionnaire, client_awa, magasin, depot, riz
+):
+    commande = commander_sites(
+        gestionnaire, client_awa, magasin, (riz, "6", depot), (riz, "4", magasin)
+    ).commande
+
+    lignes = {x.site_id: x for x in commande.lignes.all()}
+    assert set(lignes) == {depot.pk, magasin.pk}
+    assert restes_a_livrer(commande) == {lignes[depot.pk].pk: D("6"), lignes[magasin.pk].pk: D("4")}
+    assert restes_par_article(commande) == {riz.pk: D("10")}
+
+
+def test_un_site_omis_vaut_le_magasin_de_la_commande(gestionnaire, client_awa, magasin, riz, mil):
+    commande = commander_sites(
+        gestionnaire, client_awa, magasin, (riz, "1", None), (mil, "1", None)
+    ).commande
+
+    assert set(commande.lignes.values_list("site_id", flat=True)) == {magasin.pk}
+
+
+def test_le_meme_article_au_meme_site_deux_fois_est_refuse_avec_son_rang(
+    gestionnaire, client_awa, magasin, depot, riz
+):
+    with pytest.raises(RefusMetier, match="une fois par site") as refus:
+        commander_sites(
+            gestionnaire,
+            client_awa,
+            magasin,
+            (riz, "1", depot),
+            (riz, "1", magasin),
+            (riz, "2", depot),
+        )
+
+    lignes = refus.value.details["lignes"]
+    assert [(x["rang"], x["site_id"], x["article_id"]) for x in lignes] == [(3, depot.pk, riz.pk)]
+    assert Commande.objects.count() == 0
+
+
+def test_un_site_qui_n_est_ni_le_magasin_ni_l_un_de_ses_depots_est_refuse_ligne_par_ligne(
+    gestionnaire, client_awa, magasin, depot, riz, mil
+):
+    autre = Site.objects.create(code="M2", nom="Magasin du port", nature=Site.Nature.MAGASIN)
+    depot_ailleurs = Site.objects.create(
+        code="D2", nom="Dépôt du port", nature=Site.Nature.DEPOT, magasin=autre
+    )
+
+    with pytest.raises(RefusMetier, match="2 lignes refusées") as refus:
+        commander_sites(
+            gestionnaire,
+            client_awa,
+            magasin,
+            (riz, "1", autre),
+            (riz, "1", depot),
+            (mil, "1", depot_ailleurs),
+        )
+
+    lignes = refus.value.details["lignes"]
+    assert [(x["rang"], x["site_id"]) for x in lignes] == [(1, autre.pk), (3, depot_ailleurs.pk)]
+    assert "Une ligne se prend au magasin de la commande" in lignes[0]["message"]
+    assert Commande.objects.count() == 0 and LigneCommande.objects.count() == 0
+
+
+def test_un_site_inconnu_mal_forme_ou_archive_est_refuse(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    archive = Site.objects.create(
+        code="D9", nom="Dépôt fermé", nature=Site.Nature.DEPOT, magasin=magasin, archive=True
+    )
+
+    def tenter(*lignes):
+        with pytest.raises(RefusMetier) as refus:
+            creer_commande(
+                gestionnaire,
+                client=client_awa,
+                magasin=magasin,
+                date_reelle=timezone.now(),
+                cle=uuid.uuid4(),
+                lignes=[LigneDemandee(article=a.pk, quantite="1", site=s) for a, s in lignes],
+            )
+        assert Commande.objects.count() == 0
+        return {x["rang"]: x["message"] for x in refus.value.details["lignes"]}
+
+    assert tenter((riz, "1")) == {1: "Site inconnu."}  # un id mal formé, lu avant la base
+    messages = tenter((riz, 999999), (mil, archive.pk))  # lus sous le verrou, ensemble
+    assert messages[1] == "Site inconnu." and "archiv" in messages[2]
+
+
+def test_ajouter_une_ligne_a_un_depot_puis_au_meme_site_deux_fois(
+    gestionnaire, client_awa, magasin, depot, riz
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+
+    ligne = ajouter_ligne(gestionnaire, commande.pk, article=riz.pk, quantite="3", site=depot.pk)
+
+    assert (ligne.site_id, ligne.quantite) == (depot.pk, D("3"))
+    assert commande.lignes.count() == 2  # la ligne du magasin reste
+    with pytest.raises(RefusMetier, match="déjà dans la commande à « D1"):
+        ajouter_ligne(gestionnaire, commande.pk, article=riz.pk, quantite="1", site=depot.pk)
+    with pytest.raises(RefusMetier, match="déjà dans la commande"):
+        ajouter_ligne(gestionnaire, commande.pk, article=riz.pk, quantite="1")  # le magasin
+    assert commande.lignes.count() == 2
+
+
+def test_ajouter_une_ligne_a_un_site_d_un_autre_magasin_est_refuse(
+    gestionnaire, client_awa, magasin, riz, mil
+):
+    autre = Site.objects.create(code="M2", nom="Magasin du port", nature=Site.Nature.MAGASIN)
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "10")).commande
+
+    with pytest.raises(RefusMetier, match="Une ligne se prend au magasin"):
+        ajouter_ligne(gestionnaire, commande.pk, article=mil.pk, quantite="1", site=autre.pk)
+    assert commande.lignes.count() == 1
+
+
+def test_changer_la_quantite_ou_retirer_une_ligne_se_fait_par_article_et_site(
+    gestionnaire, client_awa, magasin, depot, riz
+):
+    commande = commander_sites(
+        gestionnaire, client_awa, magasin, (riz, "6", depot), (riz, "4", magasin)
+    ).commande
+
+    with pytest.raises(RefusMetier, match="plusieurs lignes"):  # jamais deviné
+        changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite="9")
+    with pytest.raises(RefusMetier, match="plusieurs lignes"):
+        retirer_ligne(gestionnaire, commande.pk, article=riz.pk)
+
+    changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite="9", site=depot.pk)
+    assert commande.lignes.get(site=depot).quantite == D("9")
+    assert commande.lignes.get(site=magasin).quantite == D("4")
+
+    retirer_ligne(gestionnaire, commande.pk, article=riz.pk, site=magasin.pk)
+    ligne = commande.lignes.get()  # seule reste celle du dépôt : l'article suffit
+    assert ligne.site_id == depot.pk
+    changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite="2")
+    assert commande.lignes.get().quantite == D("2")
+    with pytest.raises(RefusMetier, match="à ce site"):
+        changer_quantite(gestionnaire, commande.pk, article=riz.pk, quantite="1", site=magasin.pk)
+
+
+def test_changer_le_site_d_une_ligne_avant_la_premiere_livraison(
+    gestionnaire, client_awa, magasin, depot, riz, mil
+):
+    commande = commander_sites(
+        gestionnaire, client_awa, magasin, (riz, "6", magasin), (mil, "1", magasin)
+    ).commande
+
+    ligne = changer_site(gestionnaire, commande.pk, article=riz.pk, site=magasin.pk, vers=depot.pk)
+
+    assert ligne.site_id == depot.pk and commande.lignes.get(article=riz).site_id == depot.pk
+    assert commande.lignes.get(article=mil).site_id == magasin.pk
+    avant = JournalAudit.objects.count()
+    changer_site(gestionnaire, commande.pk, article=riz.pk, vers=depot.pk)  # même site
+    assert JournalAudit.objects.count() == avant  # rien n'est écrit
+    modification = [x for x in journal_des_commandes() if x.action == "modification"][-1]
+    assert (modification.avant["site_id"], modification.apres["site_id"]) == (magasin.pk, depot.pk)
+
+    ajouter_ligne(gestionnaire, commande.pk, article=riz.pk, quantite="1")  # le magasin
+    with pytest.raises(RefusMetier, match="déjà dans la commande"):
+        changer_site(gestionnaire, commande.pk, article=riz.pk, site=depot.pk, vers=magasin.pk)
+
+
+def test_le_site_d_une_ligne_ne_change_plus_une_commande_figee(
+    gestionnaire, client_awa, magasin, depot, riz
+):
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "6")).commande
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "UPDATE commandes_commande SET figee_le = now() WHERE id = %s", [commande.pk]
+        )
+
+    with pytest.raises(RefusMetier, match="figée"):
+        changer_site(gestionnaire, commande.pk, article=riz.pk, vers=depot.pk)
+    assert commande.lignes.get().site_id == magasin.pk
+
+
+def test_changer_le_site_sans_le_droit_est_refuse(
+    gestionnaire, client_awa, magasin, depot, riz, django_user_model
+):
+    sans_droit = django_user_model.objects.create_user("sans", password="essai-local")
+    SiteAutorise.objects.create(utilisateur=sans_droit, site=magasin)
+    commande = commander(gestionnaire, client_awa, magasin, (riz, "6")).commande
+
+    with pytest.raises(RefusMetier) as refus:
+        changer_site(sans_droit, commande.pk, article=riz.pk, vers=depot.pk)
+    assert refus.value.details["droit"] == "commandes.saisir_commande"
+    assert commande.lignes.get().site_id == magasin.pk

@@ -24,9 +24,11 @@ d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure r�
 - J2 : envoi D1 -> M1 (dia) et envoi M1 -> M2 (awa) : deux transits ouverts le soir ;
 - J3 : réception complète par M1 (awa), réception partielle par M2 avec écart et
   motif (binta) ;
-- J3 après-midi, par l'API et le compte d'awa (ADR 0015) : seconde commande de M1 (riz 160,
-  mil 70), emplacements lus, un geste refusé faute de stock sur M1 et sur D1, puis un geste
-  qui la sert depuis M1 et D1 (une `Livraison` par site) ;
+- J3 après-midi, par le compte d'awa (ADR 0015, 0022) : seconde commande de M1, créée par le
+  service (l'API ne saisit pas encore le site des lignes, A-19) : riz 110 à M1 et 60 à D1,
+  mil 30 à M1 et 65 à D1 ; emplacements lus par l'API, un geste refusé faute de stock sur
+  M1 et sur D1, puis un geste qui la sert depuis le site de chaque ligne (une `Livraison`
+  par site) ; elle reste ouverte (riz 10 à M1, mil 25 à D1) ;
 - J4 : retour client de 5 riz sur la livraison de D1, remis à D1 (awa, API, ADR 0016) ;
   correction sur M1 (chef).
 Gestes anciens par leurs services ; gestes neufs (imports, livraison depuis plusieurs
@@ -53,12 +55,13 @@ from django.db.models import Count, Sum
 from django.test import Client as Navigateur
 from django.test import override_settings
 from openpyxl import Workbook
+from restes import restes_par_article
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.models import Annulation, Commande, LigneCommande, Livraison, Retour
 from commandes.retours import recevoir_retour
-from commandes.services import LigneDemandee, changer_quantite, creer_commande, restes_a_livrer
+from commandes.services import LigneDemandee, changer_quantite, creer_commande
 from comptes.models import SiteAutorise
 from comptes.perimetre import SiteNonAutorise
 from metier.dates import FUSEAU
@@ -272,7 +275,7 @@ def retour(utilisateur, livraison, site, moment, cause, motif, *paires):
 def etat(commande):
     """(restes à livrer, soldée le) de la commande, relue en base."""
     commande = Commande.objects.get(pk=commande.pk)
-    return restes_a_livrer(commande), commande.soldee_le
+    return restes_par_article(commande), commande.soldee_le
 
 
 def envoyer(utilisateur, origine, destination, moment, *paires):
@@ -389,16 +392,21 @@ def servir_depuis_m1_et_d1(w):
     """J3 après-midi, par le compte d'awa (rattaché à M1 seul, ADR 0015 B1)."""
     awa = navigateur(w.awa)
     # Stock à 14 h : M1 riz 107, mil 38 ; D1 riz 150, mil 60 (voir les stocks à J3).
-    commande = ok(
-        poster(awa, "/commandes", {
-            "client": w.client_sites.pk,
-            "magasin": w.m1.pk,
-            "lignes": [{"article": w.riz.pk, "quantite": "160"},
-                       {"article": w.mil.pk, "quantite": "70"}],
-        }, a(J3, 14)),
-        201,
-    )  # fmt: skip
-    w.commande_sites = Commande.objects.get(pk=commande["id"])
+    # Chaque ligne a son site (ADR 0022) ; l'API ne les saisit pas avant A-19 : par le service.
+    w.commande_sites = creer_commande(
+        w.awa,
+        client=w.client_sites,
+        magasin=w.m1,
+        date_reelle=a(J3, 14),
+        cle=uuid.uuid4(),
+        lignes=[
+            LigneDemandee(w.riz.pk, "110", site=w.m1.pk),
+            LigneDemandee(w.riz.pk, "60", site=w.d1.pk),
+            LigneDemandee(w.mil.pk, "30", site=w.m1.pk),
+            LigneDemandee(w.mil.pk, "65", site=w.d1.pk),
+        ],
+        maintenant=a(J3, 14),
+    ).commande
     w.emplacements = ok(
         lire(awa, f"/magasins/{w.m1.pk}/emplacements?article={w.riz.pk}&article={w.mil.pk}",
              a(J3, 14, 5)),
@@ -413,7 +421,7 @@ def servir_depuis_m1_et_d1(w):
         a(J3, 14, 10),
     )
     w.refus_deux_sites = (reponse.status_code, reponse.json(), avant, ecrits())
-    # Servie en entier : riz 100 + 60 = 160, mil 30 + 40 = 70.
+    # Servie en partie, chaque ligne depuis son site : riz 100 + 60, mil 30 + 40.
     w.livraison_sites = ok(
         poster(
             awa,
@@ -760,7 +768,7 @@ def test_les_retours_sont_rattaches_a_leur_livraison(scenario):
 def test_la_commande_annulee_en_entier_est_soldee(scenario):
     w = scenario
     commande = Commande.objects.get(pk=w.commande_annulee.pk)
-    assert restes_a_livrer(commande) == {w.riz.pk: D(0), w.mil.pk: D(0)}
+    assert restes_par_article(commande) == {w.riz.pk: D(0), w.mil.pk: D(0)}
     # Figée et soldée par l'annulation (ADR 0008, T107) : date de l'annulation.
     assert commande.figee_le == a(J2, 8, 45)
     assert commande.soldee_le == a(J2, 8, 45)
@@ -1003,10 +1011,11 @@ def test_une_commande_de_m1_est_servie_en_un_geste_depuis_m1_et_d1(scenario):
     assert list(SiteAutorise.objects.filter(utilisateur=w.awa).values_list("site", flat=True)) == [
         w.m1.pk
     ]
-    # Riz 160 = 100 + 60 et mil 70 = 30 + 40 : rien ne reste, figée et soldée au geste.
+    # Riz 170 commandés, 100 + 60 livrés : 10 restent à M1 ; mil 95, 30 + 40 livrés : 25 restent
+    # à D1. La commande est figée au geste, pas soldée.
     commande = Commande.objects.get(pk=w.commande_sites.pk)
-    assert restes_a_livrer(commande) == {w.riz.pk: D(0), w.mil.pk: D(0)}
-    assert commande.figee_le == commande.soldee_le == a(J3, 14, 20)
+    assert restes_par_article(commande) == {w.riz.pk: D(10), w.mil.pk: D(25)}
+    assert commande.figee_le == a(J3, 14, 20) and commande.soldee_le is None
     # L'écran relit les livraisons de la commande avec leur site.
     lues = ok(lire(navigateur(w.awa), f"/commandes/{commande.pk}/livraisons"), 200)
     assert sorted((x["site_code"], x["auteur"]) for x in lues["elements"]) == [
