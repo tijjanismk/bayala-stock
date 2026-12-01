@@ -6,7 +6,6 @@ import {
   TableBody,
   TableCaption,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -31,6 +30,7 @@ import { Suite } from "@/stock/Suite";
 import { FiltresSiteArticle } from "./ChampsMouvements";
 import {
   choixDeLAdresse,
+  enChargement,
   FIL_RAPPORTS,
   periodeLisible,
   siteDeLaRequete,
@@ -40,6 +40,59 @@ import {
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { useArticle, useFiltresDeLAdresse } from "./journal";
+import { CorpsDuRapport, EnteteTri } from "./ComposantsTri";
+import {
+  legendeAvecOrdre,
+  optionsDeGroupes,
+  useReglage,
+  type ColonneDe,
+  type GroupeDe,
+  type Sens,
+  type SpecColonne,
+  type TriApplique,
+} from "./tri-rapport";
+
+type ColonneRuptures = ColonneDe<"rapport_ruptures">;
+type ColonneTransit = ColonneDe<"rapport_transit">;
+type ColonneEcarts = ColonneDe<"rapport_ecarts">;
+type GroupeTransfert = GroupeDe<"rapport_transit">;
+/** Les colonnes que le transit et les écarts ont en commun : leurs en-têtes d'envoi. */
+type TriEnvoi = TriApplique<keyof typeof COLONNES_ENVOI>;
+
+// Les colonnes qui se trient et les regroupements permis (A-20, T700, T702).
+const COLONNES_RUPTURES = {
+  site_code: { libelle: "Magasin", genre: "texte" },
+  article_nom: { libelle: "Article", genre: "texte" },
+  quantite: { libelle: "Quantité annulée", genre: "nombre" },
+  annulations: { libelle: "Annulations", genre: "nombre" },
+} as const satisfies Partial<Record<ColonneRuptures, SpecColonne>>;
+const COLONNES_ENVOI = {
+  transfert_numero: { libelle: "Envoi", genre: "numero" },
+  date_envoi: { libelle: "Envoyé le", genre: "date" },
+  origine_nom: { libelle: "De", genre: "texte" },
+  destination_nom: { libelle: "Vers", genre: "texte" },
+  article_nom: { libelle: "Article", genre: "texte" },
+  envoye: { libelle: "Envoyé", genre: "nombre" },
+} as const satisfies Partial<Record<ColonneTransit, SpecColonne>>;
+const COLONNES_TRANSIT = {
+  ...COLONNES_ENVOI,
+  auteur_envoi: { libelle: "Par", genre: "texte" },
+  reference: { libelle: "Référence", genre: "texte" },
+} as const satisfies Partial<Record<ColonneTransit, SpecColonne>>;
+const COLONNES_ECARTS = {
+  ...COLONNES_ENVOI,
+  recu: { libelle: "Reçu", genre: "nombre" },
+  ecart: { libelle: "Écart", genre: "nombre" },
+  date_reception: { libelle: "Reçu le", genre: "date" },
+  auteur_reception: { libelle: "Reçu par", genre: "texte" },
+  motif_reception: { libelle: "Motif", genre: "texte" },
+} as const satisfies Partial<Record<ColonneEcarts, SpecColonne>>;
+const GROUPES_TRANSFERT = {
+  jour: "Jour",
+  origine: "Site d'origine",
+  destination: "Site de destination",
+  article: "Article",
+} as const satisfies Partial<Record<GroupeTransfert, string>>;
 
 // Ruptures (A-5), marchandise en transit et écarts des transferts (A-7) :
 // trois rapports filtrés par site, article et période (E-10).
@@ -52,11 +105,14 @@ const CHEMINS = {
   ecarts: "/api/rapports/ecarts",
 } as const;
 
-type Requete = {
+type Requete<C extends string, G extends string> = {
   site?: number;
   article?: number;
   depuis?: string;
   jusqua?: string;
+  tri?: C;
+  sens?: Sens;
+  groupe?: G;
   page: number;
   par_page: number;
 };
@@ -64,33 +120,53 @@ type Requete = {
 /** Les filtres de l'adresse, la lecture du rapport et ce qu'en dit l'écran. */
 function useRapportSiteArticle<
   T extends { total: number; elements: unknown[] },
+  C extends string,
+  G extends string,
 >(
   nom: Rapport,
-  lire: (query: Requete) => Promise<{ data?: T; error?: unknown }>,
+  colonnes: Partial<Record<C, SpecColonne>>,
+  groupes: Partial<Record<G, string>>,
+  lire: (query: Requete<C, G>) => Promise<{ data?: T; error?: unknown }>,
 ) {
   const filtres = useFiltresDeLAdresse();
   const { site, articleId, depuis, jusqua } = filtres;
   const sites = useSites();
   const article = useArticle(articleId);
+  const reglage = useReglage<C, G>(colonnes, groupes);
   const requete = {
     site: siteDeLaRequete(site),
     article: articleId ?? undefined,
     depuis: depuis || undefined,
     jusqua: jusqua || undefined,
+    ...reglage.requete,
   };
-  const rapport = useRapport([nom, site, articleId, depuis, jusqua], (page) =>
-    appelerApi(() => lire({ ...requete, page, par_page: PAR_PAGE })),
+  const rapport = useRapport(
+    [nom, site, articleId, depuis, jusqua],
+    (page) => appelerApi(() => lire({ ...requete, page, par_page: PAR_PAGE })),
+    true,
+    reglage.cle,
   );
-  return { filtres, sites, article, requete, rapport };
+  return { filtres, sites, article, requete, rapport, reglage };
 }
 
-type Lecture = Omit<ReturnType<typeof useRapportSiteArticle>, "rapport"> & {
+type Lecture = Omit<
+  ReturnType<typeof useRapportSiteArticle>,
+  "rapport" | "reglage"
+> & {
+  reglage: {
+    groupe?: string;
+    avec: (
+      choix: Record<string, string | number | undefined>,
+    ) => Record<string, string | number | undefined>;
+  };
+  groupes: { valeur: string; libelle: string }[];
   rapport: {
     isError: boolean;
     isFetchNextPageError: boolean;
     error: Error | null;
     data?: unknown;
     isPending: boolean;
+    isPlaceholderData: boolean;
     hasNextPage: boolean;
     isFetchingNextPage: boolean;
     fetchNextPage: () => Promise<{ hasNextPage: boolean }>;
@@ -123,7 +199,7 @@ function CadreRapport({
   unite: [string, string];
   children: ReactNode;
 }) {
-  const { filtres, sites, article, requete, rapport } = lecture;
+  const { filtres, sites, article, requete, rapport, reglage } = lecture;
   const sousTitre = premiere
     ? [
         periodeLisible(premiere.depuis, premiere.jusqua),
@@ -164,8 +240,12 @@ function CadreRapport({
             article: filtres.articleId ? { id: filtres.articleId } : null,
             depuis: filtres.depuis,
             jusqua: filtres.jusqua,
+            groupe: reglage.groupe ?? "",
           }}
-          onAfficher={(choix) => filtres.setParametres(choixDeLAdresse(choix))}
+          groupes={lecture.groupes}
+          onAfficher={(choix) =>
+            filtres.setParametres(choixDeLAdresse(reglage.avec(choix)))
+          }
         />
 
         {article.isError && (
@@ -180,7 +260,7 @@ function CadreRapport({
 
         {!sansLecture(rapport) && (
           <Suite
-            chargement={rapport.isPending ? "Chargement du rapport…" : null}
+            chargement={enChargement(rapport) ? "Chargement du rapport…" : null}
             vide={vide}
             affiches={affiches}
             total={premiere?.total ?? null}
@@ -201,12 +281,16 @@ function legende(total: number, singulier: string, pluriel: string): string {
 
 /** Ruptures : quantités annulées pour rupture, par magasin et par article. */
 export function RapportRuptures() {
-  const lecture = useRapportSiteArticle("ruptures", (query) =>
-    api.GET("/api/rapports/ruptures", { params: { query } }),
+  const lecture = useRapportSiteArticle(
+    "ruptures",
+    COLONNES_RUPTURES,
+    {},
+    (query) => api.GET("/api/rapports/ruptures", { params: { query } }),
   );
   const pages = lecture.rapport.data?.pages;
   const lignes = pages?.flatMap((p) => p.elements) ?? [];
   const premiere = pages?.[0];
+  const tri = lecture.reglage.appliquer(premiere);
   return (
     <CadreRapport
       nom="ruptures"
@@ -218,23 +302,28 @@ export function RapportRuptures() {
         (site) =>
           site.nature === "magasin" || String(site.id) === lecture.filtres.site,
       )}
-      lecture={lecture}
+      lecture={{ ...lecture, groupes: [] }}
       premiere={premiere}
       affiches={lignes.length}
       vide="Aucune rupture pour ces filtres."
       unite={["ligne affichée", "lignes affichées"]}
     >
-      <Table aria-labelledby="legende-ruptures">
+      <Table
+        aria-labelledby="legende-ruptures"
+        aria-busy={enChargement(lecture.rapport)}
+      >
         <TableCaption id="legende-ruptures">
-          Quantités annulées pour rupture,{" "}
-          {legende(premiere?.total ?? 0, "ligne", "lignes")}
+          {legendeAvecOrdre(
+            `Quantités annulées pour rupture, ${legende(premiere?.total ?? 0, "ligne", "lignes")}`,
+            tri,
+          )}
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Magasin</TableHead>
-            <TableHead>Article</TableHead>
-            <TableHead className="text-right">Quantité annulée</TableHead>
-            <TableHead className="text-right">Annulations</TableHead>
+            <EnteteTri tri={tri} colonne="site_code" />
+            <EnteteTri tri={tri} colonne="article_nom" />
+            <EnteteTri tri={tri} colonne="quantite" droite />
+            <EnteteTri tri={tri} colonne="annulations" droite />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -298,60 +387,76 @@ function CellulesEnvoi({
   );
 }
 
-function EntetesEnvoi() {
+function EntetesEnvoi({ tri }: { tri: TriEnvoi }) {
   return (
     <>
-      <TableHead>Envoi</TableHead>
-      <TableHead>Envoyé le</TableHead>
-      <TableHead>De</TableHead>
-      <TableHead>Vers</TableHead>
-      <TableHead>Article</TableHead>
-      <TableHead className="text-right">Envoyé</TableHead>
+      <EnteteTri tri={tri} colonne="transfert_numero" />
+      <EnteteTri tri={tri} colonne="date_envoi" />
+      <EnteteTri tri={tri} colonne="origine_nom" />
+      <EnteteTri tri={tri} colonne="destination_nom" />
+      <EnteteTri tri={tri} colonne="article_nom" />
+      <EnteteTri tri={tri} colonne="envoye" droite />
     </>
   );
 }
 
 /** Marchandise en transit : les envois pas encore reçus. */
 export function RapportTransit() {
-  const lecture = useRapportSiteArticle("transit", (query) =>
-    api.GET("/api/rapports/transit", { params: { query } }),
+  const lecture = useRapportSiteArticle(
+    "transit",
+    COLONNES_TRANSIT,
+    GROUPES_TRANSFERT,
+    (query) => api.GET("/api/rapports/transit", { params: { query } }),
   );
   const pages = lecture.rapport.data?.pages;
   const lignes = pages?.flatMap((p) => p.elements) ?? [];
   const premiere = pages?.[0];
+  const tri = lecture.reglage.appliquer(premiere);
   return (
     <CadreRapport
       nom="transit"
       titre="Marchandise en transit"
       libelleSite="Site d'origine ou de destination"
       sitesDuFiltre={lecture.sites.data}
-      lecture={lecture}
+      lecture={{
+        ...lecture,
+        groupes: optionsDeGroupes(GROUPES_TRANSFERT),
+      }}
       premiere={premiere}
       affiches={lignes.length}
       vide="Aucun envoi en transit pour ces filtres."
       unite={["ligne affichée", "lignes affichées"]}
     >
-      <Table aria-labelledby="legende-transit">
+      <Table
+        aria-labelledby="legende-transit"
+        aria-busy={enChargement(lecture.rapport)}
+      >
         <TableCaption id="legende-transit">
-          Envois pas encore reçus,{" "}
-          {legende(premiere?.total ?? 0, "ligne", "lignes")}
+          {legendeAvecOrdre(
+            `Envois pas encore reçus, ${legende(premiere?.total ?? 0, "ligne", "lignes")}`,
+            tri,
+          )}
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <EntetesEnvoi />
-            <TableHead>Par</TableHead>
-            <TableHead>Référence</TableHead>
+            <EntetesEnvoi tri={tri} />
+            <EnteteTri tri={tri} colonne="auteur_envoi" />
+            <EnteteTri tri={tri} colonne="reference" />
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {lignes.map((ligne) => (
+        <CorpsDuRapport
+          lignes={lignes}
+          page={premiere}
+          tri={tri}
+          colonnes={8}
+          ligne={(ligne) => (
             <TableRow key={`${ligne.transfert_id}-${ligne.article_id}`}>
               <CellulesEnvoi ligne={ligne} />
               <TableCell>{ligne.auteur_envoi}</TableCell>
               <TableCell>{ligne.reference}</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
+          )}
+        />
       </Table>
     </CadreRapport>
   );
@@ -359,41 +464,57 @@ export function RapportTransit() {
 
 /** Écarts des transferts : envoyé, reçu, écart et motif de la réception. */
 export function RapportEcarts() {
-  const lecture = useRapportSiteArticle("ecarts", (query) =>
-    api.GET("/api/rapports/ecarts", { params: { query } }),
+  const lecture = useRapportSiteArticle(
+    "ecarts",
+    COLONNES_ECARTS,
+    GROUPES_TRANSFERT,
+    (query) => api.GET("/api/rapports/ecarts", { params: { query } }),
   );
   const pages = lecture.rapport.data?.pages;
   const lignes = pages?.flatMap((p) => p.elements) ?? [];
   const premiere = pages?.[0];
+  const tri = lecture.reglage.appliquer(premiere);
   return (
     <CadreRapport
       nom="ecarts"
       titre="Écarts des transferts"
       libelleSite="Site d'origine ou de destination"
       sitesDuFiltre={lecture.sites.data}
-      lecture={lecture}
+      lecture={{
+        ...lecture,
+        groupes: optionsDeGroupes(GROUPES_TRANSFERT),
+      }}
       premiere={premiere}
       affiches={lignes.length}
       vide="Aucun écart pour ces filtres."
       unite={["ligne affichée", "lignes affichées"]}
     >
-      <Table aria-labelledby="legende-ecarts">
+      <Table
+        aria-labelledby="legende-ecarts"
+        aria-busy={enChargement(lecture.rapport)}
+      >
         <TableCaption id="legende-ecarts">
-          Écarts à la réception,{" "}
-          {legende(premiere?.total ?? 0, "ligne", "lignes")}
+          {legendeAvecOrdre(
+            `Écarts à la réception, ${legende(premiere?.total ?? 0, "ligne", "lignes")}`,
+            tri,
+          )}
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <EntetesEnvoi />
-            <TableHead className="text-right">Reçu</TableHead>
-            <TableHead className="text-right">Écart</TableHead>
-            <TableHead>Reçu le</TableHead>
-            <TableHead>Reçu par</TableHead>
-            <TableHead>Motif</TableHead>
+            <EntetesEnvoi tri={tri} />
+            <EnteteTri tri={tri} colonne="recu" droite />
+            <EnteteTri tri={tri} colonne="ecart" droite />
+            <EnteteTri tri={tri} colonne="date_reception" />
+            <EnteteTri tri={tri} colonne="auteur_reception" />
+            <EnteteTri tri={tri} colonne="motif_reception" />
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {lignes.map((ligne) => (
+        <CorpsDuRapport
+          lignes={lignes}
+          page={premiere}
+          tri={tri}
+          colonnes={11}
+          ligne={(ligne) => (
             <TableRow key={`${ligne.transfert_id}-${ligne.article_id}`}>
               <CellulesEnvoi ligne={ligne} />
               <TableCell className="text-right whitespace-nowrap">
@@ -411,8 +532,8 @@ export function RapportEcarts() {
               <TableCell>{ligne.auteur_reception}</TableCell>
               <TableCell>{ligne.motif_reception}</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
+          )}
+        />
       </Table>
     </CadreRapport>
   );

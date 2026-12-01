@@ -182,8 +182,16 @@ function mouvement(i: number, site = SITES[0]) {
   };
 }
 
+// Le serveur rend du plus récent au plus ancien (A-20) et dit l'ordre appliqué.
 function pageJournal(total: number, elements: unknown[]) {
-  return { depuis: "2026-08-28", jusqua: "2026-11-26", total, elements };
+  return {
+    depuis: "2026-08-28",
+    jusqua: "2026-11-26",
+    total,
+    tri: "date_reelle",
+    sens: "desc",
+    elements,
+  };
 }
 
 test("journal : les filtres de l'adresse partent au serveur, et ses lignes s'affichent toutes", async () => {
@@ -199,9 +207,8 @@ test("journal : les filtres de l'adresse partent au serveur, et ses lignes s'aff
     "/rapports/mouvements?site=3&article=12&auteur=5&nature=livraison&depuis=2026-11-01&jusqua=2026-11-26",
   );
 
-  // Le serveur rend du plus ancien au plus récent (`rapports/mouvements.py`).
   expect((await screen.findByText(/38 mouvements/)).textContent).toBe(
-    "Journal des mouvements, 38 mouvements, du plus ancien au plus récent",
+    "Journal des mouvements, 38 mouvements ; tri : Date du geste, du plus récent au plus ancien",
   );
   expect(parametres(reseau.vers("/api/rapports/mouvements")[0])).toEqual({
     site: "3",

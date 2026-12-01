@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 import { RechercheArticle } from "@/components/RechercheArticle";
 import { Button } from "@/components/ui/button";
 import type { Site } from "@/stock/donnees";
@@ -9,7 +9,12 @@ import {
   type ArticleAttendu,
   type ArticleChoisi,
 } from "./journal";
-import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
+import {
+  ChampGroupe,
+  ChampJour,
+  ChampMagasin,
+  FormulaireRapport,
+} from "./Filtres";
 
 /**
  * Le filtre « Article » : la recherche par code ou par nom (celle des
@@ -92,6 +97,7 @@ export type ValeursSiteArticle = {
   article: ArticleChoisi | null;
   depuis: string;
   jusqua: string;
+  groupe: string;
 };
 
 /** Les filtres des ruptures, du transit et des écarts : site, article, période. */
@@ -100,6 +106,7 @@ export function FiltresSiteArticle({
   libelleSite,
   sites,
   valeurs,
+  groupes,
   connu,
   onAfficher,
 }: {
@@ -107,6 +114,8 @@ export function FiltresSiteArticle({
   libelleSite: string;
   sites: Site[] | undefined;
   valeurs: ValeursSiteArticle;
+  /** Les regroupements du rapport ; aucun pour les ruptures. */
+  groupes: { valeur: string; libelle: string }[];
   connu?: { id: number; nom: string; code: string };
   onAfficher: (choix: Record<string, string | number | undefined>) => void;
 }) {
@@ -121,6 +130,7 @@ export function FiltresSiteArticle({
           article: choix.article?.id,
           depuis: choix.depuis,
           jusqua: choix.jusqua,
+          groupe: choix.groupe,
         });
       }}
     >
@@ -149,6 +159,14 @@ export function FiltresSiteArticle({
         attendu={attendu}
         onChoisir={(article) => changer({ article })}
       />
+      {groupes.length > 0 && (
+        <ChampGroupe
+          id={`${prefixe}-groupe`}
+          options={groupes}
+          valeur={choix.groupe}
+          onChange={(groupe) => changer({ groupe })}
+        />
+      )}
     </FormulaireRapport>
   );
 }

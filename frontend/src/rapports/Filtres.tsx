@@ -81,3 +81,35 @@ export function ChampJour({
     </div>
   );
 }
+
+/** « Regrouper par » : les regroupements que le rapport permet (E-26), ou aucun. */
+export function ChampGroupe({
+  id,
+  options,
+  valeur,
+  onChange,
+}: {
+  id: string;
+  options: { valeur: string; libelle: string }[];
+  valeur: string;
+  onChange: (valeur: string) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>Regrouper par</Label>
+      <select
+        id={id}
+        className={CLASSES_CHOIX}
+        value={valeur}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Aucun regroupement</option>
+        {options.map((option) => (
+          <option key={option.valeur} value={option.valeur}>
+            {option.libelle}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

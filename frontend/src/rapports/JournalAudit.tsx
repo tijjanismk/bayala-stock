@@ -27,6 +27,7 @@ import "@/stock/impression.css";
 import { Suite } from "@/stock/Suite";
 import {
   choixDeLAdresse,
+  enChargement,
   FIL_RAPPORTS,
   periodeLisible,
   useChoix,
@@ -44,6 +45,24 @@ import {
   useFiltresDeLAdresse,
   type TableAudit,
 } from "./journal";
+import { EnteteTri } from "./ComposantsTri";
+import {
+  legendeAvecOrdre,
+  useReglage,
+  type ColonneDe,
+  type SpecColonne,
+} from "./tri-rapport";
+
+type Colonne = ColonneDe<"rapport_audit">;
+
+// Les colonnes qui se trient (A-20, T700) : le serveur ne trie pas les
+// instantanés « avant » et « après » ; ce rapport ne se regroupe pas.
+const COLONNES = {
+  quand: { libelle: "Quand", genre: "date" },
+  table_libelle: { libelle: "Quoi", genre: "texte" },
+  action_libelle: { libelle: "Action", genre: "texte" },
+  auteur_nom: { libelle: "Par", genre: "texte" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
 
 // Liens de ligne : en gras, sans soulignement hors survol et focus (E-21).
 const LIEN =
@@ -62,12 +81,15 @@ export function JournalAudit() {
   const table = tableDeLAdresse(filtres.parametres.get("table"));
   // Un objet n'a de sens que dans sa table.
   const objetId = table ? entierPositif(filtres.parametres.get("objet")) : null;
+  const reglage = useReglage<Colonne, never>(COLONNES, {});
   const requete = {
     table,
     objet: objetId ?? undefined,
     auteur: auteurId ?? undefined,
     depuis: depuis || undefined,
     jusqua: jusqua || undefined,
+    tri: reglage.tri,
+    sens: reglage.sens,
   };
 
   const rapport = useRapport(
@@ -79,6 +101,7 @@ export function JournalAudit() {
         }),
       ),
     permis,
+    reglage.cle,
   );
 
   if (!permis)
@@ -96,6 +119,7 @@ export function JournalAudit() {
   const lignes = rapport.data?.pages.flatMap((p) => p.elements) ?? [];
   const premiere = rapport.data?.pages[0];
   const total = premiere?.total ?? null;
+  const tri = reglage.appliquer(premiere);
   const sousTitre = premiere
     ? [
         periodeLisible(premiere.depuis, premiere.jusqua),
@@ -127,24 +151,32 @@ export function JournalAudit() {
             depuis,
             jusqua,
           }}
-          onAfficher={(choix) => filtres.setParametres(choixDeLAdresse(choix))}
+          onAfficher={(choix) =>
+            filtres.setParametres(choixDeLAdresse(reglage.avec(choix)))
+          }
         />
 
         <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
-          <Table aria-labelledby="legende-audit">
+          <Table
+            aria-labelledby="legende-audit"
+            aria-busy={enChargement(rapport)}
+          >
             <TableCaption id="legende-audit">
-              Journal d'audit, {nombreLisible(total ?? 0)}{" "}
-              {total === 1 ? "changement" : "changements"}, du plus récent au
-              plus ancien
+              {legendeAvecOrdre(
+                `Journal d'audit, ${nombreLisible(total ?? 0)} ${
+                  total === 1 ? "changement" : "changements"
+                }`,
+                tri,
+              )}
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Quand</TableHead>
-                <TableHead>Quoi</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Par</TableHead>
+                <EnteteTri tri={tri} colonne="quand" />
+                <EnteteTri tri={tri} colonne="table_libelle" />
+                <EnteteTri tri={tri} colonne="action_libelle" />
+                <EnteteTri tri={tri} colonne="auteur_nom" />
                 <TableHead>Avant</TableHead>
                 <TableHead>Après</TableHead>
               </TableRow>
@@ -200,7 +232,7 @@ export function JournalAudit() {
 
         {!sansLecture(rapport) && (
           <Suite
-            chargement={rapport.isPending ? "Chargement du journal…" : null}
+            chargement={enChargement(rapport) ? "Chargement du journal…" : null}
             vide="Aucun changement pour ces filtres."
             affiches={lignes.length}
             total={total}

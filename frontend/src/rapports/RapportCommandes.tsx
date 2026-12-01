@@ -4,10 +4,8 @@ import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
   Table,
-  TableBody,
   TableCaption,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -33,6 +31,7 @@ import "@/stock/impression.css";
 import { Suite } from "@/stock/Suite";
 import {
   choixDeLAdresse,
+  enChargement,
   FIL_RAPPORTS,
   clientDeLAdresse,
   jourDeLAdresse,
@@ -47,8 +46,48 @@ import {
 } from "./commun";
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
-import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
+import {
+  ChampGroupe,
+  ChampJour,
+  ChampMagasin,
+  FormulaireRapport,
+} from "./Filtres";
 import { LienDeLigne } from "@/components/LienDeLigne";
+import { CorpsDuRapport, EnteteTri } from "./ComposantsTri";
+import {
+  legendeAvecOrdre,
+  optionsDeGroupes,
+  useReglage,
+  type ColonneDe,
+  type GroupeDe,
+  type SpecColonne,
+} from "./tri-rapport";
+
+type Colonne = ColonneDe<"rapport_commandes">;
+type Groupe = GroupeDe<"rapport_commandes">;
+
+// Les colonnes qui se trient et les regroupements permis (A-20, T700, T702).
+const COLONNES = {
+  date_reelle: { libelle: "Date", genre: "date" },
+  commande_numero: { libelle: "Commande", genre: "numero" },
+  commande_reference: { libelle: "Référence", genre: "texte" },
+  magasin_code: { libelle: "Magasin", genre: "texte" },
+  client_nom: { libelle: "Client", genre: "texte" },
+  article_nom: { libelle: "Article", genre: "texte" },
+  unite: { libelle: "Unité", genre: "texte" },
+  commandee: { libelle: "Commandé", genre: "nombre" },
+  livre: { libelle: "Livré", genre: "nombre" },
+  annule: { libelle: "Annulé", genre: "nombre" },
+  retourne: { libelle: "Retourné", genre: "nombre" },
+  reste: { libelle: "Reste à livrer", genre: "nombre" },
+  soldee: { libelle: "État", genre: "texte" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
+const GROUPES = {
+  jour: "Jour",
+  magasin: "Magasin",
+  client: "Client",
+  article: "Article",
+} as const satisfies Partial<Record<Groupe, string>>;
 
 const ETATS = {
   ouvertes: "Commandes ouvertes",
@@ -72,12 +111,14 @@ export function RapportCommandes() {
   const depuis = jourDeLAdresse(parametres.get("depuis"));
   const jusqua = jourDeLAdresse(parametres.get("jusqua"));
   const client = useClient(clientId);
+  const reglage = useReglage<Colonne, Groupe>(COLONNES, GROUPES);
   const requete = {
     site: siteDeLaRequete(site),
     client: clientId ?? undefined,
     etat,
     depuis: depuis || undefined,
     jusqua: jusqua || undefined,
+    ...reglage.requete,
   };
 
   const rapport = useRapport(
@@ -88,11 +129,14 @@ export function RapportCommandes() {
           params: { query: { ...requete, page, par_page: PAR_PAGE } },
         }),
       ),
+    true,
+    reglage.cle,
   );
 
   const lignes = rapport.data?.pages.flatMap((p) => p.elements) ?? [];
   const premiere = rapport.data?.pages[0];
   const total = premiere?.total ?? null;
+  const tri = reglage.appliquer(premiere);
   // L'état et la période appliqués sont ceux que le serveur rend (T213).
   const etatApplique = etatDeLAdresse(premiere?.etat ?? null);
   const nomMagasin =
@@ -138,8 +182,12 @@ export function RapportCommandes() {
             etat: etat ?? etatApplique ?? "ouvertes",
             depuis,
             jusqua,
+            groupe: reglage.groupe ?? "",
           }}
-          onAfficher={(choix) => setParametres(choixDeLAdresse(choix))}
+          groupes={optionsDeGroupes(reglage.groupes)}
+          onAfficher={(choix) =>
+            setParametres(choixDeLAdresse(reglage.avec(choix)))
+          }
         />
 
         {client.isError && (
@@ -151,30 +199,41 @@ export function RapportCommandes() {
         <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
-          <Table aria-labelledby="legende-commandes">
+          <Table
+            aria-labelledby="legende-commandes"
+            aria-busy={enChargement(rapport)}
+          >
             <TableCaption id="legende-commandes">
-              Commandes et reste à livrer, {nombreLisible(total ?? 0)}{" "}
-              {total === 1 ? "ligne" : "lignes"}
+              {legendeAvecOrdre(
+                `Commandes et reste à livrer, ${nombreLisible(total ?? 0)} ${
+                  total === 1 ? "ligne" : "lignes"
+                }`,
+                tri,
+              )}
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Commande</TableHead>
-                <TableHead>Référence</TableHead>
-                <TableHead>Magasin</TableHead>
-                <TableHead>Client</TableHead>
-                <TableHead>Article</TableHead>
-                <TableHead>Unité</TableHead>
-                <TableHead className="text-right">Commandé</TableHead>
-                <TableHead className="text-right">Livré</TableHead>
-                <TableHead className="text-right">Annulé</TableHead>
-                <TableHead className="text-right">Retourné</TableHead>
-                <TableHead className="text-right">Reste à livrer</TableHead>
-                <TableHead>État</TableHead>
+                <EnteteTri tri={tri} colonne="date_reelle" />
+                <EnteteTri tri={tri} colonne="commande_numero" />
+                <EnteteTri tri={tri} colonne="commande_reference" />
+                <EnteteTri tri={tri} colonne="magasin_code" />
+                <EnteteTri tri={tri} colonne="client_nom" />
+                <EnteteTri tri={tri} colonne="article_nom" />
+                <EnteteTri tri={tri} colonne="unite" />
+                <EnteteTri tri={tri} colonne="commandee" droite />
+                <EnteteTri tri={tri} colonne="livre" droite />
+                <EnteteTri tri={tri} colonne="annule" droite />
+                <EnteteTri tri={tri} colonne="retourne" droite />
+                <EnteteTri tri={tri} colonne="reste" droite />
+                <EnteteTri tri={tri} colonne="soldee" />
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {lignes.map((ligne) => (
+            <CorpsDuRapport
+              lignes={lignes}
+              page={premiere}
+              tri={tri}
+              colonnes={13}
+              ligne={(ligne) => (
                 <TableRow key={`${ligne.commande_id}-${ligne.article_id}`}>
                   <TableCell className="whitespace-nowrap">
                     {dateHeureCourte(ligne.date_reelle)}
@@ -220,14 +279,14 @@ export function RapportCommandes() {
                   </TableCell>
                   <TableCell>{ligne.soldee ? "Soldée" : "Ouverte"}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
+              )}
+            />
           </Table>
         )}
 
         {!sansLecture(rapport) && (
           <Suite
-            chargement={rapport.isPending ? "Chargement du rapport…" : null}
+            chargement={enChargement(rapport) ? "Chargement du rapport…" : null}
             vide="Aucune commande pour ces filtres."
             affiches={lignes.length}
             total={total}
@@ -248,15 +307,18 @@ type ValeursCommandes = {
   etat: Etat;
   depuis: string;
   jusqua: string;
+  groupe: string;
 };
 
 function FiltresCommandes({
   sites,
   valeurs,
+  groupes,
   onAfficher,
 }: {
   sites: ReturnType<typeof magasins>;
   valeurs: ValeursCommandes;
+  groupes: { valeur: string; libelle: string }[];
   onAfficher: (choix: Record<string, string | number | undefined>) => void;
 }) {
   const [choix, changer] = useChoix(valeurs);
@@ -270,6 +332,7 @@ function FiltresCommandes({
           etat: choix.etat,
           depuis: choix.depuis,
           jusqua: choix.jusqua,
+          groupe: choix.groupe,
         })
       }
     >
@@ -312,6 +375,12 @@ function FiltresCommandes({
         libelle="Au"
         valeur={choix.jusqua}
         onChange={(jusqua) => changer({ jusqua })}
+      />
+      <ChampGroupe
+        id="commandes-groupe"
+        options={groupes}
+        valeur={choix.groupe}
+        onChange={(groupe) => changer({ groupe })}
       />
     </FormulaireRapport>
   );
