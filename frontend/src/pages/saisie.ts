@@ -151,6 +151,8 @@ export function rechercheArticles(recherche: string) {
 export type Refus = {
   detail: string;
   lignes: Map<number, string>;
+  /** Messages par champ, quand le serveur nomme le champ en défaut (E-18). */
+  champs?: Record<string, string>;
 };
 
 export class RefusLu extends Error {
@@ -182,7 +184,14 @@ export function lireRefus(statut: number, corps: unknown): Refus {
       lignes.set(ligne.rang, ligne.message);
     }
   }
+  const champs: Record<string, string> = {};
+  if (estObjet(erreur.champs)) {
+    for (const [nom, message] of Object.entries(erreur.champs)) {
+      if (typeof message === "string") champs[nom] = message;
+    }
+  }
   return {
+    champs,
     detail:
       typeof erreur.detail === "string" && erreur.detail
         ? erreur.detail

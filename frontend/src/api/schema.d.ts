@@ -1084,6 +1084,8 @@ export interface components {
             droits: string[];
             /** Sites */
             sites: components["schemas"]["SiteDuPerimetre"][];
+            /** Superutilisateur */
+            superutilisateur: boolean;
         };
         /** SiteDuPerimetre */
         SiteDuPerimetre: {

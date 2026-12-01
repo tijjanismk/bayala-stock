@@ -444,6 +444,22 @@ def test_une_reference_trop_longue_ou_qui_n_est_pas_du_texte_est_refusee_en_422(
 
     assert reponse.status_code == 422
     assert Commande.objects.count() == 0
+    # Le refus nomme le champ : l'écran le dit sous « Référence » (E-18).
+    assert "reference" in reponse.json()["champs"]
+
+
+def test_le_refus_de_la_reference_trop_longue_est_dit_sur_son_champ(m1, riz, awa):
+    vendeur = connecte(m1)
+    commande = commander(vendeur, awa, m1, (riz, "3"))
+
+    creation = avec_reference(vendeur, awa, m1, riz, "x" * 51)
+    changement = envoyer(vendeur, "patch", f"/commandes/{commande['id']}", {"reference": "y" * 60})
+
+    message = "La référence tient en 50 caractères au plus (ici 51)."
+    assert creation.json()["detail"] == message
+    assert creation.json()["champs"] == {"reference": message}
+    assert changement.status_code == 422
+    assert changement.json()["champs"] == {"reference": changement.json()["detail"]}
 
 
 def test_la_reference_d_une_commande_non_figee_se_pose_se_change_et_s_efface(m1, riz, awa):

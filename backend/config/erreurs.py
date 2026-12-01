@@ -29,7 +29,7 @@ MESSAGE_INTROUVABLE = "Introuvable."
 MESSAGE_SAISIE_REFUSEE = "La saisie est refusée."
 
 # Détails d'un `RefusMetier` que l'écran reçoit ; les autres restent au serveur.
-DETAILS_PUBLICS = ("lignes", "droit", "annulation_possible")
+DETAILS_PUBLICS = ("lignes", "droit", "annulation_possible", "champs")
 # Erreurs qui visent le corps entier, pas un champ.
 ERREURS_DU_CORPS = ("json_invalid", "model_attributes_type", "dict_type")
 

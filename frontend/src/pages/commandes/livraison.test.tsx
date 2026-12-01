@@ -269,6 +269,7 @@ function afficher(adresse: string, droits?: string[]) {
           nom: "Awa",
           droits,
           sites: [MAGASIN],
+          superutilisateur: false,
         },
         site: MAGASIN,
         deconnecter: async () => null,
@@ -980,6 +981,63 @@ describe("liste et fiche", () => {
     fireEvent.click(screen.getByRole("link", { name: /Boutique Sidibé/ }));
     await screen.findByDisplayValue("20");
     expect(routeur.state.location.pathname).toBe("/commandes/42/livraison");
+  });
+
+  test("E-18 /livrer : la référence s'affiche et se cherche par un morceau, côté serveur", async () => {
+    let lectures = 0;
+    const serveur = fauxServeur({
+      liste: () => {
+        lectures += 1;
+        // Le serveur filtre : la deuxième lecture rend la seule commande trouvée.
+        if (lectures === 2) {
+          return json(200, {
+            elements: [commande({ reference: "FAC-2026-118" })],
+            total: 1,
+          });
+        }
+        if (lectures === 3) return json(200, { elements: [], total: 0 });
+        return json(200, {
+          elements: [
+            commande({ reference: "FAC-2026-118" }),
+            commande({ id: 43, client_nom: "Kiosque Coulibaly" }),
+          ],
+          total: 2,
+        });
+      },
+    });
+    afficher("/livrer", GESTIONNAIRE);
+    await screen.findByText("Commandes à livrer du magasin Médine : 2");
+    // La référence est lue sous la commande qui en a une, et seulement là.
+    expect(screen.getAllByText(/^Référence : /)).toHaveLength(1);
+    expect(screen.getByText("Référence : FAC-2026-118")).toBeTruthy();
+    expect(serveur.appels[0].chemin).not.toContain("reference=");
+
+    const champ = screen.getByRole("searchbox", { name: "Référence" });
+    expect(
+      document.getElementById(champ.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("n° de facture ou de commande de l'autre logiciel");
+    fireEvent.change(champ, { target: { value: " 2026-1 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Chercher" }));
+    await screen.findByText("Commandes à livrer du magasin Médine : 1");
+    // Le morceau part sans ses espaces de bord, avec les filtres d'avant.
+    const requete = new URL(serveur.appels[1].chemin, "http://essai");
+    expect(requete.searchParams.get("reference")).toBe("2026-1");
+    expect(requete.searchParams.get("etat")).toBe("ouvertes");
+    expect(requete.searchParams.get("magasin")).toBe("1");
+    expect(screen.queryByText(/Kiosque Coulibaly/)).toBeNull();
+
+    // Un morceau qui ne se trouve pas : le dit, avec ce qui était cherché.
+    fireEvent.change(champ, { target: { value: "ZZZ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Chercher" }));
+    await screen.findByText(/n'a une référence qui contient « ZZZ »/);
+    // Tout afficher : la recherche s'efface et la liste revient entière.
+    fireEvent.click(screen.getByRole("button", { name: "Tout afficher" }));
+    await screen.findByText("Commandes à livrer du magasin Médine : 2");
+    // La liste d'avant sort du cache : la lecture suit, sans le morceau cherché.
+    await waitFor(() => expect(serveur.appels).toHaveLength(4));
+    expect(serveur.appels[3].chemin).not.toContain("reference=");
+    expect(champ).toHaveProperty("value", "");
   });
 
   test("/livrer : une coupure dit la connexion", async () => {

@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { useSession } from "@/coque/moi";
 import { nomAvecNature } from "@/lib/sites";
 import {
+  envoyerGeste,
   lireRefus,
   quantitePourEnvoi,
   RefusLu,
   type Article,
+  type Refus,
 } from "@/pages/saisie";
 import { quantiteLisible } from "@/stock/formats";
 
@@ -26,6 +29,43 @@ export type Client = components["schemas"]["ClientSortie"];
  */
 export function nomDeLaCommande(numero?: string): string {
   return numero ? `Commande ${numero}` : "Commande";
+}
+
+/**
+ * Vrai pour le seul superutilisateur actif, tel que `/api/moi` le dit (T561) ;
+ * faux sans session connue. Il ne sert qu'à montrer ou cacher un bouton : le
+ * serveur juge (403).
+ */
+export function useSuperutilisateur(): boolean {
+  return useSession()?.moi.superutilisateur ?? false;
+}
+
+/** Aide du champ « Référence » (ADR 0019) : ce que le serveur appelle ainsi. */
+export const AIDE_REFERENCE =
+  "n° de facture ou de commande de l'autre logiciel";
+
+/** Le refus du serveur qui nomme la référence (`champs.reference`, T562), ou rien. */
+export function refusDeLaReference(refus: Refus | null): string | undefined {
+  return refus?.champs?.reference;
+}
+
+/** Ce qui part au serveur : le texte sans ses bords, ou `null` s'il est vide. */
+export function referencePourEnvoi(texte: string): string | null {
+  return texte.trim() || null;
+}
+
+/**
+ * Pose, change ou efface la référence d'une commande (A-17, T520) ; figée, le
+ * serveur la réserve au superutilisateur. Rend la commande telle qu'enregistrée,
+ * ou le refus. Ne lève jamais.
+ */
+export function changerLaReference(id: number, texte: string) {
+  return envoyerGeste<Commande>(() =>
+    api.PATCH("/api/commandes/{commande_id}", {
+      params: { path: { commande_id: id } },
+      body: { reference: referencePourEnvoi(texte) },
+    }),
+  );
 }
 
 /** « 3 articles », « 1 article ». */
@@ -101,18 +141,22 @@ export function quantiteDeDepart(valeur: string): string {
 }
 
 export type Etape =
+  | { genre: "reference"; reference: string | null }
   | { genre: "ajout"; article: number; quantite: string }
   | { genre: "quantite"; article: number; quantite: string }
   | { genre: "retrait"; article: number };
 
 /**
  * Les appels qui amènent la commande enregistrée à la saisie de l'écran
- * (T275) : les ajouts d'abord, puis les quantités changées, puis les
- * retraits, car le serveur refuse de retirer la dernière ligne.
+ * (T275) : la référence si elle a changé (E-18 ; son refus ne laisse rien
+ * d'enregistré), puis les ajouts, puis les quantités changées, puis les
+ * retraits, car le serveur refuse de retirer la dernière ligne. `reference`
+ * absent : l'écran ne la modifie pas.
  */
 export function etapesDeModification(
   commande: Commande,
   saisie: { article: Article; quantite: string }[],
+  reference?: string,
 ): Etape[] {
   const enregistrees = new Map(
     commande.lignes.map((ligne) => [ligne.article_id, ligne.quantite]),
@@ -136,7 +180,15 @@ export function etapesDeModification(
   const retraits: Etape[] = commande.lignes
     .filter((ligne) => !voulues.has(ligne.article_id))
     .map((ligne) => ({ genre: "retrait", article: ligne.article_id }));
-  return [...ajouts, ...quantites, ...retraits];
+  const nouvelle =
+    reference === undefined ? null : referencePourEnvoi(reference);
+  const changee = reference !== undefined && nouvelle !== commande.reference;
+  return [
+    ...(changee ? [{ genre: "reference", reference: nouvelle } as const] : []),
+    ...ajouts,
+    ...quantites,
+    ...retraits,
+  ];
 }
 
 export type Emplacement = components["schemas"]["Emplacement"];

@@ -43,6 +43,9 @@ class Moi(Schema):
     nom: str
     droits: list[str]
     sites: list[SiteDuPerimetre]
+    # Superutilisateur actif (ADR 0020) : l'écran ne montre que ce qui lui est réservé ;
+    # le serveur juge chaque geste.
+    superutilisateur: bool
 
 
 def sites_du_perimetre(utilisateur) -> list[dict]:
@@ -73,6 +76,7 @@ def decrire(utilisateur) -> dict:
         "nom": utilisateur.get_full_name() or utilisateur.get_username(),
         "droits": sorted(utilisateur.get_all_permissions()),
         "sites": sites_du_perimetre(utilisateur),
+        "superutilisateur": bool(utilisateur.is_superuser and utilisateur.is_active),
     }
 
 

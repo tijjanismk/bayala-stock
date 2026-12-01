@@ -214,6 +214,7 @@ def test_moi_d_un_gestionnaire_donne_ses_droits_et_ses_sites_exacts(navigateur):
         "nom": "Awa Traoré",
         "droits": ["referentiels.gerer_clients"],
         "sites": [resume(d1, True), resume(ancien, False), resume(m1, True)],
+        "superutilisateur": False,
     }
 
 
@@ -241,6 +242,16 @@ def test_moi_d_un_superutilisateur_donne_tous_les_droits_et_tous_les_sites(navig
     assert len(corps["droits"]) == Permission.objects.count()
     assert "comptes.acces_tous_sites" in corps["droits"]
     assert corps["sites"] == [resume(m1, True)]
+    assert corps["superutilisateur"] is True
+
+
+def test_moi_ne_dit_superutilisateur_ni_au_chef_ni_a_qui_a_tous_les_droits(navigateur):
+    site("M1")
+    compte("moussa", droits=["comptes.acces_tous_sites", "referentiels.gerer_sites"])
+
+    connecter(navigateur, identifiant="moussa")
+
+    assert navigateur.get("/api/moi").json()["superutilisateur"] is False
 
 
 def test_la_connexion_rend_la_meme_description_que_moi(navigateur):

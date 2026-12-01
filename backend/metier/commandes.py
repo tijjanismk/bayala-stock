@@ -281,11 +281,12 @@ def lire_reference(valeur: object) -> str | None:
     if valeur is None:
         return None
     if not isinstance(valeur, str):
-        raise RefusMetier("La référence est un texte.")
+        message = "La référence est un texte."
+        raise RefusMetier(message, champs={"reference": message})
     texte = valeur.strip()
     if len(texte) > LONGUEUR_REFERENCE:
-        raise RefusMetier(
-            f"La référence tient en {LONGUEUR_REFERENCE} caractères au plus (ici {len(texte)}).",
-            longueur=len(texte),
+        message = (
+            f"La référence tient en {LONGUEUR_REFERENCE} caractères au plus (ici {len(texte)})."
         )
+        raise RefusMetier(message, champs={"reference": message}, longueur=len(texte))
     return texte or None

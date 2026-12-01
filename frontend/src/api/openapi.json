@@ -7350,13 +7350,18 @@
             },
             "title": "Sites",
             "type": "array"
+          },
+          "superutilisateur": {
+            "title": "Superutilisateur",
+            "type": "boolean"
           }
         },
         "required": [
           "identifiant",
           "nom",
           "droits",
-          "sites"
+          "sites",
+          "superutilisateur"
         ],
         "title": "Moi",
         "type": "object"
