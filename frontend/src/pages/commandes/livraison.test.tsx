@@ -43,6 +43,10 @@ function ligne(
   reste = quantite,
 ) {
   return {
+    id: article.id + 1000,
+    site_id: MAGASIN.id,
+    site_code: MAGASIN.code,
+    site_nom: MAGASIN.nom,
     article_id: article.id,
     article_code: article.code,
     article_nom: article.nom,

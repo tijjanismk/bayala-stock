@@ -463,7 +463,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ajoute un article à une commande non figée */
+        /** Ajoute un article, à un site, à une commande non figée */
         post: operations["ajouter_ligne"];
         delete?: never;
         options?: never;
@@ -484,8 +484,25 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change la quantité d'une ligne d'une commande non figée */
+        /** Change la quantité d'une ligne (article, ?site=) d'une commande non figée */
         patch: operations["changer_quantite"];
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}/lignes/{article_id}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Déplace une ligne (article, ?site=) vers un autre site d'une commande non figée */
+        post: operations["changer_site_de_ligne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/commandes/{commande_id}/lignes/{article_id}/retrait": {
@@ -497,7 +514,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retire une ligne d'une commande non figée, jamais la dernière */
+        /** Retire une ligne (article, ?site=) d'une commande non figée, jamais la dernière */
         post: operations["retirer_ligne"];
         delete?: never;
         options?: never;
@@ -552,9 +569,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stock présent des articles dans le magasin et ses dépôts, pour la saisie
+         * Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont
          * @description Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
-         *     (ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403.
+         *     (ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement
+         *     s'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la
+         *     lecture : 403.
          */
         get: operations["emplacements_des_articles"];
         put?: never;
@@ -1860,6 +1879,14 @@ export interface components {
         };
         /** LigneDetail */
         LigneDetail: {
+            /** Id */
+            id: number;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
             /** Article Id */
             article_id: number;
             /** Article Code */
@@ -1890,7 +1917,23 @@ export interface components {
             /** Reference */
             reference?: string | null;
             /** Lignes */
-            lignes: components["schemas"]["LigneSaisie"][];
+            lignes: components["schemas"]["LigneDeCommande"][];
+        };
+        /**
+         * LigneDeCommande
+         * @description Une ligne de commande saisie : le site est celui de la ligne, absent le magasin
+         *     de la commande (création) ou la ligne unique de l'article (annulation), T640.
+         */
+        LigneDeCommande: {
+            /** Article */
+            article: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+            /** Site */
+            site?: number | null;
         };
         /** ReferenceModification */
         ReferenceModification: {
@@ -1906,6 +1949,8 @@ export interface components {
              * @description Chaîne décimale, « 12.5 »
              */
             quantite: string;
+            /** Site */
+            site?: number | null;
         };
         /** QuantiteModification */
         QuantiteModification: {
@@ -1915,10 +1960,19 @@ export interface components {
              */
             quantite: string;
         };
+        /** SiteDeLigne */
+        SiteDeLigne: {
+            /** Vers */
+            vers: number;
+        };
         /** LigneDuGeste */
         LigneDuGeste: {
             /** Article Id */
             article_id: number;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
             /** Quantite */
             quantite: string;
         };
@@ -1972,6 +2026,10 @@ export interface components {
         };
         /** LigneLivree */
         LigneLivree: {
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
             /** Article Id */
             article_id: number;
             /** Article Code */
@@ -2032,12 +2090,34 @@ export interface components {
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
         };
-        /** LivraisonSitesSaisie */
+        /** LigneALivrer */
+        LigneALivrer: {
+            /** Article */
+            article: number;
+            /** Site */
+            site: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+            /** Depuis */
+            depuis?: number | null;
+        };
+        /**
+         * LivraisonSitesSaisie
+         * @description Soit `lignes` (ADR 0022 : chaque ligne part de son site), soit `envois` (forme d'A-13,
+         *     un envoi par site de départ, gardée jusqu'à E-24) : exactement l'un des deux (T641).
+         */
         LivraisonSitesSaisie: {
             /** Date Reelle */
             date_reelle?: string | null;
             /** Envois */
-            envois: components["schemas"]["EnvoiDeLivraison"][];
+            envois?: components["schemas"]["EnvoiDeLivraison"][] | null;
+            /** Lignes */
+            lignes?: components["schemas"]["LigneALivrer"][] | null;
+            /** Motif */
+            motif?: string | null;
         };
         /** FiltreEmplacements */
         FiltreEmplacements: {
@@ -2095,7 +2175,7 @@ export interface components {
             /** Date Reelle */
             date_reelle?: string | null;
             /** Lignes */
-            lignes?: components["schemas"]["LigneSaisie"][] | null;
+            lignes?: components["schemas"]["LigneDeCommande"][] | null;
             /**
              * Toute La Commande
              * @default false
@@ -2400,6 +2480,12 @@ export interface components {
             article_nom: string;
             /** Unite */
             unite: string;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
             /** Commandee */
             commandee: string;
             /** Livre */
@@ -4938,7 +5024,9 @@ export interface operations {
     };
     changer_quantite: {
         parameters: {
-            query?: never;
+            query?: {
+                site?: number | null;
+            };
             header?: never;
             path: {
                 commande_id: number;
@@ -5017,9 +5105,94 @@ export interface operations {
             };
         };
     };
+    changer_site_de_ligne: {
+        parameters: {
+            query?: {
+                site?: number | null;
+            };
+            header?: never;
+            path: {
+                commande_id: number;
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDeLigne"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandeDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     retirer_ligne: {
         parameters: {
-            query?: never;
+            query?: {
+                site?: number | null;
+            };
             header?: never;
             path: {
                 commande_id: number;

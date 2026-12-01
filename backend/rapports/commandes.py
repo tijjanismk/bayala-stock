@@ -9,7 +9,10 @@ Cumuls d'une ligne de commande : les sous-requêtes de `commandes/services.py` (
 cumul, jamais deux `Sum` sur deux relations inverses dans un même `annotate`).
 - livré : livré moins repris pour erreur (B12, H42) ; une reprise n'est pas un retour ;
 - retourné : retours de cause `client` seulement ;
-- sites de livraison : codes des sites d'où la ligne est sortie (ADR 0015, A-13) ;
+- site de la ligne : où la commande promet de la prendre (ADR 0022, A-19) ; sites de
+  livraison : codes des sites d'où la ligne est sortie (ADR 0015, A-13), qui peuvent
+  différer (superutilisateur, motif) ; les rapports d'un client et des clients somment les
+  lignes d'un même article sur tous les sites ;
 - reste : commandé − livré − annulé, soit commandé − livré brut − annulé + repris (consigne
   « Gestes », la même formule que `restes_a_livrer`, comparée par un test).
 Période (T212) : la date réelle de la commande, jours compris à Bamako ; ses gestes
@@ -119,10 +122,13 @@ def commandes_et_restes(
     return lignes.order_by("commande__date_reelle", "commande_id", "id").values(
         "commande_id",
         "article_id",
+        "site_id",
         "livre",
         "annule",
         "retourne",
         "reste",
+        site_code=F("site__code"),
+        site_nom=F("site__nom"),
         commande_numero=numero_de_commande("commande_id"),
         commande_reference=F("commande__reference"),
         date_reelle=F("commande__date_reelle"),
@@ -246,6 +252,7 @@ COLONNES_COMMANDES = [
     Colonne("article_code", "Article", "texte", 12),
     Colonne("article_nom", "Nom de l'article", "texte", 30),
     Colonne("unite", "Unité", "texte", 10),
+    Colonne("site_code", "Site de la ligne", "texte", 16),
     *COLONNES_QUANTITES,
     Colonne("sites_livraison", "Livré depuis", "texte", 16),
     Colonne("soldee", "Soldée", "oui_non", 8),

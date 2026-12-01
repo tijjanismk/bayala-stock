@@ -421,7 +421,13 @@ AJOUTS = {
     "TransfertResume": {"numero", "reception_numero"},
     "ReceptionSortie": {"numero"},
     "LigneJournal": {"numero"},
-    "LigneCommandeRapport": {"commande_numero", "commande_reference"},  # A-17
+    "LigneCommandeRapport": {  # A-17 : référence ; A-19 : le site de la ligne (ADR 0022)
+        "commande_numero",
+        "commande_reference",
+        "site_id",
+        "site_code",
+        "site_nom",
+    },
     "LigneTransit": {"transfert_numero"},
     "LigneEcart": {"transfert_numero", "reception_numero"},
 }

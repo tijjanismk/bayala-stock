@@ -85,6 +85,10 @@ function commande(
     lignes: lignes.map(({ article, quantite }) => {
       const trouve = ARTICLES.find((choix) => choix.id === article)!;
       return {
+        id: trouve.id + 1000,
+        site_id: MAGASIN.id,
+        site_code: MAGASIN.code,
+        site_nom: MAGASIN.nom,
         article_id: trouve.id,
         article_code: trouve.code,
         article_nom: trouve.nom,

@@ -34,6 +34,10 @@ const DATE_LIVRAISON = "2026-11-26T15:30:00.123456Z";
 
 function ligneCommande(article: typeof RIZ, livre: string) {
   return {
+    id: article.id + 1000,
+    site_id: MAGASIN.id,
+    site_code: MAGASIN.code,
+    site_nom: MAGASIN.nom,
     article_id: article.id,
     article_code: article.code,
     article_nom: article.nom,
@@ -67,6 +71,8 @@ function commande(changes: Partial<Commande> = {}): Commande {
 
 function ligneLivree(article: typeof RIZ, livre: string, retourne = "0.000") {
   return {
+    site_id: MAGASIN.id,
+    site_code: MAGASIN.code,
     article_id: article.id,
     article_code: article.code,
     article_nom: article.nom,

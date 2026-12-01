@@ -2913,7 +2913,7 @@
     "/api/commandes/{commande_id}/lignes": {
       "post": {
         "operationId": "ajouter_ligne",
-        "summary": "Ajoute un article à une commande non figée",
+        "summary": "Ajoute un article, à un site, à une commande non figée",
         "parameters": [
           {
             "in": "path",
@@ -3020,7 +3020,7 @@
     "/api/commandes/{commande_id}/lignes/{article_id}": {
       "patch": {
         "operationId": "changer_quantite",
-        "summary": "Change la quantité d'une ligne d'une commande non figée",
+        "summary": "Change la quantité d'une ligne (article, ?site=) d'une commande non figée",
         "parameters": [
           {
             "in": "path",
@@ -3039,6 +3039,22 @@
               "type": "integer"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -3133,10 +3149,10 @@
         ]
       }
     },
-    "/api/commandes/{commande_id}/lignes/{article_id}/retrait": {
+    "/api/commandes/{commande_id}/lignes/{article_id}/site": {
       "post": {
-        "operationId": "retirer_ligne",
-        "summary": "Retire une ligne d'une commande non figée, jamais la dernière",
+        "operationId": "changer_site_de_ligne",
+        "summary": "Déplace une ligne (article, ?site=) vers un autre site d'une commande non figée",
         "parameters": [
           {
             "in": "path",
@@ -3155,6 +3171,154 @@
               "type": "integer"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDeLigne"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/commandes/{commande_id}/lignes/{article_id}/retrait": {
+      "post": {
+        "operationId": "retirer_ligne",
+        "summary": "Retire une ligne (article, ?site=) d'une commande non figée, jamais la dernière",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "article_id",
+            "schema": {
+              "title": "Article Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -3555,7 +3719,7 @@
     "/api/magasins/{magasin_id}/emplacements": {
       "get": {
         "operationId": "emplacements_des_articles",
-        "summary": "Stock présent des articles dans le magasin et ses dépôts, pour la saisie",
+        "summary": "Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont",
         "parameters": [
           {
             "in": "path",
@@ -3627,7 +3791,7 @@
             }
           }
         },
-        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403.",
+        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement\ns'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la\nlecture : 403.",
         "tags": [
           "commandes"
         ],
@@ -9562,6 +9726,22 @@
       },
       "LigneDetail": {
         "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
           "article_id": {
             "title": "Article Id",
             "type": "integer"
@@ -9600,6 +9780,10 @@
           }
         },
         "required": [
+          "id",
+          "site_id",
+          "site_code",
+          "site_nom",
           "article_id",
           "article_code",
           "article_nom",
@@ -9649,7 +9833,7 @@
           },
           "lignes": {
             "items": {
-              "$ref": "#/components/schemas/LigneSaisie"
+              "$ref": "#/components/schemas/LigneDeCommande"
             },
             "title": "Lignes",
             "type": "array"
@@ -9661,6 +9845,40 @@
           "lignes"
         ],
         "title": "CommandeCreation",
+        "type": "object"
+      },
+      "LigneDeCommande": {
+        "additionalProperties": false,
+        "description": "Une ligne de commande saisie : le site est celui de la ligne, absent le magasin\nde la commande (création) ou la ligne unique de l'article (annulation), T640.",
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "description": "Chaîne décimale, « 12.5 »",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Quantite",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "LigneDeCommande",
         "type": "object"
       },
       "ReferenceModification": {
@@ -9697,6 +9915,17 @@
             "minLength": 1,
             "title": "Quantite",
             "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
           }
         },
         "required": [
@@ -9723,11 +9952,33 @@
         "title": "QuantiteModification",
         "type": "object"
       },
+      "SiteDeLigne": {
+        "additionalProperties": false,
+        "properties": {
+          "vers": {
+            "title": "Vers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vers"
+        ],
+        "title": "SiteDeLigne",
+        "type": "object"
+      },
       "LigneDuGeste": {
         "properties": {
           "article_id": {
             "title": "Article Id",
             "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
           },
           "quantite": {
             "title": "Quantite",
@@ -9736,6 +9987,8 @@
         },
         "required": [
           "article_id",
+          "site_id",
+          "site_code",
           "quantite"
         ],
         "title": "LigneDuGeste",
@@ -9858,6 +10111,14 @@
       },
       "LigneLivree": {
         "properties": {
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
           "article_id": {
             "title": "Article Id",
             "type": "integer"
@@ -9884,6 +10145,8 @@
           }
         },
         "required": [
+          "site_id",
+          "site_code",
           "article_id",
           "article_code",
           "article_nom",
@@ -10020,8 +10283,47 @@
         "title": "EnvoiDeLivraison",
         "type": "object"
       },
+      "LigneALivrer": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "quantite": {
+            "description": "Chaîne décimale, « 12.5 »",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Quantite",
+            "type": "string"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          }
+        },
+        "required": [
+          "article",
+          "site",
+          "quantite"
+        ],
+        "title": "LigneALivrer",
+        "type": "object"
+      },
       "LivraisonSitesSaisie": {
         "additionalProperties": false,
+        "description": "Soit `lignes` (ADR 0022 : chaque ligne part de son site), soit `envois` (forme d'A-13,\nun envoi par site de départ, gardée jusqu'à E-24) : exactement l'un des deux (T641).",
         "properties": {
           "date_reelle": {
             "anyOf": [
@@ -10036,16 +10338,46 @@
             "title": "Date Reelle"
           },
           "envois": {
-            "items": {
-              "$ref": "#/components/schemas/EnvoiDeLivraison"
-            },
-            "title": "Envois",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EnvoiDeLivraison"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envois"
+          },
+          "lignes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LigneALivrer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lignes"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
           }
         },
-        "required": [
-          "envois"
-        ],
         "title": "LivraisonSitesSaisie",
         "type": "object"
       },
@@ -10196,7 +10528,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/LigneSaisie"
+                  "$ref": "#/components/schemas/LigneDeCommande"
                 },
                 "type": "array"
               },
@@ -11214,6 +11546,18 @@
             "title": "Unite",
             "type": "string"
           },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
           "commandee": {
             "title": "Commandee",
             "type": "string"
@@ -11258,6 +11602,9 @@
           "article_code",
           "article_nom",
           "unite",
+          "site_id",
+          "site_code",
+          "site_nom",
           "commandee",
           "livre",
           "annule",
