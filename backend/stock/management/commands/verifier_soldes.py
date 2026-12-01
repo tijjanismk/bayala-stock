@@ -5,8 +5,8 @@ mouvements sans solde. Un solde à zéro sans mouvement n'est pas un écart (le
 service de M-3 crée les soldes manquants à zéro avant de les verrouiller).
 Le transit est contrôlé aussi (M-10, T96) : transit négatif d'un (site,
 article), envoi reçu dont le transit ne s'annule pas, transit posé ailleurs que
-sur la destination de son envoi, mouvement en transit hors envoi ou réception,
-envoi dont la somme des mouvements n'est pas nulle, Transfert ou Reception liés
+sur la destination de son envoi, mouvement en transit hors envoi, réception ou leur
+contre-passation, envoi dont la somme des mouvements n'est pas nulle, Transfert ou Reception liés
 à une opération d'une autre nature.
 Livraisons et annulations aussi (M-8, comme T96) : `Livraison` ou `Annulation` liée
 à une opération d'une autre nature ou d'un autre site que le magasin de sa
@@ -21,7 +21,8 @@ avant sa livraison. Les tables des commandes sont lues en SQL :
 Remplacements aussi (M-18, ADR 0020) : contre-passation sans document corrigé, document
 corrigé sans contre-passation ou d'une autre nature que son original, contre-passation dont
 les mouvements ne sont pas l'inverse de ceux de son original, ou d'une autre date ou d'un
-autre site.
+autre site. M-20 : envoi remplacé dont la réception ne l'est pas (et l'inverse), réception
+corrigée qui ne reçoit pas l'envoi corrigé, envoi ou réception corrigé sans son détail.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -70,8 +71,9 @@ ECARTS_DE_TRANSIT = {
     "transit hors de la destination de son envoi": """
         SELECT site.code, article.code, m.quantite, t.operation_id
         FROM stock_mouvement m
-        LEFT JOIN stock_reception r ON r.operation_id = m.operation_id
-        JOIN stock_transfert t ON t.operation_id = COALESCE(r.transfert_id, m.operation_id)
+        JOIN stock_operation o ON o.id = m.operation_id
+        LEFT JOIN stock_reception r ON r.operation_id = COALESCE(o.annule_id, o.id)
+        JOIN stock_transfert t ON t.operation_id = COALESCE(r.transfert_id, o.annule_id, o.id)
         JOIN referentiels_site site ON site.id = m.site_id
         JOIN referentiels_article article ON article.id = m.article_id
         WHERE m.en_transit AND m.site_id <> t.site_destination_id
@@ -84,6 +86,12 @@ ECARTS_DE_TRANSIT = {
         WHERE m.en_transit
           AND NOT EXISTS (SELECT 1 FROM stock_transfert t WHERE t.operation_id = m.operation_id)
           AND NOT EXISTS (SELECT 1 FROM stock_reception r WHERE r.operation_id = m.operation_id)
+          AND NOT EXISTS (
+              SELECT 1 FROM stock_operation c
+              WHERE c.id = m.operation_id AND c.nature = 'contre_passation'
+                AND (EXISTS (SELECT 1 FROM stock_transfert t WHERE t.operation_id = c.annule_id)
+                     OR EXISTS (SELECT 1 FROM stock_reception r WHERE r.operation_id = c.annule_id))
+          )
     """,
     "envoi dont la somme des mouvements n'est pas nulle": """
         SELECT site.code, article.code, SUM(m.quantite), t.operation_id
@@ -261,6 +269,42 @@ ECARTS_DES_REMPLACEMENTS = {
         JOIN stock_operation o ON o.id = c.annule_id
         JOIN referentiels_site site ON site.id = c.site_id
         WHERE c.date_reelle <> o.date_reelle OR c.site_id <> o.site_id
+    """,
+    # M-20 : un envoi reçu se remplace avec sa réception, et une réception avec son envoi.
+    "envoi remplacé dont la réception n'est pas remplacée": """
+        SELECT site.code, r.operation_id
+        FROM stock_reception r
+        JOIN stock_operation ro ON ro.id = r.operation_id
+        JOIN referentiels_site site ON site.id = ro.site_id
+        WHERE EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.transfert_id)
+          AND NOT EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.operation_id)
+    """,
+    "réception remplacée dont l'envoi n'est pas remplacé": """
+        SELECT site.code, r.operation_id
+        FROM stock_reception r
+        JOIN stock_operation ro ON ro.id = r.operation_id
+        JOIN referentiels_site site ON site.id = ro.site_id
+        WHERE EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.operation_id)
+          AND NOT EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.transfert_id)
+    """,
+    "réception corrigée qui ne reçoit pas l'envoi corrigé de l'envoi de son original": """
+        SELECT site.code, r2.operation_id
+        FROM stock_reception r2
+        JOIN stock_operation o2 ON o2.id = r2.operation_id
+        JOIN stock_reception r1 ON r1.operation_id = o2.remplace_id
+        JOIN stock_operation e2 ON e2.id = r2.transfert_id
+        JOIN referentiels_site site ON site.id = o2.site_id
+        WHERE e2.remplace_id IS DISTINCT FROM r1.transfert_id
+    """,
+    "envoi ou réception corrigé sans son détail": """
+        SELECT site.code, o.id
+        FROM stock_operation o
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.remplace_id IS NOT NULL
+          AND ((o.nature = 'envoi'
+                AND NOT EXISTS (SELECT 1 FROM stock_transfert t WHERE t.operation_id = o.id))
+               OR (o.nature = 'reception'
+                   AND NOT EXISTS (SELECT 1 FROM stock_reception r WHERE r.operation_id = o.id)))
     """,
     "contre-passation dont les mouvements ne sont pas l'inverse de ceux de son original": """
         SELECT DISTINCT site.code, c.id

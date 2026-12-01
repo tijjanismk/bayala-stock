@@ -55,11 +55,16 @@ def controler_archivage(instance: models.Model, filtre: str) -> None:
         .exclude(total=0)
         .exists()
     )
-    # M-10 (T97) : envoi de ce site sans réception (transit sortant d'un site d'origine).
+    # M-10 (T97) : envoi de ce site sans réception (transit sortant d'un site d'origine) ;
+    # un envoi remplacé est laissé de côté, son corrigé est l'envoi à recevoir (M-20, `stock/0007`).
     transit_sortant = (
         filtre == "site_id"
         and apps.get_model("stock", "Transfert")
-        .objects.filter(operation__site_id=instance.pk, reception__isnull=True)
+        .objects.filter(
+            operation__site_id=instance.pk,
+            reception__isnull=True,
+            operation__remplacee_par__isnull=True,
+        )
         .exists()
     )
     try:
