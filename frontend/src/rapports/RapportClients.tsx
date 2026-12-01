@@ -6,7 +6,6 @@ import {
   TableBody,
   TableCaption,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -25,6 +24,7 @@ import "@/stock/impression.css";
 import { Suite } from "@/stock/Suite";
 import {
   choixDeLAdresse,
+  enChargement,
   FIL_RAPPORTS,
   jourDeLAdresse,
   magasinDeLAdresse,
@@ -39,6 +39,26 @@ import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
 import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
 import { LienDeLigne } from "@/components/LienDeLigne";
+import { EnteteTri } from "./ComposantsTri";
+import {
+  legendeAvecOrdre,
+  useReglage,
+  type ColonneDe,
+  type SpecColonne,
+} from "./tri-rapport";
+
+type Colonne = ColonneDe<"rapport_clients">;
+
+// Les colonnes qui se trient (A-20, T700) ; ce rapport ne se regroupe pas.
+const COLONNES = {
+  client_nom: { libelle: "Client", genre: "texte" },
+  client_quartier: { libelle: "Quartier", genre: "texte" },
+  magasins: { libelle: "Magasins", genre: "texte" },
+  commandes: { libelle: "Commandes", genre: "nombre" },
+  commandes_ouvertes: { libelle: "Ouvertes", genre: "nombre" },
+  lignes_a_livrer: { libelle: "Lignes à livrer", genre: "nombre" },
+  derniere_commande: { libelle: "Dernière commande", genre: "date" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
 
 /**
  * Rapport global des clients (E-9, A-6) : une ligne par client, avec ses
@@ -50,23 +70,31 @@ export function RapportClients() {
   const site = magasinDeLAdresse(parametres.get("site"));
   const depuis = jourDeLAdresse(parametres.get("depuis"));
   const jusqua = jourDeLAdresse(parametres.get("jusqua"));
+  const reglage = useReglage<Colonne, never>(COLONNES, {});
   const requete = {
     site: siteDeLaRequete(site),
     depuis: depuis || undefined,
     jusqua: jusqua || undefined,
+    tri: reglage.tri,
+    sens: reglage.sens,
   };
 
-  const rapport = useRapport(["clients", site, depuis, jusqua], (page) =>
-    appelerApi(() =>
-      api.GET("/api/rapports/clients", {
-        params: { query: { ...requete, page, par_page: PAR_PAGE } },
-      }),
-    ),
+  const rapport = useRapport(
+    ["clients", site, depuis, jusqua],
+    (page) =>
+      appelerApi(() =>
+        api.GET("/api/rapports/clients", {
+          params: { query: { ...requete, page, par_page: PAR_PAGE } },
+        }),
+      ),
+    true,
+    reglage.cle,
   );
 
   const lignes = rapport.data?.pages.flatMap((p) => p.elements) ?? [];
   const premiere = rapport.data?.pages[0];
   const total = premiere?.total ?? null;
+  const tri = reglage.appliquer(premiere);
   const nomMagasin =
     site === TOUS ? "tous mes sites" : nomDuSite(sites.data, Number(site));
   const sousTitre = premiere
@@ -105,26 +133,35 @@ export function RapportClients() {
         <FiltresClients
           sites={magasins(sites.data)}
           valeurs={{ site, depuis, jusqua }}
-          onAfficher={(choix) => setParametres(choixDeLAdresse(choix))}
+          onAfficher={(choix) =>
+            setParametres(choixDeLAdresse(reglage.avec(choix)))
+          }
         />
 
         <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
-          <Table aria-labelledby="legende-clients">
+          <Table
+            aria-labelledby="legende-clients"
+            aria-busy={enChargement(rapport)}
+          >
             <TableCaption id="legende-clients">
-              Clients qui ont commandé, {nombreLisible(total ?? 0)}{" "}
-              {total === 1 ? "client" : "clients"}
+              {legendeAvecOrdre(
+                `Clients qui ont commandé, ${nombreLisible(total ?? 0)} ${
+                  total === 1 ? "client" : "clients"
+                }`,
+                tri,
+              )}
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Client</TableHead>
-                <TableHead>Quartier</TableHead>
-                <TableHead>Magasins</TableHead>
-                <TableHead className="text-right">Commandes</TableHead>
-                <TableHead className="text-right">Ouvertes</TableHead>
-                <TableHead className="text-right">Lignes à livrer</TableHead>
-                <TableHead>Dernière commande</TableHead>
+                <EnteteTri tri={tri} colonne="client_nom" />
+                <EnteteTri tri={tri} colonne="client_quartier" />
+                <EnteteTri tri={tri} colonne="magasins" />
+                <EnteteTri tri={tri} colonne="commandes" droite />
+                <EnteteTri tri={tri} colonne="commandes_ouvertes" droite />
+                <EnteteTri tri={tri} colonne="lignes_a_livrer" droite />
+                <EnteteTri tri={tri} colonne="derniere_commande" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -157,7 +194,7 @@ export function RapportClients() {
 
         {!sansLecture(rapport) && (
           <Suite
-            chargement={rapport.isPending ? "Chargement du rapport…" : null}
+            chargement={enChargement(rapport) ? "Chargement du rapport…" : null}
             vide="Aucun client n'a commandé sur cette période."
             affiches={lignes.length}
             total={total}

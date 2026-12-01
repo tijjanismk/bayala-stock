@@ -81,22 +81,39 @@ export function choixDeLAdresse(choix: Requete): Record<string, string> {
 
 /**
  * Un rapport paginé : pages de `PAR_PAGE` lignes, « Afficher les suivants »
- * tant que le serveur en annonce d'autres.
+ * tant que le serveur en annonce d'autres. `reglage` (tri, sens, regroupement)
+ * change la clé sans changer les filtres : les lignes déjà lues restent à
+ * l'écran jusqu'à la réponse, le bouton d'en-tête qu'on vient d'activer garde
+ * son focus (T742).
  */
 export function useRapport<T extends { total: number; elements: unknown[] }>(
   cle: unknown[],
   lire: (page: number) => Promise<T>,
   actif = true,
+  reglage: unknown[] = [],
 ) {
+  const filtres = JSON.stringify(cle);
   return useInfiniteQuery({
-    queryKey: ["rapports", ...cle],
+    queryKey: ["rapports", ...cle, { reglage }],
     queryFn: ({ pageParam }) => lire(pageParam),
     initialPageParam: 1,
     getNextPageParam: (derniere, pages) =>
       pages.length * PAR_PAGE < derniere.total ? pages.length + 1 : undefined,
+    placeholderData: (precedent, requete) =>
+      requete && JSON.stringify(requete.queryKey.slice(1, -1)) === filtres
+        ? precedent
+        : undefined,
     enabled: actif,
     retry: unSeulEssaiDePlus,
   });
+}
+
+/** Vrai tant qu'on attend la première page, ou la même page sous un autre ordre. */
+export function enChargement(rapport: {
+  isPending: boolean;
+  isPlaceholderData: boolean;
+}): boolean {
+  return rapport.isPending || rapport.isPlaceholderData;
 }
 
 /**

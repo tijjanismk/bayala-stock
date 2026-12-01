@@ -4,10 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   Table,
-  TableBody,
   TableCaption,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -33,6 +31,7 @@ import { Suite } from "@/stock/Suite";
 import { ChampArticle } from "./ChampsMouvements";
 import {
   choixDeLAdresse,
+  enChargement,
   FIL_RAPPORTS,
   periodeLisible,
   siteDeLaRequete,
@@ -42,7 +41,12 @@ import {
 } from "./commun";
 import { ErreurRapport } from "./ErreurRapport";
 import { ExportExcel } from "./ExportExcel";
-import { ChampJour, ChampMagasin, FormulaireRapport } from "./Filtres";
+import {
+  ChampGroupe,
+  ChampJour,
+  ChampMagasin,
+  FormulaireRapport,
+} from "./Filtres";
 import {
   focaliserAfficher,
   natureDeLAdresse,
@@ -53,6 +57,49 @@ import {
   useFiltresDeLAdresse,
 } from "./journal";
 import { LienDeLigne } from "@/components/LienDeLigne";
+import { CorpsDuRapport, EnteteTri } from "./ComposantsTri";
+import {
+  legendeAvecOrdre,
+  optionsDeGroupes,
+  useReglage,
+  type ColonneDe,
+  type GroupeDe,
+  type SpecColonne,
+} from "./tri-rapport";
+
+type Colonne = ColonneDe<"rapport_mouvements">;
+type Groupe = GroupeDe<"rapport_mouvements">;
+
+// Les colonnes qui se trient et les regroupements permis (A-20, T700, T702) :
+// la liste du schéma de l'API ; le « Geste » des corrections se trie par son
+// numéro, celui du journal par sa nature.
+const COLONNES_COMMUNES = {
+  date_reelle: { libelle: "Date du geste", genre: "date" },
+  site_nom: { libelle: "Site", genre: "texte" },
+  article_nom: { libelle: "Article", genre: "texte" },
+  quantite: { libelle: "Quantité", genre: "nombre" },
+  auteur: { libelle: "Par", genre: "texte" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
+const COLONNES_JOURNAL = {
+  ...COLONNES_COMMUNES,
+  nature_libelle: { libelle: "Geste", genre: "texte" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
+const COLONNES_CORRECTIONS = {
+  ...COLONNES_COMMUNES,
+  numero: { libelle: "Geste", genre: "numero" },
+  motif: { libelle: "Motif", genre: "texte" },
+} as const satisfies Partial<Record<Colonne, SpecColonne>>;
+const GROUPES_JOURNAL = {
+  jour: "Jour",
+  site: "Site",
+  nature: "Geste",
+  article: "Article",
+} as const satisfies Partial<Record<Groupe, string>>;
+const GROUPES_CORRECTIONS = {
+  jour: "Jour",
+  site: "Site",
+  article: "Article",
+} as const satisfies Partial<Record<Groupe, string>>;
 
 /**
  * Journal des mouvements (E-10, A-5), ou ses seules corrections
@@ -69,6 +116,10 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
   const chemin = corrections
     ? "/api/rapports/corrections"
     : "/api/rapports/mouvements";
+  const reglage = useReglage<Colonne, Groupe>(
+    corrections ? COLONNES_CORRECTIONS : COLONNES_JOURNAL,
+    corrections ? GROUPES_CORRECTIONS : GROUPES_JOURNAL,
+  );
   const requete = {
     site: siteDeLaRequete(site),
     article: articleId ?? undefined,
@@ -76,6 +127,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
     nature,
     depuis: depuis || undefined,
     jusqua: jusqua || undefined,
+    ...reglage.requete,
   };
 
   const rapport = useRapport(
@@ -86,11 +138,14 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
           params: { query: { ...requete, page, par_page: PAR_PAGE } },
         }),
       ),
+    true,
+    reglage.cle,
   );
 
   const lignes = rapport.data?.pages.flatMap((p) => p.elements) ?? [];
   const premiere = rapport.data?.pages[0];
   const total = premiere?.total ?? null;
+  const tri = reglage.appliquer(premiere);
   const titre = corrections ? "Corrections" : "Journal des mouvements";
   const sousTitre = premiere
     ? [
@@ -137,9 +192,13 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
             nature: nature ?? "",
             depuis,
             jusqua,
+            groupe: reglage.groupe ?? "",
           }}
           connu={article.data}
-          onAfficher={(choix) => filtres.setParametres(choixDeLAdresse(choix))}
+          groupes={optionsDeGroupes(reglage.groupes)}
+          onAfficher={(choix) =>
+            filtres.setParametres(choixDeLAdresse(reglage.avec(choix)))
+          }
         />
 
         {article.isError && (
@@ -151,31 +210,45 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
         <ErreurRapport rapport={rapport} />
 
         {lignes.length > 0 && (
-          <Table aria-labelledby="legende-journal">
+          <Table
+            aria-labelledby="legende-journal"
+            aria-busy={enChargement(rapport)}
+          >
             <TableCaption id="legende-journal">
-              {titre}, {nombreLisible(total ?? 0)}{" "}
-              {corrections
-                ? total === 1
-                  ? "correction"
-                  : "corrections"
-                : total === 1
-                  ? "mouvement"
-                  : "mouvements"}
-              , du plus ancien au plus récent
+              {legendeAvecOrdre(
+                `${titre}, ${nombreLisible(total ?? 0)} ${
+                  corrections
+                    ? total === 1
+                      ? "correction"
+                      : "corrections"
+                    : total === 1
+                      ? "mouvement"
+                      : "mouvements"
+                }`,
+                tri,
+              )}
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Geste</TableHead>
-                <TableHead>Date du geste</TableHead>
-                <TableHead>Site</TableHead>
-                <TableHead>Article</TableHead>
-                <TableHead>Quantité</TableHead>
-                <TableHead>Par</TableHead>
-                {corrections && <TableHead>Motif</TableHead>}
+                <EnteteTri
+                  tri={tri}
+                  colonne={corrections ? "numero" : "nature_libelle"}
+                />
+                <EnteteTri tri={tri} colonne="date_reelle" />
+                <EnteteTri tri={tri} colonne="site_nom" />
+                <EnteteTri tri={tri} colonne="article_nom" />
+                <EnteteTri tri={tri} colonne="quantite" />
+                <EnteteTri tri={tri} colonne="auteur" />
+                {corrections && <EnteteTri tri={tri} colonne="motif" />}
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {lignes.map((ligne) => (
+            <CorpsDuRapport
+              lignes={lignes}
+              page={premiere}
+              tri={tri}
+              colonnes={corrections ? 7 : 6}
+              formaterQuantite={mouvementLisible}
+              ligne={(ligne) => (
                 <TableRow key={ligne.mouvement_id}>
                   <TableCell>
                     <LienDeLigne to={`/operations/${ligne.operation_id}`}>
@@ -206,14 +279,14 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                   <TableCell>{ligne.auteur}</TableCell>
                   {corrections && <TableCell>{ligne.motif}</TableCell>}
                 </TableRow>
-              ))}
-            </TableBody>
+              )}
+            />
           </Table>
         )}
 
         {!sansLecture(rapport) && (
           <Suite
-            chargement={rapport.isPending ? "Chargement du rapport…" : null}
+            chargement={enChargement(rapport) ? "Chargement du rapport…" : null}
             vide={
               corrections
                 ? "Aucune correction pour ces filtres."
@@ -239,18 +312,21 @@ type ValeursJournal = {
   nature: string;
   depuis: string;
   jusqua: string;
+  groupe: string;
 };
 
 function FiltresJournal({
   corrections,
   sites,
   valeurs,
+  groupes,
   connu,
   onAfficher,
 }: {
   corrections: boolean;
   sites: ReturnType<typeof useSites>["data"];
   valeurs: ValeursJournal;
+  groupes: { valeur: string; libelle: string }[];
   connu?: { id: number; nom: string; code: string };
   onAfficher: (choix: Record<string, string | number | undefined>) => void;
 }) {
@@ -269,6 +345,7 @@ function FiltresJournal({
           nature: choix.nature,
           depuis: choix.depuis,
           jusqua: choix.jusqua,
+          groupe: choix.groupe,
         });
       }}
     >
@@ -314,6 +391,12 @@ function FiltresJournal({
         connu={connu}
         attendu={attendu}
         onChoisir={(article) => changer({ article })}
+      />
+      <ChampGroupe
+        id={`${prefixe}-groupe`}
+        options={groupes}
+        valeur={choix.groupe}
+        onChange={(groupe) => changer({ groupe })}
       />
       {choix.auteur !== null && (
         <div className="space-y-1 sm:col-span-2">
