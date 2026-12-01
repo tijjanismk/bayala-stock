@@ -14,18 +14,37 @@ from typing import Any, Literal
 from ninja import Query, Router, Schema
 
 from comptes.portes import GLOBALE, porte
-from config.pagination import Page, Pagination, paginer
+from config.pagination import Pagination, paginer
 
-from .audit import COLONNES_AUDIT, TABLES, journal_d_audit
+from .audit import COLONNES_AUDIT, ORDRE_AUDIT, TABLES, journal_d_audit
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
 from .export import en_json, telecharger
-from .transferts import COLONNES_ECARTS, COLONNES_TRANSIT, ecarts, periode_du_transit, transit
+from .transferts import (
+    COLONNES_ECARTS,
+    COLONNES_TRANSIT,
+    ORDRE_ECARTS,
+    ORDRE_TRANSIT,
+    ecarts,
+    periode_du_transit,
+    sous_totaux_des_ecarts,
+    sous_totaux_du_transit,
+    transit,
+)
+from .tri import Groupee, PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
 
 DROIT_AUDIT = "audit.voir_journal_audit"
 QUANTITES = ["envoye", "recu", "ecart"]
 DATES = ["date_envoi", "date_reception"]
+
+# Tri et regroupement (A-20) : les colonnes permises et les regroupements viennent des
+# `Ordre` de `transferts.py` et d'`audit.py` ; une valeur inconnue répond 422.
+TriTransit = Literal[tuple(ORDRE_TRANSIT.colonnes)]
+GroupeTransit = Literal[tuple(ORDRE_TRANSIT.groupes)]
+TriEcarts = Literal[tuple(ORDRE_ECARTS.colonnes)]
+GroupeEcarts = Literal[tuple(ORDRE_ECARTS.groupes)]
+TriAudit = Literal[tuple(ORDRE_AUDIT.colonnes)]
 
 
 # Transit et écarts
@@ -36,11 +55,35 @@ class FiltresTransferts(Periode):
     article: Id | None = None
 
 
-class PageTransfertsFiltres(FiltresTransferts, Pagination):
+class ReglagesTransit(Schema):
+    tri: TriTransit | None = None
+    sens: Sens | None = None
+    groupe: GroupeTransit | None = None
+
+
+class ReglagesEcarts(Schema):
+    tri: TriEcarts | None = None
+    sens: Sens | None = None
+    groupe: GroupeEcarts | None = None
+
+
+class ParametresTransit(FiltresTransferts, ReglagesTransit):
     pass
 
 
-class LigneTransit(Schema):
+class ParametresEcarts(FiltresTransferts, ReglagesEcarts):
+    pass
+
+
+class PageTransitFiltres(ParametresTransit, Pagination):
+    pass
+
+
+class PageEcartsFiltres(ParametresEcarts, Pagination):
+    pass
+
+
+class LigneTransit(Groupee):
     transfert_id: int
     transfert_numero: str  # « ENV-88 » (ADR 0018)
     date_envoi: datetime
@@ -70,13 +113,13 @@ class LigneEcart(LigneTransit):
     motif_reception: str
 
 
-class PageTransit(Page):
+class PageTransit(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneTransit]
 
 
-class PageEcarts(Page):
+class PageEcarts(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneEcart]
@@ -84,24 +127,49 @@ class PageEcarts(Page):
 
 def lignes_du_transit(request, filtres):
     depuis, jusqua = periode_du_transit(filtres)
+    selection = {
+        "site": filtres.site,
+        "article": filtres.article,
+        "depuis": depuis,
+        "jusqua": jusqua,
+    }
     requete = transit(
-        request.user, site=filtres.site, article=filtres.article, depuis=depuis, jusqua=jusqua
+        request.user, tri=filtres.tri, sens=filtres.sens, groupe=filtres.groupe, **selection
     )
-    return requete, depuis, jusqua
+    totaux = None
+    if filtres.groupe is not None:
+        totaux = sous_totaux_du_transit(request.user, groupe=filtres.groupe, **selection)
+    return requete, depuis, jusqua, totaux
 
 
 def lignes_des_ecarts(request, filtres):
     depuis, jusqua = periode(filtres)
+    selection = {
+        "site": filtres.site,
+        "article": filtres.article,
+        "depuis": depuis,
+        "jusqua": jusqua,
+    }
     requete = ecarts(
-        request.user, site=filtres.site, article=filtres.article, depuis=depuis, jusqua=jusqua
+        request.user, tri=filtres.tri, sens=filtres.sens, groupe=filtres.groupe, **selection
     )
-    return requete, depuis, jusqua
+    totaux = None
+    if filtres.groupe is not None:
+        totaux = sous_totaux_des_ecarts(request.user, groupe=filtres.groupe, **selection)
+    return requete, depuis, jusqua, totaux
 
 
-def page_de(requete, depuis, jusqua, filtres) -> dict:
+def page_de(lignes, ordre, filtres) -> dict:
+    requete, depuis, jusqua, totaux = lignes
     page = paginer(requete, filtres)
     page["elements"] = [en_json(ligne, QUANTITES, DATES) for ligne in page["elements"]]
-    return {"depuis": depuis, "jusqua": jusqua, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        **reglage(ordre, filtres.tri, filtres.sens, filtres.groupe),
+        "sous_totaux": totaux,
+        **page,
+    }
 
 
 @router.get(
@@ -111,8 +179,8 @@ def page_de(requete, depuis, jusqua, filtres) -> dict:
     operation_id="rapport_transit",
     summary="Marchandise en transit : envois sans réception, filtres site, article, période",
 )
-def rapport_transit(request, filtres: Query[PageTransfertsFiltres]):
-    return page_de(*lignes_du_transit(request, filtres), filtres)
+def rapport_transit(request, filtres: Query[PageTransitFiltres]):
+    return page_de(lignes_du_transit(request, filtres), ORDRE_TRANSIT, filtres)
 
 
 @router.get(
@@ -123,10 +191,10 @@ def rapport_transit(request, filtres: Query[PageTransfertsFiltres]):
     operation_id="rapport_transit_xlsx",
     summary="Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def rapport_transit_xlsx(request, filtres: Query[FiltresTransferts]):
-    requete, depuis, jusqua = lignes_du_transit(request, filtres)
+def rapport_transit_xlsx(request, filtres: Query[ParametresTransit]):
+    requete, depuis, jusqua, totaux = lignes_du_transit(request, filtres)
     return telecharger(
-        nom_de_fichier("transit", depuis, jusqua), "Transit", COLONNES_TRANSIT, requete
+        nom_de_fichier("transit", depuis, jusqua), "Transit", COLONNES_TRANSIT, requete, totaux
     )
 
 
@@ -137,8 +205,8 @@ def rapport_transit_xlsx(request, filtres: Query[FiltresTransferts]):
     operation_id="rapport_ecarts",
     summary="Écarts à la réception des transferts : filtres site, article, période",
 )
-def rapport_ecarts(request, filtres: Query[PageTransfertsFiltres]):
-    return page_de(*lignes_des_ecarts(request, filtres), filtres)
+def rapport_ecarts(request, filtres: Query[PageEcartsFiltres]):
+    return page_de(lignes_des_ecarts(request, filtres), ORDRE_ECARTS, filtres)
 
 
 @router.get(
@@ -149,10 +217,14 @@ def rapport_ecarts(request, filtres: Query[PageTransfertsFiltres]):
     operation_id="rapport_ecarts_xlsx",
     summary="Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def rapport_ecarts_xlsx(request, filtres: Query[FiltresTransferts]):
-    requete, depuis, jusqua = lignes_des_ecarts(request, filtres)
+def rapport_ecarts_xlsx(request, filtres: Query[ParametresEcarts]):
+    requete, depuis, jusqua, totaux = lignes_des_ecarts(request, filtres)
     return telecharger(
-        nom_de_fichier("ecarts", depuis, jusqua), "Écarts des transferts", COLONNES_ECARTS, requete
+        nom_de_fichier("ecarts", depuis, jusqua),
+        "Écarts des transferts",
+        COLONNES_ECARTS,
+        requete,
+        totaux,
     )
 
 
@@ -167,7 +239,16 @@ class FiltresAudit(Periode):
     auteur: Id | None = None
 
 
-class PageAuditFiltres(FiltresAudit, Pagination):
+class ReglagesAudit(Schema):
+    tri: TriAudit | None = None
+    sens: Sens | None = None
+
+
+class ParametresAudit(FiltresAudit, ReglagesAudit):
+    pass
+
+
+class PageAuditFiltres(ParametresAudit, Pagination):
     pass
 
 
@@ -185,7 +266,7 @@ class LigneAudit(Schema):
     apres_lisible: dict[str, Any] | None
 
 
-class PageAudit(Page):
+class PageAudit(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneAudit]
@@ -199,6 +280,8 @@ def lignes_du_journal_d_audit(filtres):
         auteur=filtres.auteur,
         depuis=depuis,
         jusqua=jusqua,
+        tri=filtres.tri,
+        sens=filtres.sens,
     )
     return requete, depuis, jusqua
 
@@ -214,7 +297,12 @@ def rapport_audit(request, filtres: Query[PageAuditFiltres]):
     requete, depuis, jusqua = lignes_du_journal_d_audit(filtres)
     page = paginer(requete, filtres)
     page["elements"] = [en_json(ligne, [], ["quand"]) for ligne in page["elements"]]
-    return {"depuis": depuis, "jusqua": jusqua, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        **reglage(ORDRE_AUDIT, filtres.tri, filtres.sens, None),
+        **page,
+    }
 
 
 @router.get(
@@ -225,7 +313,7 @@ def rapport_audit(request, filtres: Query[PageAuditFiltres]):
     operation_id="rapport_audit_xlsx",
     summary="Journal d'audit en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def rapport_audit_xlsx(request, filtres: Query[FiltresAudit]):
+def rapport_audit_xlsx(request, filtres: Query[ParametresAudit]):
     requete, depuis, jusqua = lignes_du_journal_d_audit(filtres)
     return telecharger(
         nom_de_fichier("audit", depuis, jusqua), "Journal d'audit", COLONNES_AUDIT, requete

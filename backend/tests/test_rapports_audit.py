@@ -233,3 +233,33 @@ def test_les_tables_du_rapport_sont_les_tables_suivies():
             " WHERE NOT t.tgisinternal AND t.tgfoid = 'audit_journaliser'::regproc"
         )
         assert {nom for (nom,) in curseur.fetchall()} == set(TABLES)
+
+
+# A-20 : tri du journal d'audit (déjà du plus récent au plus ancien)
+
+
+def test_le_journal_d_audit_se_trie_et_le_fichier_suit(lecteur, client_modifie):
+    filtre = f"{TOUT}&table=referentiels_client&objet={client_modifie.pk}"
+    par_defaut = json_de(lecteur, f"/rapports/audit?{filtre}")
+    assert (par_defaut["tri"], par_defaut["sens"]) == ("quand", "desc")
+    assert [e["action"] for e in par_defaut["elements"]] == ["modification", "creation"]
+    croissant = json_de(lecteur, f"/rapports/audit?{filtre}&sens=asc")
+    assert [e["action"] for e in croissant["elements"]] == ["creation", "modification"]
+    par_action = json_de(lecteur, f"/rapports/audit?{filtre}&tri=action_libelle")
+    assert (par_action["tri"], par_action["sens"]) == ("action_libelle", "asc")
+    assert [e["action"] for e in par_action["elements"]] == ["creation", "modification"]
+    lignes = cellules_de(lecteur, f"/rapports/audit.xlsx?{filtre}&tri=action_libelle&sens=desc")
+    assert [ligne[3] for ligne in lignes[1:]] == ["modification", "création"]
+
+
+@pytest.mark.parametrize(
+    "chemin",
+    [
+        "/rapports/audit?tri=avant_texte",  # un instantané ne se trie pas
+        "/rapports/audit.xlsx?tri=apres_texte",
+        "/rapports/audit?tri=inconnue",
+        "/rapports/audit?sens=haut",
+    ],
+)
+def test_tri_inconnu_du_journal_d_audit_est_refuse_en_422(lecteur, chemin):
+    assert lire(lecteur, chemin).status_code == 422

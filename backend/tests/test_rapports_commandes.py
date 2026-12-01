@@ -30,6 +30,7 @@ from tests.test_rapports_mouvements import (
     compte,
     entree,
     feuille_de,
+    feuille_des_sous_totaux,
     json_de,
     lire,
     toutes_les_pages,
@@ -280,8 +281,8 @@ def test_etat_toutes_sans_periode_les_90_derniers_jours(chef, magasin, riz, kone
 def test_filtres_client_article_et_etat_soldees(chef, scenario, kone, riz):
     corps = json_de(chef, f"/rapports/commandes?client={kone.pk}&article={riz.pk}&{SEPTEMBRE}")
     assert [(e["magasin_code"], quantites(e), e["soldee"]) for e in corps["elements"]] == [
+        ("MAG2", ("4.000", "4.000", "0.000", "0.000", "0.000"), True),  # la plus récente d'abord
         ("MAG1", ("10.000", "6.000", "3.000", "1.000", "1.000"), False),
-        ("MAG2", ("4.000", "4.000", "0.000", "0.000", "0.000"), True),
     ]
     corps = json_de(chef, f"/rapports/commandes?etat=soldees&{SEPTEMBRE}")
     assert [e["commande_id"] for e in corps["elements"]] == [scenario["c2"].pk]
@@ -468,3 +469,150 @@ def test_la_reference_de_la_commande_est_dans_le_rapport_et_dans_le_fichier(chef
     assert valeurs.count("FAC-2026-118") == 2
     assert valeurs.count(None) == len(valeurs) - 2
     assert any(colonne.cle == "commande_reference" for colonne in COLONNES_COMMANDES)
+
+
+# A-20 : du plus récent au plus ancien, tri et regroupements
+
+
+def test_les_commandes_viennent_de_la_plus_recente_a_la_plus_ancienne(chef, scenario):
+    corps = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}")
+    assert (corps["tri"], corps["sens"], corps["groupe"]) == ("date_reelle", "desc", None)
+    # c3 (le 5), c2 (le 2), puis c1 (le 1), dont la ligne de sucre est la plus récente.
+    assert [(e["commande_id"], e["article_code"]) for e in corps["elements"]] == [
+        (scenario["c3"].pk, "SUC"),
+        (scenario["c2"].pk, "RIZ"),
+        (scenario["c1"].pk, "SUC"),
+        (scenario["c1"].pk, "RIZ"),
+    ]
+    ancien = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&sens=asc")["elements"]
+    assert [e["commande_id"] for e in ancien][0] == scenario["c1"].pk
+
+
+def test_tri_des_commandes_par_une_quantite_et_l_export_suit(chef, scenario):
+    chemin = f"{SEPTEMBRE}&tri=reste&sens=asc"
+    elements, _ = toutes_les_pages(chef, f"/rapports/commandes?{chemin}", par_page=3)
+    assert [e["reste"] for e in elements] == ["0.000", "1.000", "1.500", "2.000"]
+    comparer(elements, feuille_de(chef, f"/rapports/commandes.xlsx?{chemin}"), COLONNES_COMMANDES)
+    par_numero = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&tri=commande_numero&sens=asc")
+    ids = [e["commande_id"] for e in par_numero["elements"]]
+    assert ids == sorted(ids)  # le numéro « CMD-10 » se trie par son identifiant
+
+
+def test_les_valeurs_vides_viennent_en_dernier_dans_les_deux_sens(chef, magasin, riz, kone):
+    sans = commande(chef, magasin, kone, a(1), (riz, "1"))
+    avec = creer_commande(
+        chef,
+        client=kone,
+        magasin=magasin,
+        date_reelle=a(2),
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=riz.pk, quantite=D("1"))],
+        reference="BC-7",
+        maintenant=a(2, 11),
+    ).commande
+    for sens in ("asc", "desc"):
+        corps = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&tri=commande_reference&sens={sens}")
+        assert [e["commande_id"] for e in corps["elements"]] == [avec.pk, sans.pk]
+
+
+@pytest.mark.parametrize(
+    "chemin",
+    [
+        "/rapports/commandes?tri=reference",
+        "/rapports/commandes.xlsx?tri=telephone",
+        "/rapports/commandes?groupe=site",
+        "/rapports/commandes.xlsx?groupe=quartier",
+        "/rapports/client?client=1&tri=client_nom",
+        "/rapports/client.xlsx?client=1&sens=plat",
+        "/rapports/clients?tri=magasin_code",
+        "/rapports/clients.xlsx?tri=telephone",
+    ],
+)
+def test_tri_ou_regroupement_inconnu_des_commandes_et_clients_en_422(chef, chemin):
+    assert lire(chef, chemin).status_code == 422
+
+
+def test_sous_totaux_des_commandes_par_article_somment_les_cinq_quantites(chef, scenario):
+    corps = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&groupe=article")
+    assert corps["sous_totaux"] == [
+        {
+            "groupe": "RIZ", "libelle": "RIZ — Riz 50 kg", "lignes": 2, "commandes": 2,
+            "quantites": {
+                "commandee": "14.000", "livre": "10.000", "annule": "3.000",
+                "retourne": "1.000", "reste": "1.000",
+            },
+        },
+        {
+            "groupe": "SUC", "libelle": "SUC — Sucre 1 kg", "lignes": 2, "commandes": 2,
+            "quantites": {
+                "commandee": "6.500", "livre": "3.000", "annule": "0.000",
+                "retourne": "0.000", "reste": "3.500",
+            },
+        },
+    ]  # fmt: skip
+    assert [e["groupe"] for e in corps["elements"]] == ["RIZ", "RIZ", "SUC", "SUC"]
+
+
+def test_sous_totaux_des_commandes_par_client_magasin_et_jour_comptent(
+    chef, scenario, kone, diallo
+):
+    par_client = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&groupe=client")["sous_totaux"]
+    assert [
+        (t["groupe"], t["libelle"], t["lignes"], t["commandes"], t["quantites"]) for t in par_client
+    ] == [
+        (str(kone.pk), "Boutique Koné", 3, 2, None),
+        (str(diallo.pk), "Ets Diallo", 1, 1, None),
+    ]
+    par_magasin = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&groupe=magasin")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"], t["commandes"]) for t in par_magasin] == [
+        ("MAG1", 3, 2),
+        ("MAG2", 1, 1),
+    ]
+    par_jour = json_de(chef, f"/rapports/commandes?{SEPTEMBRE}&groupe=jour")["sous_totaux"]
+    assert [(t["groupe"], t["lignes"], t["commandes"]) for t in par_jour] == [
+        ("2026-09-05", 1, 1),
+        ("2026-09-02", 1, 1),
+        ("2026-09-01", 2, 1),
+    ]
+
+
+def test_les_sous_totaux_des_commandes_suivent_les_filtres(chef, scenario, kone):
+    corps = json_de(chef, f"/rapports/commandes?etat=soldees&{SEPTEMBRE}&groupe=client")
+    assert [(t["libelle"], t["lignes"], t["commandes"]) for t in corps["sous_totaux"]] == [
+        ("Boutique Koné", 1, 1)
+    ]
+    assert json_de(chef, f"/rapports/commandes?{SEPTEMBRE}")["sous_totaux"] is None
+
+
+def test_l_export_des_commandes_regroupe_porte_les_sous_totaux(chef, scenario):
+    lignes = feuille_des_sous_totaux(chef, f"/rapports/commandes.xlsx?{SEPTEMBRE}&groupe=article")
+    assert lignes[0] == (
+        "Groupe", "Lignes", "Commandes", "Commandé", "Livré", "Annulé", "Retourné",
+        "Reste à livrer",
+    )  # fmt: skip
+    assert [(g, n, c, *[D(str(q)) for q in qs]) for g, n, c, *qs in lignes[1:]] == [
+        ("RIZ — Riz 50 kg", 2, 2, D("14"), D("10"), D("3"), D("1"), D("1")),
+        ("SUC — Sucre 1 kg", 2, 2, D("6.5"), D("3"), D("0"), D("0"), D("3.5")),
+    ]
+    par_client = feuille_des_sous_totaux(
+        chef, f"/rapports/commandes.xlsx?{SEPTEMBRE}&groupe=client"
+    )
+    assert par_client[0] == ("Groupe", "Lignes", "Commandes")
+    assert par_client[1] == ("Boutique Koné", 3, 2)
+
+
+def test_le_rapport_d_un_client_et_des_clients_se_trient(chef, scenario, kone):
+    corps = json_de(chef, f"/rapports/client?client={kone.pk}&{SEPTEMBRE}&tri=commandee&sens=desc")
+    assert (corps["tri"], corps["sens"]) == ("commandee", "desc")
+    assert [e["commandee"] for e in corps["elements"]] == ["10.000", "5.000", "4.000"]
+    par_defaut = json_de(chef, f"/rapports/client?client={kone.pk}&{SEPTEMBRE}")
+    assert (par_defaut["tri"], par_defaut["sens"]) == ("magasin_code", "asc")  # inchangé
+    chemin = f"{SEPTEMBRE}&tri=commandes&sens=desc"
+    clients = json_de(chef, f"/rapports/clients?{chemin}")
+    assert [e["client_nom"] for e in clients["elements"]] == ["Boutique Koné", "Ets Diallo"]
+    comparer(
+        clients["elements"], feuille_de(chef, f"/rapports/clients.xlsx?{chemin}"), COLONNES_CLIENTS
+    )
+    assert json_de(chef, f"/rapports/clients?{SEPTEMBRE}")["elements"][0]["client_nom"] == (
+        "Boutique Koné"
+    )

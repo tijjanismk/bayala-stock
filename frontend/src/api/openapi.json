@@ -4046,6 +4046,79 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "en_transit",
+                    "nature_libelle",
+                    "numero",
+                    "auteur",
+                    "date_saisie",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article",
+                    "nature"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -4215,6 +4288,79 @@
         "operationId": "rapport_mouvements_xlsx",
         "summary": "Journal des mouvements en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "en_transit",
+                    "nature_libelle",
+                    "numero",
+                    "auteur",
+                    "date_saisie",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article",
+                    "nature"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -4412,6 +4558,76 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "numero",
+                    "auteur",
+                    "date_saisie",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -4556,6 +4772,76 @@
         "operationId": "rapport_corrections_xlsx",
         "summary": "Corrections de stock en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "numero",
+                    "auteur",
+                    "date_saisie",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -4728,6 +5014,50 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "annulations"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -4854,6 +5184,50 @@
         "operationId": "rapport_ruptures_xlsx",
         "summary": "Ruptures en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "annulations"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -5003,6 +5377,83 @@
               "minimum": 1,
               "title": "Par Page",
               "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "commande_numero",
+                    "commande_reference",
+                    "magasin_code",
+                    "client_nom",
+                    "client_quartier",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "site_code",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "sites_livraison",
+                    "soldee"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "magasin",
+                    "client",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
             },
             "required": false
           },
@@ -5173,6 +5624,83 @@
         "operationId": "rapport_commandes_xlsx",
         "summary": "Commandes et reste à livrer en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "commande_numero",
+                    "commande_reference",
+                    "magasin_code",
+                    "client_nom",
+                    "client_quartier",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "site_code",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "sites_livraison",
+                    "soldee"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "magasin",
+                    "client",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -5367,6 +5895,55 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "magasin_code",
+                    "magasin_nom",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "commandes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -5496,6 +6073,55 @@
         "operationId": "rapport_client_xlsx",
         "summary": "Rapport d'un client en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "magasin_code",
+                    "magasin_nom",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "commandes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -5653,6 +6279,51 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client_nom",
+                    "client_quartier",
+                    "magasins",
+                    "commandes",
+                    "commandes_ouvertes",
+                    "lignes_a_livrer",
+                    "derniere_commande"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -5761,6 +6432,51 @@
         "operationId": "rapport_clients_xlsx",
         "summary": "Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client_nom",
+                    "client_quartier",
+                    "magasins",
+                    "commandes",
+                    "commandes_ouvertes",
+                    "lignes_a_livrer",
+                    "derniere_commande"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -5897,6 +6613,77 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "transfert_numero",
+                    "date_envoi",
+                    "origine_code",
+                    "origine_nom",
+                    "destination_code",
+                    "destination_nom",
+                    "article_code",
+                    "article_nom",
+                    "envoye",
+                    "auteur_envoi",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "origine",
+                    "destination",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -6023,6 +6810,77 @@
         "operationId": "rapport_transit_xlsx",
         "summary": "Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "transfert_numero",
+                    "date_envoi",
+                    "origine_code",
+                    "origine_nom",
+                    "destination_code",
+                    "destination_nom",
+                    "article_code",
+                    "article_nom",
+                    "envoye",
+                    "auteur_envoi",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "origine",
+                    "destination",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -6177,6 +7035,83 @@
           },
           {
             "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "transfert_numero",
+                    "date_envoi",
+                    "origine_code",
+                    "origine_nom",
+                    "destination_code",
+                    "destination_nom",
+                    "article_code",
+                    "article_nom",
+                    "envoye",
+                    "recu",
+                    "ecart",
+                    "reception_numero",
+                    "date_reception",
+                    "site_reception_code",
+                    "retour_expediteur",
+                    "auteur_reception",
+                    "motif_reception"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "origine",
+                    "destination",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "depuis",
             "schema": {
               "anyOf": [
@@ -6303,6 +7238,83 @@
         "operationId": "rapport_ecarts_xlsx",
         "summary": "Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "transfert_numero",
+                    "date_envoi",
+                    "origine_code",
+                    "origine_nom",
+                    "destination_code",
+                    "destination_nom",
+                    "article_code",
+                    "article_nom",
+                    "envoye",
+                    "recu",
+                    "ecart",
+                    "reception_numero",
+                    "date_reception",
+                    "site_reception_code",
+                    "retour_expediteur",
+                    "auteur_reception",
+                    "motif_reception"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "origine",
+                    "destination",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -6452,6 +7464,49 @@
               "minimum": 1,
               "title": "Par Page",
               "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "quand",
+                    "table_libelle",
+                    "objet_id",
+                    "action_libelle",
+                    "auteur_nom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
             },
             "required": false
           },
@@ -6614,6 +7669,49 @@
         "operationId": "rapport_audit_xlsx",
         "summary": "Journal d'audit en fichier Excel (mêmes filtres, toutes les lignes)",
         "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "quand",
+                    "table_libelle",
+                    "objet_id",
+                    "action_libelle",
+                    "auteur_nom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "depuis",
@@ -8881,35 +9979,42 @@
       },
       "FiltresTransferts": {
         "properties": {
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
           },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "sens": {
+            "default": "tous",
+            "enum": [
+              "envois",
+              "arrivees",
+              "tous"
             ],
-            "title": "Jusqua"
+            "title": "Sens",
+            "type": "string"
+          },
+          "etat": {
+            "default": "en_cours",
+            "enum": [
+              "en_cours",
+              "recus",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
           },
           "site": {
             "anyOf": [
               {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               {
@@ -8917,19 +10022,6 @@
               }
             ],
             "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
           }
         },
         "title": "FiltresTransferts",
@@ -10688,6 +11780,64 @@
             "title": "Par Page",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "en_transit",
+                  "nature_libelle",
+                  "numero",
+                  "auteur",
+                  "date_saisie",
+                  "motif",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "site",
+                  "article",
+                  "nature"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -10777,6 +11927,28 @@
       },
       "LigneJournal": {
         "properties": {
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "groupe_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe Libelle"
+          },
           "mouvement_id": {
             "title": "Mouvement Id",
             "type": "integer"
@@ -10881,6 +12053,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -10922,8 +12145,114 @@
         "title": "PageJournal",
         "type": "object"
       },
-      "FiltresJournal": {
+      "SousTotal": {
         "properties": {
+          "groupe": {
+            "title": "Groupe",
+            "type": "string"
+          },
+          "libelle": {
+            "title": "Libelle",
+            "type": "string"
+          },
+          "lignes": {
+            "title": "Lignes",
+            "type": "integer"
+          },
+          "commandes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commandes"
+          },
+          "quantites": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantites"
+          }
+        },
+        "required": [
+          "groupe",
+          "libelle",
+          "lignes"
+        ],
+        "title": "SousTotal",
+        "type": "object"
+      },
+      "ParametresJournal": {
+        "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "en_transit",
+                  "nature_libelle",
+                  "numero",
+                  "auteur",
+                  "date_saisie",
+                  "motif",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "site",
+                  "article",
+                  "nature"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11008,7 +12337,7 @@
             "title": "Nature"
           }
         },
-        "title": "FiltresJournal",
+        "title": "ParametresJournal",
         "type": "object"
       },
       "PageCorrectionsFiltres": {
@@ -11025,6 +12354,61 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "numero",
+                  "auteur",
+                  "date_saisie",
+                  "motif",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "site",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
           },
           "depuis": {
             "anyOf": [
@@ -11093,8 +12477,63 @@
         "title": "PageCorrectionsFiltres",
         "type": "object"
       },
-      "FiltresCorrections": {
+      "ParametresCorrections": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "numero",
+                  "auteur",
+                  "date_saisie",
+                  "motif",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "site",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11159,7 +12598,7 @@
             "title": "Auteur"
           }
         },
-        "title": "FiltresCorrections",
+        "title": "ParametresCorrections",
         "type": "object"
       },
       "PageRupturesFiltres": {
@@ -11176,6 +12615,40 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "annulations"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
           },
           "depuis": {
             "anyOf": [
@@ -11285,6 +12758,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11326,8 +12850,42 @@
         "title": "PageRuptures",
         "type": "object"
       },
-      "FiltresPeriode": {
+      "ParametresRuptures": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "site_code",
+                  "site_nom",
+                  "article_code",
+                  "article_nom",
+                  "quantite",
+                  "annulations"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11379,7 +12937,7 @@
             "title": "Article"
           }
         },
-        "title": "FiltresPeriode",
+        "title": "ParametresRuptures",
         "type": "object"
       },
       "PageRapportCommandesFiltres": {
@@ -11396,6 +12954,68 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "commande_numero",
+                  "commande_reference",
+                  "magasin_code",
+                  "client_nom",
+                  "client_quartier",
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "site_code",
+                  "commandee",
+                  "livre",
+                  "annule",
+                  "retourne",
+                  "reste",
+                  "sites_livraison",
+                  "soldee"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "magasin",
+                  "client",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
           },
           "depuis": {
             "anyOf": [
@@ -11482,6 +13102,28 @@
       },
       "LigneCommandeRapport": {
         "properties": {
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "groupe_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe Libelle"
+          },
           "commande_id": {
             "title": "Commande Id",
             "type": "integer"
@@ -11622,6 +13264,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11668,8 +13361,70 @@
         "title": "PageCommandesRapport",
         "type": "object"
       },
-      "FiltresRapportCommandes": {
+      "ParametresCommandes": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "commande_numero",
+                  "commande_reference",
+                  "magasin_code",
+                  "client_nom",
+                  "client_quartier",
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "site_code",
+                  "commandee",
+                  "livre",
+                  "annule",
+                  "retourne",
+                  "reste",
+                  "sites_livraison",
+                  "soldee"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "magasin",
+                  "client",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -11750,7 +13505,7 @@
             "title": "Etat"
           }
         },
-        "title": "FiltresRapportCommandes",
+        "title": "ParametresCommandes",
         "type": "object"
       },
       "PageRapportClientFiltres": {
@@ -11767,6 +13522,45 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "magasin_code",
+                  "magasin_nom",
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "commandee",
+                  "livre",
+                  "annule",
+                  "retourne",
+                  "reste",
+                  "commandes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
           },
           "depuis": {
             "anyOf": [
@@ -11920,6 +13714,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "client": {
             "$ref": "#/components/schemas/ClientRapport"
           },
@@ -11965,8 +13810,47 @@
         "title": "PageRapportClient",
         "type": "object"
       },
-      "FiltresRapportClient": {
+      "ParametresClient": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "magasin_code",
+                  "magasin_nom",
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "commandee",
+                  "livre",
+                  "annule",
+                  "retourne",
+                  "reste",
+                  "commandes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12014,7 +13898,7 @@
         "required": [
           "client"
         ],
-        "title": "FiltresRapportClient",
+        "title": "ParametresClient",
         "type": "object"
       },
       "PageRapportClientsFiltres": {
@@ -12031,6 +13915,41 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client_nom",
+                  "client_quartier",
+                  "magasins",
+                  "commandes",
+                  "commandes_ouvertes",
+                  "lignes_a_livrer",
+                  "derniere_commande"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
           },
           "depuis": {
             "anyOf": [
@@ -12128,6 +14047,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12169,8 +14139,43 @@
         "title": "PageRapportClients",
         "type": "object"
       },
-      "FiltresRapportClients": {
+      "ParametresClients": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client_nom",
+                  "client_quartier",
+                  "magasins",
+                  "commandes",
+                  "commandes_ouvertes",
+                  "lignes_a_livrer",
+                  "derniere_commande"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12209,10 +14214,10 @@
             "title": "Site"
           }
         },
-        "title": "FiltresRapportClients",
+        "title": "ParametresClients",
         "type": "object"
       },
-      "PageTransfertsFiltres": {
+      "PageTransitFiltres": {
         "properties": {
           "page": {
             "default": 1,
@@ -12226,6 +14231,62 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "transfert_numero",
+                  "date_envoi",
+                  "origine_code",
+                  "origine_nom",
+                  "destination_code",
+                  "destination_nom",
+                  "article_code",
+                  "article_nom",
+                  "envoye",
+                  "auteur_envoi",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "origine",
+                  "destination",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
           },
           "depuis": {
             "anyOf": [
@@ -12278,11 +14339,33 @@
             "title": "Article"
           }
         },
-        "title": "PageTransfertsFiltres",
+        "title": "PageTransitFiltres",
         "type": "object"
       },
       "LigneTransit": {
         "properties": {
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "groupe_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe Libelle"
+          },
           "transfert_id": {
             "title": "Transfert Id",
             "type": "integer"
@@ -12371,6 +14454,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12412,8 +14546,273 @@
         "title": "PageTransit",
         "type": "object"
       },
+      "ParametresTransit": {
+        "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "transfert_numero",
+                  "date_envoi",
+                  "origine_code",
+                  "origine_nom",
+                  "destination_code",
+                  "destination_nom",
+                  "article_code",
+                  "article_nom",
+                  "envoye",
+                  "auteur_envoi",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "origine",
+                  "destination",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          }
+        },
+        "title": "ParametresTransit",
+        "type": "object"
+      },
+      "PageEcartsFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "transfert_numero",
+                  "date_envoi",
+                  "origine_code",
+                  "origine_nom",
+                  "destination_code",
+                  "destination_nom",
+                  "article_code",
+                  "article_nom",
+                  "envoye",
+                  "recu",
+                  "ecart",
+                  "reception_numero",
+                  "date_reception",
+                  "site_reception_code",
+                  "retour_expediteur",
+                  "auteur_reception",
+                  "motif_reception"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "origine",
+                  "destination",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          }
+        },
+        "title": "PageEcartsFiltres",
+        "type": "object"
+      },
       "LigneEcart": {
         "properties": {
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "groupe_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe Libelle"
+          },
           "transfert_id": {
             "title": "Transfert Id",
             "type": "integer"
@@ -12548,6 +14947,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12589,6 +15039,124 @@
         "title": "PageEcarts",
         "type": "object"
       },
+      "ParametresEcarts": {
+        "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "transfert_numero",
+                  "date_envoi",
+                  "origine_code",
+                  "origine_nom",
+                  "destination_code",
+                  "destination_nom",
+                  "article_code",
+                  "article_nom",
+                  "envoye",
+                  "recu",
+                  "ecart",
+                  "reception_numero",
+                  "date_reception",
+                  "site_reception_code",
+                  "retour_expediteur",
+                  "auteur_reception",
+                  "motif_reception"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jour",
+                  "origine",
+                  "destination",
+                  "article"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          }
+        },
+        "title": "ParametresEcarts",
+        "type": "object"
+      },
       "PageAuditFiltres": {
         "properties": {
           "page": {
@@ -12603,6 +15171,39 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quand",
+                  "table_libelle",
+                  "objet_id",
+                  "action_libelle",
+                  "auteur_nom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
           },
           "depuis": {
             "anyOf": [
@@ -12777,6 +15378,57 @@
             "title": "Total",
             "type": "integer"
           },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12818,8 +15470,41 @@
         "title": "PageAudit",
         "type": "object"
       },
-      "FiltresAudit": {
+      "ParametresAudit": {
         "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quand",
+                  "table_libelle",
+                  "objet_id",
+                  "action_libelle",
+                  "auteur_nom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
           "depuis": {
             "anyOf": [
               {
@@ -12897,7 +15582,7 @@
             "title": "Auteur"
           }
         },
-        "title": "FiltresAudit",
+        "title": "ParametresAudit",
         "type": "object"
       },
       "ApercuArticles": {

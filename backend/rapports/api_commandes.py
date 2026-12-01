@@ -18,25 +18,37 @@ from ninja import Query, Router, Schema
 
 from comptes.portes import porte
 from config.erreurs import Erreur
-from config.pagination import Page, Pagination, paginer
+from config.pagination import Pagination, paginer
 from referentiels.models import Client
 
 from .commandes import (
     COLONNES_CLIENT,
     COLONNES_CLIENTS,
     COLONNES_COMMANDES,
+    ORDRE_CLIENT,
+    ORDRE_CLIENTS,
+    ORDRE_COMMANDES,
     QUANTITES,
     commandes_et_restes,
     rapport_client,
     rapport_clients,
+    sous_totaux_des_commandes,
 )
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
 from .export import en_json, telecharger
+from .tri import Groupee, PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
 
 MESSAGE_CLIENT_INCONNU = "Client inconnu."
 ERREURS_CLIENT = {**ERREURS, 404: Erreur}
+
+# Tri et regroupement (A-20) : les colonnes permises et les regroupements viennent des
+# `Ordre` de `commandes.py` ; une valeur inconnue répond 422.
+TriCommandes = Literal[tuple(ORDRE_COMMANDES.colonnes)]
+GroupeCommandes = Literal[tuple(ORDRE_COMMANDES.groupes)]
+TriClient = Literal[tuple(ORDRE_CLIENT.colonnes)]
+TriClients = Literal[tuple(ORDRE_CLIENTS.colonnes)]
 
 
 # Commandes et reste à livrer
@@ -49,11 +61,21 @@ class FiltresRapportCommandes(Periode):
     etat: Literal["ouvertes", "soldees", "toutes"] | None = None
 
 
-class PageRapportCommandesFiltres(FiltresRapportCommandes, Pagination):
+class ReglagesCommandes(Schema):
+    tri: TriCommandes | None = None
+    sens: Sens | None = None
+    groupe: GroupeCommandes | None = None
+
+
+class ParametresCommandes(FiltresRapportCommandes, ReglagesCommandes):
     pass
 
 
-class LigneCommandeRapport(Schema):
+class PageRapportCommandesFiltres(ParametresCommandes, Pagination):
+    pass
+
+
+class LigneCommandeRapport(Groupee):
     commande_id: int
     commande_numero: str  # « CMD-42 » (ADR 0018)
     commande_reference: str | None  # ADR 0019 : la pièce de l'autre logiciel, si saisie
@@ -80,14 +102,14 @@ class LigneCommandeRapport(Schema):
     sites_livraison: str  # codes des sites d'où la ligne est sortie, « MAG1, DEP1 » (A-13)
 
 
-class PageCommandesRapport(Page):
+class PageCommandesRapport(PageReglee):
     depuis: date | None
     jusqua: date | None
     etat: str
     elements: list[LigneCommandeRapport]
 
 
-def lignes_des_commandes(request, filtres: FiltresRapportCommandes):
+def lignes_des_commandes(request, filtres: ParametresCommandes):
     """Sans période ni état, ou état « ouvertes » : les commandes ouvertes de toute date
     (T213) ; sinon la période demandée, ou les 90 derniers jours."""
     etat = filtres.etat
@@ -97,16 +119,21 @@ def lignes_des_commandes(request, filtres: FiltresRapportCommandes):
     else:
         depuis, jusqua = periode(filtres)
         etat = etat or "toutes"
+    selection = {
+        "site": filtres.site,
+        "client": filtres.client,
+        "article": filtres.article,
+        "depuis": depuis,
+        "jusqua": jusqua,
+        "etat": etat,
+    }
     requete = commandes_et_restes(
-        request.user,
-        site=filtres.site,
-        client=filtres.client,
-        article=filtres.article,
-        depuis=depuis,
-        jusqua=jusqua,
-        etat=etat,
+        request.user, tri=filtres.tri, sens=filtres.sens, groupe=filtres.groupe, **selection
     )
-    return requete, depuis, jusqua, etat
+    totaux = None
+    if filtres.groupe is not None:
+        totaux = sous_totaux_des_commandes(request.user, groupe=filtres.groupe, **selection)
+    return requete, depuis, jusqua, etat, totaux
 
 
 @router.get(
@@ -117,10 +144,17 @@ def lignes_des_commandes(request, filtres: FiltresRapportCommandes):
     summary="Commandes et reste à livrer, ligne par ligne : site, client, article, état, période",
 )
 def commandes(request, filtres: Query[PageRapportCommandesFiltres]):
-    requete, depuis, jusqua, etat = lignes_des_commandes(request, filtres)
+    requete, depuis, jusqua, etat, totaux = lignes_des_commandes(request, filtres)
     page = paginer(requete, filtres)
     page["elements"] = [en_json(ligne, QUANTITES, ["date_reelle"]) for ligne in page["elements"]]
-    return {"depuis": depuis, "jusqua": jusqua, "etat": etat, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        "etat": etat,
+        **reglage(ORDRE_COMMANDES, filtres.tri, filtres.sens, filtres.groupe),
+        "sous_totaux": totaux,
+        **page,
+    }
 
 
 @router.get(
@@ -131,15 +165,16 @@ def commandes(request, filtres: Query[PageRapportCommandesFiltres]):
     operation_id="rapport_commandes_xlsx",
     summary="Commandes et reste à livrer en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def commandes_xlsx(request, filtres: Query[FiltresRapportCommandes]):
+def commandes_xlsx(request, filtres: Query[ParametresCommandes]):
     """L'état se lit dans le nom du fichier, comme la période : « commandes_ouvertes_debut_au_…»
     sans filtre (T213)."""
-    requete, depuis, jusqua, etat = lignes_des_commandes(request, filtres)
+    requete, depuis, jusqua, etat, totaux = lignes_des_commandes(request, filtres)
     return telecharger(
         nom_de_fichier(f"commandes_{etat}", depuis, jusqua),
         "Commandes et reste à livrer",
         COLONNES_COMMANDES,
         requete,
+        totaux,
     )
 
 
@@ -151,7 +186,16 @@ class FiltresRapportClient(Periode):
     site: Id | None = None
 
 
-class PageRapportClientFiltres(FiltresRapportClient, Pagination):
+class ReglagesClient(Schema):
+    tri: TriClient | None = None
+    sens: Sens | None = None
+
+
+class ParametresClient(FiltresRapportClient, ReglagesClient):
+    pass
+
+
+class PageRapportClientFiltres(ParametresClient, Pagination):
     pass
 
 
@@ -177,7 +221,7 @@ class LigneRapportClient(Schema):
     commandes: int
 
 
-class PageRapportClient(Page):
+class PageRapportClient(PageReglee):
     client: ClientRapport
     depuis: date | None
     jusqua: date | None
@@ -192,12 +236,18 @@ def client_lu(client_id: int) -> Client:
     return client
 
 
-def lignes_du_client(request, filtres: FiltresRapportClient):
+def lignes_du_client(request, filtres: ParametresClient):
     """Période et site jugés avant le client : un site hors de la lecture répond 403
     (`sites_lus`, dans `rapport_client`), que le client existe ou non."""
     depuis, jusqua = periode(filtres)
     requete = rapport_client(
-        request.user, filtres.client, site=filtres.site, depuis=depuis, jusqua=jusqua
+        request.user,
+        filtres.client,
+        site=filtres.site,
+        depuis=depuis,
+        jusqua=jusqua,
+        tri=filtres.tri,
+        sens=filtres.sens,
     )
     return client_lu(filtres.client), requete, depuis, jusqua
 
@@ -217,6 +267,7 @@ def client(request, filtres: Query[PageRapportClientFiltres]):
         "client": {"id": client.pk, "nom": client.nom, "quartier": client.quartier},
         "depuis": depuis,
         "jusqua": jusqua,
+        **reglage(ORDRE_CLIENT, filtres.tri, filtres.sens, None),
         **page,
     }
 
@@ -229,7 +280,7 @@ def client(request, filtres: Query[PageRapportClientFiltres]):
     operation_id="rapport_client_xlsx",
     summary="Rapport d'un client en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def client_xlsx(request, filtres: Query[FiltresRapportClient]):
+def client_xlsx(request, filtres: Query[ParametresClient]):
     client, requete, depuis, jusqua = lignes_du_client(request, filtres)
     return telecharger(
         nom_de_fichier(f"client_{client.pk}", depuis, jusqua),
@@ -246,7 +297,16 @@ class FiltresRapportClients(Periode):
     site: Id | None = None
 
 
-class PageRapportClientsFiltres(FiltresRapportClients, Pagination):
+class ReglagesClients(Schema):
+    tri: TriClients | None = None
+    sens: Sens | None = None
+
+
+class ParametresClients(FiltresRapportClients, ReglagesClients):
+    pass
+
+
+class PageRapportClientsFiltres(ParametresClients, Pagination):
     pass
 
 
@@ -261,15 +321,22 @@ class LigneRapportClients(Schema):
     derniere_commande: datetime
 
 
-class PageRapportClients(Page):
+class PageRapportClients(PageReglee):
     depuis: date | None
     jusqua: date | None
     elements: list[LigneRapportClients]
 
 
-def lignes_des_clients(request, filtres: FiltresRapportClients):
+def lignes_des_clients(request, filtres: ParametresClients):
     depuis, jusqua = periode(filtres)
-    requete = rapport_clients(request.user, site=filtres.site, depuis=depuis, jusqua=jusqua)
+    requete = rapport_clients(
+        request.user,
+        site=filtres.site,
+        depuis=depuis,
+        jusqua=jusqua,
+        tri=filtres.tri,
+        sens=filtres.sens,
+    )
     return requete, depuis, jusqua
 
 
@@ -284,7 +351,12 @@ def clients(request, filtres: Query[PageRapportClientsFiltres]):
     requete, depuis, jusqua = lignes_des_clients(request, filtres)
     page = paginer(requete, filtres)
     page["elements"] = [en_json(ligne, [], ["derniere_commande"]) for ligne in page["elements"]]
-    return {"depuis": depuis, "jusqua": jusqua, **page}
+    return {
+        "depuis": depuis,
+        "jusqua": jusqua,
+        **reglage(ORDRE_CLIENTS, filtres.tri, filtres.sens, None),
+        **page,
+    }
 
 
 @router.get(
@@ -295,7 +367,7 @@ def clients(request, filtres: Query[PageRapportClientsFiltres]):
     operation_id="rapport_clients_xlsx",
     summary="Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes)",
 )
-def clients_xlsx(request, filtres: Query[FiltresRapportClients]):
+def clients_xlsx(request, filtres: Query[ParametresClients]):
     requete, depuis, jusqua = lignes_des_clients(request, filtres)
     return telecharger(
         nom_de_fichier("clients", depuis, jusqua), "Clients", COLONNES_CLIENTS, requete

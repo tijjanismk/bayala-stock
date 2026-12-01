@@ -31,6 +31,7 @@ from audit.models import Action, DecodeurDecimal, JournalAudit
 
 from .commun import debut, fin
 from .export import Colonne
+from .tri import Sens, ordonner, ordre_de
 
 # Tables suivies (ADR 0005, `docs/schema-donnees.md`) et leur nom pour l'écran.
 TABLES = {
@@ -80,8 +81,11 @@ def journal_d_audit(
     auteur: int | None = None,
     depuis: date | None = None,
     jusqua: date | None = None,
+    tri: str | None = None,
+    sens: Sens | None = None,
 ) -> QuerySet:
-    """Les lignes du journal, filtrées ; aucun site : la porte est le droit."""
+    """Les lignes du journal, filtrées, des plus récentes aux plus anciennes sauf `tri` ou
+    `sens` (A-20) ; aucun site : la porte est le droit."""
     lignes = JournalAudit.objects.all()
     if table is not None:
         lignes = lignes.filter(table_suivie=table)
@@ -93,27 +97,24 @@ def journal_d_audit(
         lignes = lignes.filter(quand__gte=debut(depuis))
     if jusqua is not None:
         lignes = lignes.filter(quand__lt=fin(jusqua))
-    return (
-        lignes.annotate(
-            avant_lisible=SansMotDePasse("avant"), apres_lisible=SansMotDePasse("apres")
-        )
-        .order_by("-quand", "-id")
-        .values(
-            "id",
-            "quand",
-            "table_suivie",
-            "objet_id",
-            "action",
-            "auteur_id",
-            "avant_lisible",
-            "apres_lisible",
-            table_libelle=TABLE_LIBELLE,
-            action_libelle=ACTION_LIBELLE,
-            auteur_nom=Coalesce(F("auteur__username"), Value(SANS_AUTEUR)),
-            avant_texte=Cast("avant_lisible", TextField()),
-            apres_texte=Cast("apres_lisible", TextField()),
-        )
+    valeurs = lignes.annotate(
+        avant_lisible=SansMotDePasse("avant"), apres_lisible=SansMotDePasse("apres")
+    ).values(
+        "id",
+        "quand",
+        "table_suivie",
+        "objet_id",
+        "action",
+        "auteur_id",
+        "avant_lisible",
+        "apres_lisible",
+        table_libelle=TABLE_LIBELLE,
+        action_libelle=ACTION_LIBELLE,
+        auteur_nom=Coalesce(F("auteur__username"), Value(SANS_AUTEUR)),
+        avant_texte=Cast("avant_lisible", TextField()),
+        apres_texte=Cast("apres_lisible", TextField()),
     )
+    return ordonner(valeurs, ORDRE_AUDIT, tri, sens)
 
 
 COLONNES_AUDIT = [
@@ -125,3 +126,13 @@ COLONNES_AUDIT = [
     Colonne("avant_texte", "Avant", "texte", 60),
     Colonne("apres_texte", "Après", "texte", 60),
 ]
+
+# Tri (A-20) : les colonnes du fichier, sauf les instantanés (un texte JSON ne se compare pas) ;
+# pas de regroupement, il n'y a rien à additionner.
+ORDRE_AUDIT = ordre_de(
+    COLONNES_AUDIT,
+    defaut="quand",
+    sens="desc",
+    depart=("quand", "id"),
+    exclues=("avant_texte", "apres_texte"),
+)
