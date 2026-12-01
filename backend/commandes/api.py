@@ -25,6 +25,11 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
 - Sites (A-13, ADR 0015, 0016) : `POST …/livraisons/sites` livre depuis le magasin et ses
   dépôts en un geste ; `GET /magasins/{id}/emplacements` dit le stock présent des articles
   dans le magasin et ses dépôts, sans rien réserver ; le retour revient au site livreur.
+- Site de la ligne (A-19, ADR 0022) : une ligne est (article, site) ; `site` est facultatif
+  à l'entrée, le magasin à la création et la ligne unique de l'article ailleurs (T640) ; il
+  est dans chaque sortie. `…/lignes/{article_id}` se précise par `?site=`. La livraison part
+  du site des lignes (`lignes` de `…/livraisons/sites`, `depuis` et `motif` pour le
+  superutilisateur) ; les emplacements ne rendent que les sites qui ont du stock.
 """
 
 from datetime import datetime
@@ -61,6 +66,7 @@ from .services import (
     ajouter_ligne,
     changer_quantite,
     changer_reference,
+    changer_site,
     creer_commande,
     retirer_ligne,
     sommes_annulees,
@@ -86,6 +92,13 @@ class Saisie(Schema):
 class LigneSaisie(Saisie):
     article: int
     quantite: str = Quantite
+
+
+class LigneDeCommande(LigneSaisie):
+    """Une ligne de commande saisie : le site est celui de la ligne, absent le magasin
+    de la commande (création) ou la ligne unique de l'article (annulation), T640."""
+
+    site: int | None = None
 
 
 def paires(lignes: list[LigneSaisie]) -> list[tuple[int, str]]:
@@ -115,6 +128,10 @@ class CommandeResume(Schema):
 
 
 class LigneDetail(Schema):
+    id: int
+    site_id: int  # le site de la ligne : le magasin ou l'un de ses dépôts (ADR 0022)
+    site_code: str
+    site_nom: str
     article_id: int
     article_code: str
     article_nom: str
@@ -136,6 +153,8 @@ class PageCommandes(Page):
 
 class LigneDuGeste(Schema):
     article_id: int
+    site_id: int  # le site de la ligne de commande servie, pas celui d'où part la livraison
+    site_code: str
     quantite: Decimal
 
 
@@ -195,9 +214,13 @@ def detail(commande_id: int) -> dict:
     annule = sommes_annulees(commande)
     repris = sommes_reprises(commande)
     lignes = []
-    for ligne in commande.lignes.select_related("article").order_by("pk"):
+    for ligne in commande.lignes.select_related("article", "site").order_by("pk"):
         lignes.append(
             {
+                "id": ligne.pk,
+                "site_id": ligne.site_id,
+                "site_code": ligne.site.code,
+                "site_nom": ligne.site.nom,
                 "article_id": ligne.article_id,
                 "article_code": ligne.article.code,
                 "article_nom": ligne.article.nom,
@@ -272,16 +295,19 @@ class CommandeCreation(Saisie):
     magasin: int
     date_reelle: datetime | None = None
     reference: StrictStr | None = None  # ADR 0019 : vide ou absente, aucune référence
-    lignes: list[LigneSaisie]
+    lignes: list[LigneDeCommande]
 
 
 class ReferenceModification(Saisie):
     reference: StrictStr | None  # obligatoire : `null` ou « » l'efface (ADR 0019)
 
 
-class LigneAjout(Saisie):
-    article: int
-    quantite: str = Quantite
+class LigneAjout(LigneDeCommande):
+    pass
+
+
+class SiteDeLigne(Saisie):
+    vers: int  # le site où la ligne passe : le magasin ou l'un de ses dépôts
 
 
 class QuantiteModification(Saisie):
@@ -303,7 +329,10 @@ def creer(request, saisie: CommandeCreation):
         magasin=saisie.magasin,
         **dater(saisie.date_reelle),
         cle=cle,
-        lignes=[LigneDemandee(article=a, quantite=q) for a, q in paires(saisie.lignes)],
+        lignes=[
+            LigneDemandee(article=ligne.article, quantite=ligne.quantite, site=ligne.site)
+            for ligne in saisie.lignes
+        ],
         reference=saisie.reference,
     )
     return Status(201, detail(creation.commande.pk))
@@ -327,11 +356,17 @@ def changer_la_reference(request, commande_id: int, saisie: ReferenceModificatio
     auth=porte("commandes.saisir_commande", site=OBJET),
     response={201: CommandeDetail, **ECRITURE},
     operation_id="ajouter_ligne",
-    summary="Ajoute un article à une commande non figée",
+    summary="Ajoute un article, à un site, à une commande non figée",
 )
 def ajouter(request, commande_id: int, saisie: LigneAjout):
     commande = commande_lue(request, commande_id)
-    ajouter_ligne(request.user, commande.pk, article=saisie.article, quantite=saisie.quantite)
+    ajouter_ligne(
+        request.user,
+        commande.pk,
+        article=saisie.article,
+        quantite=saisie.quantite,
+        site=saisie.site,
+    )
     return Status(201, detail(commande.pk))
 
 
@@ -340,11 +375,34 @@ def ajouter(request, commande_id: int, saisie: LigneAjout):
     auth=porte("commandes.saisir_commande", site=OBJET),
     response={200: CommandeDetail, **ECRITURE},
     operation_id="changer_quantite",
-    summary="Change la quantité d'une ligne d'une commande non figée",
+    summary="Change la quantité d'une ligne (article, ?site=) d'une commande non figée",
 )
-def changer(request, commande_id: int, article_id: int, saisie: QuantiteModification):
+def changer(
+    request,
+    commande_id: int,
+    article_id: int,
+    saisie: QuantiteModification,
+    site: int | None = None,
+):
     commande = commande_lue(request, commande_id)
-    changer_quantite(request.user, commande.pk, article=article_id, quantite=saisie.quantite)
+    changer_quantite(
+        request.user, commande.pk, article=article_id, quantite=saisie.quantite, site=site
+    )
+    return detail(commande.pk)
+
+
+@router.post(
+    "/commandes/{commande_id}/lignes/{article_id}/site",
+    auth=porte("commandes.saisir_commande", site=OBJET),
+    response={200: CommandeDetail, **ECRITURE},
+    operation_id="changer_site_de_ligne",
+    summary="Déplace une ligne (article, ?site=) vers un autre site d'une commande non figée",
+)
+def changer_le_site(
+    request, commande_id: int, article_id: int, saisie: SiteDeLigne, site: int | None = None
+):
+    commande = commande_lue(request, commande_id)
+    changer_site(request.user, commande.pk, article=article_id, vers=saisie.vers, site=site)
     return detail(commande.pk)
 
 
@@ -353,11 +411,11 @@ def changer(request, commande_id: int, article_id: int, saisie: QuantiteModifica
     auth=porte("commandes.saisir_commande", site=OBJET),
     response={200: CommandeDetail, **ECRITURE},
     operation_id="retirer_ligne",
-    summary="Retire une ligne d'une commande non figée, jamais la dernière",
+    summary="Retire une ligne (article, ?site=) d'une commande non figée, jamais la dernière",
 )
-def retirer(request, commande_id: int, article_id: int):
+def retirer(request, commande_id: int, article_id: int, site: int | None = None):
     commande = commande_lue(request, commande_id)
-    retirer_ligne(request.user, commande.pk, article=article_id)
+    retirer_ligne(request.user, commande.pk, article=article_id, site=site)
     return detail(commande.pk)
 
 
@@ -374,14 +432,19 @@ class AnnulationSaisie(Saisie):
     cause: Literal["rupture", "client", "erreur"]
     motif: str = Field(min_length=1, max_length=500)
     date_reelle: datetime | None = None
-    lignes: list[LigneSaisie] | None = None
+    lignes: list[LigneDeCommande] | None = None  # `site` : la ligne (article, site) annulée
     toute_la_commande: bool = False
 
 
 def lignes_du_geste(geste) -> list[dict]:
     return [
-        {"article_id": ligne.ligne_commande.article_id, "quantite": ligne.quantite}
-        for ligne in geste.lignes.select_related("ligne_commande").order_by("pk")
+        {
+            "article_id": ligne.ligne_commande.article_id,
+            "site_id": ligne.ligne_commande.site_id,
+            "site_code": ligne.ligne_commande.site.code,
+            "quantite": ligne.quantite,
+        }
+        for ligne in geste.lignes.select_related("ligne_commande__site").order_by("pk")
     ]
 
 
@@ -427,9 +490,46 @@ class EnvoiDeLivraison(Saisie):
     lignes: list[LigneSaisie]
 
 
+class LigneALivrer(Saisie):
+    article: int
+    site: int  # le site de la ligne de commande servie (ADR 0022)
+    quantite: str = Quantite
+    depuis: int | None = None  # d'où part la marchandise ; absent : le site de la ligne
+
+
 class LivraisonSitesSaisie(Saisie):
+    """Soit `lignes` (ADR 0022 : chaque ligne part de son site), soit `envois` (forme d'A-13,
+    un envoi par site de départ, gardée jusqu'à E-24) : exactement l'un des deux (T641)."""
+
     date_reelle: datetime | None = None
-    envois: list[EnvoiDeLivraison]
+    envois: list[EnvoiDeLivraison] | None = None
+    lignes: list[LigneALivrer] | None = None
+    motif: StrictStr | None = Field(None, max_length=500)  # exigé pour un autre site (ADR 0022)
+
+
+def envois_des_lignes(lignes: list[LigneALivrer]) -> tuple[list, list[int]]:
+    """Les lignes à livrer regroupées par site de départ, dans l'ordre d'apparition, et le
+    rang d'origine de chaque ligne regroupée (pour redire un refus dans l'ordre saisi)."""
+    groupes: dict[int, list[tuple[int, LigneALivrer]]] = {}
+    for rang, ligne in enumerate(lignes, start=1):
+        depart = ligne.site if ligne.depuis is None else ligne.depuis
+        groupes.setdefault(depart, []).append((rang, ligne))
+    envois = [
+        (depart, [(ligne.article, ligne.quantite, ligne.site) for _, ligne in groupe])
+        for depart, groupe in groupes.items()
+    ]
+    rangs = [rang for groupe in groupes.values() for rang, _ in groupe]
+    return envois, rangs
+
+
+def remettre_les_rangs(refus: RefusMetier, rangs: list[int]) -> RefusMetier:
+    """Un refus de ligne compte le rang dans l'ordre des envois ; on le rend dans l'ordre où
+    le client a saisi ses lignes (T642)."""
+    lignes = [
+        {**ligne, "rang": rangs[ligne["rang"] - 1]} if isinstance(ligne.get("rang"), int) else ligne
+        for ligne in refus.details.get("lignes") or []
+    ]
+    return RefusMetier(refus.message, **{**refus.details, "lignes": lignes})
 
 
 @router.post(
@@ -444,13 +544,26 @@ def livrer_sites(request, commande_id: int, saisie: LivraisonSitesSaisie):
     ligne refusée avec son rang dans le geste et son site, tous sites réunis (T360)."""
     cle = lire_cle(request)
     commande = commande_lue(request, commande_id)
-    faites = livrer_depuis_sites(
-        request.user,
-        commande.pk,
-        **dater(saisie.date_reelle),
-        cle=cle,
-        envois=[(envoi.site, paires(envoi.lignes)) for envoi in saisie.envois],
-    )
+    if (saisie.envois is None) == (saisie.lignes is None):
+        raise RefusMetier("Une livraison porte soit des « lignes », soit des « envois » (T641).")
+    rangs = None
+    if saisie.lignes is not None:
+        envois, rangs = envois_des_lignes(saisie.lignes)
+    else:
+        envois = [(envoi.site, paires(envoi.lignes)) for envoi in saisie.envois]
+    try:
+        faites = livrer_depuis_sites(
+            request.user,
+            commande.pk,
+            **dater(saisie.date_reelle),
+            cle=cle,
+            envois=envois,
+            motif=saisie.motif,
+        )
+    except RefusMetier as refus:
+        if rangs is None or not refus.details.get("lignes"):
+            raise
+        raise remettre_les_rangs(refus, rangs) from None
     if any(x.commande_id != commande.pk for x in faites.livraisons):
         raise CleDejaUtilisee()  # la clé du geste d'une autre commande (T202, T362)
     return Status(201, {"livraisons": [sortie_de_livraison(x) for x in faites.livraisons]})
@@ -477,11 +590,13 @@ class FiltreEmplacements(Schema):
     auth=porte("commandes.saisir_commande", site="magasin_id"),
     response={200: list[Emplacement], **ERREURS},
     operation_id="emplacements_des_articles",
-    summary="Stock présent des articles dans le magasin et ses dépôts, pour la saisie",
+    summary="Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont",
 )
 def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
     """Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
-    (ADR 0015) : lecture seule, rien n'est réservé. Un magasin hors de la lecture : 403."""
+    (ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement
+    s'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la
+    lecture : 403."""
     if (
         not sites_en_lecture(request.user)
         .filter(pk=magasin_id, nature=Site.Nature.MAGASIN)
@@ -514,6 +629,7 @@ def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
         }
         for article_id in sorted(articles)
         for site in sites
+        if site.pk == magasin_id or soldes.get((site.pk, article_id), Decimal("0")) > 0
     ]
 
 
@@ -534,7 +650,9 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
         cle=cle,
         cause=saisie.cause,
         motif=saisie.motif,
-        lignes=None if saisie.lignes is None else paires(saisie.lignes),
+        lignes=None
+        if saisie.lignes is None
+        else [(ligne.article, ligne.quantite, ligne.site) for ligne in saisie.lignes],
         toute_la_commande=saisie.toute_la_commande,
     )
     annulation: Annulation = faite.annulation
@@ -559,6 +677,8 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
 
 
 class LigneLivree(Schema):
+    site_id: int  # le site de la ligne de commande (ADR 0022), pas celui de la livraison
+    site_code: str
     article_id: int
     article_code: str
     article_nom: str
@@ -610,7 +730,8 @@ class RetourSortie(Schema):
 
 def detailler_livraison(livraison: Livraison) -> dict:
     retourne = sommes_retournees(livraison)
-    lignes = livraison.lignes.select_related("ligne_commande__article").order_by("pk")
+    lignes = livraison.lignes.select_related("ligne_commande__article", "ligne_commande__site")
+    lignes = lignes.order_by("pk")
     return {
         "id": livraison.pk,
         "numero": numero_operation(livraison.operation.nature, livraison.operation_id),
@@ -624,6 +745,8 @@ def detailler_livraison(livraison: Livraison) -> dict:
         "date_reelle": livraison.operation.date_reelle,
         "lignes": [
             {
+                "site_id": ligne.ligne_commande.site_id,
+                "site_code": ligne.ligne_commande.site.code,
                 "article_id": ligne.ligne_commande.article_id,
                 "article_code": ligne.ligne_commande.article.code,
                 "article_nom": ligne.ligne_commande.article.nom,
@@ -707,10 +830,12 @@ def retourner(request, livraison_id: int, saisie: RetourSaisie):
             "lignes": [
                 {
                     "article_id": ligne.ligne_livraison.ligne_commande.article_id,
+                    "site_id": ligne.ligne_livraison.ligne_commande.site_id,
+                    "site_code": ligne.ligne_livraison.ligne_commande.site.code,
                     "quantite": ligne.quantite,
                 }
                 for ligne in retour.lignes.select_related(
-                    "ligne_livraison__ligne_commande"
+                    "ligne_livraison__ligne_commande__site"
                 ).order_by("pk")
             ],
         },

@@ -68,6 +68,9 @@ class LigneCommandeRapport(Schema):
     article_code: str
     article_nom: str
     unite: str
+    site_id: int  # le site de la ligne : le magasin ou l'un de ses dépôts (ADR 0022)
+    site_code: str
+    site_nom: str
     commandee: str  # chaînes décimales (H15)
     livre: str  # net des reprises pour erreur (B12)
     annule: str

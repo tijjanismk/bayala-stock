@@ -138,8 +138,12 @@ def test_une_ligne_livree_depuis_deux_sites_cree_deux_livraisons(
         [(magasin.pk, "MAG1"), (depot.pk, "DEP1")]
     )
     assert {x["site_id"]: x["lignes"] for x in livraisons} == {
-        magasin.pk: [{"article_id": riz.pk, "quantite": "4.000"}],
-        depot.pk: [{"article_id": riz.pk, "quantite": "6.000"}],
+        magasin.pk: [
+            {"article_id": riz.pk, "site_id": magasin.pk, "site_code": "MAG1", "quantite": "4.000"}
+        ],
+        depot.pk: [
+            {"article_id": riz.pk, "site_id": depot.pk, "site_code": "DEP1", "quantite": "6.000"}
+        ],
     }
     assert Livraison.objects.filter(commande=commande).count() == 2
     assert solde(magasin, riz) == 0 and solde(depot, riz) == 0

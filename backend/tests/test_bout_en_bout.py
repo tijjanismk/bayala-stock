@@ -997,12 +997,20 @@ def test_une_commande_de_m1_est_servie_en_un_geste_depuis_m1_et_d1(scenario):
     ]
     # Une `Livraison` par site, par id de site croissant (T340).
     assert [x["site_code"] for x in w.livraison_sites] == ["M1", "D1"]
+
+    def servie(article, site, quantite):
+        code = site.code
+        return {
+            "article_id": article.pk,
+            "site_id": site.pk,
+            "site_code": code,
+            "quantite": quantite,
+        }
+
     assert {x["site_code"]: x["lignes"] for x in w.livraison_sites} == {
-        "M1": [{"article_id": w.riz.pk, "quantite": "100.000"},
-               {"article_id": w.mil.pk, "quantite": "30.000"}],
-        "D1": [{"article_id": w.riz.pk, "quantite": "60.000"},
-               {"article_id": w.mil.pk, "quantite": "40.000"}],
-    }  # fmt: skip
+        "M1": [servie(w.riz, w.m1, "100.000"), servie(w.mil, w.m1, "30.000")],
+        "D1": [servie(w.riz, w.d1, "60.000"), servie(w.mil, w.d1, "40.000")],
+    }
     livraisons = Livraison.objects.filter(commande=w.commande_sites)
     assert {
         (x.operation.site_id, x.operation.auteur_id, x.operation.date_reelle) for x in livraisons

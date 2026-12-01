@@ -136,7 +136,9 @@ def test_parcours_commande_livraison_partielle_annulation_du_reste_commande_sold
 
     livraison = livrer(vendeur, commande["id"], m1, (riz, "5"))
     assert livraison.status_code == 201, livraison.json()
-    assert livraison.json()["lignes"] == [{"article_id": riz.pk, "quantite": "5.000"}]
+    assert livraison.json()["lignes"] == [
+        {"article_id": riz.pk, "site_id": m1.pk, "site_code": m1.code, "quantite": "5.000"}
+    ]
 
     detail = vendeur.get(f"/api/commandes/{commande['id']}").json()
     lignes = par_article(detail)

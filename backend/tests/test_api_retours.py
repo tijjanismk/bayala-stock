@@ -100,7 +100,14 @@ def test_un_retour_remet_en_stock_et_rend_son_detail(livraison, magasin, riz, ma
     assert corps["commande_id"] == livraison.commande_id
     assert corps["site_id"] == magasin.pk
     assert (corps["cause"], corps["motif"]) == ("client", "Sacs mouillés")
-    assert corps["lignes"] == [{"article_id": riz.pk, "quantite": "3.000"}]
+    assert corps["lignes"] == [
+        {
+            "article_id": riz.pk,
+            "site_id": magasin.pk,
+            "site_code": magasin.code,
+            "quantite": "3.000",
+        }
+    ]
     assert Solde.objects.get(site=magasin, article=riz).quantite == D("3")
 
 
@@ -205,6 +212,8 @@ def test_les_livraisons_d_une_commande_disent_le_retournable(livraison, magasin,
     assert datetime.fromisoformat(detail["date_reelle"]) == livraison.operation.date_reelle
     assert detail["lignes"] == [
         {
+            "site_id": magasin.pk,
+            "site_code": magasin.code,
             "article_id": riz.pk,
             "article_code": "RIZ",
             "article_nom": "Riz 50 kg",
