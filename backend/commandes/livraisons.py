@@ -1,10 +1,18 @@
-"""Geste « livraison » : marchandise remise au client pour une commande (M-7, M-15 ; H2
-révisée, H5, T28 ; ADR 0003, 0004, 0007, 0008, 0015).
+"""Geste « livraison » : marchandise remise au client pour une commande (M-7, M-15, M-21 ;
+H2 révisée, H5, T28 ; ADR 0003, 0004, 0007, 0008, 0015, 0022).
 
 Un geste sert la commande depuis un ou plusieurs sites : le magasin de la commande et
 ses dépôts, jamais un autre magasin (ADR 0015). Il écrit une `Livraison` par site
 touché, dans une seule transaction (`livrer_depuis_sites`) ; `livrer` en est la forme à
 un seul site.
+
+Une ligne se livre depuis son site, pour tous (ADR 0022) : un envoi depuis le site S sert,
+pour chaque article, la ligne de cet article à S. Faute de ligne à S, c'est la ligne unique
+de l'article, livrée d'un autre site ; ou la ligne que l'envoi désigne par son site, quand
+l'article est sur plusieurs lignes (T587). Livrer d'un autre site : le superutilisateur
+actif seul, avec un motif
+(`Operation.motif`), la commande ne changeant pas (T581, T582). Un article ne figure qu'une
+fois par `Livraison`, pour que le retour le désigne (T120).
 
 Clés (ADR 0007, T340) : la livraison du site au plus petit id porte la clé du geste ;
 chaque autre, `uuid5(clé, "site-<id>")`. Un rejeu relit toutes les livraisons du geste.
@@ -22,8 +30,10 @@ Ordre (T100, M-15) :
      ADR 0008, B10) ; la clé relue sous ce verrou ;
    - chaque site : le magasin de la commande ou l'un de ses dépôts (ADR 0015 ; la base
      le refuse aussi, `commandes/0006`) ; livraison pas datée avant sa commande (B7) ;
-   - chaque ligne : article de la commande ; quantités d'un même article, tous sites
-     confondus, au plus égales au reste lu sous le verrou (`restes_a_livrer`) ;
+   - chaque ligne : article de la commande, ligne désignée (`designer_lignes_a_livrer`) ;
+     un autre site que celui de la ligne : superutilisateur actif (403) et motif (422) ;
+     quantités d'une même ligne, tous envois confondus, au plus égales au reste de la
+     ligne lu sous le verrou (`restes_a_livrer`) ;
    - un appel à `enregistrer_operation` par site, par id de site croissant : les
      soldes sont verrouillés triés (site, article) sur tout le geste (T70) ; il juge
      périmètre (le magasin et ses dépôts, `exiger_site_de_livraison`), date, archivage
@@ -48,6 +58,8 @@ from metier.commandes import (
     controler_livraison,
     controler_site_de_livraison,
     controler_sites_du_geste,
+    exiger_motif_hors_site,
+    lire_motif_de_livraison,
 )
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
@@ -60,8 +72,9 @@ from stock.services import CleDejaUtilisee, Enregistrement, Ligne, enregistrer_o
 from .models import Commande, LigneLivraison, Livraison
 from .services import (
     GroupeDeLignes,
+    designer_lignes_a_livrer,
     figer_et_solder,
-    lignes_par_site_dans_le_reste,
+    retenir_dans_le_reste,
     verrouiller_commande,
 )
 
@@ -107,6 +120,7 @@ def livrer(
     date_reelle: datetime,
     cle: UUID,
     lignes: Iterable[tuple[object, object]],
+    motif: object = None,
     maintenant: datetime | None = None,
 ) -> LivraisonFaite:
     """Livre des lignes d'une commande depuis un seul site (M-7), ou lève l'erreur qui
@@ -117,6 +131,7 @@ def livrer(
         date_reelle=date_reelle,
         cle=cle,
         envois=[(site, lignes)],
+        motif=motif,
         maintenant=maintenant,
     )
     return LivraisonFaite(faites.livraisons[0], faites.deja_enregistree)
@@ -129,13 +144,20 @@ def livrer_depuis_sites(
     date_reelle: datetime,
     cle: UUID,
     envois: Iterable[tuple[Site | int, Iterable[tuple[object, object]]]],
+    motif: object = None,
     maintenant: datetime | None = None,
 ) -> LivraisonsFaites:
     """Livre une commande depuis un ou plusieurs sites (le magasin, ses dépôts) en un
     seul geste : une `Livraison` par site, dans une seule transaction (ADR 0015).
 
-    `envois` : paires (site, lignes), lignes en paires (id de l'article, quantité).
-    Erreurs : `RefusMetier` (droit absent : `details["droit"]` ; lignes refusées :
+    `envois` : paires (site de départ, lignes), lignes en paires (id de l'article,
+    quantité) : la ligne servie est celle de l'article à ce site ; en triplets (id de
+    l'article, quantité, id du site de la ligne), la ligne est désignée par son site, que
+    l'article soit sur une ou plusieurs lignes (T587). `motif` : texte libre,
+    gardé sur chaque opération du geste s'il est donné ; exigé, avec le superutilisateur
+    actif, dès qu'une ligne part d'un autre site que le sien (ADR 0022).
+    Erreurs : `RefusMetier` (droit absent : `details["droit"]` — `commandes.livrer`, ou
+    `superutilisateur` pour un autre site que celui de la ligne ; lignes refusées :
     `details["lignes"]`, rang dans le geste et site de la ligne, avec disponible et
     manque pour le stock, et `details["annulation_possible"]` pour qui peut annuler),
     `SiteNonAutorise` (403), `CleDejaUtilisee` (409).
@@ -147,6 +169,7 @@ def livrer_depuis_sites(
     envois = [(_id_du_site(site), list(lignes)) for site, lignes in envois]
     controler_sites_du_geste([site_id for site_id, _ in envois])
     groupes = _lire_groupes(envois)
+    texte = lire_motif_de_livraison(motif)
 
     with transaction.atomic():
         commande = verrouiller_commande(utilisateur, commande)
@@ -166,7 +189,14 @@ def livrer_depuis_sites(
                 str(commande.magasin),
             )
         controler_ordre(date_reelle, commande.date_reelle, geste="livraison", parent="commande")
-        servies = lignes_par_site_dans_le_reste(commande, groupes, controler_livraison)
+        designees = designer_lignes_a_livrer(commande, groupes)
+        if any(
+            ligne.site_id != depart
+            for depart, lignes in designees.items()
+            for _, ligne, _ in lignes
+        ):
+            exiger_motif_hors_site(utilisateur.is_superuser and utilisateur.is_active, texte)
+        servies = retenir_dans_le_reste(commande, designees, controler_livraison)
         rangs = {g.site_id: g.rang_depart for g in groupes}
 
         livraisons, refus = [], []
@@ -182,6 +212,7 @@ def livrer_depuis_sites(
                         date_reelle=date_reelle,
                         cle=cle_du_site(cle, site_id, premier=rang_du_site == 0),
                         servies=lignes,
+                        motif=texte or "",
                         maintenant=maintenant,
                     )
                     if enregistrement.deja_enregistree:
@@ -217,7 +248,12 @@ def _id_du_site(site: object) -> int | None:
 def _lire_groupes(envois: list[tuple[int | None, list]]) -> list[GroupeDeLignes]:
     """Lit les lignes de chaque site ; refus réunis, rang compté dans tout le geste."""
     groupes, refus, depart = [], [], 1
-    for site_id, paires in envois:
+    for site_id, brutes in envois:
+        # Un troisième élément, au choix, dit le site de la ligne servie (T587).
+        paires = [
+            tuple(x[:2]) if isinstance(x, tuple | list) and len(x) == 3 else x for x in brutes
+        ]
+        sites = [x[2] if isinstance(x, tuple | list) and len(x) == 3 else None for x in brutes]
         try:
             lues = lire_lignes(paires, lire_quantite, AUCUNE, site_id)
         except RefusMetier as erreur:
@@ -226,7 +262,7 @@ def _lire_groupes(envois: list[tuple[int | None, list]]) -> list[GroupeDeLignes]
                 raise
             refus.extend({**x, "rang": x["rang"] + depart - 1} for x in lignes)
         else:
-            groupes.append(GroupeDeLignes(site_id, depart, lues))
+            groupes.append(GroupeDeLignes(site_id, depart, lues, sites))
         depart += len(paires)
     if refus:
         message = refus[0]["message"] if len(refus) == 1 else f"{len(refus)} lignes refusées."
@@ -250,7 +286,7 @@ def _reunir(refus: list[RefusMetier]) -> RefusMetier:
 
 
 def _enregistrer(
-    utilisateur, site_id, rang_depart, *, magasin_id, date_reelle, cle, servies, maintenant
+    utilisateur, site_id, rang_depart, *, magasin_id, date_reelle, cle, servies, motif, maintenant
 ) -> Enregistrement:
     """L'opération d'un site ; un refus de stock garde le rang de la ligne dans le geste."""
     try:
@@ -261,6 +297,7 @@ def _enregistrer(
             date_reelle=date_reelle,
             cle=cle,
             lignes=[Ligne(article=ligne.article_id, quantite=-q) for ligne, q in servies],
+            motif=motif,
             maintenant=maintenant,
             magasin_de_la_commande=magasin_id,  # le magasin ou ses dépôts (ADR 0015)
         )

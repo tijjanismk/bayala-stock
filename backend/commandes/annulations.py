@@ -1,5 +1,5 @@
 """Geste « annulation du non-livré » : solde tout ou partie du reste d'une commande, avec
-une cause et un motif, sans bouger de stock (M-8 ; H5, H43, B11 ; ADR 0003, 0007, 0008).
+une cause et un motif, sans bouger de stock (M-8, M-21 ; H5, H43, B11 ; ADR 0003, 0007, 0008, 0022).
 
 Ordre (T105, comme `livrer`, T100) :
 1. clé déjà connue (`stock.gestes.rejeu`, nature `annulation`) : même auteur,
@@ -8,15 +8,16 @@ Ordre (T105, comme `livrer`, T100) :
 2. droit `commandes.annuler_non_livre` (`RefusMetier` avec `details["droit"]`, T77) ;
    cause connue (`rupture`, `client`, `erreur` ; H43, la base le refuse aussi, B11) ;
    motif non vide (H5) ; choix explicite (T106) : `lignes`, paires (id de l'article,
-   quantité) lues par `stock.gestes.lire_lignes` (au moins une), ou
-   `toute_la_commande=True`, jamais les deux ni aucun ;
+   quantité) ou triplets (id de l'article, quantité, id du site de la ligne), lus par
+   `lire_lignes_designees` (au moins une ; sans site, la ligne unique de l'article, T581),
+   ou `toute_la_commande=True`, jamais les deux ni aucun ;
 3. dans une seule transaction :
    - `verrouiller_commande` (FOR UPDATE de la commande en premier, puis périmètre du
      magasin : ADR 0008, B10) ; la clé relue sous ce verrou ;
    - pas datée avant sa commande (B7, H45) ;
-   - reste lu sous le verrou (`restes_a_livrer` : commandé − livré − annulé) ; toute la
-     commande = chaque reste positif, « Rien à annuler » si tout est nul (T106) ;
-     sinon chaque ligne : article de la commande, quantité au plus égale au reste
+   - reste lu sous le verrou (`restes_a_livrer`, par ligne : commandé − livré − annulé) ;
+     toute la commande = chaque reste positif, « Rien à annuler » si tout est nul (T106) ;
+     sinon chaque ligne (article, site) de la commande, quantité au plus égale à son reste
      (`controler_annulation`) ; refus réunis à la forme de T74 ;
    - un seul appel à `enregistrer_operation` (nature `annulation`, site = magasin de la
      commande, aucune ligne de mouvement, motif), qui juge date, périmètre et archivage ;
@@ -40,7 +41,7 @@ from metier.commandes import controler_annulation, controler_cause_annulation
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
-from stock.gestes import exiger_droit, lire_lignes, rejeu
+from stock.gestes import exiger_droit, rejeu
 from stock.models import Nature
 from stock.services import Enregistrement, enregistrer_operation
 
@@ -48,6 +49,7 @@ from .models import Annulation, Commande, LigneAnnulation, LigneCommande
 from .services import (
     figer_et_solder,
     lignes_dans_le_reste,
+    lire_lignes_designees,
     restes_a_livrer,
     verrouiller_commande,
 )
@@ -103,7 +105,9 @@ def annuler_non_livre(
         raise RefusMetier(CHOIX)
     lues = None
     if lignes is not None:
-        lues = lire_lignes(lignes, lire_quantite, "Une annulation porte au moins un article.")
+        lues = lire_lignes_designees(
+            lignes, lire_quantite, "Une annulation porte au moins un article."
+        )
 
     with transaction.atomic():
         commande = verrouiller_commande(utilisateur, commande)
@@ -153,9 +157,7 @@ def _toute_la_commande(commande: Commande) -> list[tuple[LigneCommande, Decimal]
     """Chaque ligne qui a un reste positif, pour tout son reste (T106)."""
     restes = restes_a_livrer(commande)
     annulees = [
-        (ligne, restes[ligne.article_id])
-        for ligne in commande.lignes.all()
-        if restes[ligne.article_id] > 0
+        (ligne, restes[ligne.pk]) for ligne in commande.lignes.all() if restes[ligne.pk] > 0
     ]
     if not annulees:
         raise RefusMetier(RIEN_A_ANNULER)

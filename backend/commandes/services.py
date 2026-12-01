@@ -1,4 +1,9 @@
-"""Services qui créent et modifient une commande (M-6 ; H6, H36, H51 ; ADR 0007, 0008).
+"""Services qui créent et modifient une commande (M-6, M-21 ; H6, H36, H51 ; ADR 0007, 0008,
+0022).
+
+Chaque ligne porte son site : le magasin de la commande ou l'un de ses dépôts (ADR 0022).
+Un site omis vaut le magasin ; un article seul désigne sa ligne tant qu'il n'est que sur une
+ligne, et sur plusieurs le site est exigé, jamais deviné (T580, T581).
 
 Création (`creer_commande`), dans cet ordre (comme les gestes de stock, T72, T77) :
 1. clé déjà connue : même auteur, la commande est rendue sans rien écrire ; autre
@@ -8,18 +13,19 @@ Création (`creer_commande`), dans cet ordre (comme les gestes de stock, T72, T7
 3. saisie : magasin dans le périmètre en écriture (`exiger_site`, ADR 0002),
    date réelle (H35 avec les droits `stock.antidater` et `stock.antidater_long`,
    sans B7 : une commande ne bouge pas de stock), lignes lues une à une (id
-   d'article entier, article une fois, quantité par `lire_quantite`), au moins
-   une ligne (H51) ; date de saisie donnée par un superutilisateur seul (H58,
-   `controler_date_saisie`), sans route ni écran ;
-4. dans une transaction : verrou partagé du client, du magasin, puis des articles
-   triés (`FOR SHARE`, T81) : un archivage simultané attend la fin de la création ;
-   client archivé, dépôt refusés ; articles inconnus ou archivés refusés ligne par
-   ligne (`details["lignes"]`, clés de T74) ;
+   d'article entier, id de site, couple (article, site) une fois, quantité par
+   `lire_quantite`), au moins une ligne (H51) ; date de saisie donnée par un
+   superutilisateur seul (H58, `controler_date_saisie`), sans route ni écran ;
+4. dans une transaction : verrou partagé du client, des sites (le magasin et les sites
+   des lignes, triés), puis des articles triés (`FOR SHARE`, T81) : un archivage
+   simultané attend la fin de la création ; client archivé, dépôt refusés ; articles
+   et sites inconnus ou archivés, site qui n'est ni le magasin ni l'un de ses dépôts,
+   refusés ligne par ligne (`details["lignes"]`, clés de T74) ;
 5. insertion de la commande (la base pose `date_saisie`, sauf celle d'un
    superutilisateur, déclencheur de `commandes/0005`), puis de ses lignes ; ni
    l'une ni les autres ne vont au journal (ADR 0005, T80).
 
-Modification (`ajouter_ligne`, `changer_quantite`, `retirer_ligne`) : droit, puis
+Modification (`ajouter_ligne`, `changer_quantite`, `changer_site`, `retirer_ligne`) : droit, puis
 `verrouiller_commande` (la porte commune à tout geste sur une commande, M-7 à M-9
 compris : `FOR UPDATE` d'abord, ADR 0008, B10), puis `refuser_si_figee` (la base le
 refuse aussi). Chaque modification va au journal, avec avant et après.
@@ -29,7 +35,7 @@ dans une requête, le middleware l'a déjà posé au même utilisateur et rien n
 change ; hors requête (console, test), le service signe quand même ses écritures.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -43,11 +49,14 @@ from django.utils import timezone
 from audit.middleware import REGLAGE as REGLAGE_AUTEUR
 from comptes.perimetre import SiteArchive, SiteNonAutorise, exiger_site
 from metier.commandes import (
-    controler_article_une_fois,
     controler_au_moins_une_ligne,
+    controler_ligne_une_fois,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
+    controler_site_de_ligne,
+    designer_ligne,
+    designer_ligne_a_livrer,
     lire_reference,
     reste_a_livrer,
 )
@@ -83,13 +92,17 @@ __all__ = [
     "ajouter_ligne",
     "changer_quantite",
     "changer_reference",
+    "changer_site",
     "commande_deja_enregistree",
     "creer_commande",
+    "designer_lignes_a_livrer",
+    "lire_lignes_designees",
     "figer_et_solder",
     "lignes_dans_la_livraison",
     "lignes_dans_le_reste",
-    "lignes_par_site_dans_le_reste",
+    "retenir_dans_le_reste",
     "GroupeDeLignes",
+    "LigneDesignee",
     "refuser_si_figee",
     "restes_a_livrer",
     "retirer_ligne",
@@ -103,11 +116,13 @@ __all__ = [
 
 @dataclass(frozen=True)
 class LigneDemandee:
-    """Une ligne saisie, telle quelle : l'id de l'article (entier) et la quantité
-    (chaîne, entier ou `Decimal`, lue par `lire_quantite`)."""
+    """Une ligne saisie, telle quelle : l'id de l'article (entier), la quantité (chaîne,
+    entier ou `Decimal`, lue par `lire_quantite`) et l'id du site de la ligne (entier ;
+    absent, le magasin de la commande, T580)."""
 
     article: object
     quantite: object
+    site: object = None
 
 
 @dataclass(frozen=True)
@@ -218,9 +233,10 @@ def creer_commande(
         return trouvee.creation
 
 
-def _lire_lignes(lignes: list, site_id: int) -> list[tuple[int, int, Decimal]]:
-    """Lit les lignes en (rang, id de l'article, quantité) ; réunit tous les refus :
-    ligne mal formée ou article inconnu, article en double (H36), quantité refusée."""
+def _lire_lignes(lignes: list, magasin_id: int) -> list[tuple[int, int, int, Decimal]]:
+    """Lit les lignes en (rang, id de l'article, id du site, quantité) ; réunit tous les
+    refus : ligne mal formée ou article inconnu, site mal formé, couple (article, site) en
+    double (H36, ADR 0022), quantité refusée. Un site omis est le magasin (T580)."""
     controler_au_moins_une_ligne(len(lignes))
     articles = Article.objects.in_bulk(
         {
@@ -230,18 +246,23 @@ def _lire_lignes(lignes: list, site_id: int) -> list[tuple[int, int, Decimal]]:
         }
     )
     refus: list[dict] = []
-    lues: list[tuple[int, int, Decimal]] = []
-    vus: set[int] = set()
+    lues: list[tuple[int, int, int, Decimal]] = []
+    vus: set[tuple[int, int]] = set()
     for rang, ligne in enumerate(lignes, start=1):
         article = None
+        site_id = magasin_id
         if isinstance(ligne, LigneDemandee) and _est_id(ligne.article):
             article = articles.get(ligne.article)
+            if ligne.site is not None:
+                site_id = ligne.site
         try:
             if article is None:
                 raise RefusMetier("Article inconnu.")
-            controler_article_une_fois(article.pk, vus)
-            vus.add(article.pk)
-            lues.append((rang, article.pk, lire_quantite(ligne.quantite)))
+            if not _est_id(site_id):
+                raise RefusMetier("Site inconnu.")
+            controler_ligne_une_fois(article.pk, site_id, vus)
+            vus.add((article.pk, site_id))
+            lues.append((rang, article.pk, site_id, lire_quantite(ligne.quantite)))
         except RefusMetier as erreur:
             refus.append(_refus_de_ligne(rang, article, site_id, erreur))
     _lever(refus)
@@ -251,10 +272,10 @@ def _lire_lignes(lignes: list, site_id: int) -> list[tuple[int, int, Decimal]]:
 def _creer(
     utilisateur,
     client_id: int,
-    site_id: int,
+    magasin_id: int,
     date_reelle: datetime,
     cle: UUID,
-    lues: list[tuple[int, int, Decimal]],
+    lues: list[tuple[int, int, int, Decimal]],
     date_saisie: datetime | None,
     reference: str | None,
 ) -> Creation:
@@ -262,22 +283,24 @@ def _creer(
     if client_id not in clients:
         raise RefusMetier("Client inconnu.")
     client = clients[client_id]
-    site = _verrouiller(Site, {site_id}).get(site_id)
-    if site is None:
+    sites = _verrouiller(Site, {magasin_id, *(site for _, _, site, _ in lues)})
+    magasin = sites.get(magasin_id)
+    if magasin is None:
         raise SiteNonAutorise()
-    if site.archive:  # archivé entre le contrôle et le verrou (T130)
+    if magasin.archive:  # archivé entre le contrôle et le verrou (T130)
         raise SiteArchive()
-    articles = _verrouiller(Article, {article for _, article, _ in lues})
+    articles = _verrouiller(Article, {article for _, article, _, _ in lues})
     controler_utilisable(client.archive, str(client))
-    controler_magasin(site.nature == Site.Nature.MAGASIN, str(site))
+    controler_magasin(magasin.nature == Site.Nature.MAGASIN, str(magasin))
 
     refus = []
-    for rang, article_id, _ in lues:
+    for rang, article_id, site_id, _ in lues:
         article = articles.get(article_id)
         try:
             if article is None:
                 raise RefusMetier("Article inconnu.")
             controler_utilisable(article.archive, str(article))
+            _controler_site(sites.get(site_id), site_id, magasin)
         except RefusMetier as erreur:
             refus.append(_refus_de_ligne(rang, article, site_id, erreur))
     _lever(refus)
@@ -287,7 +310,7 @@ def _creer(
         with transaction.atomic():
             commande = Commande.objects.create(
                 client_id=client_id,
-                magasin_id=site_id,
+                magasin_id=magasin_id,
                 auteur=utilisateur,
                 date_reelle=date_reelle,
                 cle=cle,
@@ -305,12 +328,21 @@ def _creer(
         raise _DejaEnregistree(deja) from None
 
     LigneCommande.objects.bulk_create(
-        LigneCommande(commande=commande, article_id=article_id, quantite=quantite)
-        for _, article_id, quantite in lues
+        LigneCommande(commande=commande, article_id=article_id, site_id=site_id, quantite=quantite)
+        for _, article_id, site_id, quantite in lues
     )
     # Les lignes suivantes, même dans cette transaction, sont des modifications (T80).
     _poser_reglage(REGLAGE_NAISSANTE, "")
     return Creation(Commande.objects.get(pk=commande.pk), deja_enregistree=False)
+
+
+def _controler_site(site: Site | None, site_id: int, magasin: Site) -> None:
+    """Le site d'une ligne existe, n'est pas archivé, et est le magasin de la commande ou
+    l'un de ses dépôts (ADR 0022) ; la base le refuse aussi (`commandes/0008`)."""
+    if site is None:
+        raise RefusMetier("Site inconnu.")
+    controler_utilisable(site.archive, str(site))
+    controler_site_de_ligne(site.pk, site.magasin_id, magasin.pk, str(magasin))
 
 
 def _contrainte(erreur: IntegrityError) -> str | None:
@@ -394,66 +426,140 @@ def _ouvrir(utilisateur, commande: Commande | int) -> Commande:
     return commande
 
 
-def _ligne(commande: Commande, article: object) -> LigneCommande:
+def _majuscule(texte: str) -> str:
+    return texte[:1].upper() + texte[1:]
+
+
+def _ligne(commande: Commande, article: object, site: object = None) -> LigneCommande:
+    """La ligne (article, site) de la commande ; sans site, la ligne unique de l'article
+    (plusieurs lignes : le site est exigé, `designer_ligne`)."""
     article_id = _identifiant(article, "Article inconnu.")
-    ligne = (
-        LigneCommande.objects.select_related("article")
-        .filter(commande=commande, article_id=article_id)
-        .first()
-    )
-    if ligne is None:
-        raise RefusMetier("Cet article n'est pas dans la commande.")
-    return ligne
+    lignes = {
+        ligne.site_id: ligne
+        for ligne in LigneCommande.objects.select_related("article", "site").filter(
+            commande=commande, article_id=article_id
+        )
+    }
+    try:
+        return lignes[designer_ligne(list(lignes), site)]
+    except RefusMetier as erreur:
+        raise RefusMetier(_majuscule(erreur.message), **erreur.details) from None
+
+
+def _site_de_la_ligne(commande: Commande, site: object) -> Site:
+    """Le site d'une ligne ajoutée ou déplacée : verrou partagé (T70), puis mêmes
+    contrôles qu'à la création (`_controler_site`) ; omis, le magasin (T580)."""
+    site_id = _identifiant(commande.magasin_id if site is None else site, "Site inconnu.")
+    obj = _verrouiller(Site, {site_id}).get(site_id)
+    _controler_site(obj, site_id, commande.magasin)
+    return obj
 
 
 def ajouter_ligne(
-    utilisateur, commande: Commande | int, *, article: object, quantite: object
+    utilisateur,
+    commande: Commande | int,
+    *,
+    article: object,
+    quantite: object,
+    site: object = None,
 ) -> LigneCommande:
-    """Ajoute un article à une commande non figée ; un article déjà présent est refusé :
-    on change la quantité de sa ligne (H36)."""
+    """Ajoute un article, à un site, à une commande non figée ; le même article au même
+    site est refusé : on change la quantité de sa ligne (H36, ADR 0022). Site omis : le
+    magasin de la commande."""
     exiger_droit(utilisateur, DROIT, GESTE)
     article_id = _identifiant(article, "Article inconnu.")
     quantite = lire_quantite(quantite)
     with transaction.atomic():
         commande = _ouvrir(utilisateur, commande)
+        site_obj = _site_de_la_ligne(commande, site)
         article_obj = _verrouiller(Article, {article_id}).get(article_id)
         if article_obj is None:
             raise RefusMetier("Article inconnu.")
         controler_utilisable(article_obj.archive, str(article_obj))
-        if LigneCommande.objects.filter(commande=commande, article=article_obj).exists():
-            raise RefusMetier(
-                f"« {article_obj} » est déjà dans la commande : "
-                "changez la quantité de sa ligne (H36).",
-                article_id=article_obj.pk,
+        try:
+            controler_ligne_une_fois(
+                article_obj.pk,
+                site_obj.pk,
+                set(
+                    LigneCommande.objects.filter(
+                        commande=commande, article=article_obj
+                    ).values_list("article_id", "site_id")
+                ),
             )
+        except RefusMetier:
+            raise RefusMetier(
+                f"« {article_obj} » est déjà dans la commande à « {site_obj} » : "
+                "changez la quantité de sa ligne (H36, ADR 0022).",
+                article_id=article_obj.pk,
+                site_id=site_obj.pk,
+            ) from None
         return LigneCommande.objects.create(
-            commande=commande, article=article_obj, quantite=quantite
+            commande=commande, article=article_obj, site=site_obj, quantite=quantite
         )
 
 
 def changer_quantite(
-    utilisateur, commande: Commande | int, *, article: object, quantite: object
+    utilisateur,
+    commande: Commande | int,
+    *,
+    article: object,
+    quantite: object,
+    site: object = None,
 ) -> LigneCommande:
-    """Change la quantité d'une ligne ; la même quantité n'écrit rien."""
+    """Change la quantité d'une ligne (article, site) ; la même quantité n'écrit rien."""
     exiger_droit(utilisateur, DROIT, GESTE)
     _identifiant(article, "Article inconnu.")
     quantite = lire_quantite(quantite)
     with transaction.atomic():
         commande = _ouvrir(utilisateur, commande)
-        ligne = _ligne(commande, article)
+        ligne = _ligne(commande, article, site)
         if ligne.quantite != quantite:
             ligne.quantite = quantite
             ligne.save(update_fields=["quantite"])
         return ligne
 
 
-def retirer_ligne(utilisateur, commande: Commande | int, *, article: object) -> None:
-    """Retire une ligne d'une commande non figée ; jamais la dernière (H51)."""
+def changer_site(
+    utilisateur, commande: Commande | int, *, article: object, vers: object, site: object = None
+) -> LigneCommande:
+    """Déplace une ligne (article, site) vers un autre site du magasin ou de ses dépôts,
+    tant que la commande n'est pas figée (ADR 0022) ; le même site n'écrit rien ; un site
+    où l'article a déjà sa ligne est refusé (H36). `site` omis : la ligne unique de
+    l'article. Après le figeage, le site d'une ligne ne change plus ; une livraison déjà
+    faite d'un autre site se remplace (ADR 0020)."""
+    exiger_droit(utilisateur, DROIT, GESTE)
+    _identifiant(article, "Article inconnu.")
+    _identifiant(vers, "Site inconnu.")
+    with transaction.atomic():
+        commande = _ouvrir(utilisateur, commande)
+        ligne = _ligne(commande, article, site)
+        site_obj = _site_de_la_ligne(commande, vers)
+        if ligne.site_id == site_obj.pk:
+            return ligne
+        if LigneCommande.objects.filter(
+            commande=commande, article_id=ligne.article_id, site=site_obj
+        ).exists():
+            raise RefusMetier(
+                f"« {ligne.article} » est déjà dans la commande à « {site_obj} » : "
+                "changez la quantité de sa ligne (H36, ADR 0022).",
+                article_id=ligne.article_id,
+                site_id=site_obj.pk,
+            )
+        ligne.site = site_obj
+        ligne.save(update_fields=["site"])
+        return ligne
+
+
+def retirer_ligne(
+    utilisateur, commande: Commande | int, *, article: object, site: object = None
+) -> None:
+    """Retire une ligne (article, site) d'une commande non figée ; jamais la dernière
+    (H51)."""
     exiger_droit(utilisateur, DROIT, GESTE)
     _identifiant(article, "Article inconnu.")
     with transaction.atomic():
         commande = _ouvrir(utilisateur, commande)
-        ligne = _ligne(commande, article)
+        ligne = _ligne(commande, article, site)
         controler_retrait_de_ligne(LigneCommande.objects.filter(commande=commande).count())
         ligne.delete()
 
@@ -553,7 +659,8 @@ def sommes_reprises(commande: Commande | int) -> dict[int, Decimal]:
 
 
 def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
-    """Reste à livrer de chaque ligne, par id d'article (B12), en une seule requête.
+    """Reste à livrer de chaque ligne, par id de ligne de commande (B12, ADR 0022), en une
+    seule requête : un article sorti de deux sites a deux lignes, chacune avec son reste.
 
     Livré (M-7), annulé (M-8) et repris pour erreur (M-9) : une sous-requête corrélée
     chacun, à lire sous le verrou de la commande pour décider d'un geste. Sans geste, le
@@ -564,7 +671,7 @@ def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
         livre=_livre_par_ligne(), annule=_annule_par_ligne(), repris=_repris_par_ligne()
     )
     return {
-        ligne.article_id: reste_a_livrer(
+        ligne.pk: reste_a_livrer(
             commande=ligne.quantite,
             livre=ligne.livre,
             repris_pour_erreur=ligne.repris,
@@ -574,60 +681,178 @@ def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
     }
 
 
+@dataclass(frozen=True)
+class LigneDesignee:
+    """Une ligne demandée par un geste : l'id de l'article, la quantité lue, et le site de
+    la ligne si le geste le dit (sinon la ligne unique de l'article, T581)."""
+
+    article: int
+    quantite: Decimal
+    site: int | None = None
+
+
+def lire_lignes_designees(
+    lignes: Iterable, lire: Callable[[object], Decimal], aucune: str
+) -> list[LigneDesignee]:
+    """Lit des (id de l'article, quantité) ou (id de l'article, quantité, id du site de la
+    ligne) en lignes désignées ; tous les refus réunis à la forme de T74 (`details["lignes"]`,
+    rangs à partir de 1) : ligne mal formée, article inconnu, site mal formé, quantité
+    refusée, même couple (article, site) en double."""
+    paires = list(lignes)
+    if not paires:
+        raise RefusMetier(aucune)
+    ids = {
+        p[0] for p in paires if isinstance(p, tuple | list) and len(p) in (2, 3) and _est_id(p[0])
+    }
+    articles = Article.objects.in_bulk(ids)
+    refus: list[dict] = []
+    lues: list[LigneDesignee] = []
+    vus: set[tuple[int, int | None]] = set()
+    for rang, paire in enumerate(paires, start=1):
+        article = None
+        site_id = None
+        try:
+            if not isinstance(paire, tuple | list) or len(paire) not in (2, 3):
+                raise RefusMetier("Une ligne porte un article, une quantité et, au choix, un site.")
+            article = articles.get(paire[0]) if _est_id(paire[0]) else None
+            if article is None:
+                raise RefusMetier("Article inconnu.")
+            site_id = paire[2] if len(paire) == 3 else None
+            if site_id is not None and not _est_id(site_id):
+                raise RefusMetier(f"{article} : site inconnu.")
+            if (article.pk, site_id) in vus:
+                raise RefusMetier(
+                    f"{article} : un article ne figure qu'une fois par site dans un geste (B8)."
+                )
+            vus.add((article.pk, site_id))
+            try:
+                quantite = lire(paire[1])
+            except RefusMetier as erreur:
+                raise RefusMetier(f"{article} : {erreur.message}") from None
+            lues.append(LigneDesignee(article.pk, quantite, site_id))
+        except RefusMetier as erreur:
+            refus.append(_refus_de_ligne(rang, article, site_id, erreur))
+    _lever(refus)
+    return lues
+
+
+def _index_des_lignes(commande: Commande) -> dict[int, dict[int, LigneCommande]]:
+    """Les lignes de la commande par article puis par site."""
+    index: dict[int, dict[int, LigneCommande]] = {}
+    for ligne in commande.lignes.all():
+        index.setdefault(ligne.article_id, {})[ligne.site_id] = ligne
+    return index
+
+
 def lignes_dans_le_reste(
-    commande: Commande, lues: list, controler: Callable[[Decimal, Decimal], None]
+    commande: Commande, lues: list[LigneDesignee], controler: Callable[[Decimal, Decimal], None]
 ) -> list[tuple[LigneCommande, Decimal]]:
-    """Pour un geste sur une commande verrouillée (livrer, annuler) : chaque
-    ligne demandée (`stock.services.Ligne`, lue par `lire_lignes`) devient (ligne de
-    commande, quantité) ; tous les refus réunis à la forme de T74 (article hors de la
-    commande, quantité refusée par `controler(reste, quantité)`, reste lu sous le verrou
-    par `restes_a_livrer`)."""
-    return lignes_par_site_dans_le_reste(
-        commande, [GroupeDeLignes(commande.magasin_id, 1, lues)], controler
-    )[commande.magasin_id]
+    """Pour un geste sur une commande verrouillée qui désigne ses lignes (annuler) : chaque
+    ligne désignée (`lire_lignes_designees`) devient (ligne de commande, quantité) ; la
+    ligne est celle de l'article au site demandé, ou la ligne unique de l'article sans
+    site (`designer_ligne`) ; une ligne au plus une fois par geste ; la quantité au plus
+    égale au reste de la ligne (`controler(reste, quantité)`, reste lu sous le verrou par
+    `restes_a_livrer`). Tous les refus sont réunis à la forme de T74."""
+    index = _index_des_lignes(commande)
+    articles = Article.objects.in_bulk({demandee.article for demandee in lues})
+    restes = restes_a_livrer(commande)
+    refus: list[dict] = []
+    retenues: list[tuple[LigneCommande, Decimal]] = []
+    vues: set[int] = set()
+    for rang, demandee in enumerate(lues, start=1):
+        article = articles[demandee.article]  # existe : lu par `lire_lignes_designees`
+        par_site = index.get(demandee.article, {})
+        site_id = demandee.site
+        try:
+            site_id = designer_ligne(list(par_site), demandee.site)
+            ligne = par_site[site_id]
+            if ligne.pk in vues:
+                raise RefusMetier("cette ligne figure déjà dans le geste.")
+            controler(restes[ligne.pk], demandee.quantite)
+        except RefusMetier as erreur:
+            message = RefusMetier(f"{article} : {erreur.message}")
+            refus.append(_refus_de_ligne(rang, article, site_id, message))
+        else:
+            vues.add(ligne.pk)
+            retenues.append((ligne, demandee.quantite))
+    _lever(refus)
+    return retenues
 
 
 @dataclass(frozen=True)
 class GroupeDeLignes:
-    """Les lignes d'un geste qui touchent un même site ; `rang_depart` : rang de sa
-    première ligne dans la saisie du geste (T74)."""
+    """Les lignes d'un geste de livraison qui partent d'un même site ; `rang_depart` : rang
+    de sa première ligne dans la saisie du geste (T74)."""
 
-    site_id: int
+    site_id: int | None
     rang_depart: int
     lues: list
+    sites: list = ()  # site de la ligne servie, par ligne de `lues` ; `None` : non précisé
 
 
-def lignes_par_site_dans_le_reste(
-    commande: Commande, groupes: list[GroupeDeLignes], controler: Callable[[Decimal, Decimal], None]
-) -> dict[int, list[tuple[LigneCommande, Decimal]]]:
-    """Comme `lignes_dans_le_reste`, pour un geste qui touche plusieurs sites (M-15, ADR
-    0015) : un article servi par deux sites est contrôlé sur la somme de ses quantités,
-    contre le reste lu une seule fois sous le verrou. Rend {site : [(ligne, quantité)]} ;
-    tous les refus réunis, avec leur rang dans le geste et le site de leur ligne."""
-    par_article = {ligne.article_id: ligne for ligne in commande.lignes.all()}
+def designer_lignes_a_livrer(
+    commande: Commande, groupes: list[GroupeDeLignes]
+) -> dict[int | None, list[tuple[int, LigneCommande, Decimal]]]:
+    """Pour une livraison (commande verrouillée) : chaque (article, quantité) d'un site
+    de départ devient (rang, ligne de commande, quantité). La ligne est celle de l'article
+    à ce site ; à défaut, la ligne unique de l'article, livrée d'un autre site (la
+    décision et le motif sont à `livrer_depuis_sites`, `designer_ligne_a_livrer`) ; ou la
+    ligne que `groupe.sites` désigne par son site (`designer_ligne`). Rend
+    {site de départ : [(rang, ligne, quantité)]}, tous les refus réunis (T74)."""
+    index = _index_des_lignes(commande)
     articles = Article.objects.in_bulk(
         {demandee.article for groupe in groupes for demandee in groupe.lues}
     )
-    restes = restes_a_livrer(commande)
-    pris: dict[int, Decimal] = {}
     refus: list[dict] = []
-    retenues: dict[int, list[tuple[LigneCommande, Decimal]]] = {}
+    designees: dict[int | None, list[tuple[int, LigneCommande, Decimal]]] = {}
     for groupe in groupes:
-        retenues[groupe.site_id] = []
-        for rang, demandee in enumerate(groupe.lues, start=groupe.rang_depart):
+        designees[groupe.site_id] = []
+        sites = list(groupe.sites) or [None] * len(groupe.lues)
+        for rang, (demandee, site_demande) in enumerate(
+            zip(groupe.lues, sites, strict=True), start=groupe.rang_depart
+        ):
             article = articles[demandee.article]  # existe : lu par `lire_lignes`
-            ligne = par_article.get(demandee.article)
+            par_site = index.get(demandee.article, {})
             try:
-                if ligne is None:
-                    raise RefusMetier("cet article n'est pas dans la commande.")
-                deja = pris.get(demandee.article, Decimal(0))
-                controler(restes[demandee.article] - deja, demandee.quantite)
+                if site_demande is None:
+                    site_ligne = designer_ligne_a_livrer(list(par_site), groupe.site_id)
+                else:  # la ligne est désignée par son site : jamais deviné, jamais ambigu
+                    site_ligne = designer_ligne(list(par_site), site_demande)
             except RefusMetier as erreur:
                 message = RefusMetier(f"{article} : {erreur.message}")
                 refus.append(_refus_de_ligne(rang, article, groupe.site_id, message))
             else:
-                pris[demandee.article] = deja + demandee.quantite
-                retenues[groupe.site_id].append((ligne, demandee.quantite))
+                designees[groupe.site_id].append((rang, par_site[site_ligne], demandee.quantite))
+    _lever(refus)
+    return designees
+
+
+def retenir_dans_le_reste(
+    commande: Commande,
+    designees: dict[int | None, list[tuple[int, LigneCommande, Decimal]]],
+    controler: Callable[[Decimal, Decimal], None],
+) -> dict[int | None, list[tuple[LigneCommande, Decimal]]]:
+    """Contrôle chaque quantité d'une livraison contre le reste de sa ligne, lu une seule
+    fois sous le verrou : une ligne servie par plusieurs sites (un autre site du
+    superutilisateur) est contrôlée sur la somme de ses quantités. Rend {site de départ :
+    [(ligne, quantité)]} ; tous les refus réunis, avec leur rang dans le geste et le site de
+    leur ligne."""
+    restes = restes_a_livrer(commande)
+    pris: dict[int, Decimal] = {}
+    refus: list[dict] = []
+    retenues: dict[int | None, list[tuple[LigneCommande, Decimal]]] = {}
+    for site_depart, lignes in designees.items():
+        retenues[site_depart] = []
+        for rang, ligne, quantite in lignes:
+            deja = pris.get(ligne.pk, Decimal(0))
+            try:
+                controler(restes[ligne.pk] - deja, quantite)
+            except RefusMetier as erreur:
+                message = RefusMetier(f"{ligne.article} : {erreur.message}")
+                refus.append(_refus_de_ligne(rang, ligne.article, ligne.site_id, message))
+            else:
+                pris[ligne.pk] = deja + quantite
+                retenues[site_depart].append((ligne, quantite))
     _lever(refus)
     return retenues
 
@@ -684,11 +909,11 @@ def lignes_dans_la_livraison(
 ) -> list[tuple[LigneLivraison, Decimal]]:
     """Pour un retour, commande de la livraison verrouillée (M-9, T120) : chaque ligne
     demandée (`stock.services.Ligne`, lue par `lire_lignes` ; l'article désigne la ligne
-    de livraison, unique par commande, H36) devient (ligne de livraison, quantité) ; tous
-    les refus réunis à la forme de T74 : article hors de la livraison, article archivé (il
-    ne reçoit plus de mouvement, T56 ; refus lisible avant le service), quantité au-delà
-    du livré moins le déjà retourné, causes confondues (`controler_retour`, H13), lu sous
-    le verrou par `sommes_retournees`."""
+    de livraison, unique par livraison : un seul site, ADR 0022) devient (ligne de
+    livraison, quantité) ; tous les refus réunis à la forme de T74 : article hors de la
+    livraison, article archivé (il ne reçoit plus de mouvement, T56 ; refus lisible avant le
+    service), quantité au-delà du livré moins le déjà retourné, causes confondues
+    (`controler_retour`, H13), lu sous le verrou par `sommes_retournees`."""
     par_article = {
         ligne.ligne_commande.article_id: ligne
         for ligne in livraison.lignes.select_related("ligne_commande")

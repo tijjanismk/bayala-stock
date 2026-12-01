@@ -11,13 +11,14 @@ from datetime import datetime, timedelta
 from decimal import Decimal as D
 
 import pytest
+from restes import restes_par_article
 from unites import unite
 
 from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.models import Commande, LigneCommande
 from commandes.retours import recevoir_retour
-from commandes.services import LigneDemandee, creer_commande, restes_a_livrer
+from commandes.services import LigneDemandee, creer_commande
 from comptes.models import Utilisateur
 from metier.dates import FUSEAU
 from rapports.commandes import COLONNES_CLIENT, COLONNES_CLIENTS, COLONNES_COMMANDES
@@ -250,11 +251,11 @@ def test_rapport_global_filtre_par_magasin(chef, scenario, magasin2, kone):
 # Commandes et reste à livrer
 
 
-def test_le_reste_du_rapport_est_celui_de_restes_a_livrer(chef, scenario):
+def test_le_reste_du_rapport_est_celui_de_restes_par_article(chef, scenario):
     elements, total = toutes_les_pages(chef, "/rapports/commandes?depuis=2000-01-01")
     assert total == LigneCommande.objects.count() == 5
     for e in elements:
-        assert D(e["reste"]) == restes_a_livrer(e["commande_id"])[e["article_id"]]
+        assert D(e["reste"]) == restes_par_article(e["commande_id"])[e["article_id"]]
 
 
 def test_sans_periode_les_commandes_ouvertes_de_toute_date(chef, scenario):

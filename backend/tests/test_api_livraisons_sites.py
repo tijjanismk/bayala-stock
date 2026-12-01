@@ -87,15 +87,20 @@ def entree(chef, site, *lignes):
 
 
 @pytest.fixture
-def commande(chef, magasin, riz, mil):
-    """10 riz et 4 mil, pour un client du magasin."""
+def commande(chef, magasin, depot, riz, mil):
+    """4 riz et 4 mil au magasin, 6 riz au dépôt, pour un client du magasin : chaque ligne
+    se livre depuis son site (ADR 0022)."""
     return creer_commande(
         chef,
         client=Client.objects.create(nom="Boutique Diarra"),
         magasin=magasin,
         date_reelle=timezone.now(),
         cle=uuid.uuid4(),
-        lignes=[LigneDemandee(article=riz.pk, quantite="10"), LigneDemandee(mil.pk, "4")],
+        lignes=[
+            LigneDemandee(article=riz.pk, quantite="4", site=magasin.pk),
+            LigneDemandee(article=riz.pk, quantite="6", site=depot.pk),
+            LigneDemandee(article=mil.pk, quantite="4", site=magasin.pk),
+        ],
     ).commande
 
 
@@ -172,7 +177,7 @@ def test_un_refus_de_stock_dit_chaque_site_et_chaque_ligne_sans_rien_ecrire(
     reponse = livrer_sites(
         connecte(vendeur),
         commande,
-        envoi(magasin, (mil, "4"), (riz, "5")),
+        envoi(magasin, (mil, "4"), (riz, "4")),
         envoi(depot, (riz, "5")),
     )
 
@@ -182,7 +187,7 @@ def test_un_refus_de_stock_dit_chaque_site_et_chaque_ligne_sans_rien_ecrire(
     assert [
         (x["rang"], x["site_id"], x["article_id"], x["disponible"], x["manque"])
         for x in corps["lignes"]
-    ] == [(2, magasin.pk, riz.pk, "1.000", "4.000"), (3, depot.pk, riz.pk, "2.000", "3.000")]
+    ] == [(2, magasin.pk, riz.pk, "1.000", "3.000"), (3, depot.pk, riz.pk, "2.000", "3.000")]
     assert not Livraison.objects.exists()
     assert not Operation.objects.filter(nature=Nature.LIVRAISON).exists()
     assert (solde(magasin, mil), solde(magasin, riz), solde(depot, riz)) == (4, 1, 2)
@@ -191,15 +196,15 @@ def test_un_refus_de_stock_dit_chaque_site_et_chaque_ligne_sans_rien_ecrire(
 def test_un_seul_site_qui_manque_garde_le_refus_d_un_site(
     chef, vendeur, commande, magasin, depot, riz
 ):
-    entree(chef, magasin, (riz, "5"))
+    entree(chef, magasin, (riz, "4"))
 
     reponse = livrer_sites(
-        connecte(vendeur), commande, envoi(magasin, (riz, "5")), envoi(depot, (riz, "2"))
+        connecte(vendeur), commande, envoi(magasin, (riz, "4")), envoi(depot, (riz, "2"))
     )
 
     assert reponse.status_code == 422
     assert [(x["rang"], x["site_id"]) for x in reponse.json()["lignes"]] == [(2, depot.pk)]
-    assert not Livraison.objects.exists() and solde(magasin, riz) == D("5")
+    assert not Livraison.objects.exists() and solde(magasin, riz) == D("4")
 
 
 # Critère : un compte hors du magasin et de ses dépôts reçoit 403 ou 404 (voir aussi le
@@ -458,7 +463,9 @@ def test_le_rapport_des_commandes_dit_les_sites_de_livraison(
 
     elements = lire(connecte(vendeur), "/rapports/commandes?etat=toutes").json()["elements"]
 
-    assert {x["article_code"]: x["sites_livraison"] for x in elements} == {
-        "RIZ": "DEP1, MAG1",
-        "MIL": "",
-    }
+    # Une ligne par (article, site) : le riz a deux lignes, chacune servie depuis son site.
+    assert sorted((x["article_code"], x["sites_livraison"]) for x in elements) == [
+        ("MIL", ""),
+        ("RIZ", "DEP1"),
+        ("RIZ", "MAG1"),
+    ]

@@ -8,18 +8,23 @@ from metier.commandes import (
     CAUSES_ANNULATION,
     CAUSES_RETOUR,
     controler_annulation,
-    controler_article_une_fois,
     controler_au_moins_une_ligne,
     controler_cause_annulation,
     controler_cause_retour,
     controler_client_pour_reprise,
+    controler_ligne_une_fois,
     controler_livraison,
     controler_magasin,
     controler_retour,
     controler_retrait_de_ligne,
+    controler_site_de_ligne,
     controler_site_de_livraison,
     controler_site_du_retour,
     controler_sites_du_geste,
+    designer_ligne,
+    designer_ligne_a_livrer,
+    exiger_motif_hors_site,
+    lire_motif_de_livraison,
     lire_reference,
     reste_a_livrer,
 )
@@ -168,10 +173,11 @@ def test_seul_un_magasin_recoit_une_commande():
         controler_magasin(False, "D1 — Dépôt")
 
 
-def test_un_article_figure_une_fois_et_une_commande_a_au_moins_une_ligne():
-    controler_article_une_fois(1, {2})
-    with pytest.raises(RefusMetier, match="une fois"):
-        controler_article_une_fois(1, {1, 2})
+def test_un_article_figure_une_fois_par_site_et_une_commande_a_au_moins_une_ligne():
+    controler_ligne_une_fois(1, 3, {(2, 3)})  # un autre article
+    controler_ligne_une_fois(1, 3, {(1, 7)})  # le même article, un autre site : deux lignes
+    with pytest.raises(RefusMetier, match="une fois par site"):
+        controler_ligne_une_fois(1, 3, {(1, 3), (2, 3)})
     controler_au_moins_une_ligne(1)
     with pytest.raises(RefusMetier, match="au moins une ligne"):
         controler_au_moins_une_ligne(0)
@@ -210,6 +216,62 @@ def test_le_magasin_de_la_commande_et_ses_depots_la_livrent():
 def test_aucun_autre_site_ne_livre_la_commande(site_id, rattachement_id):
     with pytest.raises(RefusMetier, match="Seuls le magasin de la commande, « Magasin du marché »"):
         controler_site_de_livraison(site_id, rattachement_id, 3, "Magasin du marché")
+
+
+# Site de chaque ligne et livraison depuis son site (M-21, ADR 0022)
+
+
+def test_le_site_d_une_ligne_est_le_magasin_de_la_commande_ou_l_un_de_ses_depots():
+    controler_site_de_ligne(3, None, 3, "Magasin du marché")  # le magasin
+    controler_site_de_ligne(7, 3, 3, "Magasin du marché")  # un de ses dépôts
+
+
+@pytest.mark.parametrize(
+    ("site_id", "rattachement_id"),
+    [(4, None), (8, 4), (None, None), (True, 3), ("3", None)],
+)
+def test_aucun_autre_site_n_est_le_site_d_une_ligne(site_id, rattachement_id):
+    with pytest.raises(RefusMetier, match="Une ligne se prend au magasin de la commande"):
+        controler_site_de_ligne(site_id, rattachement_id, 3, "Magasin du marché")
+
+
+def test_une_ligne_est_designee_par_son_article_et_son_site():
+    assert designer_ligne([3], None) == 3  # une seule ligne : l'article suffit
+    assert designer_ligne([3, 7], 7) == 7
+    with pytest.raises(RefusMetier, match="plusieurs lignes"):
+        designer_ligne([3, 7], None)  # jamais deviné
+    with pytest.raises(RefusMetier, match="à ce site"):
+        designer_ligne([3], 7)
+    with pytest.raises(RefusMetier, match="pas dans la commande"):
+        designer_ligne([], None)
+
+
+def test_une_ligne_se_livre_depuis_son_site_sinon_depuis_la_ligne_unique_de_l_article():
+    assert designer_ligne_a_livrer([3], 3) == 3  # depuis son site
+    assert designer_ligne_a_livrer([3, 7], 7) == 7
+    assert designer_ligne_a_livrer([3], 7) == 3  # un autre site : la ligne unique
+    with pytest.raises(RefusMetier, match="plusieurs lignes"):
+        designer_ligne_a_livrer([3, 7], 9)  # ambigu : jamais deviné
+    with pytest.raises(RefusMetier, match="pas dans la commande"):
+        designer_ligne_a_livrer([], 3)
+
+
+def test_un_autre_site_que_celui_de_la_ligne_est_au_superutilisateur_avec_un_motif():
+    exiger_motif_hors_site(True, "Dépôt vide, le client attend")
+    with pytest.raises(RefusMetier, match="superutilisateur") as sans_droit:
+        exiger_motif_hors_site(False, "Dépôt vide")
+    assert sans_droit.value.details["droit"] == "superutilisateur"  # 403
+    with pytest.raises(RefusMetier, match="motif") as sans_motif:
+        exiger_motif_hors_site(True, None)
+    assert "droit" not in sans_motif.value.details  # 422
+
+
+def test_le_motif_d_une_livraison_se_lit_bords_retires():
+    assert lire_motif_de_livraison("  Dépôt vide ") == "Dépôt vide"
+    assert lire_motif_de_livraison("   ") is None
+    assert lire_motif_de_livraison(None) is None
+    with pytest.raises(RefusMetier, match="texte"):
+        lire_motif_de_livraison(3)
 
 
 def test_un_geste_de_livraison_touche_chaque_site_une_seule_fois():

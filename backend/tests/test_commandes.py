@@ -4,15 +4,20 @@ Le service est dans `test_commandes_service.py`. Ici, on écrit en SQL brut ou
 par l'ORM, sans le service, pour montrer que la base refuse d'elle-même.
 """
 
+import io
 import uuid
+from decimal import Decimal as D
 
 import pytest
+from django.core.management import call_command
 from django.db import DataError, IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 from unites import unite
 
 from audit.models import JournalAudit
 from commandes.models import Commande, LigneCommande
+from comptes.models import Utilisateur
 from referentiels.models import Article, Client, Site
 
 pytestmark = pytest.mark.django_db
@@ -54,7 +59,9 @@ def creer(client, magasin, auteur, *lignes):
         client=client, magasin=magasin, auteur=auteur, date_reelle=timezone.now(), cle=uuid.uuid4()
     )
     for article, quantite in lignes:
-        LigneCommande.objects.create(commande=commande, article=article, quantite=quantite)
+        LigneCommande.objects.create(
+            commande=commande, article=article, site=magasin, quantite=quantite
+        )
     return commande
 
 
@@ -290,10 +297,10 @@ def test_la_base_refuse_un_article_en_double_une_quantite_nulle_et_une_cle_repet
 ):
     commande = creer(client_awa, magasin, auteur, (riz, 10))
     insertion = (
-        "INSERT INTO commandes_lignecommande (commande_id, article_id, quantite)"
-        " VALUES (%s, %s, %s)"
+        "INSERT INTO commandes_lignecommande (commande_id, article_id, site_id, quantite)"
+        " VALUES (%s, %s, %s, %s)"
     )
-    refuse(insertion, commande.pk, riz.pk, 1, motif="article_une_fois")
+    refuse(insertion, commande.pk, riz.pk, magasin.pk, 1, motif="article_site_une_fois")
     refuse(
         "UPDATE commandes_lignecommande SET quantite = 0 WHERE commande_id = %s",
         commande.pk,
@@ -307,6 +314,97 @@ def test_la_base_refuse_un_article_en_double_une_quantite_nulle_et_une_cle_repet
             date_reelle=timezone.now(),
             cle=commande.cle,
         )
+
+
+# Site de chaque ligne (M-21, ADR 0022)
+
+
+@pytest.fixture
+def depot(magasin):
+    return Site.objects.create(
+        code="D1", nom="Dépôt du port", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+
+
+@pytest.fixture
+def autre_magasin():
+    return Site.objects.create(code="M2", nom="Magasin du port", nature=Site.Nature.MAGASIN)
+
+
+@pytest.fixture
+def depot_de_l_autre(autre_magasin):
+    return Site.objects.create(
+        code="D2", nom="Dépôt de l'autre", nature=Site.Nature.DEPOT, magasin=autre_magasin
+    )
+
+
+INSERTION = (
+    "INSERT INTO commandes_lignecommande (commande_id, article_id, site_id, quantite)"
+    " VALUES (%s, %s, %s, %s)"
+)
+
+
+def test_un_article_sur_deux_sites_fait_deux_lignes_mais_pas_deux_au_meme_site(
+    client_awa, magasin, depot, auteur, riz
+):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+    sql(INSERTION, commande.pk, riz.pk, depot.pk, 4)  # un autre site : une seconde ligne
+    assert commande.lignes.count() == 2
+    refuse(INSERTION, commande.pk, riz.pk, depot.pk, 1, motif="article_site_une_fois")
+    refuse(INSERTION, commande.pk, riz.pk, magasin.pk, 1, motif="article_site_une_fois")
+
+
+def test_la_base_refuse_un_site_qui_n_est_ni_le_magasin_ni_l_un_de_ses_depots(
+    client_awa, magasin, depot, autre_magasin, depot_de_l_autre, auteur, riz, mil
+):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+    for ligne_site in (autre_magasin, depot_de_l_autre):
+        refuse(INSERTION, commande.pk, mil.pk, ligne_site.pk, 1, motif="se prend au magasin")
+        refuse(
+            "UPDATE commandes_lignecommande SET site_id = %s WHERE commande_id = %s",
+            ligne_site.pk,
+            commande.pk,
+            motif="se prend au magasin",
+        )
+    sql(INSERTION, commande.pk, mil.pk, depot.pk, 1)  # un dépôt du magasin : permis
+    sql("UPDATE commandes_lignecommande SET site_id = %s WHERE article_id = %s", depot.pk, riz.pk)
+    assert set(commande.lignes.values_list("site_id", flat=True)) == {depot.pk}
+
+
+def test_la_base_refuse_une_ligne_sans_site(client_awa, magasin, auteur, riz, mil):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+    with pytest.raises(IntegrityError, match="ADR 0022"), transaction.atomic():
+        sql(
+            "INSERT INTO commandes_lignecommande (commande_id, article_id, quantite)"
+            " VALUES (%s, %s, 1)",
+            commande.pk,
+            mil.pk,
+        )
+
+
+def test_le_site_d_une_ligne_d_une_commande_figee_ne_change_pas(figee, depot, magasin, riz):
+    refuse(
+        "UPDATE commandes_lignecommande SET site_id = %s WHERE commande_id = %s",
+        depot.pk,
+        figee.pk,
+    )
+    refuse(INSERTION, figee.pk, riz.pk, depot.pk, 1)  # ni une ligne de plus
+    assert set(figee.lignes.values_list("site_id", flat=True)) == {magasin.pk}
+
+
+def test_le_site_d_une_ligne_non_figee_change_et_passe_au_journal(
+    client_awa, magasin, depot, auteur, riz
+):
+    commande = creer(client_awa, magasin, auteur, (riz, 10))
+    sql(
+        "UPDATE commandes_lignecommande SET site_id = %s WHERE commande_id = %s",
+        depot.pk,
+        commande.pk,
+    )
+    modification = [x for x in journal() if x.action == "modification"][-1]
+    assert modification.table_suivie == "commandes_lignecommande"
+    assert modification.avant["site_id"] == magasin.pk
+    assert modification.apres["site_id"] == depot.pk
 
 
 # Archivage d'un client (B3, T83)
@@ -392,6 +490,7 @@ DECLENCHEURS_ATTENDUS = {
     "commandes_lignecommande": {
         "t_commandes_lignecommande_figee",
         "t_commandes_lignecommande_audit",
+        "t_commandes_lignecommande_site",  # M-21 : le magasin ou ses dépôts (ADR 0022)
     },
     "commandes_livraison": {
         "t_commandes_livraison_insertion_seule",  # M-7 (ADR 0003)
@@ -419,3 +518,86 @@ def test_les_declencheurs_des_commandes_sont_ceux_attendus():
             presents.setdefault(table, set()).add(nom)
 
     assert presents == DECLENCHEURS_ATTENDUS
+
+
+# Migration 0008 : les lignes d'avant prennent le magasin de leur commande (M-21)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_la_migration_donne_aux_lignes_d_avant_le_magasin_de_leur_commande():
+    """Une commande figée et une commande ouverte, avec leurs lignes, écrites à l'état de
+    `0007` (sans site) : après `0008`, chaque ligne est au magasin de sa commande, les
+    soldes n'ont pas d'écart, et la commande figée refuse encore le changement d'un site."""
+    avant = [("commandes", "0007_reference")]
+    apres = MigrationExecutor(connection).loader.graph.leaf_nodes()
+    executor = MigrationExecutor(connection)
+    try:
+        executor.migrate(avant)  # `lignecommande.site_id` n'existe plus : retour à l'état d'avant
+        with connection.cursor() as curseur:
+            assert "site_id" not in {
+                c.name
+                for c in connection.introspection.get_table_description(
+                    curseur, "commandes_lignecommande"
+                )
+            }
+        # Les autres tables sont à leur état courant (seule `commandes` est revenue en
+        # arrière) : leurs modèles servent, les commandes et leurs lignes s'écrivent en SQL.
+        auteur = Utilisateur.objects.create(username="avant")
+        m1 = Site.objects.create(code="M1", nom="Magasin du marché", nature=Site.Nature.MAGASIN)
+        m2 = Site.objects.create(code="M2", nom="Magasin du port", nature=Site.Nature.MAGASIN)
+        riz = Article.objects.create(code="RIZ50", nom="Riz", unite_id=unite("sac"))
+        mil = Article.objects.create(code="MIL", nom="Mil", unite_id=unite("sac"))
+        awa = Client.objects.create(nom="Awa Traoré")
+
+        def commande_avant(magasin):
+            with connection.cursor() as curseur:
+                curseur.execute(
+                    "INSERT INTO commandes_commande (client_id, magasin_id, auteur_id,"
+                    " date_reelle, cle) VALUES (%s, %s, %s, now(), %s) RETURNING id",
+                    [awa.pk, magasin.pk, auteur.pk, uuid.uuid4()],
+                )
+                return curseur.fetchone()[0]
+
+        def ligne_avant(commande_id, article, quantite):
+            sql(
+                "INSERT INTO commandes_lignecommande (commande_id, article_id, quantite)"
+                " VALUES (%s, %s, %s)",
+                commande_id,
+                article.pk,
+                quantite,
+            )
+
+        figee_id = commande_avant(m1)
+        ouverte_id = commande_avant(m2)
+        ligne_avant(figee_id, riz, 10)
+        ligne_avant(figee_id, mil, 4)
+        ligne_avant(ouverte_id, riz, 2)
+        sql("UPDATE commandes_commande SET figee_le = now() WHERE id = %s", figee_id)
+
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(apres)
+
+        sites = sorted(
+            LigneCommande.objects.values_list("commande__magasin__code", "site__code", "quantite")
+        )
+        assert sites == [("M1", "M1", D("4")), ("M1", "M1", D("10")), ("M2", "M2", D("2"))]
+        assert all(m == s for m, s, _ in sites)
+        call_command("verifier_soldes", stdout=io.StringIO())  # sans écart
+        # La fonction du déclencheur est revenue telle qu'en `0001` : la commande figée ne
+        # laisse plus rien changer à ses lignes, ni le site, ni la quantité.
+        depot = Site.objects.create(
+            code="D1", nom="Dépôt de Kalaban", nature=Site.Nature.DEPOT, magasin=m1
+        )
+        with pytest.raises(IntegrityError, match="figée"), transaction.atomic():
+            LigneCommande.objects.filter(commande_id=figee_id).update(site=depot)
+        # La commande ouverte, elle, peut encore déplacer sa ligne vers un dépôt de son magasin.
+        depot_du_port = Site.objects.create(
+            code="D2", nom="Dépôt du port", nature=Site.Nature.DEPOT, magasin=m2
+        )
+        LigneCommande.objects.filter(commande_id=ouverte_id).update(site=depot_du_port)
+        assert LigneCommande.objects.get(commande_id=ouverte_id).site_id == depot_du_port.pk
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(apres)

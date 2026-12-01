@@ -15,6 +15,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from fils import Fil
+from restes import restes_par_article
 from unites import unite
 
 from audit.models import JournalAudit
@@ -255,7 +256,7 @@ def test_annulation_d_une_partie_d_une_ligne_puis_de_toute_la_commande(
     assert [(x.ligne_commande.article, x.quantite) for x in faite.annulation.lignes.all()] == [
         (riz, D("3"))
     ]
-    assert restes_a_livrer(commande) == {riz.pk: D("7"), mil.pk: D("4")}
+    assert restes_par_article(commande) == {riz.pk: D("7"), mil.pk: D("4")}
     commande = relue(commande)
     assert commande.figee_le is not None and commande.soldee_le is None
 
@@ -264,7 +265,7 @@ def test_annulation_d_une_partie_d_une_ligne_puis_de_toute_la_commande(
     assert sorted(
         (x.ligne_commande.article.code, x.quantite) for x in toute.annulation.lignes.all()
     ) == [("MIL", D("4")), ("RIZ50", D("7"))]
-    assert restes_a_livrer(commande) == {riz.pk: D("0"), mil.pk: D("0")}
+    assert restes_par_article(commande) == {riz.pk: D("0"), mil.pk: D("0")}
     assert relue(commande).soldee_le == toute.annulation.operation.date_reelle
     assert comptes() == (2, 2, 3)
 
@@ -335,7 +336,7 @@ def test_une_quantite_au_dela_du_reste_est_refusee(gestionnaire, chef, commande,
     assert "dépasse le reste à livrer (4)" in lignes[1]["message"]
     assert comptes() == (0, 0, 0)
     annulation(gestionnaire, commande, (riz, "6"))  # tout le reste, pas plus
-    assert restes_a_livrer(commande)[riz.pk] == D("0")
+    assert restes_par_article(commande)[riz.pk] == D("0")
 
 
 @pytest.mark.parametrize("motif", ["", "   ", None, 3])
@@ -457,7 +458,7 @@ def test_aucun_chemin_de_livraison_ne_cree_d_annulation(gestionnaire, chef, comm
     assert refus.value.details["annulation_possible"] is True
 
     assert comptes() == (0, 0, 0)
-    assert restes_a_livrer(commande)[riz.pk] == D("7")
+    assert restes_par_article(commande)[riz.pk] == D("7")
 
 
 # La base tient la cause et l'insertion seule (B11, ADR 0003)
@@ -622,7 +623,7 @@ def test_une_livraison_et_une_annulation_simultanees_ne_depassent_pas_le_reste(
     assert isinstance(erreur, RefusMetier)
     assert "dépasse le reste à livrer (3)" in erreur.details["lignes"][0]["message"]
     assert annule_sur(commande, riz) == D("0")
-    assert restes_a_livrer(commande)[riz.pk] == D("3")
+    assert restes_par_article(commande)[riz.pk] == D("3")
 
 
 @concurrence
@@ -803,3 +804,123 @@ def test_verifier_soldes_signale_un_mouvement_d_annulation_et_un_detail_manquant
     manque = "opération livraison ou annulation sans son détail"
     assert f"{manque} (opération n° {livraison_seule.pk}) : site M1" in sortie
     assert f"{manque} (opération n° {annulation_seule.pk}) : site M1" in sortie
+
+
+# M-21 : l'annulation désigne la ligne par (article, site) (ADR 0022)
+
+
+@pytest.fixture
+def commande_sur_deux_sites(gestionnaire, client_awa, magasin, riz, mil):
+    """6 riz au dépôt, 4 riz et 2 mil au magasin : trois lignes."""
+    depot = Site.objects.create(
+        code="D1", nom="Dépôt de Kalaban", nature=Site.Nature.DEPOT, magasin=magasin
+    )
+    commande = creer_commande(
+        gestionnaire,
+        client=client_awa,
+        magasin=magasin,
+        date_reelle=timezone.now() - timedelta(seconds=10),
+        cle=uuid.uuid4(),
+        lignes=[
+            LigneDemandee(article=riz.pk, quantite=D("6"), site=depot.pk),
+            LigneDemandee(article=riz.pk, quantite=D("4"), site=magasin.pk),
+            LigneDemandee(article=mil.pk, quantite=D("2"), site=magasin.pk),
+        ],
+    ).commande
+    return commande, depot
+
+
+def annuler_lignes(utilisateur, commande, lignes):
+    """`lignes` : (id de l'article, quantité) ou (id de l'article, quantité, id du site)."""
+    return annuler_non_livre(
+        utilisateur,
+        commande.pk,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        cause="rupture",
+        motif="plus de stock",
+        lignes=lignes,
+    )
+
+
+def test_annuler_le_non_livre_d_une_ligne_d_un_site_laisse_l_autre_ligne_du_meme_article(
+    gestionnaire, commande_sur_deux_sites, magasin, riz
+):
+    commande, depot = commande_sur_deux_sites
+
+    faite = annuler_lignes(gestionnaire, commande, [(riz.pk, "2", depot.pk)])
+
+    detail = [(x.ligne_commande.site_id, x.quantite) for x in faite.annulation.lignes.all()]
+    assert detail == [(depot.pk, D("2"))]
+    restes = {
+        x.site_id: restes_a_livrer(commande)[x.pk] for x in commande.lignes.filter(article=riz)
+    }
+    assert restes == {depot.pk: D("4"), magasin.pk: D("4")}
+
+
+def test_deux_lignes_d_un_meme_article_s_annulent_en_un_geste_chacune_a_son_site(
+    gestionnaire, commande_sur_deux_sites, magasin, riz
+):
+    commande, depot = commande_sur_deux_sites
+
+    faite = annuler_lignes(
+        gestionnaire, commande, [(riz.pk, "6", depot.pk), (riz.pk, "1", magasin.pk)]
+    )
+
+    detail = sorted((x.ligne_commande.site_id, x.quantite) for x in faite.annulation.lignes.all())
+    assert detail == sorted([(depot.pk, D("6")), (magasin.pk, D("1"))])
+    assert restes_par_article(commande)[riz.pk] == D("3")
+
+
+def test_un_article_sur_deux_lignes_sans_site_n_est_jamais_devine_ni_au_dela_du_reste_de_la_ligne(
+    gestionnaire, commande_sur_deux_sites, magasin, riz
+):
+    commande, depot = commande_sur_deux_sites
+
+    with pytest.raises(RefusMetier, match="plusieurs lignes") as refus:
+        annuler_lignes(gestionnaire, commande, [(riz.pk, "1")])
+    assert refus.value.details["lignes"][0]["rang"] == 1
+
+    # 5 riz au magasin dépasse sa ligne (4), même si le dépôt en a 6 : par ligne, pas par article.
+    with pytest.raises(RefusMetier, match="dépasse le reste à livrer") as refus:
+        annuler_lignes(gestionnaire, commande, [(riz.pk, "5", magasin.pk)])
+    assert refus.value.details["lignes"][0]["site_id"] == magasin.pk
+
+    with pytest.raises(RefusMetier, match="à ce site"):  # le mil n'est pas au dépôt
+        annuler_lignes(
+            gestionnaire, commande, [(Article.objects.get(code="MIL").pk, "1", depot.pk)]
+        )
+    assert comptes() == (0, 0, 0)
+
+
+def test_la_meme_ligne_deux_fois_dans_un_geste_est_refusee(
+    gestionnaire, commande_sur_deux_sites, mil, magasin
+):
+    commande, _ = commande_sur_deux_sites
+
+    # (mil) et (mil, magasin) désignent la même ligne : l'une des deux est refusée.
+    with pytest.raises(RefusMetier, match="figure déjà dans le geste"):
+        annuler_lignes(gestionnaire, commande, [(mil.pk, "1"), (mil.pk, "1", magasin.pk)])
+    with pytest.raises(RefusMetier, match="une fois par site"):
+        annuler_lignes(
+            gestionnaire, commande, [(mil.pk, "1", magasin.pk), (mil.pk, "1", magasin.pk)]
+        )
+    assert comptes() == (0, 0, 0)
+
+
+def test_toute_la_commande_annule_le_reste_de_chaque_ligne_de_chaque_site(
+    gestionnaire, commande_sur_deux_sites, magasin, riz, mil
+):
+    commande, depot = commande_sur_deux_sites
+
+    faite = annuler_lignes(gestionnaire, commande, [(riz.pk, "1", depot.pk)])
+    assert faite.annulation.lignes.count() == 1
+    toute = annulation(gestionnaire, commande, toute=True)
+
+    detail = sorted(
+        (x.ligne_commande.article.code, x.ligne_commande.site.code, x.quantite)
+        for x in toute.annulation.lignes.all()
+    )
+    assert detail == [("MIL", "M1", D("2")), ("RIZ50", "D1", D("5")), ("RIZ50", "M1", D("4"))]
+    assert set(restes_a_livrer(commande).values()) == {D("0")}
+    assert relue(commande).soldee_le is not None

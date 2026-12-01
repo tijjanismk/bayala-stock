@@ -85,10 +85,21 @@ def livrer(m: balayage.Monde) -> balayage.Appel:
 
 def livrer_sites(m: balayage.Monde) -> balayage.Appel:
     """A-13 : le magasin interdit et un de ses dépôts ; le compte du contrôle positif,
-    rattaché au seul magasin, livre aussi depuis le dépôt (ADR 0015)."""
-    commande = _commande(m)
+    rattaché au seul magasin, livre aussi depuis le dépôt (ADR 0015). Chaque ligne se livre
+    depuis son site : la commande en a une au magasin et une au dépôt (ADR 0022)."""
     code = f"BD{uuid.uuid4().hex[:6]}"
     depot = Site.objects.create(code=code, nom=code, nature="depot", magasin=m.site_interdit)
+    commande = creer_commande(
+        _chef(),
+        client=m.client,
+        magasin=m.site_interdit,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[
+            LigneDemandee(article=m.article.pk, quantite="1", site=site.pk)
+            for site in (m.site_interdit, depot)
+        ],
+    ).commande.pk
     for site in (m.site_interdit, depot):
         saisir_entree(
             _chef(),

@@ -74,6 +74,7 @@ erDiagram
   Client ||--o{ Commande : "passe"
   Site ||--o{ Commande : "magasin"
   Commande ||--o{ LigneCommande : "contient"
+  Site ||--o{ LigneCommande : "lieu de la ligne"
   Operation ||--|| Livraison : "détail"
   Commande ||--o{ Livraison : "servie par"
   Livraison ||--o{ LigneLivraison : "contient"
@@ -361,26 +362,32 @@ non, et impose l'heure de l'insertion à sa date de saisie sauf pour un
 superutilisateur (M-13, H58). Tout geste qui lit ou change un reste
 verrouille d'abord la commande, puis les soldes.
 
-### 12. `commandes.LigneCommande` — un article et sa quantité
+### 12. `commandes.LigneCommande` — un article, son site et sa quantité
 
 Reste à livrer = commandé − livré + repris pour erreur − annulé (B12,
-H42), calculé par la règle pure de `backend/metier/`, jamais stocké.
+H42), calculé par la règle pure de `backend/metier/`, jamais stocké ; celui
+d'une ligne, donc d'un site (ADR 0022).
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire | conventions |
 | commande | → Commande | | |
 | article | → Article | non archivé à l'ajout (service) | |
+| site | → Site | le magasin de la commande ou l'un de ses dépôts (service et déclencheur `commandes/0008`) ; obligatoire ; non archivé à l'ajout (service) | ADR 0022, M-21 |
 | quantite | numeric(12,3) | `> 0` | H15 |
 
-Unique (commande, article) (H36). Même déclencheur que la commande.
+Unique (commande, article, site) (H36, ADR 0022) : un article sorti de deux sites
+fait deux lignes. Le site dit où la ligne se livre, pas combien est promis (rien
+n'est réservé). Même déclencheur de figeage que la commande : le site ne change plus
+après la première livraison ou annulation.
 
 ### 13. `commandes.Livraison` — détail d'une livraison
 
 Marchandise remise au client ; plusieurs par commande, et un seul geste
 de l'écran peut en créer plusieurs d'un coup (une par site touché), dans
 la même transaction (ADR 0015). L'opération porte le site, l'auteur
-(H29) et les dates. Insertion seule.
+(H29) et les dates. Une ligne se livre depuis son site ; un autre site est réservé au
+superutilisateur, avec un motif porté par l'opération (ADR 0022). Insertion seule.
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
@@ -402,7 +409,7 @@ Unique (livraison, ligne_commande). Le mouvement correspondant porte
 ### 15. `commandes.Annulation` — annulation du non-livré
 
 Geste explicite, jamais automatique, avec un motif porté par l'opération ;
-sur une ligne ou sur toute la commande. N'écrit aucun mouvement (H5).
+sur une ligne (article, site) ou sur toute la commande. N'écrit aucun mouvement (H5).
 Insertion seule.
 
 | Colonne | Type | Contraintes | Pourquoi |
@@ -552,6 +559,7 @@ ceux de la base.
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
+| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |
 | référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |
