@@ -16,10 +16,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Commande, LigneCommande } from "@/pages/commandes/commandes";
+import {
+  nomDuSiteDeLaLigne,
+  type Commande,
+  type LigneCommande,
+} from "@/pages/commandes/commandes";
 import {
   CAUSES,
-  lignesEnvoyees,
+  cleDuChamp,
+  lignesAnnulees,
+  type DesignationDeLigne,
   type AnnulationSortie,
   type Cause,
   type CorpsAnnulation,
@@ -28,6 +34,11 @@ import {
 import { avecUnite, retenirEntree } from "@/pages/saisie";
 import type { useGeste } from "@/pages/useGeste";
 import { quantiteLisible } from "@/stock/formats";
+
+/** La clé d'une ligne de commande : son article à son site (ADR 0022). */
+function cle(ligne: Pick<LigneCommande, "article_id" | "site_id">): string {
+  return cleDuChamp(ligne.article_id, ligne.site_id);
+}
 
 /** Après un refus de stock : le manque et le disponible d'une ligne, lus du serveur. */
 export type Proposee = { manque: string; disponible: string | null };
@@ -65,8 +76,8 @@ export function AnnulerNonLivre({
   commande: Commande;
   /** Les lignes qui ont encore un reste à livrer. */
   lignes: LigneCommande[];
-  /** Après un refus pour manque de stock : le manque de chaque ligne refusée, lu du serveur. */
-  proposees: Record<number, Proposee> | null;
+  /** Après un refus pour manque de stock : le manque de chaque ligne refusée (clé article:site), lu du serveur. */
+  proposees: Record<string, Proposee> | null;
   geste: GesteAnnulation;
   detail: DetailRefus;
   onAnnulee: (rendu: AnnulationSortie) => void;
@@ -82,20 +93,20 @@ export function AnnulerNonLivre({
 }) {
   const id = useId();
   const affichees = proposees
-    ? lignes.filter((ligne) => ligne.article_id in proposees)
+    ? lignes.filter((ligne) => cle(ligne) in proposees)
     : lignes;
   const [quoi, setQuoi] = useState<"lignes" | "tout">("lignes");
-  const [quantites, setQuantites] = useState<Record<number, string>>(() =>
+  const [quantites, setQuantites] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       affichees.map((ligne) => [
-        ligne.article_id,
-        proposees?.[ligne.article_id]?.manque ?? "",
+        cle(ligne),
+        proposees?.[cle(ligne)]?.manque ?? "",
       ]),
     ),
   );
   const [cause, setCause] = useState<Cause | null>(null);
   const [motif, setMotif] = useState("");
-  const [envoyes, setEnvoyes] = useState<number[]>([]);
+  const [envoyes, setEnvoyes] = useState<DesignationDeLigne[]>([]);
   // Le refus d'un envoi d'avant ne s'affiche pas dans une fenêtre rouverte :
   // seulement après un envoi depuis cette ouverture, ou saisie figée (T322).
   const [aEnvoye, setAEnvoye] = useState(false);
@@ -103,23 +114,28 @@ export function AnnulerNonLivre({
   const refus = montrer ? geste.refus : null;
   const champs = montrer ? detail.champs : {};
 
-  const erreurs = new Map<number, string>();
+  // Le refus d'une ligne se pose sous elle : le rang compte les lignes envoyées,
+  // dans l'ordre saisi ; sans lui, l'article et le site que le serveur nomme.
+  const erreurs = new Map<string, string>();
   for (const [rang, message] of refus?.lignes ?? []) {
-    const article =
+    const lue = detail.lignes.find((ligne) => ligne.rang === rang);
+    const visee =
       envoyes[rang - 1] ??
-      detail.lignes.find((ligne) => ligne.rang === rang)?.article;
-    if (article !== undefined && article !== null)
-      erreurs.set(article, message);
+      (lue && lue.article !== null && lue.site !== null
+        ? { article: lue.article, site: lue.site }
+        : undefined);
+    if (visee) erreurs.set(cleDuChamp(visee.article, visee.site), message);
   }
   const erreurCause = champs.cause;
   const erreurMotif = champs.motif;
 
   const confirmer = async () => {
     if (geste.figee) return;
-    const choisies = lignesEnvoyees(
+    const choisies = lignesAnnulees(
       affichees.map((ligne) => ({
         article: ligne.article_id,
-        quantite: quantites[ligne.article_id] ?? "",
+        site: ligne.site_id,
+        quantite: quantites[cle(ligne)] ?? "",
       })),
     );
     const envoi = quoi === "tout" ? [] : choisies.envoyes;
@@ -134,7 +150,10 @@ export function AnnulerNonLivre({
         ? { toute_la_commande: true }
         : { lignes: choisies.lignes }),
     } as CorpsAnnulation;
-    const issue = await geste.envoyer(corps, envoi);
+    const issue = await geste.envoyer(
+      corps,
+      envoi.map((designee) => designee.article),
+    );
     if (issue && "enregistre" in issue) onAnnulee(issue.enregistre);
   };
 
@@ -195,21 +214,26 @@ export function AnnulerNonLivre({
           {quoi === "lignes" && (
             <ul className="space-y-1" aria-label="Quantités à annuler">
               {affichees.map((ligne) => {
-                const champ = `${id}-q-${ligne.article_id}`;
-                const erreur = erreurs.get(ligne.article_id);
+                const champ = `${id}-q-${cle(ligne)}`;
+                const erreur = erreurs.get(cle(ligne));
                 return (
                   <li
-                    key={ligne.article_id}
+                    key={ligne.id}
                     className="space-y-1 border-b border-input py-2 last:border-b-0"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0 flex-1 basis-40">
-                        <p className="font-semibold">{ligne.article_nom}</p>
+                        <p className="font-semibold">
+                          {ligne.article_nom}
+                          <span className="font-normal">
+                            , {nomDuSiteDeLaLigne(commande, ligne)}
+                          </span>
+                        </p>
                         <p className="text-sm text-muted-foreground">
                           Reste{" "}
                           {avecUnite(quantiteLisible(ligne.reste), ligne.unite)}
-                          {proposees?.[ligne.article_id]?.disponible
-                            ? `, disponible ${quantiteLisible(proposees[ligne.article_id].disponible!)}`
+                          {proposees?.[cle(ligne)]?.disponible
+                            ? `, disponible ${quantiteLisible(proposees[cle(ligne)].disponible!)}`
                             : ""}
                         </p>
                       </div>
@@ -218,7 +242,9 @@ export function AnnulerNonLivre({
                           À annuler
                           <span className="sr-only">
                             {" "}
-                            : {ligne.article_nom}, en {ligne.unite}
+                            : {ligne.article_nom},{" "}
+                            {nomDuSiteDeLaLigne(commande, ligne)}, en{" "}
+                            {ligne.unite}
                           </span>
                         </Label>
                         <Input
@@ -227,7 +253,7 @@ export function AnnulerNonLivre({
                           autoComplete="off"
                           className="w-24 text-right"
                           disabled={geste.figee}
-                          value={quantites[ligne.article_id] ?? ""}
+                          value={quantites[cle(ligne)] ?? ""}
                           aria-invalid={!!erreur}
                           aria-describedby={
                             erreur ? `${champ}-erreur` : undefined
@@ -235,7 +261,7 @@ export function AnnulerNonLivre({
                           onChange={(evenement) =>
                             setQuantites((avant) => ({
                               ...avant,
-                              [ligne.article_id]: evenement.target.value,
+                              [cle(ligne)]: evenement.target.value,
                             }))
                           }
                         />

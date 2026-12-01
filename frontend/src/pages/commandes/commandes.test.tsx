@@ -542,6 +542,45 @@ describe("fiche de la commande", () => {
     ).toBe("/commandes/42/modifier");
   });
 
+  test("E-24 : chaque ligne montre son site ; le même article sur deux sites fait deux lignes, comptées pour un", async () => {
+    const lue = () => {
+      const base = commande(42, [{ article: 101, quantite: "12.000" }]);
+      const riz = base.lignes[0];
+      return {
+        ...base,
+        lignes: [
+          {
+            ...riz,
+            site_id: DEPOT.id,
+            site_code: DEPOT.code,
+            site_nom: DEPOT.nom,
+          },
+          {
+            ...riz,
+            id: riz.id + 1,
+            quantite: "5.000",
+            reste: "5.000",
+          },
+        ],
+      };
+    };
+    fauxServeur({ lue });
+    afficher("/commandes/42");
+    await screen.findByRole("heading", { level: 1, name: "Commande CMD-42" });
+    const table = screen.getByRole("table");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((colonne) => colonne.textContent),
+    ).toEqual(["Article", "Site", "Commandé", "Livré", "Reste à livrer"]);
+    const lignes = within(table).getAllByRole("row").slice(1);
+    expect(lignes).toHaveLength(2);
+    expect(within(lignes[0]).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(lignes[1]).getByText("Magasin Médine")).toBeTruthy();
+    // Deux lignes, un seul article : « 1 article », pas « 2 articles ».
+    expect(screen.getByText(/À livrer : 1 article/)).toBeTruthy();
+  });
+
   test("une commande figée ne propose plus la modification", async () => {
     fauxServeur({
       lue: () =>
