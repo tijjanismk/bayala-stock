@@ -16,6 +16,8 @@ import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import { ReferenceDeLaCommande } from "@/pages/commandes/ReferenceDeLaCommande";
 import {
   nomDeLaCommande,
+  nomDuSiteDeLaLigne,
+  nombreDArticles,
   useCommande,
   type Commande,
   articles,
@@ -92,9 +94,9 @@ export function FicheCommande() {
 
   const lue = commande.data;
   const { titre: titreEtat, texte } = etat(lue);
-  const aLivrer = lue.lignes.filter(
-    (ligne) => quantiteLisible(ligne.reste) !== "0",
-  ).length;
+  const aLivrer = nombreDArticles(
+    lue.lignes.filter((ligne) => quantiteLisible(ligne.reste) !== "0"),
+  );
   return (
     <Page
       titre={titre}
@@ -128,6 +130,7 @@ export function FicheCommande() {
             <TableHeader>
               <TableRow>
                 <TableHead>Article</TableHead>
+                <TableHead>Site</TableHead>
                 <TableHead className="text-right">Commandé</TableHead>
                 <TableHead className="text-right">Livré</TableHead>
                 <TableHead className="text-right">Reste à livrer</TableHead>
@@ -135,13 +138,14 @@ export function FicheCommande() {
             </TableHeader>
             <TableBody>
               {lue.lignes.map((ligne) => (
-                <TableRow key={ligne.article_id}>
+                <TableRow key={ligne.id}>
                   <TableCell>
                     <span className="font-semibold">{ligne.article_nom}</span>
                     <span className="block text-sm text-muted-foreground">
                       {ligne.article_code}
                     </span>
                   </TableCell>
+                  <TableCell>{nomDuSiteDeLaLigne(lue, ligne)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {avecUnite(quantiteLisible(ligne.quantite), ligne.unite)}
                   </TableCell>
@@ -161,7 +165,8 @@ export function FicheCommande() {
         fixe={false}
         resume={
           <>
-            <strong>{articles(lue.lignes.length)}</strong> pour {lue.client_nom}
+            <strong>{articles(nombreDArticles(lue.lignes))}</strong> pour{" "}
+            {lue.client_nom}
           </>
         }
       >

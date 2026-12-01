@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
-import { ValeurLue } from "@/components/formulaire/Champ";
+import { Champ, ValeurLue } from "@/components/formulaire/Champ";
 import { ChampDate } from "@/components/formulaire/ChampDate";
 import {
   BoutonsFiges,
@@ -19,6 +19,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import {
   AnnulerNonLivre,
@@ -29,14 +30,17 @@ import {
   articles,
   nomDeLaCommande,
   nomDuSite,
+  nomDuSiteDeLaLigne,
   useEmplacements,
+  useSuperutilisateur,
   type Commande,
+  type LigneCommande,
 } from "@/pages/commandes/commandes";
 import {
   aUnReste,
   cleDuChamp,
   enGardantLeDetail,
-  envoisParSite,
+  lignesALivrer,
   manquesAProposer,
   peutAnnuler,
   posterAnnulation,
@@ -91,12 +95,15 @@ const COLONNES: Colonne[] = [
     repli: REPLI_CHIFFRE,
   },
   { entete: "Reste", className: "w-24 text-right", repli: REPLI_CHIFFRE },
-  { entete: "Site", className: "w-[24%]" },
-  { entete: "À livrer", className: "w-52" },
+  { entete: "Site", className: "w-[22%]" },
+  { entete: "À livrer", className: "w-56" },
 ];
 
-/** Un site où livrer un article, et son stock présent lu du serveur. */
-type SiteDeLaLigne = { id: number; nom: string; stock: string | null };
+const CLASSE_LISTE =
+  "flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground";
+
+/** Un site d'où une ligne peut partir, et son stock présent lu du serveur. */
+type Depart = { id: number; nom: string; stock: string | null };
 
 /** « 2 articles ne seront pas livrés » : compté dans ce que la route rend. */
 function annonceAnnulation(rendu: AnnulationSortie): string {
@@ -105,13 +112,14 @@ function annonceAnnulation(rendu: AnnulationSortie): string {
 }
 
 /**
- * Écran « Livrer la commande » (E-4 ; H5, H59, T104 ; E-12, ADR 0015) : chaque
- * ligne a un champ par site, le magasin puis ses dépôts, avec le stock présent
- * lu du serveur. Tout le reste à livrer est proposé depuis le magasin (T380) ;
- * on le répartit entre les sites au clavier. Une quantité changée livre en
- * partie, un champ vidé ne part pas. Quand le serveur refuse faute de stock,
- * son message (disponible, manque) s'affiche sous le site en cause ; au chef
- * seul, l'écran propose d'annuler le non-livré, jamais d'office.
+ * Écran « Livrer la commande » (E-4 ; H5, H59, T104 ; E-24, ADR 0022) : une
+ * ligne par (article, site), avec son site et son reste, que le serveur a lus
+ * de la commande. Le reste est proposé en entier, on le corrige au clavier : une
+ * quantité changée livre en partie, un champ vidé ne part pas. La livraison ne
+ * demande plus le site ; seul le superutilisateur voit « Livrer depuis », pour
+ * partir d'un autre site, et le motif qui va avec (le serveur juge). Quand le
+ * serveur refuse faute de stock, son message s'affiche sous la ligne et son
+ * site ; au chef seul, l'écran propose d'annuler le non-livré, jamais d'office.
  */
 export function LivrerCommande() {
   const { commandeId } = useParams();
@@ -236,48 +244,54 @@ function FormulaireLivraison({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const chef = peutAnnuler(useDroits());
+  const superutilisateur = useSuperutilisateur();
   const aujourdhui = jourABamako();
   const lignes = commande.lignes.filter(aUnReste);
 
-  // Le reste est proposé depuis le magasin, les dépôts vides : l'écran ne
-  // répartit rien de lui-même (T380).
+  // Le reste est proposé en entier, ligne par ligne : l'écran ne répartit rien
+  // de lui-même (T380, ADR 0022).
   const [quantites, setQuantites] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       lignes.map((ligne) => [
-        cleDuChamp(ligne.article_id, commande.magasin_id),
+        cleDuChamp(ligne.article_id, ligne.site_id),
         quantiteLisible(ligne.reste),
       ]),
     ),
   );
+  // Seul le superutilisateur change le site d'où part une ligne (T681).
+  const [departs, setDeparts] = useState<Record<string, number>>({});
+  const [motif, setMotif] = useState("");
   const emplacements = useEmplacements(
     commande.magasin_id,
     lignes.map((ligne) => ligne.article_id),
   );
-  // Sans le stock par site (lecture en échec ou en cours), seul le magasin.
-  const sitesDe = (article: number): SiteDeLaLigne[] => {
-    const lus = emplacements.data?.filter(
-      (site) => site.article_id === article,
-    );
-    return lus?.length
-      ? lus.map((site) => ({
-          id: site.site_id,
-          nom: nomDuSite(site),
-          stock: site.quantite,
-        }))
-      : [
-          {
-            id: commande.magasin_id,
-            nom: nomAvecNature(commande.magasin_nom, "magasin"),
-            stock: null,
-          },
-        ];
-  };
-  const ordreDesSites = [
-    ...new Set([
-      commande.magasin_id,
-      ...(emplacements.data ?? []).map((site) => site.site_id),
-    ]),
+  const stockDe = (article: number, site: number): string | null =>
+    emplacements.data?.find(
+      (lu) => lu.article_id === article && lu.site_id === site,
+    )?.quantite ?? null;
+  // Où une ligne peut partir : son site d'abord, puis les sites qui ont du stock.
+  const departsDe = (ligne: LigneCommande): Depart[] => [
+    {
+      id: ligne.site_id,
+      nom: nomDuSiteDeLaLigne(commande, ligne),
+      stock: stockDe(ligne.article_id, ligne.site_id),
+    },
+    ...(emplacements.data ?? [])
+      .filter(
+        (lu) =>
+          lu.article_id === ligne.article_id && lu.site_id !== ligne.site_id,
+      )
+      .map((lu) => ({
+        id: lu.site_id,
+        nom: nomDuSite(lu),
+        stock: lu.quantite,
+      })),
   ];
+  const departChoisi = (ligne: LigneCommande): number =>
+    superutilisateur
+      ? (departs[cleDuChamp(ligne.article_id, ligne.site_id)] ?? ligne.site_id)
+      : ligne.site_id;
+
   const [jour, setJour] = useState<string | null>(null);
   const [envoyes, setEnvoyes] = useState<{ site: number; article: number }[]>(
     [],
@@ -288,7 +302,7 @@ function FormulaireLivraison({
   const [annulation, setAnnulation] = useState<{
     ouverte: boolean;
     tour: number;
-    proposees: Record<number, Proposee> | null;
+    proposees: Record<string, Proposee> | null;
     /** La fenêtre repart vide après un abandon, avec son message. */
     abandon: boolean;
   }>({ ouverte: false, tour: 0, proposees: null, abandon: false });
@@ -315,70 +329,62 @@ function FormulaireLivraison({
     ),
   );
 
-  const saisie = lignes.flatMap((ligne) =>
-    sitesDe(ligne.article_id).map((site) => ({
-      site: site.id,
+  const aEnvoyer = lignesALivrer(
+    lignes.map((ligne) => ({
       article: ligne.article_id,
-      quantite: quantites[cleDuChamp(ligne.article_id, site.id)] ?? "",
+      site: ligne.site_id,
+      depuis: departChoisi(ligne),
+      quantite: quantites[cleDuChamp(ligne.article_id, ligne.site_id)] ?? "",
     })),
   );
-  const aEnvoyer = envoisParSite(saisie, ordreDesSites);
   const articlesEnvoyes = new Set(
     aEnvoyer.envoyes.map((envoye) => envoye.article),
   ).size;
+  // Le motif ne se montre que si une ligne part d'un autre site que le sien ;
+  // il ne part que dans ce cas (le serveur juge, T681).
+  const autreSite = lignes.some(
+    (ligne) => departChoisi(ligne) !== ligne.site_id,
+  );
 
-  // Le refus du serveur, placé sous son site : le site et l'article qu'il
-  // nomme, sinon le rang, qui compte les lignes envoyées dans l'ordre des
-  // envois (A-13).
+  // Le refus du serveur, placé sous sa ligne : le rang compte les lignes
+  // envoyées dans l'ordre saisi (A-19, T642) ; celui d'une ligne qui ne s'affiche
+  // plus se lit sous le message général (relecture d'E-4, point 5).
   const erreurs = new Map<string, string>();
+  const orphelins: string[] = [];
   for (const [rang, message] of geste.refus?.lignes ?? []) {
-    const lue = detail.lignes.find((ligne) => ligne.rang === rang);
-    const envoye =
-      lue && lue.article !== null && lue.site !== null
-        ? { article: lue.article, site: lue.site }
-        : (envoyes[rang - 1] ?? {
-            article: lue?.article ?? null,
-            site: lue?.site ?? commande.magasin_id,
-          });
-    if (envoye.article !== null)
-      erreurs.set(cleDuChamp(envoye.article, envoye.site), message);
+    const envoye = envoyes[rang - 1];
+    if (envoye) erreurs.set(cleDuChamp(envoye.article, envoye.site), message);
+    else orphelins.push(message);
   }
-  // Un site sans stock ne s'affiche pas (maquette `livraison.html`, porteur :
-  // « si l'article est dans un seul dépôt, l'autre ne s'affiche pas ») ; le
-  // magasin reste, et un site qui porte une quantité ou un refus aussi.
-  const sitesVisibles = (article: number) =>
-    sitesDe(article).filter((site) => {
-      const cle = cleDuChamp(article, site.id);
-      return (
-        site.id === commande.magasin_id ||
-        site.stock === null ||
-        /[1-9]/.test(site.stock) ||
-        (quantites[cle] ?? "").trim() !== "" ||
-        erreurs.has(cle)
-      );
-    });
+  const affiches = new Set(
+    lignes.map((ligne) => cleDuChamp(ligne.article_id, ligne.site_id)),
+  );
+  for (const [cle, message] of erreurs) {
+    if (!affiches.has(cle)) {
+      erreurs.delete(cle);
+      orphelins.push(message);
+    }
+  }
+  const erreurMotif = geste.refus?.champs?.motif;
   const manque = detail.lignes.some((ligne) => ligne.manque !== null);
-  // Un refus qui vise un champ qui n'est plus affiché (ligne livrée ailleurs
-  // entre-temps) se lit sous le message général (relecture d'E-4, point 5).
-  const affiches = new Set(saisie.map((l) => cleDuChamp(l.article, l.site)));
-  const orphelins = [...erreurs]
-    .filter(([cle]) => !affiches.has(cle))
-    .map(([, message]) => message);
 
-  const points = lignes.flatMap((ligne, rang) =>
-    sitesVisibles(ligne.article_id).flatMap((site) => {
-      const cle = cleDuChamp(ligne.article_id, site.id);
+  const points = [
+    ...lignes.flatMap((ligne, rang) => {
+      const cle = cleDuChamp(ligne.article_id, ligne.site_id);
       const erreur = erreurs.get(cle);
       return erreur
         ? [
             {
               cible: `${id}-q-${cle}`,
-              texte: `Ligne ${rang + 1}, ${ligne.article_nom} : ${erreur}`,
+              texte: `Ligne ${rang + 1}, ${ligne.article_nom}, ${nomDuSiteDeLaLigne(commande, ligne)} : ${erreur}`,
             },
           ]
         : [];
     }),
-  );
+    ...(erreurMotif && autreSite
+      ? [{ cible: `${id}-motif`, texte: `Motif : ${erreurMotif}` }]
+      : []),
+  ];
 
   useFocusSurLeRefus(geste.refus, geste.figee, points);
 
@@ -397,7 +403,11 @@ function FormulaireLivraison({
     onEnvoi();
     setEnvoyes(aEnvoyer.envoyes);
     const issue = await geste.envoyer(
-      { date_reelle: dateReelle(jour), envois: aEnvoyer.envois },
+      {
+        date_reelle: dateReelle(jour),
+        lignes: aEnvoyer.lignes,
+        ...(autreSite ? { motif } : {}),
+      },
       aEnvoyer.envoyes.map((envoye) => envoye.article),
     );
     if (!issue) return;
@@ -406,16 +416,16 @@ function FormulaireLivraison({
 
   const ouvrirAnnulation = () => {
     const proposables = detail.annulationPossible
-      ? manquesAProposer(detail.lignes)
+      ? manquesAProposer(detail.lignes, envoyes)
       : [];
-    // Aucun article refusé sur un seul site : la fenêtre s'ouvre comme sans
+    // Aucune ligne refusée pour un vrai manque : la fenêtre s'ouvre comme sans
     // refus, toutes les lignes, rien de prérempli (T381).
     const proposees = proposables.length
       ? Object.fromEntries(
           proposables.map((ligne) => [
-            ligne.article,
+            cleDuChamp(ligne.article, ligne.site),
             {
-              manque: quantiteLisible(ligne.manque!),
+              manque: quantiteLisible(ligne.manque),
               disponible: ligne.disponible,
             },
           ]),
@@ -485,10 +495,10 @@ function FormulaireLivraison({
             </AlertDescription>
           </Alert>
         )}
-        {emplacements.isError && (
+        {superutilisateur && emplacements.isError && (
           <p className="font-semibold">
-            Le stock par site ne se lit pas : seul le magasin est proposé.
-            Rechargez la page pour livrer depuis un dépôt.
+            Le stock par site ne se lit pas : chaque ligne part de son site.
+            Rechargez la page pour livrer depuis un autre site.
           </p>
         )}
         <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
@@ -521,27 +531,27 @@ function FormulaireLivraison({
             pied={
               <>
                 <strong>{articles(articlesEnvoyes)}</strong> à livrer
-                {aEnvoyer.envois.length > 1
-                  ? `, depuis ${aEnvoyer.envois.length} sites`
+                {aEnvoyer.departs > 1
+                  ? `, depuis ${aEnvoyer.departs} sites`
                   : ""}
               </>
             }
           >
             {lignes.map((ligne, rang) => {
-              const sites = sitesVisibles(ligne.article_id);
-              const refus = sites.flatMap((site) => {
-                const cle = cleDuChamp(ligne.article_id, site.id);
-                const texte = erreurs.get(cle);
-                return texte ? [{ id: `${id}-q-${cle}-erreur`, texte }] : [];
-              });
+              const cle = cleDuChamp(ligne.article_id, ligne.site_id);
+              const champ = `${id}-q-${cle}`;
+              const site = nomDuSiteDeLaLigne(commande, ligne);
+              const stock = stockDe(ligne.article_id, ligne.site_id);
+              const erreur = erreurs.get(cle);
+              const possibles = departsDe(ligne);
               return (
                 <LigneTable
-                  key={ligne.article_id}
+                  key={ligne.id}
                   numero={rang + 1}
                   article={{ nom: ligne.article_nom, code: ligne.article_code }}
                   colonnes={COLONNES}
-                  idErreur={`${id}-q-${ligne.article_id}-erreur`}
-                  messages={refus}
+                  idErreur={`${champ}-erreur`}
+                  erreur={erreur}
                   cases={[
                     <p key="commande" className="tabular-nums">
                       {quantiteLisible(ligne.quantite)}
@@ -552,71 +562,93 @@ function FormulaireLivraison({
                     <p key="reste" className="font-semibold tabular-nums">
                       {quantiteLisible(ligne.reste)}
                     </p>,
-                    <ul
-                      key="sites"
-                      aria-label={`Sites de ${ligne.article_nom}`}
-                      className="space-y-2"
-                    >
-                      {sites.map((site) => (
-                        <li
-                          key={site.id}
-                          className="flex min-h-11 flex-col justify-center"
-                        >
-                          <span>{site.nom}</span>
-                          {site.stock !== null && (
-                            <span className="text-sm text-muted-foreground tabular-nums">
-                              {avecUnite(
-                                quantiteLisible(site.stock),
-                                ligne.unite,
-                              )}{" "}
-                              en stock
+                    <div key="site" className="flex min-h-11 flex-col">
+                      <span>{site}</span>
+                      {stock !== null && (
+                        <span className="text-sm text-muted-foreground tabular-nums">
+                          {avecUnite(quantiteLisible(stock), ligne.unite)} en
+                          stock
+                        </span>
+                      )}
+                    </div>,
+                    <div key="saisie" className="space-y-2">
+                      <CaseQuantite
+                        id={champ}
+                        article={{
+                          nom: ligne.article_nom,
+                          unite: ligne.unite,
+                        }}
+                        libelle={`À livrer depuis ${site} : ${ligne.article_nom}, en ${ligne.unite}`}
+                        valeur={quantites[cle] ?? ""}
+                        erreur={erreur}
+                        idErreur={`${champ}-erreur`}
+                        onChange={(valeur) =>
+                          setQuantites((avant) => ({
+                            ...avant,
+                            [cle]: valeur,
+                          }))
+                        }
+                      />
+                      {superutilisateur && possibles.length > 1 && (
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`${champ}-depuis`}
+                            className="block text-sm text-muted-foreground"
+                          >
+                            Livrer depuis
+                            <span className="sr-only">
+                              {" "}
+                              : {ligne.article_nom}, ligne de {site}
                             </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>,
-                    <ul
-                      key="saisie"
-                      aria-label={`Quantités à livrer de ${ligne.article_nom}`}
-                      className="space-y-2"
-                    >
-                      {sites.map((site) => {
-                        const cle = cleDuChamp(ligne.article_id, site.id);
-                        const champ = `${id}-q-${cle}`;
-                        return (
-                          <li key={site.id} className="min-h-11">
-                            <span
-                              aria-hidden="true"
-                              className="mb-1 block text-sm text-muted-foreground @min-[40rem]:hidden"
-                            >
-                              {site.nom}
-                            </span>
-                            <CaseQuantite
-                              id={champ}
-                              article={{
-                                nom: ligne.article_nom,
-                                unite: ligne.unite,
-                              }}
-                              libelle={`À livrer depuis ${site.nom} : ${ligne.article_nom}, en ${ligne.unite}`}
-                              valeur={quantites[cle] ?? ""}
-                              erreur={erreurs.get(cle)}
-                              idErreur={`${champ}-erreur`}
-                              onChange={(valeur) =>
-                                setQuantites((avant) => ({
-                                  ...avant,
-                                  [cle]: valeur,
-                                }))
-                              }
-                            />
-                          </li>
-                        );
-                      })}
-                    </ul>,
+                          </label>
+                          <select
+                            id={`${champ}-depuis`}
+                            className={CLASSE_LISTE}
+                            value={departChoisi(ligne)}
+                            onChange={(evenement) =>
+                              setDeparts((avant) => ({
+                                ...avant,
+                                [cle]: Number(evenement.target.value),
+                              }))
+                            }
+                          >
+                            {possibles.map((depart) => (
+                              <option key={depart.id} value={depart.id}>
+                                {depart.nom}
+                                {depart.id !== ligne.site_id &&
+                                depart.stock !== null
+                                  ? ` (${quantiteLisible(depart.stock)} en stock)`
+                                  : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>,
                   ]}
                 />
               );
             })}
           </TableLignes>
+          {superutilisateur && autreSite && (
+            <Card>
+              <Champ
+                id={`${id}-motif`}
+                libelle="Motif"
+                aide="Obligatoire : une ligne part d'un autre site que le sien. Exemple : « Dépôt Sogoniko vide, le riz est à Kalaban. »"
+                erreur={erreurMotif}
+              >
+                {(attributs) => (
+                  <Textarea
+                    {...attributs}
+                    value={motif}
+                    maxLength={500}
+                    onChange={(evenement) => setMotif(evenement.target.value)}
+                  />
+                )}
+              </Champ>
+            </Card>
+          )}
         </fieldset>
         {chef && !geste.figee && (
           <div className="pas-a-l-impression">

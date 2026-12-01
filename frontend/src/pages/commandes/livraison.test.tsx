@@ -16,8 +16,10 @@ import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 import type { Commande } from "@/pages/commandes/commandes";
 import {
   enGardantLeDetail,
+  lignesALivrer,
   lignesEnvoyees,
   lireDetailRefus,
+  manquesAProposer,
 } from "@/pages/commandes/livraison";
 
 // Tests d'E-4 : livraison et annulation du non-livré, réseau simulé
@@ -41,12 +43,13 @@ function ligne(
   quantite: string,
   livre = "0.000",
   reste = quantite,
+  site: { id: number; code: string; nom: string } = MAGASIN,
 ) {
   return {
-    id: article.id + 1000,
-    site_id: MAGASIN.id,
-    site_code: MAGASIN.code,
-    site_nom: MAGASIN.nom,
+    id: article.id + 1000 + site.id * 100,
+    site_id: site.id,
+    site_code: site.code,
+    site_nom: site.nom,
     article_id: article.id,
     article_code: article.code,
     article_nom: article.nom,
@@ -207,28 +210,34 @@ function fauxServeur({
     if (!issue) throw new Error(`POST inattendu : ${chemin}`);
     if (issue instanceof Response) return issue;
     const corps = appel.corps as {
-      lignes?: { article: number; quantite: string }[];
-      envois?: {
-        site: number;
-        lignes: { article: number; quantite: string }[];
+      lignes?: {
+        article: number;
+        quantite: string;
+        site?: number;
+        depuis?: number;
       }[];
       cause?: string;
       motif?: string;
     };
-    const rendu = corps.envois
+    // Une livraison par site d'où part la marchandise (ADR 0022).
+    const departs = [
+      ...new Set(
+        (corps.lignes ?? []).map((l) => l.depuis ?? l.site ?? MAGASIN.id),
+      ),
+    ];
+    const rendu = chemin.endsWith("/livraisons/sites")
       ? {
-          livraisons: corps.envois.map((envoi, rang) => ({
+          livraisons: departs.map((depart, rang) => ({
             id: 90 + rang,
             commande_id: 42,
             operation_id: 500 + rang,
-            site_id: envoi.site,
-            site_code: `S${envoi.site}`,
-            site_nom: `Site ${envoi.site}`,
+            site_id: depart,
+            site_code: `S${depart}`,
+            site_nom: `Site ${depart}`,
             date_reelle: "2026-11-28T10:00:00Z",
-            lignes: envoi.lignes.map((l) => ({
-              article_id: l.article,
-              quantite: l.quantite,
-            })),
+            lignes: (corps.lignes ?? [])
+              .filter((l) => (l.depuis ?? l.site ?? MAGASIN.id) === depart)
+              .map((l) => ({ article_id: l.article, quantite: l.quantite })),
           })),
         }
       : {
@@ -261,7 +270,11 @@ const GESTIONNAIRE = ["commandes.livrer", "commandes.saisir_commande"];
 const CHEF = [...GESTIONNAIRE, "commandes.annuler_non_livre"];
 
 /** Affiche l'adresse ; `droits` absent : pas de session (tests des écrans, T265). */
-function afficher(adresse: string, droits?: string[]) {
+function afficher(
+  adresse: string,
+  droits?: string[],
+  superutilisateur = false,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -273,7 +286,7 @@ function afficher(adresse: string, droits?: string[]) {
           nom: "Awa",
           droits,
           sites: [MAGASIN],
-          superutilisateur: false,
+          superutilisateur,
         },
         site: MAGASIN,
         deconnecter: async () => null,
@@ -341,14 +354,9 @@ describe("livrer", () => {
     expect(appel.cle).toMatch(/^[0-9a-f-]{36}$/);
     expect(appel.corps).toEqual({
       date_reelle: null,
-      envois: [
-        {
-          site: MAGASIN.id,
-          lignes: [
-            { article: RIZ.id, quantite: "20" },
-            { article: THE.id, quantite: "6.5" },
-          ],
-        },
+      lignes: [
+        { article: RIZ.id, site: MAGASIN.id, quantite: "20" },
+        { article: THE.id, site: MAGASIN.id, quantite: "6.5" },
       ],
     });
   });
@@ -380,9 +388,7 @@ describe("livrer", () => {
     await enregistrer();
     await screen.findByText("Livraison enregistrée : 1 article livré.");
     expect(serveur.livraisons()[0].corps).toMatchObject({
-      envois: [
-        { site: MAGASIN.id, lignes: [{ article: THE.id, quantite: "2.5" }] },
-      ],
+      lignes: [{ article: THE.id, site: MAGASIN.id, quantite: "2.5" }],
     });
   });
 
@@ -518,7 +524,11 @@ describe("refus pour manque de stock", () => {
     // Le bandeau compte les deux points, mène à chacun ; le focus va au
     // premier ; le message est sous le champ, sans alerte (E-23).
     await screen.findByText("2 points à corriger avant d'enregistrer");
-    attendreSousLeChamp(message, champ(RIZ).id, "Ligne 1, Riz brisé 50 kg");
+    attendreSousLeChamp(
+      message,
+      champ(RIZ).id,
+      "Ligne 1, Riz brisé 50 kg, Magasin Médine",
+    );
     expect(document.activeElement).toBe(champ(RIZ));
     expect(
       screen.getByText(
@@ -618,7 +628,7 @@ describe("refus pour manque de stock", () => {
     // Rouvrir : seule la ligne refusée, préremplie du manque ; aucune cause cochée.
     dialogue = await ouvrirAnnulation();
     const quantite = within(dialogue).getByLabelText(
-      `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+      `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
     ) as HTMLInputElement;
     expect(quantite.value).toBe("12");
     expect(
@@ -651,7 +661,7 @@ describe("refus pour manque de stock", () => {
     expect(serveur.annulations()[0].corps).toEqual({
       cause: "rupture",
       motif: "Arrivage attendu le 2 décembre.",
-      lignes: [{ article: RIZ.id, quantite: "12" }],
+      lignes: [{ article: RIZ.id, quantite: "12", site: MAGASIN.id }],
     });
     expect(serveur.annulations()[0].cle).toMatch(/^[0-9a-f-]{36}$/);
     expect(serveur.annulations()[0].cle).not.toBe(serveur.livraisons()[0].cle);
@@ -676,7 +686,7 @@ describe("annuler le non-livré", () => {
     const dialogue = await ouvrirAnnulation();
     fireEvent.change(
       within(dialogue).getByLabelText(
-        `À annuler : ${THE.nom}, en ${THE.unite}`,
+        `À annuler : ${THE.nom}, Magasin Médine, en ${THE.unite}`,
       ),
       { target: { value: "6,5" } },
     );
@@ -696,7 +706,7 @@ describe("annuler le non-livré", () => {
     ).toBeTruthy();
     expect(serveur.annulations()[0].corps).toEqual({
       motif: "Le client renonce.",
-      lignes: [{ article: THE.id, quantite: "6.5" }],
+      lignes: [{ article: THE.id, quantite: "6.5", site: MAGASIN.id }],
     });
   });
 
@@ -784,7 +794,7 @@ describe("annuler le non-livré", () => {
     let dialogue = await ouvrirAnnulation();
     fireEvent.change(
       within(dialogue).getByLabelText(
-        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+        `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
       ),
       { target: { value: "3" } },
     );
@@ -834,7 +844,7 @@ describe("annuler le non-livré", () => {
     expect(second.corps).toEqual({
       cause: "client",
       motif: "Le client en prend moins.",
-      lignes: [{ article: RIZ.id, quantite: "3" }],
+      lignes: [{ article: RIZ.id, quantite: "3", site: MAGASIN.id }],
     });
     expect(serveur.livraisons()).toHaveLength(0);
   });
@@ -1085,6 +1095,77 @@ describe("aides", () => {
     ).toEqual({ lignes: [{ article: 3, quantite: "1284.5" }], envoyes: [3] });
   });
 
+  test("lignesALivrer : une ligne par (article, site), depuis seulement s'il diffère, vide et zéro ne partent pas", () => {
+    expect(
+      lignesALivrer([
+        { article: 1, site: 2, depuis: 2, quantite: "7" },
+        { article: 1, site: 3, depuis: 2, quantite: "5,5" },
+        { article: 2, site: 1, depuis: null, quantite: " " },
+        { article: 3, site: 1, depuis: 1, quantite: "0" },
+      ]),
+    ).toEqual({
+      lignes: [
+        { article: 1, site: 2, quantite: "7" },
+        { article: 1, site: 3, quantite: "5.5", depuis: 2 },
+      ],
+      envoyes: [
+        { article: 1, site: 2 },
+        { article: 1, site: 3 },
+      ],
+      departs: 1,
+    });
+  });
+
+  test("manquesAProposer : chaque refus se ramène à sa ligne par son rang, sans somme ; la date seule n'est pas un manque", () => {
+    const refus = (rang: number, manque: string | null, suffit = false) => ({
+      rang,
+      article: 1,
+      site: null,
+      message: "",
+      manque,
+      disponible: "0.000",
+      presentSuffit: suffit,
+    });
+    expect(
+      manquesAProposer(
+        [refus(1, "4.000"), refus(2, "2.000"), refus(3, "1.000", true)],
+        [
+          { article: 1, site: 2 },
+          { article: 1, site: 3 },
+          { article: 1, site: 4 },
+        ],
+      ),
+    ).toEqual([
+      { article: 1, site: 2, manque: "4.000", disponible: "0.000" },
+      { article: 1, site: 3, manque: "2.000", disponible: "0.000" },
+    ]);
+  });
+
+  test("manquesAProposer : un refus dont le site de départ n'est pas celui de la ligne n'est pas proposé (T642)", () => {
+    const refus = (rang: number, site: number | null) => ({
+      rang,
+      article: 1,
+      site,
+      message: "",
+      manque: "4.000",
+      disponible: "0.000",
+      presentSuffit: false,
+    });
+    expect(
+      manquesAProposer(
+        [refus(1, 2), refus(2, 9), refus(3, null)],
+        [
+          { article: 1, site: 2 },
+          { article: 1, site: 3 },
+          { article: 1, site: 4 },
+        ],
+      ),
+    ).toEqual([
+      { article: 1, site: 2, manque: "4.000", disponible: "0.000" },
+      { article: 1, site: 4, manque: "4.000", disponible: "0.000" },
+    ]);
+  });
+
   test("lireDetailRefus : lit ce qui est typé, ignore le reste", () => {
     expect(lireDetailRefus("panne")).toEqual({
       annulationPossible: false,
@@ -1177,10 +1258,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
           ]);
         posts += 1;
         const corps = (await requete.json()) as {
-          envois: {
-            site: number;
-            lignes: { article: number; quantite: string }[];
-          }[];
+          lignes: { article: number; site: number; quantite: string }[];
         };
         return json(201, {
           livraisons: [
@@ -1192,7 +1270,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
               site_code: "MED",
               site_nom: "Médine",
               date_reelle: "2026-11-28T10:00:00Z",
-              lignes: corps.envois[0].lignes.map((l) => ({
+              lignes: corps.lignes.map((l) => ({
                 article_id: l.article,
                 quantite: l.quantite,
               })),
@@ -1245,14 +1323,9 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     const [premier, second] = serveur.livraisons();
     expect(second.cle).not.toBe(premier.cle);
     expect(second.corps).toMatchObject({
-      envois: [
-        {
-          site: MAGASIN.id,
-          lignes: [
-            { article: RIZ.id, quantite: "12" },
-            { article: THE.id, quantite: "6.5" },
-          ],
-        },
+      lignes: [
+        { article: RIZ.id, site: MAGASIN.id, quantite: "12" },
+        { article: THE.id, site: MAGASIN.id, quantite: "6.5" },
       ],
     });
   });
@@ -1264,7 +1337,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     let dialogue = await ouvrirAnnulation();
     fireEvent.change(
       within(dialogue).getByLabelText(
-        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+        `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
       ),
       { target: { value: "3" } },
     );
@@ -1297,7 +1370,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     expect(
       (
         within(dialogue).getByLabelText(
-          `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+          `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
         ) as HTMLInputElement
       ).value,
     ).toBe("");
@@ -1330,7 +1403,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     const dialogue = await ouvrirAnnulation();
     expect(
       within(dialogue).getByLabelText(
-        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+        `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
       ),
     ).toBeTruthy();
     expect(within(dialogue).queryByText(THE.nom)).toBeNull();
@@ -1353,7 +1426,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     let dialogue = await ouvrirAnnulation();
     fireEvent.change(
       within(dialogue).getByLabelText(
-        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
+        `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
       ),
       { target: { value: "25" } },
     );
@@ -1418,7 +1491,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     fireEvent.change(champ(THE), { target: { value: "0" } });
     await enregistrer();
     await screen.findByText("Une livraison porte au moins un article.");
-    expect(serveur.livraisons()[0].corps).toMatchObject({ envois: [] });
+    expect(serveur.livraisons()[0].corps).toMatchObject({ lignes: [] });
   });
 
   test("point 5 : après une annulation réussie, le focus va au message de succès", async () => {
@@ -1451,58 +1524,63 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
   });
 });
 
-describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
+describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
   const TROIS_SITES: [SiteSimule, string][] = [
-    [MAGASIN, "0.000"],
-    [DEPOT_SOG, "10.000"],
-    [DEPOT_KAL, "5.000"],
+    [MAGASIN, "50.000"],
+    [DEPOT_SOG, "20.000"],
+    [DEPOT_KAL, "10.000"],
   ];
-  const RIZ_SEUL = () => commande({ lignes: [ligne(RIZ, "12.000")] });
-
-  /** Les champs d'une ligne, dans l'ordre où la touche Tab les parcourt. */
-  function champsDeLaLigne(article: typeof RIZ) {
-    const liste = screen.getByRole("list", {
-      name: `Quantités à livrer de ${article.nom}`,
+  /** Le riz sorti de deux dépôts : deux lignes du même article, une par site. */
+  const LIGNES_DEPOTS = () =>
+    commande({
+      lignes: [
+        ligne(RIZ, "12.000", "0.000", "12.000", DEPOT_SOG),
+        ligne(RIZ, "5.000", "0.000", "5.000", DEPOT_KAL),
+        ligne(THE, "6.500"),
+      ],
     });
-    return within(liste).getAllByRole("textbox") as HTMLInputElement[];
-  }
+  const SOG = "Dépôt Sogoniko";
+  const KAL = "Dépôt Kalaban";
+  const LIVRER_DEPUIS =
+    /Livrer depuis : Riz brisé 50 kg, ligne de Dépôt Sogoniko/;
 
-  test("une ligne servie par deux dépôts se saisit au clavier : deux envois, un par dépôt", async () => {
+  test("chaque ligne dit son site et son reste ; aucun choix de site, aucun motif", async () => {
+    fauxServeur({ lue: LIGNES_DEPOTS, sites: TROIS_SITES });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("12");
+    const lignes = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1, 4);
+    expect(within(lignes[0]).getByText(SOG)).toBeTruthy();
+    expect(await within(lignes[0]).findByText("20 sacs en stock")).toBeTruthy();
+    expect(within(lignes[1]).getByText(KAL)).toBeTruthy();
+    expect(within(lignes[2]).getByText("Magasin Médine")).toBeTruthy();
+    // Le reste est proposé en entier, ligne par ligne.
+    expect((champ(RIZ, SOG) as HTMLInputElement).value).toBe("12");
+    expect((champ(RIZ, KAL) as HTMLInputElement).value).toBe("5");
+    expect((champ(THE) as HTMLInputElement).value).toBe("6,5");
+    // Ni choix d'un autre site ni motif : le chef n'est pas superutilisateur.
+    expect(screen.queryByText(/Livrer depuis/)).toBeNull();
+    expect(screen.queryByLabelText("Motif")).toBeNull();
+  });
+
+  test("livrer au clavier depuis les sites des lignes : une quantité par ligne, ni depuis ni motif", async () => {
     const serveur = fauxServeur({
-      lue: RIZ_SEUL,
+      lue: LIGNES_DEPOTS,
       sites: TROIS_SITES,
       livraisons: ["ok"],
     });
     afficher("/commandes/42/livraison", GESTIONNAIRE);
     await screen.findByDisplayValue("12");
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Kalaban : ${RIZ.nom}, en ${RIZ.unite}`,
-    );
-    // Le stock de chaque site vient du serveur ; le magasin d'abord.
-    const liste = screen.getByRole("list", { name: `Sites de ${RIZ.nom}` });
-    expect(
-      within(liste)
-        .getAllByText(/en stock$/)
-        .map((stock) => stock.textContent),
-    ).toEqual(["0 sac en stock", "10 sacs en stock", "5 sacs en stock"]);
-    expect(liste.textContent?.indexOf("Magasin Médine")).toBeLessThan(
-      liste.textContent?.indexOf("Dépôt Sogoniko") ?? 0,
-    );
-    // Tab parcourt le magasin puis les dépôts, dans l'ordre de la page,
-    // sans tabindex qui le change.
-    const champs = champsDeLaLigne(RIZ);
-    expect(champs).toEqual([
-      champ(RIZ),
-      champ(RIZ, "Dépôt Sogoniko"),
-      champ(RIZ, "Dépôt Kalaban"),
-    ]);
+    // Tab parcourt les lignes dans l'ordre de la page, sans tabindex.
+    const champs = [champ(RIZ, SOG), champ(RIZ, KAL), champ(THE)];
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("textbox")).toEqual(champs);
     for (const un of champs) expect(un.getAttribute("tabindex")).toBeNull();
-    // Au clavier : vider le magasin, 7 à Sogoniko, 5 à Kalaban ; Entrée
-    // dans un champ n'envoie rien (retenirEntree), le bouton envoie.
     for (const [un, valeur] of [
-      [champs[0], ""],
-      [champs[1], "7"],
-      [champs[2], "5"],
+      [champs[0], "7"],
+      [champs[1], ""],
+      [champs[2], "2,5"],
     ] as const) {
       un.focus();
       fireEvent.change(un, { target: { value: valeur } });
@@ -1510,243 +1588,284 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
     }
     expect(serveur.livraisons()).toHaveLength(0);
     expect(
-      within(screen.getByRole("table")).getByText("1 article").parentElement
-        ?.textContent,
-    ).toBe("1 article à livrer, depuis 2 sites");
+      within(table).getByText("2 articles").parentElement?.textContent,
+    ).toBe("2 articles à livrer, depuis 2 sites");
     await enregistrer();
     await screen.findByText(
-      "Livraison enregistrée : 1 article livré, depuis 2 sites.",
+      "Livraison enregistrée : 2 articles livrés, depuis 2 sites.",
     );
     expect(serveur.livraisons()).toHaveLength(1);
     expect(serveur.livraisons()[0].corps).toEqual({
       date_reelle: null,
-      envois: [
-        { site: DEPOT_SOG.id, lignes: [{ article: RIZ.id, quantite: "7" }] },
-        { site: DEPOT_KAL.id, lignes: [{ article: RIZ.id, quantite: "5" }] },
+      lignes: [
+        { article: RIZ.id, site: DEPOT_SOG.id, quantite: "7" },
+        { article: THE.id, site: MAGASIN.id, quantite: "2.5" },
       ],
     });
   });
 
-  test("un dépôt sans stock ne s'affiche pas ; le magasin reste, même à zéro (E-23)", async () => {
+  test("le manque est dit sous la ligne et son site, le rang compté dans l'ordre saisi", async () => {
     fauxServeur({
-      lue: RIZ_SEUL,
-      sites: [
-        [MAGASIN, "0.000"],
-        [DEPOT_SOG, "10.000"],
-        [DEPOT_KAL, "0.000"],
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
+      livraisons: [
+        refusDeStock([{ rang: 2, article: RIZ, dispo: "3", manque: "2" }]),
       ],
     });
     afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Sogoniko : ${RIZ.nom}, en ${RIZ.unite}`,
+    await screen.findByDisplayValue("12");
+    await enregistrer();
+    const message = await refusSousLaLigne(/disponible 3, manque 2/);
+    attendreSousLeChamp(
+      message,
+      champ(RIZ, KAL).id,
+      `Ligne 2, ${RIZ.nom}, ${KAL}`,
     );
-    expect(champsDeLaLigne(RIZ)).toEqual([
-      champ(RIZ),
-      champ(RIZ, "Dépôt Sogoniko"),
-    ]);
-    expect(
-      screen.queryByLabelText(
-        `À livrer depuis Dépôt Kalaban : ${RIZ.nom}, en ${RIZ.unite}`,
-      ),
-    ).toBeNull();
+    expect(document.activeElement).toBe(champ(RIZ, KAL));
+    // La ligne du même article à l'autre site n'a rien.
+    expect(champ(RIZ, SOG).getAttribute("aria-invalid")).toBe("false");
+    // Le message est dans la table, sous la ligne dont le site est Kalaban.
+    const rang = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .find((un) => un.textContent?.includes(KAL))!;
+    expect(rang.nextElementSibling?.textContent).toContain(
+      "disponible 3, manque 2",
+    );
   });
 
-  test("le manque s'affiche sous le site en cause, d'après le rang du geste", async () => {
+  test("le rang d'un refus se ramène à la ligne envoyée, même après une ligne vidée", async () => {
     fauxServeur({
+      lue: LIGNES_DEPOTS,
       sites: TROIS_SITES,
-      apres: commande(),
+      apres: LIGNES_DEPOTS(),
+      livraisons: [
+        refusDeStock([{ rang: 1, article: RIZ, dispo: "3", manque: "2" }]),
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("12");
+    fireEvent.change(champ(RIZ, SOG), { target: { value: "0" } });
+    await enregistrer();
+    await refusSousLaLigne(/disponible 3, manque 2/);
+    expect(champ(RIZ, KAL).getAttribute("aria-invalid")).toBe("true");
+    expect(champ(RIZ, SOG).getAttribute("aria-invalid")).toBe("false");
+  });
+
+  test("seul le superutilisateur voit « Livrer depuis » ; les sites sont ceux qui ont du stock", async () => {
+    fauxServeur({
+      lue: LIGNES_DEPOTS,
+      // Le serveur ne rend pas un dépôt sans stock (T643) : Kalaban n'y est pas.
+      sites: [
+        [MAGASIN, "0.000"],
+        [DEPOT_SOG, "20.000"],
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    const choix = (await screen.findByLabelText(
+      LIVRER_DEPUIS,
+    )) as HTMLSelectElement;
+    expect(
+      within(choix)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Dépôt Sogoniko", "Magasin Médine (0 en stock)"]);
+    expect(choix.value).toBe(String(DEPOT_SOG.id));
+    // Sans motif tant que chaque ligne part de son site.
+    expect(screen.queryByLabelText("Motif")).toBeNull();
+  });
+
+  test("un autre site fait apparaître le motif ; la ligne part depuis ce site, avec le motif", async () => {
+    const serveur = fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      livraisons: ["ok"],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    const choix = (await screen.findByLabelText(
+      LIVRER_DEPUIS,
+    )) as HTMLSelectElement;
+    // Pas Kalaban : le riz de sa propre ligne en part déjà (même article deux
+    // fois dans un envoi, refusé par le serveur : voir plus bas).
+    fireEvent.change(choix, { target: { value: String(MAGASIN.id) } });
+    fireEvent.change(await screen.findByLabelText("Motif"), {
+      target: { value: "Sogoniko est vide." },
+    });
+    await enregistrer();
+    await screen.findByText(/Livraison enregistrée/);
+    expect(serveur.livraisons()[0].corps).toEqual({
+      date_reelle: null,
+      lignes: [
+        {
+          article: RIZ.id,
+          site: DEPOT_SOG.id,
+          quantite: "12",
+          depuis: MAGASIN.id,
+        },
+        { article: RIZ.id, site: DEPOT_KAL.id, quantite: "5" },
+        { article: THE.id, site: MAGASIN.id, quantite: "6.5" },
+      ],
+      motif: "Sogoniko est vide.",
+    });
+  });
+
+  test("revenir au site de la ligne retire le motif ; ni depuis ni motif ne partent", async () => {
+    const serveur = fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      livraisons: ["ok"],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    const choix = (await screen.findByLabelText(
+      LIVRER_DEPUIS,
+    )) as HTMLSelectElement;
+    fireEvent.change(choix, { target: { value: String(DEPOT_KAL.id) } });
+    await screen.findByLabelText("Motif");
+    fireEvent.change(choix, { target: { value: String(DEPOT_SOG.id) } });
+    expect(screen.queryByLabelText("Motif")).toBeNull();
+    await enregistrer();
+    await screen.findByText(/Livraison enregistrée/);
+    const corps = serveur.livraisons()[0].corps as Record<string, unknown>;
+    expect(corps).not.toHaveProperty("motif");
+    expect(JSON.stringify(corps)).not.toContain("depuis");
+  });
+
+  test("le serveur juge : le motif manquant, tel que le serveur le dit (detail seul), se lit en tête ; un 403 aussi", async () => {
+    fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
+      livraisons: [
+        // Corps relevé au vrai serveur : `detail` seul, aucun champ nommé.
+        json(422, {
+          detail:
+            "Livrer une ligne depuis un autre site que le sien porte un motif (ADR 0022).",
+        }),
+        json(403, {
+          detail:
+            "Une ligne se livre depuis son site : un autre site du magasin ou de ses dépôts est réservé au superutilisateur (ADR 0022).",
+          droit: "superutilisateur",
+        }),
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    const choix = (await screen.findByLabelText(
+      LIVRER_DEPUIS,
+    )) as HTMLSelectElement;
+    fireEvent.change(choix, { target: { value: String(MAGASIN.id) } });
+    await screen.findByLabelText("Motif");
+    await enregistrer();
+    await screen.findByText(/porte un motif/);
+    // Aucun champ nommé : ni bandeau de points, ni message sous le motif.
+    expect(screen.queryByText(/à corriger avant d'enregistrer/)).toBeNull();
+    expect(
+      screen.getByLabelText("Motif").getAttribute("aria-invalid"),
+    ).not.toBe("true");
+    await enregistrer();
+    await screen.findByText(/réservé au superutilisateur/);
+    // Rien n'est figé : la saisie se corrige et s'envoie de nouveau.
+    expect(
+      screen.getByRole("button", { name: "Enregistrer la livraison" }),
+    ).toHaveProperty("disabled", false);
+  });
+
+  test("si le serveur nomme le champ « motif », le refus se lit sous le motif", async () => {
+    fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
       livraisons: [
         json(422, {
-          detail: "2 lignes refusées, sur 2 sites.",
+          detail: "Le motif est obligatoire.",
+          champs: { motif: "Le motif est obligatoire." },
+        }),
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    fireEvent.change(
+      (await screen.findByLabelText(LIVRER_DEPUIS)) as HTMLSelectElement,
+      { target: { value: String(MAGASIN.id) } },
+    );
+    await screen.findByLabelText("Motif");
+    await enregistrer();
+    const message = await screen.findByText("Le motif est obligatoire.", {
+      selector: "p",
+    });
+    attendreSousLeChamp(message, screen.getByLabelText("Motif").id, "Motif");
+  });
+
+  test("un même article qui part deux fois du même site est refusé par le serveur, sous la ligne en cause", async () => {
+    fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
+      livraisons: [
+        // Corps relevé au vrai serveur : rang 2 (Riz de Kalaban), site de départ Kalaban.
+        json(422, {
+          detail: `RIZ-050 — ${RIZ.nom} : un article ne figure qu'une fois par opération (B8).`,
           lignes: [
             {
               rang: 2,
-              site_id: DEPOT_SOG.id,
               article_id: RIZ.id,
-              message: `${RIZ.nom} : Stock insuffisant : disponible 10, manque 2.`,
-              disponible: "10.000",
-              manque: "2.000",
-              present_suffit: false,
-            },
-            {
-              rang: 3,
+              code: RIZ.code,
+              nom: RIZ.nom,
               site_id: DEPOT_KAL.id,
-              article_id: THE.id,
-              message: `${THE.nom} : Stock insuffisant : disponible 0, manque 1.`,
-              disponible: "0.000",
-              manque: "1.000",
-              present_suffit: false,
+              message: `RIZ-050 — ${RIZ.nom} : un article ne figure qu'une fois par opération (B8).`,
+              disponible: null,
+              manque: null,
+              present_suffit: null,
             },
           ],
         }),
       ],
     });
-    afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Kalaban : ${THE.nom}, en ${THE.unite}`,
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByDisplayValue("12");
+    fireEvent.change(
+      (await screen.findByLabelText(LIVRER_DEPUIS)) as HTMLSelectElement,
+      { target: { value: String(DEPOT_KAL.id) } },
     );
-    // Envoi : magasin (Riz 20, Thé 6,5) — on y met Riz 8 —, Sogoniko (Riz 12),
-    // Kalaban (Thé 1, au lieu du magasin). Rangs : 1 Riz@MED, 2 Riz@SOG, 3 Thé@KAL.
-    fireEvent.change(champ(RIZ), { target: { value: "8" } });
-    fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), {
-      target: { value: "12" },
+    fireEvent.change(await screen.findByLabelText("Motif"), {
+      target: { value: "Essai." },
     });
-    fireEvent.change(champ(THE), { target: { value: "" } });
-    fireEvent.change(champ(THE, "Dépôt Kalaban"), { target: { value: "1" } });
     await enregistrer();
-    await screen.findByText("2 points à corriger avant d'enregistrer");
-    const sous = (un: HTMLElement) =>
-      document.getElementById(un.getAttribute("aria-describedby") ?? "")
-        ?.textContent;
-    expect(sous(champ(RIZ, "Dépôt Sogoniko"))).toBe(
-      `${RIZ.nom} : Stock insuffisant : disponible 10, manque 2.`,
-    );
-    expect(sous(champ(THE, "Dépôt Kalaban"))).toBe(
-      `${THE.nom} : Stock insuffisant : disponible 0, manque 1.`,
-    );
-    // Les autres champs n'ont pas d'erreur, la saisie reste.
-    expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
-    expect(champ(THE, "Dépôt Sogoniko").getAttribute("aria-invalid")).toBe(
-      "false",
-    );
-    expect((champ(RIZ, "Dépôt Sogoniko") as HTMLInputElement).value).toBe("12");
+    const message = await refusSousLaLigne(/ne figure qu'une fois/);
+    expect(champ(RIZ, KAL).getAttribute("aria-describedby")).toBe(message.id);
+    expect(champ(RIZ, SOG).getAttribute("aria-invalid")).toBe("false");
   });
 
-  /** Refus réuni de plusieurs sites, annulation possible (A-13). */
-  function refusSurSites(lignes: [number, number, typeof RIZ, string][]) {
-    return json(422, {
-      detail: `${lignes.length} lignes refusées. Annulation possible.`,
-      annulation_possible: true,
-      lignes: lignes.map(([rang, site, article, manque]) => ({
-        rang,
-        site_id: site,
-        article_id: article.id,
-        message: `${article.nom} : manque ${manque}.`,
-        disponible: "0.000",
-        manque: `${manque}.000`,
-        present_suffit: false,
-      })),
-    });
-  }
-
-  test("chef : seul l'article refusé sur un seul site est proposé à l'annulation, avec son manque", async () => {
-    fauxServeur({
-      sites: TROIS_SITES,
-      apres: commande(),
-      livraisons: [
-        refusSurSites([
-          [1, MAGASIN.id, RIZ, "4"],
-          [2, MAGASIN.id, THE, "1"],
-          [3, DEPOT_SOG.id, RIZ, "2"],
-        ]),
-      ],
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Sogoniko : ${RIZ.nom}, en ${RIZ.unite}`,
-    );
-    fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), { target: { value: "2" } });
-    await enregistrer();
-    await screen.findByText("3 points à corriger avant d'enregistrer");
-    const dialogue = await ouvrirAnnulation();
-    // L'écran n'additionne pas les manques de deux sites (T381).
-    expect(
-      within(dialogue).queryByLabelText(
-        `À annuler : ${RIZ.nom}, en ${RIZ.unite}`,
-      ),
-    ).toBeNull();
-    const the = within(dialogue).getByLabelText(
-      `À annuler : ${THE.nom}, en ${THE.unite}`,
-    ) as HTMLInputElement;
-    expect(the.value).toBe("1");
-  });
-
-  test("chef : aucun article refusé sur un seul site, la fenêtre s'ouvre sans rien de prérempli", async () => {
-    fauxServeur({
-      sites: TROIS_SITES,
-      apres: commande(),
-      livraisons: [
-        refusSurSites([
-          [1, MAGASIN.id, RIZ, "4"],
-          [2, DEPOT_SOG.id, RIZ, "2"],
-        ]),
-      ],
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Sogoniko : ${RIZ.nom}, en ${RIZ.unite}`,
-    );
-    fireEvent.change(champ(THE), { target: { value: "" } });
-    fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), { target: { value: "2" } });
-    await enregistrer();
-    await screen.findByText("2 points à corriger avant d'enregistrer");
-    const dialogue = await ouvrirAnnulation();
-    for (const article of [RIZ, THE]) {
-      const un = within(dialogue).getByLabelText(
-        `À annuler : ${article.nom}, en ${article.unite}`,
-      ) as HTMLInputElement;
-      expect(un.value).toBe("");
-    }
-  });
-
-  test("le refus se pose sous le site et l'article que nomme le serveur, même si le rang dit autre chose", async () => {
-    fauxServeur({
-      sites: TROIS_SITES,
-      apres: commande(),
-      livraisons: [
-        json(422, {
-          detail: "Stock insuffisant.",
-          // Rang 1 est Riz@Médine dans l'envoi ; le serveur nomme Thé@Kalaban.
-          lignes: [
-            {
-              rang: 1,
-              site_id: DEPOT_KAL.id,
-              article_id: THE.id,
-              message: "Thé : manque 1.",
-            },
-          ],
-        }),
-      ],
+  test("stock par site illisible : chaque ligne part de son site ; le superutilisateur seul est prévenu", async () => {
+    const lecture = vi.fn(() => json(503, { detail: "Indisponible." }));
+    const serveur = fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: lecture,
+      livraisons: ["ok"],
     });
     afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Kalaban : ${THE.nom}, en ${THE.unite}`,
-    );
+    await screen.findByDisplayValue("12");
+    await waitFor(() => expect(lecture).toHaveBeenCalled());
+    expect(screen.queryByText(/Le stock par site ne se lit pas/)).toBeNull();
+    expect(screen.queryByText(/en stock/)).toBeNull();
     await enregistrer();
-    await screen.findByText("Thé : manque 1.");
-    expect(champ(THE, "Dépôt Kalaban").getAttribute("aria-invalid")).toBe(
-      "true",
-    );
-    expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
+    await screen.findByText(/Livraison enregistrée/);
+    expect(serveur.livraisons()).toHaveLength(1);
   });
 
-  test("sans site nommé, le refus se pose sous le champ du rang, dans l'ordre des envois", async () => {
+  test("stock par site illisible : le superutilisateur est prévenu et n'a pas de choix", async () => {
     fauxServeur({
-      sites: TROIS_SITES,
-      apres: commande(),
-      livraisons: [
-        json(422, {
-          detail: "Quantité invalide.",
-          lignes: [
-            { rang: 2, article_id: RIZ.id, message: "Quantité invalide." },
-          ],
-        }),
-      ],
+      lue: LIGNES_DEPOTS,
+      sites: () => json(503, { detail: "Indisponible." }),
     });
-    afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByLabelText(
-      `À livrer depuis Dépôt Sogoniko : ${RIZ.nom}, en ${RIZ.unite}`,
+    afficher("/commandes/42/livraison", GESTIONNAIRE, true);
+    await screen.findByText(
+      /Le stock par site ne se lit pas : chaque ligne part de son site/,
     );
-    // Envois : Médine (Riz, Thé), puis Sogoniko (Riz) : le rang 2 est Thé@Médine ;
-    // vider Thé fait du rang 2 le Riz de Sogoniko.
-    fireEvent.change(champ(THE), { target: { value: "" } });
-    fireEvent.change(champ(RIZ, "Dépôt Sogoniko"), { target: { value: "1" } });
-    await enregistrer();
-    await screen.findAllByText("Quantité invalide.");
-    expect(champ(RIZ, "Dépôt Sogoniko").getAttribute("aria-invalid")).toBe(
-      "true",
-    );
-    expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
+    expect(screen.queryByLabelText(/Livrer depuis/)).toBeNull();
   });
 
   test("après un refus, le stock par site se relit avec la commande", async () => {
@@ -1765,35 +1884,96 @@ describe("E-12 : livrer depuis le magasin et ses dépôts (ADR 0015)", () => {
       ],
     });
     afficher("/commandes/42/livraison", GESTIONNAIRE);
-    const liste = await screen.findByRole("list", {
-      name: `Sites de ${RIZ.nom}`,
-    });
     await waitFor(() =>
-      expect(liste.textContent).toContain("10 sacs en stock"),
+      expect(screen.getAllByText("10 sacs en stock").length).toBeGreaterThan(0),
     );
     await enregistrer();
     await refusSousLaLigne(/disponible 8, manque 12/);
     await waitFor(() =>
-      expect(
-        screen.getByRole("list", { name: `Sites de ${RIZ.nom}` }).textContent,
-      ).toContain("8 sacs en stock"),
+      expect(screen.getAllByText("8 sacs en stock").length).toBeGreaterThan(0),
     );
   });
 
-  test("stock par site illisible : seul le magasin est proposé, et l'écran le dit", async () => {
+  /** Refus de plusieurs lignes, annulation possible (A-13). */
+  function refusDeLignes(lignes: [number, typeof RIZ, string][]) {
+    return json(422, {
+      detail: `${lignes.length} lignes refusées. Annulation possible.`,
+      annulation_possible: true,
+      lignes: lignes.map(([rang, article, manque]) => ({
+        rang,
+        article_id: article.id,
+        message: `${article.nom} : manque ${manque}.`,
+        disponible: "0.000",
+        manque: `${manque}.000`,
+        present_suffit: false,
+      })),
+    });
+  }
+
+  test("chef : chaque ligne refusée est proposée à l'annulation avec son site et son manque", async () => {
     const serveur = fauxServeur({
-      sites: () => json(503, { detail: "Indisponible." }),
-      livraisons: ["ok"],
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
+      livraisons: [
+        refusDeLignes([
+          [1, RIZ, "4"],
+          [2, RIZ, "2"],
+        ]),
+      ],
+      annulations: ["ok"],
     });
-    afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByText(
-      /Le stock par site ne se lit pas : seul le magasin est proposé\./,
-    );
-    expect(champsDeLaLigne(RIZ)).toEqual([champ(RIZ)]);
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("12");
     await enregistrer();
-    await screen.findByText("Livraison enregistrée : 2 articles livrés.");
-    expect(serveur.livraisons()[0].corps).toMatchObject({
-      envois: [{ site: MAGASIN.id }],
+    await screen.findByText("2 points à corriger avant d'enregistrer");
+    const dialogue = await ouvrirAnnulation();
+    // Deux lignes du même article : chacune a son site, son manque ; Thé n'y est pas.
+    const sog = within(dialogue).getByLabelText(
+      `À annuler : ${RIZ.nom}, ${SOG}, en ${RIZ.unite}`,
+    ) as HTMLInputElement;
+    const kal = within(dialogue).getByLabelText(
+      `À annuler : ${RIZ.nom}, ${KAL}, en ${RIZ.unite}`,
+    ) as HTMLInputElement;
+    expect([sog.value, kal.value]).toEqual(["4", "2"]);
+    expect(within(dialogue).queryByText(THE.nom)).toBeNull();
+    fireEvent.click(
+      within(dialogue).getByRole("radio", { name: "Rupture de stock" }),
+    );
+    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
+      target: { value: "Arrivage attendu." },
     });
+    fireEvent.change(kal, { target: { value: "" } });
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Confirmer l'annulation",
+        }),
+      );
+    });
+    await screen.findByText(/Annulation enregistrée/);
+    // L'annulation désigne la ligne par son article et son site.
+    expect(serveur.annulations()[0].corps).toEqual({
+      cause: "rupture",
+      motif: "Arrivage attendu.",
+      lignes: [{ article: RIZ.id, quantite: "4", site: DEPOT_SOG.id }],
+    });
+  });
+
+  test("chef : sans refus de stock, toutes les lignes sont proposées, chacune avec son site, rien de prérempli", async () => {
+    fauxServeur({ lue: LIGNES_DEPOTS, sites: TROIS_SITES });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("12");
+    const dialogue = await ouvrirAnnulation();
+    for (const [article, site] of [
+      [RIZ, SOG],
+      [RIZ, KAL],
+      [THE, "Magasin Médine"],
+    ] as const) {
+      const un = within(dialogue).getByLabelText(
+        `À annuler : ${article.nom}, ${site}, en ${article.unite}`,
+      ) as HTMLInputElement;
+      expect(un.value).toBe("");
+    }
   });
 });

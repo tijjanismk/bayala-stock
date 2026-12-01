@@ -40,6 +40,26 @@ export function useSuperutilisateur(): boolean {
   return useSession()?.moi.superutilisateur ?? false;
 }
 
+/**
+ * Le site d'une ligne en mots (ADR 0022) : « Magasin Médine » si c'est celui de
+ * la commande, sinon « Dépôt Kalaban » ; le serveur ne met sur une ligne que
+ * le magasin de la commande ou l'un de ses dépôts. L'écran ne fait qu'écrire.
+ */
+export function nomDuSiteDeLaLigne(
+  commande: Pick<Commande, "magasin_id">,
+  ligne: Pick<LigneCommande, "site_id" | "site_nom">,
+): string {
+  return nomAvecNature(
+    ligne.site_nom,
+    ligne.site_id === commande.magasin_id ? "magasin" : "depot",
+  );
+}
+
+/** « 3 articles » : les articles distincts des lignes, un article pouvant en avoir deux (un par site). */
+export function nombreDArticles(lignes: Pick<LigneCommande, "article_id">[]) {
+  return new Set(lignes.map((ligne) => ligne.article_id)).size;
+}
+
 /** Aide du champ « Référence » (ADR 0019) : ce que le serveur appelle ainsi. */
 export const AIDE_REFERENCE =
   "n° de facture ou de commande de l'autre logiciel";

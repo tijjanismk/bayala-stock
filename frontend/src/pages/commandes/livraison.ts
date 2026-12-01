@@ -18,6 +18,7 @@ import { quantitePourEnvoi } from "@/pages/saisie";
 
 export type LivraisonsSortie = components["schemas"]["LivraisonsSortie"];
 export type CorpsLivraisonSites = components["schemas"]["LivraisonSitesSaisie"];
+export type LigneALivrer = components["schemas"]["LigneALivrer"];
 export type AnnulationSortie = components["schemas"]["AnnulationSortie"];
 export type CorpsAnnulation = components["schemas"]["AnnulationSaisie"];
 export type Cause = CorpsAnnulation["cause"];
@@ -81,9 +82,13 @@ export function aUnReste(ligne: LigneCommande): boolean {
   return !estVide(ligne.reste);
 }
 
+/** Une ligne de commande : un article à un site (ADR 0022) ; le rang d'un refus s'y ramène. */
+export type DesignationDeLigne = { article: number; site: number };
+
 /**
  * Les lignes envoyées et, pour chacune, l'article saisi : le rang d'un refus
  * du serveur (à partir de 1) se ramène à son article par `envoyes` (T316).
+ * Le retour s'en sert : il désigne l'article dans sa livraison, qui n'a qu'un site.
  */
 export function lignesEnvoyees(
   quantites: { article: number; quantite: string }[],
@@ -98,51 +103,61 @@ export function lignesEnvoyees(
   };
 }
 
-/** Une quantité de la livraison : un article, depuis un site (E-12, ADR 0015). */
-export type QuantiteParSite = {
-  site: number;
-  article: number;
-  quantite: string;
-};
-
 /**
- * Le corps de `POST …/livraisons/sites` : un envoi par site touché, dans
- * l'ordre des sites donné (le magasin d'abord, comme le serveur les rend), et
- * les quantités envoyées dans l'ordre du geste : le rang d'un refus (à partir
- * de 1, compté sur tout le geste) se ramène ainsi au site et à l'article (A-13,
- * T381). Vide ou zéro ne part pas (T316).
+ * Les lignes d'une annulation, dans l'ordre saisi, chacune désignée par son
+ * article et son site (A-19, ADR 0022) : le rang d'un refus se ramène à sa
+ * ligne par `envoyes` (T316). Vide ou zéro ne part pas.
  */
-export function envoisParSite(
-  quantites: QuantiteParSite[],
-  ordreDesSites: number[],
+export function lignesAnnulees(
+  quantites: (DesignationDeLigne & { quantite: string })[],
 ): {
-  envois: { site: number; lignes: { article: number; quantite: string }[] }[];
-  envoyes: { site: number; article: number }[];
+  lignes: { article: number; quantite: string; site: number }[];
+  envoyes: DesignationDeLigne[];
 } {
   const gardees = quantites.filter((ligne) => !estVide(ligne.quantite));
-  const envois = ordreDesSites
-    .map((site) => ({
-      site,
-      lignes: gardees
-        .filter((ligne) => ligne.site === site)
-        .map((ligne) => ({
-          article: ligne.article,
-          quantite: quantitePourEnvoi(ligne.quantite),
-        })),
-    }))
-    .filter((envoi) => envoi.lignes.length > 0);
   return {
-    envois,
-    envoyes: envois.flatMap((envoi) =>
-      envoi.lignes.map((ligne) => ({
-        site: envoi.site,
-        article: ligne.article,
-      })),
-    ),
+    lignes: gardees.map((ligne) => ({
+      article: ligne.article,
+      quantite: quantitePourEnvoi(ligne.quantite),
+      site: ligne.site,
+    })),
+    envoyes: gardees.map(({ article, site }) => ({ article, site })),
   };
 }
 
-/** La clé d'un champ de livraison : un article depuis un site. */
+/** Une quantité de la livraison : une ligne, et le site d'où elle part si ce n'est pas le sien. */
+export type QuantiteALivrer = DesignationDeLigne & {
+  quantite: string;
+  depuis: number | null;
+};
+
+/**
+ * Le corps de `POST …/livraisons/sites` (A-19, ADR 0022) : une ligne par
+ * (article, site), dans l'ordre saisi. `depuis` ne part que s'il diffère du
+ * site de la ligne : le serveur juge qui y a droit. Vide ou zéro ne part pas.
+ * `departs` compte les sites d'où la marchandise part, pour le pied.
+ */
+export function lignesALivrer(quantites: QuantiteALivrer[]): {
+  lignes: LigneALivrer[];
+  envoyes: DesignationDeLigne[];
+  departs: number;
+} {
+  const gardees = quantites.filter((ligne) => !estVide(ligne.quantite));
+  return {
+    lignes: gardees.map((ligne) => ({
+      article: ligne.article,
+      site: ligne.site,
+      quantite: quantitePourEnvoi(ligne.quantite),
+      ...(ligne.depuis !== null && ligne.depuis !== ligne.site
+        ? { depuis: ligne.depuis }
+        : {}),
+    })),
+    envoyes: gardees.map(({ article, site }) => ({ article, site })),
+    departs: new Set(gardees.map((ligne) => ligne.depuis ?? ligne.site)).size,
+  };
+}
+
+/** La clé d'une ligne de commande : son article à son site. */
 export function cleDuChamp(article: number, site: number): string {
   return `${article}:${site}`;
 }
@@ -251,7 +266,7 @@ export function relireApresRefus(statut: number): boolean {
   return statut === 422 || statut === 409;
 }
 
-/** Livrer depuis le magasin et ses dépôts, en un geste (A-13, ADR 0015). */
+/** Livrer les lignes depuis leurs sites, en un geste (A-13, A-19, ADR 0022). */
 export function posterLivraisonSites(
   commande: number,
   corps: CorpsLivraisonSites,
@@ -266,23 +281,29 @@ export function posterLivraisonSites(
 
 /**
  * Les lignes à proposer à l'annulation après un refus de stock : un vrai
- * manque (le stock d'aujourd'hui ne suffit pas, T321), pour un article refusé
- * sur un seul site. Refusé sur deux, il n'est pas proposé : l'écran
- * n'additionne pas deux manques (T381) ; le chef le saisit lui-même.
+ * manque (le stock d'aujourd'hui ne suffit pas, T321). Chaque refus se ramène
+ * à sa ligne (article, site) par son rang dans `envoyes` : une ligne a un seul
+ * refus, l'écran n'additionne plus rien (ADR 0022, T683). Un refus dont le rang
+ * n'est pas dans `envoyes`, ou dont le site de départ n'est pas celui de la
+ * ligne, n'est pas proposé.
  */
-export function manquesAProposer(lignes: LigneRefusee[]): LigneRefusee[] {
-  const parArticle = new Map<number, number>();
-  for (const ligne of lignes) {
-    if (ligne.article !== null)
-      parArticle.set(ligne.article, (parArticle.get(ligne.article) ?? 0) + 1);
-  }
-  return lignes.filter(
-    (ligne) =>
-      ligne.article !== null &&
+export function manquesAProposer(
+  lignes: LigneRefusee[],
+  envoyes: DesignationDeLigne[],
+): (DesignationDeLigne & { manque: string; disponible: string | null })[] {
+  return lignes.flatMap((ligne) => {
+    const envoyee = envoyes[ligne.rang - 1];
+    // Le site du refus est celui d'où la marchandise part (T642) : s'il n'est
+    // pas celui de la ligne (livraison d'un autre site, superutilisateur), le
+    // manque dit le stock de l'autre site, pas le reste de la ligne : rien n'est
+    // proposé à l'annulation, qui est définitive.
+    return envoyee &&
       ligne.manque !== null &&
       !ligne.presentSuffit &&
-      parArticle.get(ligne.article) === 1,
-  );
+      (ligne.site === null || ligne.site === envoyee.site)
+      ? [{ ...envoyee, manque: ligne.manque, disponible: ligne.disponible }]
+      : [];
+  });
 }
 
 export function posterAnnulation(
