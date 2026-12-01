@@ -95,7 +95,9 @@ export function AnnulerNonLivre({
   const affichees = proposees
     ? lignes.filter((ligne) => cle(ligne) in proposees)
     : lignes;
-  const [quoi, setQuoi] = useState<"lignes" | "tout">("lignes");
+  // Ni portée ni cause d'avance, même après un refus de stock (E-25, T154) ;
+  // le manque des lignes refusées reste, lui, prérempli.
+  const [quoi, setQuoi] = useState<"lignes" | "tout" | null>(null);
   const [quantites, setQuantites] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       affichees.map((ligne) => [
@@ -130,7 +132,7 @@ export function AnnulerNonLivre({
   const erreurMotif = champs.motif;
 
   const confirmer = async () => {
-    if (geste.figee) return;
+    if (geste.figee || quoi === null) return;
     const choisies = lignesAnnulees(
       affichees.map((ligne) => ({
         article: ligne.article_id,
@@ -342,6 +344,12 @@ export function AnnulerNonLivre({
             )}
           </div>
         </form>
+        {quoi === null && !geste.figee && (
+          <p id={`${id}-raison`} className="text-sm text-muted-foreground">
+            Choisissez d'abord ce qu'il faut annuler : « Confirmer l'annulation
+            » reste inactif tant que ce choix manque.
+          </p>
+        )}
         <DialogFooter>
           {geste.figee ? (
             <BoutonsFiges
@@ -363,7 +371,8 @@ export function AnnulerNonLivre({
               </DialogClose>
               <Button
                 type="button"
-                disabled={geste.envoi}
+                disabled={geste.envoi || quoi === null}
+                aria-describedby={quoi === null ? `${id}-raison` : undefined}
                 onClick={() => void confirmer()}
               >
                 {geste.envoi ? "Annulation…" : "Confirmer l'annulation"}

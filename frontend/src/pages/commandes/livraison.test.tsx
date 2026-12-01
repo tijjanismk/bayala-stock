@@ -330,6 +330,16 @@ async function ouvrirAnnulation() {
   return screen.findByRole("dialog", { name: "Annuler le non-livré" });
 }
 
+const PORTEES = {
+  lignes: "Seulement les quantités ci-dessous",
+  tout: "Tout le reste de la commande",
+} as const;
+
+/** La portée de l'annulation n'est jamais cochée d'avance (E-25) : on la choisit. */
+function choisirPortee(dialogue: HTMLElement, quoi: keyof typeof PORTEES) {
+  fireEvent.click(within(dialogue).getByRole("radio", { name: PORTEES[quoi] }));
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -625,8 +635,14 @@ describe("refus pour manque de stock", () => {
       screen.getByRole("button", { name: "Annuler le non-livré…" }),
     );
 
-    // Rouvrir : seule la ligne refusée, préremplie du manque ; aucune cause cochée.
+    // Rouvrir : ni portée ni cause cochées ; choisir la portée montre seule la
+    // ligne refusée, préremplie du manque.
     dialogue = await ouvrirAnnulation();
+    for (const radio of within(dialogue).getAllByRole("radio")) {
+      expect((radio as HTMLInputElement).checked).toBe(false);
+    }
+    expect(within(dialogue).queryByLabelText(/^À annuler/)).toBeNull();
+    choisirPortee(dialogue, "lignes");
     const quantite = within(dialogue).getByLabelText(
       `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
     ) as HTMLInputElement;
@@ -684,6 +700,7 @@ describe("annuler le non-livré", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     fireEvent.change(
       within(dialogue).getByLabelText(
         `À annuler : ${THE.nom}, Magasin Médine, en ${THE.unite}`,
@@ -792,6 +809,7 @@ describe("annuler le non-livré", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     let dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     fireEvent.change(
       within(dialogue).getByLabelText(
         `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
@@ -937,6 +955,7 @@ describe("pannes et refus du serveur", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "tout");
     await act(async () => {
       fireEvent.click(
         within(dialogue).getByRole("button", {
@@ -1335,6 +1354,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     let dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     fireEvent.change(
       within(dialogue).getByLabelText(
         `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
@@ -1367,6 +1387,11 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     expect(
       (within(dialogue).getByLabelText("Motif") as HTMLTextAreaElement).value,
     ).toBe("");
+    // Rouverte vide : la portée n'est plus choisie, la saisie d'avant a disparu.
+    for (const radio of within(dialogue).getAllByRole("radio")) {
+      expect((radio as HTMLInputElement).checked).toBe(false);
+    }
+    choisirPortee(dialogue, "lignes");
     expect(
       (
         within(dialogue).getByLabelText(
@@ -1401,6 +1426,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     await enregistrer();
     await refusSousLaLigne(/disponible 8, manque 12/);
     const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     expect(
       within(dialogue).getByLabelText(
         `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
@@ -1424,6 +1450,7 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     let dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     fireEvent.change(
       within(dialogue).getByLabelText(
         `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
@@ -1928,6 +1955,7 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
     await enregistrer();
     await screen.findByText("2 points à corriger avant d'enregistrer");
     const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     // Deux lignes du même article : chacune a son site, son manque ; Thé n'y est pas.
     const sog = within(dialogue).getByLabelText(
       `À annuler : ${RIZ.nom}, ${SOG}, en ${RIZ.unite}`,
@@ -1965,6 +1993,7 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("12");
     const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
     for (const [article, site] of [
       [RIZ, SOG],
       [RIZ, KAL],
@@ -1975,5 +2004,90 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
       ) as HTMLInputElement;
       expect(un.value).toBe("");
     }
+  });
+});
+
+describe("E-25 : rien de coché d'avance dans la fenêtre d'annulation", () => {
+  function radiosCoches(dialogue: HTMLElement) {
+    return within(dialogue)
+      .getAllByRole("radio")
+      .filter((radio) => (radio as HTMLInputElement).checked);
+  }
+
+  test("après un refus de stock, ni portée ni cause cochées ; le manque reste prérempli", async () => {
+    fauxServeur({
+      livraisons: [
+        refusDeStock(
+          [{ rang: 1, article: RIZ, dispo: "8", manque: "12" }],
+          true,
+        ),
+      ],
+    });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    await enregistrer();
+    await refusSousLaLigne(/disponible 8, manque 12/);
+    const dialogue = await ouvrirAnnulation();
+    expect(radiosCoches(dialogue)).toHaveLength(0);
+    expect(within(dialogue).getAllByRole("radio")).toHaveLength(5);
+    choisirPortee(dialogue, "lignes");
+    expect(
+      (
+        within(dialogue).getByLabelText(
+          `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
+        ) as HTMLInputElement
+      ).value,
+    ).toBe("12");
+    expect(radiosCoches(dialogue)).toHaveLength(1);
+  });
+
+  test("sans portée, « Confirmer l'annulation » est inactif et dit pourquoi ; rien ne part", async () => {
+    const serveur = fauxServeur({ annulations: ["ok"] });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    const dialogue = await ouvrirAnnulation();
+    const bouton = within(dialogue).getByRole("button", {
+      name: "Confirmer l'annulation",
+    }) as HTMLButtonElement;
+    expect(bouton.disabled).toBe(true);
+    const raison = within(dialogue).getByText(
+      /Choisissez d'abord ce qu'il faut annuler/,
+    );
+    expect(bouton.getAttribute("aria-describedby")).toBe(raison.id);
+    // Cause et motif remplis ne suffisent pas : la portée manque.
+    fireEvent.click(
+      within(dialogue).getByRole("radio", { name: "Demande du client" }),
+    );
+    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
+      target: { value: "Le client renonce." },
+    });
+    expect(bouton.disabled).toBe(true);
+    fireEvent.click(bouton);
+    expect(serveur.annulations()).toHaveLength(0);
+
+    // Une portée choisie : le bouton s'active, la raison disparaît.
+    choisirPortee(dialogue, "tout");
+    expect(bouton.disabled).toBe(false);
+    expect(bouton.getAttribute("aria-describedby")).toBeNull();
+    expect(
+      within(dialogue).queryByText(/Choisissez d'abord ce qu'il faut annuler/),
+    ).toBeNull();
+    await act(async () => {
+      fireEvent.click(bouton);
+    });
+    await screen.findByText(/Annulation enregistrée/);
+    expect(serveur.annulations()[0].corps).toEqual({
+      cause: "client",
+      motif: "Le client renonce.",
+      toute_la_commande: true,
+    });
+  });
+
+  test("sans refus de stock non plus, ni portée ni cause cochées à l'ouverture", async () => {
+    fauxServeur();
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    const dialogue = await ouvrirAnnulation();
+    expect(radiosCoches(dialogue)).toHaveLength(0);
   });
 });
