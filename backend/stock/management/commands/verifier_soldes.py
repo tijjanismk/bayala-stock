@@ -23,6 +23,10 @@ corrigé sans contre-passation ou d'une autre nature que son original, contre-pa
 les mouvements ne sont pas l'inverse de ceux de son original, ou d'une autre date ou d'un
 autre site. M-20 : envoi remplacé dont la réception ne l'est pas (et l'inverse), réception
 corrigée qui ne reçoit pas l'envoi corrigé, envoi ou réception corrigé sans son détail.
+M-19 : retour non remplacé d'une livraison remplacée, retour corrigé hors de la livraison de son
+original et de la livraison corrigée, livraison ou annulation corrigée d'une autre commande,
+livré et annulé au-delà du commandé (documents vivants seulement), retourné au-delà du livré
+(retours vivants seulement).
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -218,7 +222,9 @@ ECARTS_DES_COMMANDES = {
         JOIN stock_operation ol ON ol.id = lv.livraison_id
         JOIN referentiels_site site ON site.id = ol.site_id
         WHERE lv.quantite < (SELECT SUM(lr.quantite) FROM commandes_ligneretour lr
-                             WHERE lr.ligne_livraison_id = lv.id)
+                             WHERE lr.ligne_livraison_id = lv.id
+                               AND NOT EXISTS (SELECT 1 FROM stock_operation x
+                                               WHERE x.remplace_id = lr.retour_id))
     """,
     "ligne de retour d'une autre livraison que celle de son retour": """
         SELECT DISTINCT site.code, o.id
@@ -236,6 +242,63 @@ ECARTS_DES_COMMANDES = {
         JOIN stock_operation ol ON ol.id = r.livraison_id
         JOIN referentiels_site site ON site.id = o.site_id
         WHERE o.date_reelle < ol.date_reelle
+    """,
+    # Annuler et remplacer les documents d'une commande (M-19, ADR 0020) : les retours d'une
+    # livraison remplacée sont remplacés avec elle, et chaque corrigé reste dans sa commande.
+    "retour non remplacé d'une livraison remplacée": """
+        SELECT site.code, r.operation_id
+        FROM commandes_retour r
+        JOIN stock_operation o ON o.id = r.operation_id
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.livraison_id)
+          AND NOT EXISTS (SELECT 1 FROM stock_operation x WHERE x.remplace_id = r.operation_id)
+    """,
+    "retour corrigé hors de la livraison de son original et de la livraison corrigée": """
+        SELECT site.code, r2.operation_id
+        FROM commandes_retour r2
+        JOIN stock_operation o2 ON o2.id = r2.operation_id
+        JOIN commandes_retour r1 ON r1.operation_id = o2.remplace_id
+        JOIN stock_operation l2 ON l2.id = r2.livraison_id
+        JOIN referentiels_site site ON site.id = o2.site_id
+        WHERE r2.livraison_id <> r1.livraison_id
+          AND l2.remplace_id IS DISTINCT FROM r1.livraison_id
+    """,
+    "livraison ou annulation corrigée d'une autre commande que son original": """
+        SELECT site.code, o2.id
+        FROM (SELECT operation_id, commande_id FROM commandes_livraison
+              UNION ALL
+              SELECT operation_id, commande_id FROM commandes_annulation) d2
+        JOIN stock_operation o2 ON o2.id = d2.operation_id
+        JOIN (SELECT operation_id, commande_id FROM commandes_livraison
+              UNION ALL
+              SELECT operation_id, commande_id FROM commandes_annulation) d1
+            ON d1.operation_id = o2.remplace_id
+        JOIN referentiels_site site ON site.id = o2.site_id
+        WHERE d1.commande_id <> d2.commande_id
+    """,
+    # Le numéro rendu est celui de la commande, non d'une opération.
+    "livré et annulé au-delà du commandé d'une ligne de commande": """
+        SELECT site.code, l.commande_id
+        FROM commandes_lignecommande l
+        JOIN commandes_commande c ON c.id = l.commande_id
+        JOIN referentiels_site site ON site.id = c.magasin_id
+        WHERE l.quantite < COALESCE(
+              (SELECT SUM(ll.quantite) FROM commandes_lignelivraison ll
+               WHERE ll.ligne_commande_id = l.id
+                 AND NOT EXISTS (SELECT 1 FROM stock_operation x
+                                 WHERE x.remplace_id = ll.livraison_id)), 0)
+            + COALESCE(
+              (SELECT SUM(la.quantite) FROM commandes_ligneannulation la
+               WHERE la.ligne_commande_id = l.id
+                 AND NOT EXISTS (SELECT 1 FROM stock_operation x
+                                 WHERE x.remplace_id = la.annulation_id)), 0)
+            - COALESCE(
+              (SELECT SUM(lr.quantite) FROM commandes_ligneretour lr
+               JOIN commandes_retour r ON r.operation_id = lr.retour_id
+               JOIN commandes_lignelivraison lv ON lv.id = lr.ligne_livraison_id
+               WHERE lv.ligne_commande_id = l.id AND r.cause = 'erreur_saisie'
+                 AND NOT EXISTS (SELECT 1 FROM stock_operation x
+                                 WHERE x.remplace_id = lr.retour_id)), 0)
     """,
 }
 

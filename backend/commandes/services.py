@@ -39,6 +39,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import NamedTuple
 from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
@@ -86,6 +87,7 @@ REGLAGE_NAISSANTE = "bayala.commande_naissante"  # lu par audit_journaliser() (T
 
 __all__ = [
     "CleDejaUtilisee",
+    "Cumuls",
     "CommandeFigee",
     "Creation",
     "LigneDemandee",
@@ -95,6 +97,7 @@ __all__ = [
     "changer_site",
     "commande_deja_enregistree",
     "creer_commande",
+    "cumuls_par_ligne",
     "designer_lignes_a_livrer",
     "lire_lignes_designees",
     "figer_et_solder",
@@ -592,15 +595,39 @@ def changer_reference(utilisateur, commande: Commande | int, reference: object) 
         return commande
 
 
-def _somme_par_ligne(modele, lien: str = "ligne_commande", **filtre) -> Coalesce:
+# Le détail qui porte l'opération de chaque table de lignes (M-19).
+DETAIL_DE = {
+    "LigneLivraison": "livraison",
+    "LigneAnnulation": "annulation",
+    "LigneRetour": "retour",
+}
+
+
+def _somme_par_ligne(
+    modele,
+    lien: str = "ligne_commande",
+    *,
+    via: str | None = None,
+    sauf: Iterable[int] = (),
+    **filtre,
+) -> Coalesce:
     """Somme des quantités de `modele` (lignes de livraison, d'annulation, de retour) liées
     par `lien` à la ligne extérieure (`OuterRef("pk")`), restreintes par `filtre`, par
     sous-requête corrélée (zéro si rien).
 
+    Seuls les documents vivants comptent (ADR 0020, M-19) : `via` est le détail qui porte
+    l'opération (`livraison`, `annulation`, `retour` ; celui du modèle par défaut, ce qui
+    garde les appels de `rapports/`) ; un document que le superutilisateur a
+    remplacé garde ses lignes, mais ne compte plus. `sauf` : ids d'opérations qu'on
+    écarte aussi, ceux d'un geste de remplacement qui n'a pas encore écrit ses liens.
+
     Une sous-requête par cumul, jamais deux `Sum` sur deux relations inverses dans le
     même `annotate` : la jointure multiplierait les lignes et gonflerait les sommes."""
+    via = via or DETAIL_DE[modele.__name__]
     somme = (
         modele.objects.filter(**{lien: OuterRef("pk")}, **filtre)
+        .filter(**{f"{via}__operation__remplacee_par__isnull": True})
+        .exclude(**{f"{via}_id__in": list(sauf)})
         .values(lien)
         .annotate(total=Sum("quantite"))
         .values("total")
@@ -612,21 +639,25 @@ def _somme_par_ligne(modele, lien: str = "ligne_commande", **filtre) -> Coalesce
     )
 
 
-def _livre_par_ligne() -> Coalesce:
-    """Livré d'une ligne de commande (M-7)."""
-    return _somme_par_ligne(LigneLivraison)
+def _livre_par_ligne(sauf: Iterable[int] = ()) -> Coalesce:
+    """Livré d'une ligne de commande (M-7), livraisons vivantes."""
+    return _somme_par_ligne(LigneLivraison, via="livraison", sauf=sauf)
 
 
-def _annule_par_ligne() -> Coalesce:
-    """Annulé d'une ligne de commande (M-8)."""
-    return _somme_par_ligne(LigneAnnulation)
+def _annule_par_ligne(sauf: Iterable[int] = ()) -> Coalesce:
+    """Annulé d'une ligne de commande (M-8), annulations vivantes."""
+    return _somme_par_ligne(LigneAnnulation, via="annulation", sauf=sauf)
 
 
-def _repris_par_ligne() -> Coalesce:
-    """Repris pour erreur d'une ligne de commande (M-9, B12, H42) : lignes de retour de
-    cause `erreur_saisie` de ses lignes de livraison ; un retour `client` n'y entre pas."""
+def _repris_par_ligne(sauf: Iterable[int] = ()) -> Coalesce:
+    """Repris pour erreur d'une ligne de commande (M-9, B12, H42) : lignes de retour vivants
+    de cause `erreur_saisie` de ses lignes de livraison ; un retour `client` n'y entre pas."""
     return _somme_par_ligne(
-        LigneRetour, "ligne_livraison__ligne_commande", retour__cause="erreur_saisie"
+        LigneRetour,
+        "ligne_livraison__ligne_commande",
+        via="retour",
+        sauf=sauf,
+        retour__cause="erreur_saisie",
     )
 
 
@@ -658,17 +689,48 @@ def sommes_reprises(commande: Commande | int) -> dict[int, Decimal]:
     return _par_ligne(commande, _repris_par_ligne())
 
 
-def restes_a_livrer(commande: Commande | int) -> dict[int, Decimal]:
+class Cumuls(NamedTuple):
+    """Ce qu'une ligne de commande a de commandé, livré, annulé et repris pour erreur."""
+
+    commande: Decimal
+    livre: Decimal
+    annule: Decimal
+    repris: Decimal
+
+
+def cumuls_par_ligne(commande: Commande | int, *, sauf: Iterable[int] = ()) -> dict[int, Cumuls]:
+    """Les cumuls de chaque ligne, par id de ligne, sans jugement : documents vivants, moins
+    ceux de `sauf` (un remplacement en cours, M-19). Contrairement à `restes_a_livrer`, un
+    état intermédiaire incohérent (repris au-delà du livré, reste négatif) ne lève rien : le
+    remplacement juge l'état final."""
+    commande_id = commande.pk if isinstance(commande, Commande) else commande
+    sauf = list(sauf)
+    lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
+        livre=_livre_par_ligne(sauf),
+        annule=_annule_par_ligne(sauf),
+        repris=_repris_par_ligne(sauf),
+    )
+    return {
+        ligne.pk: Cumuls(ligne.quantite, ligne.livre, ligne.annule, ligne.repris)
+        for ligne in lignes
+    }
+
+
+def restes_a_livrer(commande: Commande | int, *, sauf: Iterable[int] = ()) -> dict[int, Decimal]:
     """Reste à livrer de chaque ligne, par id de ligne de commande (B12, ADR 0022), en une
     seule requête : un article sorti de deux sites a deux lignes, chacune avec son reste.
 
     Livré (M-7), annulé (M-8) et repris pour erreur (M-9) : une sous-requête corrélée
     chacun, à lire sous le verrou de la commande pour décider d'un geste. Sans geste, le
-    reste vaut la quantité commandée.
+    reste vaut la quantité commandée. Documents remplacés écartés (ADR 0020) ; `sauf` :
+    ids d'opérations qu'un remplacement en cours écarte avant d'avoir écrit son lien (M-19).
     """
     commande_id = commande.pk if isinstance(commande, Commande) else commande
+    sauf = list(sauf)
     lignes = LigneCommande.objects.filter(commande_id=commande_id).annotate(
-        livre=_livre_par_ligne(), annule=_annule_par_ligne(), repris=_repris_par_ligne()
+        livre=_livre_par_ligne(sauf),
+        annule=_annule_par_ligne(sauf),
+        repris=_repris_par_ligne(sauf),
     )
     return {
         ligne.pk: reste_a_livrer(
@@ -745,17 +807,23 @@ def _index_des_lignes(commande: Commande) -> dict[int, dict[int, LigneCommande]]
 
 
 def lignes_dans_le_reste(
-    commande: Commande, lues: list[LigneDesignee], controler: Callable[[Decimal, Decimal], None]
+    commande: Commande,
+    lues: list[LigneDesignee],
+    controler: Callable[[Decimal, Decimal], None],
+    *,
+    restes: dict[int, Decimal] | None = None,
 ) -> list[tuple[LigneCommande, Decimal]]:
     """Pour un geste sur une commande verrouillée qui désigne ses lignes (annuler) : chaque
     ligne désignée (`lire_lignes_designees`) devient (ligne de commande, quantité) ; la
     ligne est celle de l'article au site demandé, ou la ligne unique de l'article sans
     site (`designer_ligne`) ; une ligne au plus une fois par geste ; la quantité au plus
     égale au reste de la ligne (`controler(reste, quantité)`, reste lu sous le verrou par
-    `restes_a_livrer`). Tous les refus sont réunis à la forme de T74."""
+    `restes_a_livrer`, ou `restes` quand un remplacement les a déjà lus sans ses originaux,
+    M-19). Tous les refus sont réunis à la forme de T74."""
     index = _index_des_lignes(commande)
     articles = Article.objects.in_bulk({demandee.article for demandee in lues})
-    restes = restes_a_livrer(commande)
+    if restes is None:
+        restes = restes_a_livrer(commande)
     refus: list[dict] = []
     retenues: list[tuple[LigneCommande, Decimal]] = []
     vues: set[int] = set()
@@ -831,13 +899,16 @@ def retenir_dans_le_reste(
     commande: Commande,
     designees: dict[int | None, list[tuple[int, LigneCommande, Decimal]]],
     controler: Callable[[Decimal, Decimal], None],
+    *,
+    restes: dict[int, Decimal] | None = None,
 ) -> dict[int | None, list[tuple[LigneCommande, Decimal]]]:
     """Contrôle chaque quantité d'une livraison contre le reste de sa ligne, lu une seule
     fois sous le verrou : une ligne servie par plusieurs sites (un autre site du
     superutilisateur) est contrôlée sur la somme de ses quantités. Rend {site de départ :
     [(ligne, quantité)]} ; tous les refus réunis, avec leur rang dans le geste et le site de
-    leur ligne."""
-    restes = restes_a_livrer(commande)
+    leur ligne. `restes` : ceux qu'un remplacement a lus sans ses originaux (M-19)."""
+    if restes is None:
+        restes = restes_a_livrer(commande)
     pris: dict[int, Decimal] = {}
     refus: list[dict] = []
     retenues: dict[int | None, list[tuple[LigneCommande, Decimal]]] = {}
@@ -857,55 +928,66 @@ def retenir_dans_le_reste(
     return retenues
 
 
-def figer_et_solder(commande: Commande, *, maintenant: datetime | None = None) -> None:
+def figer_et_solder(
+    commande: Commande,
+    *,
+    maintenant: datetime | None = None,
+    recalculer_la_date: bool = False,
+) -> None:
     """Après un geste sur une commande verrouillée (`verrouiller_commande`) : un seul UPDATE.
 
     - `figee_le` posée si elle est nulle (première livraison ou annulation, ADR 0008),
       à l'heure du serveur (T101) ;
     - `soldee_le` posée si tout reste est nul (`restes_a_livrer`, geste qu'on vient
       d'écrire compris), à la date réelle la plus tardive des livraisons et des
-      annulations de la commande (T101, T107 : avec l'antidatage, le dernier saisi
+      annulations vivantes de la commande (T101, T107 : avec l'antidatage, le dernier saisi
       n'est pas forcément le plus tardif ; les retours n'y entrent pas, T117) ;
     - `soldee_le` remise à nulle si un reste redevient positif : une reprise pour erreur
-      rouvre la commande (B12, H42, T33 ; permis par le déclencheur « commande figée »).
+      rouvre la commande (B12, H42, T33 ; permis par le déclencheur « commande figée ») ;
+    - `recalculer_la_date` (annuler et remplacer, M-19) : une commande déjà soldée dont tout
+      reste est encore nul reprend la date de ses documents vivants, le corrigé pouvant
+      porter une autre date que l'original (T621).
     """
     champs = []
     if commande.figee_le is None:
         commande.figee_le = maintenant or timezone.now()
         champs.append("figee_le")
     restes = restes_a_livrer(commande)
-    if commande.soldee_le is not None and any(restes.values()):
+    tout_est_nul = not any(restes.values())
+    if commande.soldee_le is not None and not tout_est_nul:
         commande.soldee_le = None
         champs.append("soldee_le")
-    elif commande.soldee_le is None and not any(restes.values()):
+    elif tout_est_nul and (commande.soldee_le is None or recalculer_la_date):
         dates = [
-            modele.objects.filter(commande=commande).aggregate(date=Max("operation__date_reelle"))[
-                "date"
-            ]
+            modele.objects.filter(
+                commande=commande, operation__remplacee_par__isnull=True
+            ).aggregate(date=Max("operation__date_reelle"))["date"]
             for modele in (Livraison, Annulation)
         ]
         dates = [date for date in dates if date is not None]
-        if dates:
-            derniere = max(dates)
-            commande.soldee_le = derniere
+        if dates and max(dates) != commande.soldee_le:
+            commande.soldee_le = max(dates)
             champs.append("soldee_le")
     if champs:
         commande.save(update_fields=champs)
 
 
-def sommes_retournees(livraison: Livraison | int) -> dict[int, Decimal]:
+def sommes_retournees(
+    livraison: Livraison | int, *, sauf: Iterable[int] = ()
+) -> dict[int, Decimal]:
     """Retourné de chaque ligne de la livraison, causes `client` et `erreur_saisie`
     confondues, par id de ligne de livraison (zéro si rien) ; juste sous le verrou de la
-    commande de la livraison (ADR 0008, B10), comme `sommes_livrees`."""
+    commande de la livraison (ADR 0008, B10), comme `sommes_livrees`. Retours vivants
+    seulement ; `sauf` : le retour qu'un remplacement écarte (M-19)."""
     livraison_id = livraison.pk if isinstance(livraison, Livraison) else livraison
     lignes = LigneLivraison.objects.filter(livraison_id=livraison_id).annotate(
-        total=_somme_par_ligne(LigneRetour, "ligne_livraison")
+        total=_somme_par_ligne(LigneRetour, "ligne_livraison", via="retour", sauf=sauf)
     )
     return {ligne.pk: ligne.total for ligne in lignes}
 
 
 def lignes_dans_la_livraison(
-    livraison: Livraison, lues: list
+    livraison: Livraison, lues: list, *, sauf: Iterable[int] = ()
 ) -> list[tuple[LigneLivraison, Decimal]]:
     """Pour un retour, commande de la livraison verrouillée (M-9, T120) : chaque ligne
     demandée (`stock.services.Ligne`, lue par `lire_lignes` ; l'article désigne la ligne
@@ -919,7 +1001,7 @@ def lignes_dans_la_livraison(
         for ligne in livraison.lignes.select_related("ligne_commande")
     }
     articles = Article.objects.in_bulk({demandee.article for demandee in lues})
-    retournes = sommes_retournees(livraison)
+    retournes = sommes_retournees(livraison, sauf=sauf)
     site_id = livraison.operation.site_id
     refus: list[dict] = []
     retenues = []
