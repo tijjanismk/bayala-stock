@@ -6,7 +6,7 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
 2. saisie : site de l'opération dans le périmètre en écriture (`exiger_site`,
    ADR 0002), date réelle (`metier.dates`, droits `antidater` et
    `antidater_long`), motif des natures qui l'exigent, quantités ; une ligne en
-   transit hors envoi et réception est refusée (T73, M-10) ;
+   transit hors envoi, réception et leur contre-passation est refusée (T73, M-10, M-20) ;
 3. dans une transaction (celle du geste, après son verrou de la commande ou du
    transfert, T98) : verrou partagé des sites touchés, puis des articles,
    triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
@@ -189,9 +189,12 @@ def enregistrer_operation(
     if not _encodable(motif) or not _encodable(reference):  # psycopg : UnicodeEncodeError
         raise RefusMetier("Un motif ou une référence ne contient que des caractères valides.")
     lignes = [_ligne_complete(ligne, site_operation.pk) for ligne in lignes]
-    if nature not in AVEC_TRANSIT and any(ligne.en_transit for ligne in lignes):
+    if any(ligne.en_transit for ligne in lignes) and not _ecrit_du_transit(nature, annule):
         # Sinon le site de la ligne en transit lirait l'opération, son auteur et son motif.
-        raise RefusMetier("Seuls l'envoi et la réception d'un transfert écrivent du transit (T73).")
+        raise RefusMetier(
+            "Seuls l'envoi et la réception d'un transfert, et la contre-passation de l'un "
+            "d'eux, écrivent du transit (T73, M-20)."
+        )
     _controler_doublons(lignes)
 
     try:
@@ -211,6 +214,16 @@ def enregistrer_operation(
             )
     except _DejaEnregistree as deja:  # sortie de la transaction : rien n'est gardé
         return deja.enregistrement
+
+
+def _ecrit_du_transit(nature: str, annule: int | None) -> bool:
+    """Envoi et réception ; et la contre-passation de l'un d'eux, qui défait leur transit (M-20)."""
+    if nature in AVEC_TRANSIT:
+        return True
+    if nature != Nature.CONTRE_PASSATION:
+        return False
+    original = Operation.objects.filter(pk=annule).values_list("nature", flat=True).first()
+    return original in AVEC_TRANSIT
 
 
 def _encodable(texte: str) -> bool:

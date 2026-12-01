@@ -108,7 +108,7 @@ avoir.
 | Retour | `commandes.Retour`, `LigneRetour` + opération `retour` | H13 |
 | Transfert | `stock.Transfert` (envoi) et `stock.Reception` | H11 |
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
-| Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original | ADR 0020, M-18 |
+| Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original ; un envoi reçu et sa réception se remplacent ensemble, la réception corrigée se rattache à l'envoi corrigé (`Reception.transfert` reste unique) | ADR 0020, M-18, M-20 |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
 | Stock | calculé ; le stock présent est tenu dans `stock.Solde` | ADR 0004 |
 | Utilisateur | `comptes.Utilisateur` (existe) ; identifiant unique sans la casse (`upper(username)`) ; jamais supprimé, désactivé ; `SiteAutorise.utilisateur` en PROTECT | T3, ADR 0010, T129 |
@@ -553,7 +553,7 @@ ceux de la base.
 | nom immuable | Unite | ADR 0017 ; `referentiels/0002` (M-16) |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client, Unite | T46, décision du porteur du 2026-11-23 ; Unite par M-16 |
 | unité figée dès le premier mouvement (B1) | Article | H14 ; posé par la migration de `stock` (T54) |
-| archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant (envoi non reçu) par `stock/0004` (T97), reste à livrer en M-7 |
+| archivage refusé tant qu'il reste un solde ou du transit entrant (B3) | Site, Article | H44 ; posé par la migration de `stock` (T54) ; transit sortant (envoi non reçu, hors envoi remplacé) par `stock/0004` (T97) et `stock/0007` (T606), reste à livrer en M-7 |
 | archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; reste étendu à l'annulé par M-8 (T107), au repris par M-9 |
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |

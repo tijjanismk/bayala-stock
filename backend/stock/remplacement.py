@@ -50,7 +50,7 @@ from .services import (
 from .stock_initial import _exiger_fichier_neuf, reference_du_fichier
 
 NATURES_REMPLACABLES = (Nature.ENTREE, Nature.CORRECTION, Nature.STOCK_INITIAL)  # M-18 ;
-# livraison, annulation, retour : M-19 ; envoi et réception : M-20.
+# livraison, annulation, retour : M-19 ; envoi et réception : `remplacement_transferts` (M-20).
 LONGUEUR_REFERENCE = Operation._meta.get_field("reference").max_length
 ESPACE_DES_CLES = uuid.UUID("2d7a5a53-9c1c-4f0e-9d0e-6b3b1d9e6a11")  # clé de la contre-passation
 
@@ -68,6 +68,27 @@ class Remplacement:
 def cle_de_la_contre_passation(cle: UUID) -> UUID:
     """La clé de la contre-passation se déduit de celle du geste : un seul envoi, deux clés."""
     return uuid.uuid5(ESPACE_DES_CLES, str(cle))
+
+
+def cle_derivee(cle: UUID, role: str) -> UUID:
+    """Une autre clé du même geste, pour un transfert remplacé avec sa réception (M-20) : un
+    seul envoi de l'écran, quatre clés (ADR 0007)."""
+    return uuid.uuid5(ESPACE_DES_CLES, f"{cle}/{role}")
+
+
+def lire_geste(utilisateur, cle: object, motif: object) -> str:
+    """Les refus d'entrée communs à tout « annuler et remplacer » : superutilisateur actif,
+    clé UUID, motif non vide (rendu sans espaces autour)."""
+    if not (utilisateur.is_authenticated and utilisateur.is_active and utilisateur.is_superuser):
+        raise RefusMetier(
+            "Seul le superutilisateur annule et remplace un document validé (ADR 0020).",
+            droit="superutilisateur",
+        )
+    if not isinstance(cle, UUID):
+        raise RefusMetier("La clé d'un geste est un UUID.")
+    if not isinstance(motif, str) or not motif.strip():
+        raise RefusMetier("Annuler et remplacer porte un motif.")
+    return motif.strip()
 
 
 def remplacer_document(
@@ -92,16 +113,7 @@ def remplacer_document(
     le site d'un stock initial ne change pas. `reference` : celle de l'original par défaut
     (entrée) ; un stock initial donne `nom_fichier` et `empreinte`, comme son import.
     """
-    if not (utilisateur.is_authenticated and utilisateur.is_active and utilisateur.is_superuser):
-        raise RefusMetier(
-            "Seul le superutilisateur annule et remplace un document validé (ADR 0020).",
-            droit="superutilisateur",
-        )
-    if not isinstance(cle, UUID):
-        raise RefusMetier("La clé d'un geste est un UUID.")
-    if not isinstance(motif, str) or not motif.strip():
-        raise RefusMetier("Annuler et remplacer porte un motif.")
-    motif = motif.strip()
+    motif = lire_geste(utilisateur, cle, motif)
     if motif_du_corrige is not None and not (
         isinstance(motif_du_corrige, str) and motif_du_corrige.strip()
     ):
@@ -109,10 +121,10 @@ def remplacer_document(
     maintenant = maintenant or timezone.now()
 
     pk = getattr(original, "pk", original)
-    lu = Operation.objects.filter(pk=pk).first() if _est_id(pk) else None
+    lu = Operation.objects.filter(pk=pk).first() if est_id(pk) else None
     if lu is None:
         raise RefusMetier("Document inconnu.")
-    _exiger_remplacable(lu)
+    exiger_remplacable(lu)
     site_id = getattr(site, "pk", site) if site is not None else lu.site_id
     if lu.nature == Nature.STOCK_INITIAL and site_id != lu.site_id:
         raise RefusMetier("Le stock initial remplacé reste celui du même site (H34).")
@@ -126,13 +138,13 @@ def remplacer_document(
         deja = rejeu(utilisateur, cle, lu.nature)
         if deja is not None:
             return _rejeu(lu, deja.operation)
-        _exiger_non_remplace(lu)
+        exiger_non_remplace(lu)
         if lu.nature == Nature.STOCK_INITIAL:
             _verrouiller_site(lu.site_id)
             _exiger_fichier_neuf(corrige.reference, sauf_site=lu.site_id)
             _exiger_date_avant_les_gestes_du_site(lu.site_id, date_corrigee)
 
-        contre = _lignes_inverses(lu)
+        contre = lignes_inverses(lu)
         verrouiller_ensemble(
             {lu.site_id, site_id} | {ligne.site for ligne in contre if ligne.site},
             {ligne.article for ligne in contre} | {ligne.article for ligne in corrige.lignes},
@@ -156,15 +168,17 @@ def remplacer_document(
                 maintenant,
             )
 
-        def ecrire_contre() -> Operation:
-            return _ecrire_contre(utilisateur, lu, cle, contre, motif, maintenant)
+        def ecrire_la_contre_passation() -> Operation:
+            return ecrire_contre(
+                utilisateur, lu, cle_de_la_contre_passation(cle), contre, motif, maintenant
+            )
 
         if contre_d_abord:
-            contre_passation = ecrire_contre()
+            contre_passation = ecrire_la_contre_passation()
             nouveau = ecrire_corrige()
         else:
             nouveau = ecrire_corrige()
-            contre_passation = ecrire_contre()
+            contre_passation = ecrire_la_contre_passation()
     return Remplacement(lu, contre_passation, nouveau, deja_enregistre=False)
 
 
@@ -174,13 +188,18 @@ class _Corrige:
     reference: str
 
 
-def _est_id(valeur: object) -> bool:
+def est_id(valeur: object) -> bool:
     return isinstance(valeur, int) and not isinstance(valeur, bool)
 
 
-def _exiger_remplacable(original: Operation) -> None:
+def exiger_remplacable(original: Operation) -> None:
     if original.nature == Nature.CONTRE_PASSATION:
         raise RefusMetier("Une contre-passation ne se remplace pas : elle défait l'original.")
+    if original.nature in (Nature.ENVOI, Nature.RECEPTION):
+        raise RefusMetier(
+            f"« {Nature(original.nature).label} » ne se remplace pas par ce geste : un envoi et "
+            "sa réception se remplacent par le geste des transferts (M-20)."
+        )
     if original.nature not in NATURES_REMPLACABLES:
         raise RefusMetier(
             f"« {Nature(original.nature).label} » ne se remplace pas par ce geste : "
@@ -188,7 +207,7 @@ def _exiger_remplacable(original: Operation) -> None:
         )
 
 
-def _exiger_non_remplace(original: Operation) -> None:
+def exiger_non_remplace(original: Operation) -> None:
     """Un original ne se remplace qu'une fois ; l'index unique de `remplace` le garde aussi."""
     remplacant = Operation.objects.filter(remplace=original).first()
     if remplacant is not None:
@@ -239,12 +258,17 @@ def _corrige_lu(
     return _Corrige(lues, reference), rangs
 
 
-def _lignes_inverses(original: Operation) -> list[Ligne]:
-    """Les mouvements de l'original, signes inversés ; ces natures n'écrivent pas de transit."""
+def lignes_inverses(original: Operation, *, avec_transit: bool = False) -> list[Ligne]:
+    """Les mouvements de l'original, signes inversés. Entrée, correction et stock initial
+    n'écrivent pas de transit : un document qui en écrit ne se remplace que par le geste des
+    transferts (`avec_transit`, M-20)."""
     mouvements = list(Mouvement.objects.filter(operation=original).order_by("id"))
-    if any(mouvement.en_transit for mouvement in mouvements):
+    if not avec_transit and any(mouvement.en_transit for mouvement in mouvements):
         raise RefusMetier("Un document qui écrit du transit ne se remplace pas par ce geste.")
-    return [Ligne(article=m.article_id, quantite=-m.quantite, site=m.site_id) for m in mouvements]
+    return [
+        Ligne(article=m.article_id, quantite=-m.quantite, site=m.site_id, en_transit=m.en_transit)
+        for m in mouvements
+    ]
 
 
 def _ecrire_corrige(
@@ -270,14 +294,15 @@ def _ecrire_corrige(
         raise
 
 
-def _ecrire_contre(utilisateur, original, cle, contre, motif, maintenant):
+def ecrire_contre(utilisateur, original, cle_contre, contre, motif, maintenant):
+    """La contre-passation de `original` sous la clé `cle_contre` ; un refus se dit en mots."""
     try:
         return enregistrer_operation(
             utilisateur,
             nature=Nature.CONTRE_PASSATION,
             site=original.site_id,
             date_reelle=original.date_reelle,
-            cle=cle_de_la_contre_passation(cle),
+            cle=cle_contre,
             lignes=contre,
             motif=motif,
             maintenant=maintenant,

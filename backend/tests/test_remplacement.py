@@ -527,10 +527,12 @@ def test_un_stock_initial_remplace_ignore_une_ligne_a_zero_et_dit_les_rangs_recu
     assert Mouvement.objects.filter(operation=resultat.corrige).count() == 1
 
 
-# Seules trois natures, pour l'instant
+# Seules trois natures ici : l'envoi et la réception ont leur geste (M-20)
 
 
-def test_les_autres_gestes_ne_se_remplacent_pas_encore(chef, magasin, depot, riz):
+def test_un_envoi_ne_se_remplace_pas_par_ce_geste_mais_par_celui_des_transferts(
+    chef, magasin, depot, riz
+):
     entree(chef, magasin, (riz, "10"), date=jours(1))
     envoi = envoyer_transfert(
         chef,
@@ -540,5 +542,5 @@ def test_les_autres_gestes_ne_se_remplacent_pas_encore(chef, magasin, depot, riz
         cle=uuid.uuid4(),
         lignes=[(riz.pk, "5")],
     ).operation
-    with pytest.raises(RefusMetier, match="ne se remplace pas"):
+    with pytest.raises(RefusMetier, match="geste des transferts"):
         remplacer(chef, envoi, (riz, "1"))

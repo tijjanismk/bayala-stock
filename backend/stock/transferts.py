@@ -28,12 +28,13 @@ from django.db import transaction
 from comptes.perimetre import exiger_site
 from metier.dates import controler_ordre
 from metier.erreurs import RefusMetier
+from metier.numeros import numero_operation
 from metier.quantites import lire_quantite, lire_quantite_ou_zero
 from metier.transferts import controler_reception
 from referentiels.models import Article, Site
 
 from .gestes import _refus, exiger_droit, lire_lignes, rejeu
-from .models import Mouvement, Nature, Reception, Transfert
+from .models import Mouvement, Nature, Operation, Reception, Transfert
 from .services import Enregistrement, Ligne, enregistrer_operation
 
 DROIT_ENVOI = "stock.envoyer_transfert"
@@ -65,27 +66,18 @@ def envoyer_transfert(
     exiger_droit(utilisateur, DROIT_ENVOI, "d'envoyer un transfert")
     lues = lire_lignes(lignes, lire_quantite, "Un envoi porte au moins un article.", site)
     origine = exiger_site(utilisateur, site).pk  # résolu : « 3 » et 3 sont le même site
-    destination = _id_de_site(site_destination)
-    if destination is None:
-        raise RefusMetier("Site de destination inconnu.")
-    if destination == origine:
-        raise RefusMetier("Un transfert va vers un autre site que celui qui envoie (H12).")
+    destination = controler_destination(origine, site_destination)
 
-    sorties = [Ligne(article=ligne.article, quantite=-ligne.quantite) for ligne in lues]
-    transit = [
-        Ligne(article=ligne.article, quantite=ligne.quantite, site=destination, en_transit=True)
-        for ligne in lues
-    ]
-    rangs = list(range(1, len(lues) + 1)) * 2
+    lignes_du_service, rangs = lignes_de_l_envoi(lues, destination)
     with transaction.atomic():
-        enregistrement = _au_rang_de_la_saisie(
+        enregistrement = au_rang_de_la_saisie(
             rangs,
             utilisateur,
             nature=Nature.ENVOI,
             site=origine,
             date_reelle=date_reelle,
             cle=cle,
-            lignes=sorties + transit,
+            lignes=lignes_du_service,
             maintenant=maintenant,
         )
         if not enregistrement.deja_enregistree:
@@ -151,6 +143,14 @@ def recevoir_transfert(
         deja = rejeu(utilisateur, cle, Nature.RECEPTION)
         if deja is not None:
             return deja
+        remplacant = Operation.objects.filter(remplace=envoi.operation).first()
+        if remplacant is not None:  # ADR 0020 : son transit est défait, rien ne le reçoit plus
+            raise RefusMetier(
+                f"L'envoi n° {envoi.pk} est remplacé par "
+                f"{numero_operation(remplacant.nature, remplacant.pk)} : on reçoit le document "
+                "corrigé (ADR 0020).",
+                remplace_par=remplacant.pk,
+            )
         if Reception.objects.filter(transfert_id=envoi.pk).exists():
             raise RefusMetier(f"L'envoi n° {envoi.pk} a déjà sa réception (H11).")
         controler_ordre(date_reelle, envoi.operation.date_reelle, geste="réception", parent="envoi")
@@ -162,7 +162,7 @@ def recevoir_transfert(
         )
         recu = [(ligne.article, ligne.quantite) for ligne in lues]
         retour = site_reception.pk == envoi.operation.site_id  # retour à l'expéditeur (H33)
-        _juger(
+        juger_reception(
             envoye,
             recu,
             motif,
@@ -171,13 +171,8 @@ def recevoir_transfert(
             peut_corriger=retour and utilisateur.has_perm(DROIT_CORRIGER),
         )
 
-        rang_saisi = {article: rang for rang, (article, _) in enumerate(recu, start=1)}
-        lignes_service = [
-            Ligne(article=article, quantite=-quantite, site=destination, en_transit=True)
-            for article, quantite in envoye.items()
-        ] + [Ligne(article=article, quantite=quantite) for article, quantite in recu if quantite]
-        rangs = [rang_saisi[ligne.article] for ligne in lignes_service]
-        enregistrement = _au_rang_de_la_saisie(
+        lignes_service, rangs = lignes_de_la_reception(envoye, recu, destination)
+        enregistrement = au_rang_de_la_saisie(
             rangs,
             utilisateur,
             nature=Nature.RECEPTION,
@@ -193,7 +188,41 @@ def recevoir_transfert(
     return enregistrement
 
 
-def _au_rang_de_la_saisie(rangs: list[int], utilisateur, **operation) -> Enregistrement:
+def lignes_de_l_envoi(lues: list[Ligne], destination: int) -> tuple[list[Ligne], list[int]]:
+    """Les lignes du service d'un envoi (sorties de l'origine, puis transit sur la destination)
+    et le rang saisi de chacune : partagé avec « annuler et remplacer » (M-20)."""
+    sorties = [Ligne(article=ligne.article, quantite=-ligne.quantite) for ligne in lues]
+    transit = [
+        Ligne(article=ligne.article, quantite=ligne.quantite, site=destination, en_transit=True)
+        for ligne in lues
+    ]
+    return sorties + transit, list(range(1, len(lues) + 1)) * 2
+
+
+def lignes_de_la_reception(
+    envoye: dict, recu: list, destination: int
+) -> tuple[list[Ligne], list[int]]:
+    """Les lignes du service d'une réception (transit sorti pour tout l'envoyé, puis le reçu
+    positif sur le site qui reçoit) et le rang saisi de chacune (M-20 partage ce calcul)."""
+    rang_saisi = {article: rang for rang, (article, _) in enumerate(recu, start=1)}
+    lignes = [
+        Ligne(article=article, quantite=-quantite, site=destination, en_transit=True)
+        for article, quantite in envoye.items()
+    ] + [Ligne(article=article, quantite=quantite) for article, quantite in recu if quantite]
+    return lignes, [rang_saisi[ligne.article] for ligne in lignes]
+
+
+def controler_destination(origine: int, site_destination: object) -> int:
+    """L'id de la destination d'un envoi, ou `RefusMetier` : inconnue, ou égale à l'origine."""
+    destination = id_de_site(site_destination)
+    if destination is None:
+        raise RefusMetier("Site de destination inconnu.")
+    if destination == origine:
+        raise RefusMetier("Un transfert va vers un autre site que celui qui envoie (H12).")
+    return destination
+
+
+def au_rang_de_la_saisie(rangs: list[int], utilisateur, **operation) -> Enregistrement:
     """`enregistrer_operation`, ses refus de ligne ramenés au rang de la saisie : `rangs[i]`
     est le rang saisi de la ligne i + 1 du service (comme `stock/stock_initial.py`)."""
     try:
@@ -206,7 +235,7 @@ def _au_rang_de_la_saisie(rangs: list[int], utilisateur, **operation) -> Enregis
         raise
 
 
-def _juger(
+def juger_reception(
     envoye: dict, recu: list, motif: str, site_id: int, *, retour: bool, peut_corriger: bool
 ) -> None:
     """`controler_reception`, ses refus de ligne mis à la forme de ceux du service (T74)."""
@@ -234,6 +263,6 @@ def _est_id(valeur: object) -> bool:
     return isinstance(valeur, int) and not isinstance(valeur, bool)
 
 
-def _id_de_site(site: object) -> int | None:
+def id_de_site(site: object) -> int | None:
     valeur = site.pk if isinstance(site, Site) else site
     return valeur if _est_id(valeur) else None

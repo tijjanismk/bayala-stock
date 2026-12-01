@@ -264,8 +264,14 @@ def envois_en_transit(
     mouvements = _mouvements_lisibles(utilisateur, sites).filter(en_transit=True)
     if jour is not None:
         mouvements = mouvements.filter(date_reelle__lt=_borne(jour))
-    # L'envoi porte l'id du transfert ; la réception le retrouve par son transfert.
-    envoi = Coalesce("operation__reception__transfert_id", "operation_id")
+    # L'envoi porte l'id du transfert ; la réception le retrouve par son transfert ; la
+    # contre-passation d'un envoi ou d'une réception, par l'original qu'elle défait (M-20).
+    envoi = Coalesce(
+        "operation__reception__transfert_id",
+        "operation__annule__reception__transfert_id",
+        "operation__annule_id",
+        "operation_id",
+    )
     return (
         mouvements.values(transfert=envoi).annotate(reste=Sum("quantite")).exclude(reste=0).count()
     )
