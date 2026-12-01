@@ -98,6 +98,7 @@ export const magasin: Moi = {
     "stock.saisir_entree",
   ],
   sites: SITES,
+  superutilisateur: false,
 };
 
 export const depot: Moi = {
@@ -110,6 +111,7 @@ export const depot: Moi = {
     "stock.saisir_entree",
   ],
   sites: [{ ...SITES[0], ecriture: true }],
+  superutilisateur: false,
 };
 
 export const chef: Moi = {
@@ -117,4 +119,5 @@ export const chef: Moi = {
   nom: "Moussa Keïta",
   droits: [...magasin.droits, "stock.corriger_stock"].sort(),
   sites: SITES.map((site) => ({ ...site, ecriture: true })),
+  superutilisateur: false,
 };

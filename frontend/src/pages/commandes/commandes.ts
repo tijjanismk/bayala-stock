@@ -32,34 +32,21 @@ export function nomDeLaCommande(numero?: string): string {
 }
 
 /**
- * Le droit que seul le superutilisateur porte (T131 : `referentiels.gerer_sites`
- * n'est dans aucun groupe). `/api/moi` ne dit pas « superutilisateur » ; en
- * attendant qu'il le dise, l'écran le déduit de ce droit (T561). Il ne sert
- * qu'à montrer ou cacher un bouton : le serveur juge (403).
+ * Vrai pour le seul superutilisateur actif, tel que `/api/moi` le dit (T561) ;
+ * faux sans session connue. Il ne sert qu'à montrer ou cacher un bouton : le
+ * serveur juge (403).
  */
-export const DROIT_SUPERUTILISATEUR = "referentiels.gerer_sites";
-
-/** Vrai pour le seul superutilisateur ; faux sans session connue. */
 export function useSuperutilisateur(): boolean {
-  const droits = useSession()?.moi.droits;
-  return droits?.includes(DROIT_SUPERUTILISATEUR) ?? false;
+  return useSession()?.moi.superutilisateur ?? false;
 }
 
 /** Aide du champ « Référence » (ADR 0019) : ce que le serveur appelle ainsi. */
 export const AIDE_REFERENCE =
   "n° de facture ou de commande de l'autre logiciel";
 
-/**
- * Le refus du serveur qui vise la référence, ou rien. Le serveur la refuse par
- * un message seul (« La référence tient en 50 caractères au plus ») : on lit
- * `champs.reference` s'il vient un jour, sinon ce message-là (T562).
- */
+/** Le refus du serveur qui nomme la référence (`champs.reference`, T562), ou rien. */
 export function refusDeLaReference(refus: Refus | null): string | undefined {
-  if (!refus) return undefined;
-  return (
-    refus.champs?.reference ??
-    (refus.detail.startsWith("La référence") ? refus.detail : undefined)
-  );
+  return refus?.champs?.reference;
 }
 
 /** Ce qui part au serveur : le texte sans ses bords, ou `null` s'il est vide. */

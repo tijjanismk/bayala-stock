@@ -25,6 +25,9 @@ import { jourABamako, lireRefus } from "@/pages/saisie";
 // (CONTEXT.md, Tests). Le faux serveur garde les commandes par clé
 // d'idempotence, comme la base (ADR 0007).
 
+/** Faux droit : `afficher` en fait `moi.superutilisateur` (le serveur le dit, T561). */
+const SUPER_UTILISATEUR = "essai.superutilisateur";
+
 const MAGASIN = {
   id: 1,
   code: "MED",
@@ -231,7 +234,13 @@ function afficher(adresse: string, droits?: string[]) {
   const site = { ...MAGASIN, nature: "magasin" as const };
   const session: SessionOuverte | null = droits
     ? {
-        moi: { identifiant: "awa", nom: "Awa", droits, sites: [site] },
+        moi: {
+          identifiant: "awa",
+          nom: "Awa",
+          droits,
+          sites: [site],
+          superutilisateur: droits.includes(SUPER_UTILISATEUR),
+        },
         site,
         deconnecter: async () => null,
       }
@@ -1091,9 +1100,14 @@ describe("E-18 : la référence de la commande", () => {
   const UNE_LIGNE = [{ article: 101, quantite: "20.000" }];
   const FIGEE = "2026-11-27T11:00:00Z";
   const GESTIONNAIRE = ["commandes.livrer", "commandes.saisir_commande"];
-  // Le droit que seul le superutilisateur porte (T561) en plus des siens.
-  const SUPER = [...GESTIONNAIRE, "referentiels.gerer_sites"];
+  // Le serveur dit « superutilisateur » dans /api/moi (T561) ; l'essai le marque d'un droit factice.
+  const SUPER = [...GESTIONNAIRE, SUPER_UTILISATEUR];
   const TROP_LONGUE = "La référence tient en 50 caractères au plus (ici 60).";
+  /** Le corps d'un refus qui nomme le champ, comme le serveur l'écrit. */
+  const refusReference = {
+    detail: TROP_LONGUE,
+    champs: { reference: TROP_LONGUE },
+  };
   const avecReference = (reference: string | null, figee_le?: string) => ({
     ...commande(42, UNE_LIGNE, figee_le ?? null),
     reference,
@@ -1127,7 +1141,7 @@ describe("E-18 : la référence de la commande", () => {
 
   test("saisie : le refus du serveur se dit sous le champ, compté par le bandeau, le focus y va", async () => {
     const serveur = fauxServeur({
-      creations: [json(422, { detail: TROP_LONGUE })],
+      creations: [json(422, refusReference)],
     });
     afficher("/commandes/nouvelle");
     await choisirClient();
@@ -1163,6 +1177,11 @@ describe("E-18 : la référence de la commande", () => {
   test.each([
     ["sans session", undefined],
     ["gestionnaire", GESTIONNAIRE],
+    // Les droits ne font pas le superutilisateur : le serveur le dit (T561).
+    [
+      "tous les droits sauf le drapeau",
+      [...GESTIONNAIRE, "referentiels.gerer_sites"],
+    ],
   ])(
     "fiche figée, %s : pas de « Changer la référence »",
     async (_nom, droits) => {
@@ -1242,7 +1261,15 @@ describe("E-18 : la référence de la commande", () => {
     async (statut, detail) => {
       fauxServeur({
         lue: () => avecReference("FAC-1", FIGEE),
-        modifications: [() => json(statut, { detail })],
+        modifications: [
+          () =>
+            json(
+              statut,
+              statut === 422
+                ? refusReference
+                : { detail, droit: "superutilisateur" },
+            ),
+        ],
       });
       afficher("/commandes/42", SUPER);
       fireEvent.click(
@@ -1313,7 +1340,7 @@ describe("E-18 : la référence de la commande", () => {
   test("modification : le refus de la référence se dit sous son champ, et rien d'autre ne part", async () => {
     const serveur = fauxServeur({
       lue: () => avecReference("FAC-1"),
-      modifications: [() => json(422, { detail: TROP_LONGUE })],
+      modifications: [() => json(422, refusReference)],
     });
     afficher("/commandes/42/modifier");
     await waitFor(() => champQuantite("Article 01"));

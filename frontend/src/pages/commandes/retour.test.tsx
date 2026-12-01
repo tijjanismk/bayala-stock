@@ -199,7 +199,13 @@ function afficher(adresse: string, droits?: string[]) {
   const routeur = createMemoryRouter(routes, { initialEntries: [adresse] });
   const session: SessionOuverte | null = droits
     ? {
-        moi: { identifiant: "awa", nom: "Awa", droits, sites: [MAGASIN] },
+        moi: {
+          identifiant: "awa",
+          nom: "Awa",
+          droits,
+          sites: [MAGASIN],
+          superutilisateur: false,
+        },
         site: MAGASIN,
         deconnecter: async () => null,
       }

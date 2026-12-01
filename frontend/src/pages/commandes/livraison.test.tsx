@@ -269,6 +269,7 @@ function afficher(adresse: string, droits?: string[]) {
           nom: "Awa",
           droits,
           sites: [MAGASIN],
+          superutilisateur: false,
         },
         site: MAGASIN,
         deconnecter: async () => null,
