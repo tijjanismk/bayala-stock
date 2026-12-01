@@ -129,6 +129,7 @@ export function NouvelleCommande() {
       magasin: magasin.id,
       date_reelle: dateReelle(jour),
       reference: referencePourEnvoi(reference),
+      livrer_maintenant: false, // la case est l'affaire d'E-17
       lignes: saisie.lignes.map((ligne) => ({
         article: ligne.article.id,
         quantite: quantitePourEnvoi(ligne.quantite),

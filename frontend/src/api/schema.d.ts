@@ -428,7 +428,12 @@ export interface paths {
         /** Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence */
         get: operations["lister_commandes"];
         put?: never;
-        /** Crée une commande (en-tête Idempotency-Key) */
+        /**
+         * Crée une commande, livrée dans le même geste si demandé (Idempotency-Key)
+         * @description Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la
+         *     même transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien
+         *     (A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock.
+         */
         post: operations["creer_commande"];
         delete?: never;
         options?: never;
@@ -1842,8 +1847,11 @@ export interface components {
             /** Elements */
             elements: components["schemas"]["CommandeResume"][];
         };
-        /** CommandeDetail */
-        CommandeDetail: {
+        /**
+         * CommandeCreee
+         * @description La commande créée et, si elle a été livrée dans le même geste, ses livraisons (A-16).
+         */
+        CommandeCreee: {
             /** Id */
             id: number;
             /** Numero */
@@ -1876,6 +1884,8 @@ export interface components {
             reference: string | null;
             /** Lignes */
             lignes: components["schemas"]["LigneDetail"][];
+            /** Livraisons */
+            livraisons: components["schemas"]["LivraisonSortie"][];
         };
         /** LigneDetail */
         LigneDetail: {
@@ -1905,65 +1915,6 @@ export interface components {
             repris: string;
             /** Reste */
             reste: string;
-        };
-        /** CommandeCreation */
-        CommandeCreation: {
-            /** Client */
-            client: number;
-            /** Magasin */
-            magasin: number;
-            /** Date Reelle */
-            date_reelle?: string | null;
-            /** Reference */
-            reference?: string | null;
-            /** Lignes */
-            lignes: components["schemas"]["LigneDeCommande"][];
-        };
-        /**
-         * LigneDeCommande
-         * @description Une ligne de commande saisie : le site est celui de la ligne, absent le magasin
-         *     de la commande (création) ou la ligne unique de l'article (annulation), T640.
-         */
-        LigneDeCommande: {
-            /** Article */
-            article: number;
-            /**
-             * Quantite
-             * @description Chaîne décimale, « 12.5 »
-             */
-            quantite: string;
-            /** Site */
-            site?: number | null;
-        };
-        /** ReferenceModification */
-        ReferenceModification: {
-            /** Reference */
-            reference: string | null;
-        };
-        /** LigneAjout */
-        LigneAjout: {
-            /** Article */
-            article: number;
-            /**
-             * Quantite
-             * @description Chaîne décimale, « 12.5 »
-             */
-            quantite: string;
-            /** Site */
-            site?: number | null;
-        };
-        /** QuantiteModification */
-        QuantiteModification: {
-            /**
-             * Quantite
-             * @description Chaîne décimale, « 12.5 »
-             */
-            quantite: string;
-        };
-        /** SiteDeLigne */
-        SiteDeLigne: {
-            /** Vers */
-            vers: number;
         };
         /** LigneDuGeste */
         LigneDuGeste: {
@@ -2001,6 +1952,105 @@ export interface components {
             date_reelle: string;
             /** Lignes */
             lignes: components["schemas"]["LigneDuGeste"][];
+        };
+        /** CommandeCreation */
+        CommandeCreation: {
+            /** Client */
+            client: number;
+            /** Magasin */
+            magasin: number;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDeCommande"][];
+            /**
+             * Livrer Maintenant
+             * @default false
+             */
+            livrer_maintenant: boolean;
+        };
+        /**
+         * LigneDeCommande
+         * @description Une ligne de commande saisie : le site est celui de la ligne, absent le magasin
+         *     de la commande (création) ou la ligne unique de l'article (annulation), T640.
+         */
+        LigneDeCommande: {
+            /** Article */
+            article: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+            /** Site */
+            site?: number | null;
+        };
+        /** CommandeDetail */
+        CommandeDetail: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Magasin Id */
+            magasin_id: number;
+            /** Magasin Code */
+            magasin_code: string;
+            /** Magasin Nom */
+            magasin_nom: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Figee Le */
+            figee_le: string | null;
+            /** Soldee Le */
+            soldee_le: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDetail"][];
+        };
+        /** ReferenceModification */
+        ReferenceModification: {
+            /** Reference */
+            reference: string | null;
+        };
+        /** LigneAjout */
+        LigneAjout: {
+            /** Article */
+            article: number;
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+            /** Site */
+            site?: number | null;
+        };
+        /** QuantiteModification */
+        QuantiteModification: {
+            /**
+             * Quantite
+             * @description Chaîne décimale, « 12.5 »
+             */
+            quantite: string;
+        };
+        /** SiteDeLigne */
+        SiteDeLigne: {
+            /** Vers */
+            vers: number;
         };
         /** LivraisonSaisie */
         LivraisonSaisie: {
@@ -4745,7 +4795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CommandeDetail"];
+                    "application/json": components["schemas"]["CommandeCreee"];
                 };
             };
             /** @description Bad Request */

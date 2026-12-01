@@ -2634,7 +2634,7 @@
       },
       "post": {
         "operationId": "creer_commande",
-        "summary": "Crée une commande (en-tête Idempotency-Key)",
+        "summary": "Crée une commande, livrée dans le même geste si demandé (Idempotency-Key)",
         "parameters": [],
         "responses": {
           "201": {
@@ -2642,7 +2642,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CommandeDetail"
+                  "$ref": "#/components/schemas/CommandeCreee"
                 }
               }
             }
@@ -2708,6 +2708,7 @@
             }
           }
         },
+        "description": "Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la\nmême transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien\n(A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock.",
         "tags": [
           "commandes"
         ],
@@ -9623,6 +9624,368 @@
         "title": "PageCommandes",
         "type": "object"
       },
+      "CommandeCreee": {
+        "description": "La commande créée et, si elle a été livrée dans le même geste, ses livraisons (A-16).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "client_nom": {
+            "title": "Client Nom",
+            "type": "string"
+          },
+          "magasin_id": {
+            "title": "Magasin Id",
+            "type": "integer"
+          },
+          "magasin_code": {
+            "title": "Magasin Code",
+            "type": "string"
+          },
+          "magasin_nom": {
+            "title": "Magasin Nom",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "figee_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figee Le"
+          },
+          "soldee_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soldee Le"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDetail"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonSortie"
+            },
+            "title": "Livraisons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "client_id",
+          "client_nom",
+          "magasin_id",
+          "magasin_code",
+          "magasin_nom",
+          "date_reelle",
+          "date_saisie",
+          "figee_le",
+          "soldee_le",
+          "reference",
+          "lignes",
+          "livraisons"
+        ],
+        "title": "CommandeCreee",
+        "type": "object"
+      },
+      "LigneDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "livre": {
+            "title": "Livre",
+            "type": "string"
+          },
+          "annule": {
+            "title": "Annule",
+            "type": "string"
+          },
+          "repris": {
+            "title": "Repris",
+            "type": "string"
+          },
+          "reste": {
+            "title": "Reste",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "article_id",
+          "article_code",
+          "article_nom",
+          "unite",
+          "quantite",
+          "livre",
+          "annule",
+          "repris",
+          "reste"
+        ],
+        "title": "LigneDetail",
+        "type": "object"
+      },
+      "LigneDuGeste": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "site_id",
+          "site_code",
+          "quantite"
+        ],
+        "title": "LigneDuGeste",
+        "type": "object"
+      },
+      "LivraisonSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDuGeste"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "commande_id",
+          "commande_numero",
+          "operation_id",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "date_reelle",
+          "lignes"
+        ],
+        "title": "LivraisonSortie",
+        "type": "object"
+      },
+      "CommandeCreation": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "title": "Client",
+            "type": "integer"
+          },
+          "magasin": {
+            "title": "Magasin",
+            "type": "integer"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeCommande"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "livrer_maintenant": {
+            "default": false,
+            "title": "Livrer Maintenant",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "client",
+          "magasin",
+          "lignes"
+        ],
+        "title": "CommandeCreation",
+        "type": "object"
+      },
+      "LigneDeCommande": {
+        "additionalProperties": false,
+        "description": "Une ligne de commande saisie : le site est celui de la ligne, absent le magasin\nde la commande (création) ou la ligne unique de l'article (annulation), T640.",
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "description": "Chaîne décimale, « 12.5 »",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Quantite",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "LigneDeCommande",
+        "type": "object"
+      },
       "CommandeDetail": {
         "properties": {
           "id": {
@@ -9724,163 +10087,6 @@
         "title": "CommandeDetail",
         "type": "object"
       },
-      "LigneDetail": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "integer"
-          },
-          "site_code": {
-            "title": "Site Code",
-            "type": "string"
-          },
-          "site_nom": {
-            "title": "Site Nom",
-            "type": "string"
-          },
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "article_code": {
-            "title": "Article Code",
-            "type": "string"
-          },
-          "article_nom": {
-            "title": "Article Nom",
-            "type": "string"
-          },
-          "unite": {
-            "title": "Unite",
-            "type": "string"
-          },
-          "quantite": {
-            "title": "Quantite",
-            "type": "string"
-          },
-          "livre": {
-            "title": "Livre",
-            "type": "string"
-          },
-          "annule": {
-            "title": "Annule",
-            "type": "string"
-          },
-          "repris": {
-            "title": "Repris",
-            "type": "string"
-          },
-          "reste": {
-            "title": "Reste",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "site_id",
-          "site_code",
-          "site_nom",
-          "article_id",
-          "article_code",
-          "article_nom",
-          "unite",
-          "quantite",
-          "livre",
-          "annule",
-          "repris",
-          "reste"
-        ],
-        "title": "LigneDetail",
-        "type": "object"
-      },
-      "CommandeCreation": {
-        "additionalProperties": false,
-        "properties": {
-          "client": {
-            "title": "Client",
-            "type": "integer"
-          },
-          "magasin": {
-            "title": "Magasin",
-            "type": "integer"
-          },
-          "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
-          },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference"
-          },
-          "lignes": {
-            "items": {
-              "$ref": "#/components/schemas/LigneDeCommande"
-            },
-            "title": "Lignes",
-            "type": "array"
-          }
-        },
-        "required": [
-          "client",
-          "magasin",
-          "lignes"
-        ],
-        "title": "CommandeCreation",
-        "type": "object"
-      },
-      "LigneDeCommande": {
-        "additionalProperties": false,
-        "description": "Une ligne de commande saisie : le site est celui de la ligne, absent le magasin\nde la commande (création) ou la ligne unique de l'article (annulation), T640.",
-        "properties": {
-          "article": {
-            "title": "Article",
-            "type": "integer"
-          },
-          "quantite": {
-            "description": "Chaîne décimale, « 12.5 »",
-            "maxLength": 30,
-            "minLength": 1,
-            "title": "Quantite",
-            "type": "string"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          }
-        },
-        "required": [
-          "article",
-          "quantite"
-        ],
-        "title": "LigneDeCommande",
-        "type": "object"
-      },
       "ReferenceModification": {
         "additionalProperties": false,
         "properties": {
@@ -9964,96 +10170,6 @@
           "vers"
         ],
         "title": "SiteDeLigne",
-        "type": "object"
-      },
-      "LigneDuGeste": {
-        "properties": {
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "integer"
-          },
-          "site_code": {
-            "title": "Site Code",
-            "type": "string"
-          },
-          "quantite": {
-            "title": "Quantite",
-            "type": "string"
-          }
-        },
-        "required": [
-          "article_id",
-          "site_id",
-          "site_code",
-          "quantite"
-        ],
-        "title": "LigneDuGeste",
-        "type": "object"
-      },
-      "LivraisonSortie": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "numero": {
-            "title": "Numero",
-            "type": "string"
-          },
-          "commande_id": {
-            "title": "Commande Id",
-            "type": "integer"
-          },
-          "commande_numero": {
-            "title": "Commande Numero",
-            "type": "string"
-          },
-          "operation_id": {
-            "title": "Operation Id",
-            "type": "integer"
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "integer"
-          },
-          "site_code": {
-            "title": "Site Code",
-            "type": "string"
-          },
-          "site_nom": {
-            "title": "Site Nom",
-            "type": "string"
-          },
-          "date_reelle": {
-            "format": "date-time",
-            "title": "Date Reelle",
-            "type": "string"
-          },
-          "lignes": {
-            "items": {
-              "$ref": "#/components/schemas/LigneDuGeste"
-            },
-            "title": "Lignes",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "numero",
-          "commande_id",
-          "commande_numero",
-          "operation_id",
-          "site_id",
-          "site_code",
-          "site_nom",
-          "date_reelle",
-          "lignes"
-        ],
-        "title": "LivraisonSortie",
         "type": "object"
       },
       "LivraisonSaisie": {

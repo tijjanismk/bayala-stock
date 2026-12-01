@@ -335,6 +335,7 @@ describe("nouvelle commande", () => {
       magasin: MAGASIN.id,
       date_reelle: null,
       reference: null,
+      livrer_maintenant: false, // A-16 : la case « Livrer maintenant » est d'E-17
       lignes: ARTICLES.slice(0, 10).map((article, rang) => ({
         article: article.id,
         quantite: `${rang + 1}.5`,

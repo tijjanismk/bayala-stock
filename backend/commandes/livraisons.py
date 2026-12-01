@@ -321,6 +321,14 @@ def _enregistrer(
         raise
 
 
+def relire_livraisons(utilisateur, cle: UUID) -> tuple[Livraison, ...]:
+    """Les livraisons que le geste de cette clé a écrites, ou rien s'il n'en a pas écrit
+    (A-16, rejeu d'une commande livrée dans le même geste) ; `CleDejaUtilisee` si la clé
+    est celle d'un autre auteur."""
+    deja = rejeu(utilisateur, cle, Nature.LIVRAISON)
+    return () if deja is None else _relues(utilisateur, deja).livraisons
+
+
 def _relues(utilisateur, enregistrement: Enregistrement) -> LivraisonsFaites:
     """Toutes les livraisons du geste dont `enregistrement` porte la clé (T340)."""
     premiere = Livraison.objects.select_related("commande").get(operation=enregistrement.operation)
