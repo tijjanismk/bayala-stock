@@ -361,3 +361,81 @@ def test_la_cle_est_exigee(vendeur, client_, magasin, riz, stock):
     )
 
     assert reponse.status_code == 400 and Commande.objects.count() == 0
+
+
+# Relecture du 2026-12-02 : rang saisi, annulation jamais proposée, clé dérivée déjà prise
+
+
+def test_le_refus_rend_le_rang_saisi_quand_les_sites_s_entremelent(
+    vendeur, client_, magasin, depot, riz, mil, stock
+):
+    reponse = poster(
+        connecte(vendeur),
+        "/commandes",
+        corps(client_, magasin, (riz, magasin, "1"), (riz, depot, "1"), (mil, magasin, "9")),
+    )
+
+    # envois : le magasin (lignes 1 et 3), puis le dépôt (ligne 2) ; le mil reste la 3e
+    assert reponse.status_code == 422
+    lignes = reponse.json()["lignes"]
+    assert [(x["rang"], x["site_id"], x["article_id"]) for x in lignes] == [(3, magasin.pk, mil.pk)]
+
+
+def test_le_refus_ne_propose_pas_d_annuler_une_commande_qui_n_existe_pas(
+    chef, client_, magasin, depot, riz, stock
+):
+    avant = tout_ecrit()
+
+    reponse = poster(connecte(chef), "/commandes", corps(client_, magasin, (riz, depot, "7")))
+
+    assert reponse.status_code == 422  # le chef peut annuler le non-livré (H59), mais rien n'existe
+    sortie = reponse.json()
+    assert not sortie.get("annulation_possible")
+    assert "annulation" not in sortie["detail"]
+    assert [(x["rang"], x["site_id"]) for x in sortie["lignes"]] == [(1, depot.pk)]
+    assert tout_ecrit() == avant
+
+
+def livrer_avec_la_cle(navigateur, commande_id, article, site, cle):
+    lignes = [{"article": article.pk, "site": site.pk, "quantite": "1"}]
+    chemin = f"/commandes/{commande_id}/livraisons/sites"
+    return poster(navigateur, chemin, {"lignes": lignes}, str(cle))
+
+
+def test_la_cle_derivee_deja_prise_est_refusee_en_409_sans_rien_ecrire(
+    vendeur, client_, magasin, riz, stock
+):
+    navigateur = connecte(vendeur)
+    cle = uuid.uuid4()
+    ailleurs = poster(
+        navigateur, "/commandes", corps(client_, magasin, (riz, magasin, "1"), livrer=False)
+    )
+    prise = livrer_avec_la_cle(
+        navigateur, ailleurs.json()["id"], riz, magasin, uuid5(cle, "livraison")
+    )
+    assert prise.status_code == 201
+    avant = (tout_ecrit(), solde(magasin, riz))
+
+    reponse = poster(
+        navigateur, "/commandes", corps(client_, magasin, (riz, magasin, "1")), str(cle)
+    )
+
+    assert reponse.status_code == 409
+    assert (tout_ecrit(), solde(magasin, riz)) == avant  # ni commande, ni livraison
+
+
+def test_le_rejeu_ne_rend_que_les_livraisons_de_sa_commande(vendeur, client_, magasin, riz, stock):
+    navigateur = connecte(vendeur)
+    cle = uuid.uuid4()
+    seule = corps(client_, magasin, (riz, magasin, "1"), livrer=False)
+    premiere = poster(navigateur, "/commandes", seule, str(cle))
+    ailleurs = poster(navigateur, "/commandes", seule)
+    prise = livrer_avec_la_cle(
+        navigateur, ailleurs.json()["id"], riz, magasin, uuid5(cle, "livraison")
+    )
+    assert prise.status_code == 201
+
+    seconde = poster(navigateur, "/commandes", seule, str(cle))
+
+    assert seconde.status_code == 201
+    assert seconde.json() == premiere.json()  # sans la livraison de l'autre commande

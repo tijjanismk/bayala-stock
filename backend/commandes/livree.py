@@ -9,11 +9,13 @@ seule clé d'idempotence, celle du geste :
   besoin (« notre commande est la source ») ;
 - avec « livrer maintenant », chaque ligne part de son site (aucune répartition donnée à
   part) ; le droit `commandes.livrer` s'ajoute à celui de saisir, vérifié avant d'écrire ;
-  si une ligne ne peut pas être livrée, tout est refusé : ni commande ni opération (T662) ;
+  si une ligne ne peut pas être livrée, tout est refusé : ni commande ni opération (T662), et
+  le refus ne propose pas d'annuler une commande qui n'existe pas (T665) ;
 - la livraison a la date réelle de la commande (T663) ;
 - rejeu de la clé, même auteur : rien n'est écrit, la commande est rendue avec les livraisons
   que le geste a écrites, aucune s'il n'a pas livré ; le serveur ne compare pas les contenus
-  (ADR 0007, T661). Autre auteur : `CleDejaUtilisee`.
+  (ADR 0007, T661). Autre auteur : `CleDejaUtilisee`. La clé dérivée déjà prise par une
+  livraison d'une autre commande : `CleDejaUtilisee`, rien d'écrit (T362, T666).
 """
 
 from dataclasses import dataclass
@@ -25,6 +27,7 @@ from django.db import transaction
 from metier.erreurs import RefusMetier
 from referentiels.models import Client, Site
 from stock.gestes import exiger_droit
+from stock.services import CleDejaUtilisee
 
 from .livraisons import DROIT as DROIT_LIVRER
 from .livraisons import GESTE as GESTE_LIVRER
@@ -123,15 +126,20 @@ def creer_et_livrer(
                 cle=cle_de_la_livraison(cle),
                 envois=envois,
                 maintenant=maintenant,
+                proposer_annulation=False,  # la commande naît dans ce geste (T665)
             )
         except RefusMetier as refus:
             if not refus.details.get("lignes"):
                 raise
             raise remettre_les_rangs(refus, rangs) from None
+        if faites.deja_enregistree:  # la commande est neuve : la clé dérivée est à un autre geste
+            raise CleDejaUtilisee()  # rien n'est gardé, commande comprise (T362, T666)
         commande = Commande.objects.get(pk=creation.commande.pk)  # figée par la livraison
         return CommandeLivree(commande, faites.livraisons, deja_enregistree=False)
 
 
 def _rendue(utilisateur, commande: Commande, cle: UUID) -> CommandeLivree:
+    """Le rejeu du geste : sa commande et les seules livraisons de celle-ci (T666)."""
     livraisons = relire_livraisons(utilisateur, cle_de_la_livraison(cle))
+    livraisons = tuple(x for x in livraisons if x.commande_id == commande.pk)
     return CommandeLivree(commande, livraisons, deja_enregistree=True)

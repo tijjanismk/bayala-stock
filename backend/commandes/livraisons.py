@@ -146,6 +146,7 @@ def livrer_depuis_sites(
     envois: Iterable[tuple[Site | int, Iterable[tuple[object, object]]]],
     motif: object = None,
     maintenant: datetime | None = None,
+    proposer_annulation: bool = True,
 ) -> LivraisonsFaites:
     """Livre une commande depuis un ou plusieurs sites (le magasin, ses dépôts) en un
     seul geste : une `Livraison` par site, dans une seule transaction (ADR 0015).
@@ -156,6 +157,8 @@ def livrer_depuis_sites(
     l'article soit sur une ou plusieurs lignes (T587). `motif` : texte libre,
     gardé sur chaque opération du geste s'il est donné ; exigé, avec le superutilisateur
     actif, dès qu'une ligne part d'un autre site que le sien (ADR 0022).
+    `proposer_annulation` : faux quand la commande naît dans le même geste (A-16, T665) :
+    elle n'existe pas encore, aucun refus ne propose de l'annuler.
     Erreurs : `RefusMetier` (droit absent : `details["droit"]` — `commandes.livrer`, ou
     `superutilisateur` pour un autre site que celui de la ligne ; lignes refusées :
     `details["lignes"]`, rang dans le geste et site de la ligne, avec disponible et
@@ -214,6 +217,7 @@ def livrer_depuis_sites(
                         servies=lignes,
                         motif=texte or "",
                         maintenant=maintenant,
+                        proposer_annulation=proposer_annulation,
                     )
                     if enregistrement.deja_enregistree:
                         if rang_du_site == 0:  # même clé en même temps, autre commande
@@ -286,7 +290,17 @@ def _reunir(refus: list[RefusMetier]) -> RefusMetier:
 
 
 def _enregistrer(
-    utilisateur, site_id, rang_depart, *, magasin_id, date_reelle, cle, servies, motif, maintenant
+    utilisateur,
+    site_id,
+    rang_depart,
+    *,
+    magasin_id,
+    date_reelle,
+    cle,
+    servies,
+    motif,
+    maintenant,
+    proposer_annulation=True,
 ) -> Enregistrement:
     """L'opération d'un site ; un refus de stock garde le rang de la ligne dans le geste."""
     try:
@@ -307,9 +321,12 @@ def _enregistrer(
         ]
         # Un manque réel seulement : si le stock d'aujourd'hui suffit, la date choisie
         # est en cause, pas une rupture (H43, T104). Proposée à qui peut annuler, le
-        # chef (H59, M-13) ; aux autres, le refus tel quel (T171).
-        if utilisateur.has_perm(DROIT_ANNULER) and any(
-            x.get("manque") and not x.get("present_suffit") for x in refusees
+        # chef (H59, M-13) ; aux autres, le refus tel quel (T171) ; jamais pour une
+        # commande qui naît dans ce geste (A-16, T665).
+        if (
+            proposer_annulation
+            and utilisateur.has_perm(DROIT_ANNULER)
+            and any(x.get("manque") and not x.get("present_suffit") for x in refusees)
         ):
             raise RefusMetier(
                 f"{refus.message} {ANNULATION_POSSIBLE}",
