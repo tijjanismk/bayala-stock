@@ -4376,7 +4376,7 @@
     "/api/rapports/mouvements": {
       "get": {
         "operationId": "rapport_mouvements",
-        "summary": "Journal des mouvements : filtres site, article, nature, auteur, période",
+        "summary": "Journal des mouvements : filtres site, magasin et ses entrepôts, article, nature, auteur, période, commande, référence, saisis après coup",
         "parameters": [
           {
             "in": "query",
@@ -4414,11 +4414,17 @@
                     "article_code",
                     "article_nom",
                     "quantite",
+                    "entree",
+                    "sortie",
                     "en_transit",
                     "nature_libelle",
                     "numero",
+                    "annule_numero",
+                    "document_etat",
+                    "remplacant_numero",
                     "auteur",
                     "date_saisie",
+                    "saisi_apres_coup",
                     "motif",
                     "reference"
                   ],
@@ -4575,7 +4581,8 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "contre_passation"
                   ],
                   "type": "string"
                 },
@@ -4584,6 +4591,74 @@
                 }
               ],
               "title": "Nature"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "apres_coup",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apres Coup"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
             },
             "required": false
           }
@@ -4595,6 +4670,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PageJournal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/mouvements/auteurs": {
+      "get": {
+        "operationId": "rapport_mouvements_auteurs",
+        "summary": "Auteurs des mouvements lisibles, identifiant seul (filtre par auteur du journal)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAuteurs"
                 }
               }
             }
@@ -4658,11 +4814,17 @@
                     "article_code",
                     "article_nom",
                     "quantite",
+                    "entree",
+                    "sortie",
                     "en_transit",
                     "nature_libelle",
                     "numero",
+                    "annule_numero",
+                    "document_etat",
+                    "remplacant_numero",
                     "auteur",
                     "date_saisie",
+                    "saisi_apres_coup",
                     "motif",
                     "reference"
                   ],
@@ -4819,7 +4981,8 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "contre_passation"
                   ],
                   "type": "string"
                 },
@@ -4828,6 +4991,74 @@
                 }
               ],
               "title": "Nature"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "apres_coup",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apres Coup"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
             },
             "required": false
           }
@@ -5652,6 +5883,374 @@
                 }
               ],
               "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan": {
+      "get": {
+        "operationId": "rapport_bilan",
+        "summary": "Bilan de période par article : stock au début, une colonne par nature, à la fin",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "stock_debut",
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "contre_passation",
+                    "stock_fin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageBilan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan.xlsx": {
+      "get": {
+        "operationId": "rapport_bilan_xlsx",
+        "summary": "Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "stock_debut",
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "contre_passation",
+                    "stock_fin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
             },
             "required": false
           }
@@ -11971,11 +12570,17 @@
                   "article_code",
                   "article_nom",
                   "quantite",
+                  "entree",
+                  "sortie",
                   "en_transit",
                   "nature_libelle",
                   "numero",
+                  "annule_numero",
+                  "document_etat",
+                  "remplacant_numero",
                   "auteur",
                   "date_saisie",
+                  "saisi_apres_coup",
                   "motif",
                   "reference"
                 ],
@@ -12092,7 +12697,8 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "contre_passation"
                 ],
                 "type": "string"
               },
@@ -12101,6 +12707,54 @@
               }
             ],
             "title": "Nature"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "apres_coup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres Coup"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
           }
         },
         "title": "PageJournalFiltres",
@@ -12167,6 +12821,39 @@
             "title": "Quantite",
             "type": "string"
           },
+          "entree": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entree"
+          },
+          "sortie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortie"
+          },
+          "stock_apres": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Apres"
+          },
           "en_transit": {
             "title": "En Transit",
             "type": "boolean"
@@ -12187,6 +12874,175 @@
             "title": "Numero",
             "type": "string"
           },
+          "commande_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Id"
+          },
+          "commande_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Numero"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "deplacement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement Id"
+          },
+          "deplacement_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement Numero"
+          },
+          "origine_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Code"
+          },
+          "origine_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Nom"
+          },
+          "destination_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Code"
+          },
+          "destination_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Nom"
+          },
+          "annule_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annule Operation Id"
+          },
+          "annule_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annule Numero"
+          },
+          "document_etat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remplacé",
+                  "contre-passé"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Etat"
+          },
+          "remplacant_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Operation Id"
+          },
+          "remplacant_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Numero"
+          },
           "auteur": {
             "title": "Auteur",
             "type": "string"
@@ -12195,6 +13051,10 @@
             "format": "date-time",
             "title": "Date Saisie",
             "type": "string"
+          },
+          "saisi_apres_coup": {
+            "title": "Saisi Apres Coup",
+            "type": "boolean"
           },
           "motif": {
             "title": "Motif",
@@ -12215,13 +13075,32 @@
           "article_code",
           "article_nom",
           "quantite",
+          "entree",
+          "sortie",
+          "stock_apres",
           "en_transit",
           "nature",
           "nature_libelle",
           "operation_id",
           "numero",
+          "commande_id",
+          "commande_numero",
+          "client_id",
+          "client_nom",
+          "deplacement_id",
+          "deplacement_numero",
+          "origine_code",
+          "origine_nom",
+          "destination_code",
+          "destination_nom",
+          "annule_operation_id",
+          "annule_numero",
+          "document_etat",
+          "remplacant_operation_id",
+          "remplacant_numero",
           "auteur",
           "date_saisie",
+          "saisi_apres_coup",
           "motif",
           "reference"
         ],
@@ -12309,6 +13188,16 @@
             ],
             "title": "Jusqua"
           },
+          "totaux": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TotauxJournal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/LigneJournal"
@@ -12374,6 +13263,63 @@
         "title": "SousTotal",
         "type": "object"
       },
+      "TotauxJournal": {
+        "properties": {
+          "entrees": {
+            "title": "Entrees",
+            "type": "string"
+          },
+          "sorties": {
+            "title": "Sorties",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entrees",
+          "sorties"
+        ],
+        "title": "TotauxJournal",
+        "type": "object"
+      },
+      "Auteur": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "identifiant": {
+            "title": "Identifiant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "identifiant"
+        ],
+        "title": "Auteur",
+        "type": "object"
+      },
+      "PageAuteurs": {
+        "properties": {
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/Auteur"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elements",
+          "total"
+        ],
+        "title": "PageAuteurs",
+        "type": "object"
+      },
       "ParametresJournal": {
         "properties": {
           "tri": {
@@ -12386,11 +13332,17 @@
                   "article_code",
                   "article_nom",
                   "quantite",
+                  "entree",
+                  "sortie",
                   "en_transit",
                   "nature_libelle",
                   "numero",
+                  "annule_numero",
+                  "document_etat",
+                  "remplacant_numero",
                   "auteur",
                   "date_saisie",
+                  "saisi_apres_coup",
                   "motif",
                   "reference"
                 ],
@@ -12507,7 +13459,8 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "contre_passation"
                 ],
                 "type": "string"
               },
@@ -12516,6 +13469,54 @@
               }
             ],
             "title": "Nature"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "apres_coup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres Coup"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
           }
         },
         "title": "ParametresJournal",
@@ -13119,6 +14120,380 @@
           }
         },
         "title": "ParametresRuptures",
+        "type": "object"
+      },
+      "PageBilanFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "stock_debut",
+                  "stock_initial",
+                  "entree",
+                  "correction",
+                  "livraison",
+                  "retour",
+                  "envoi",
+                  "reception",
+                  "contre_passation",
+                  "stock_fin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "PageBilanFiltres",
+        "type": "object"
+      },
+      "ColonneDeNature": {
+        "properties": {
+          "cle": {
+            "title": "Cle",
+            "type": "string"
+          },
+          "titre": {
+            "title": "Titre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cle",
+          "titre"
+        ],
+        "title": "ColonneDeNature",
+        "type": "object"
+      },
+      "LigneBilan": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "stock_debut": {
+            "title": "Stock Debut",
+            "type": "string"
+          },
+          "natures": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Natures",
+            "type": "object"
+          },
+          "stock_fin": {
+            "title": "Stock Fin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "article_code",
+          "article_nom",
+          "unite",
+          "stock_debut",
+          "natures",
+          "stock_fin"
+        ],
+        "title": "LigneBilan",
+        "type": "object"
+      },
+      "PageBilan": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "colonnes": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneDeNature"
+            },
+            "title": "Colonnes",
+            "type": "array"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneBilan"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "site_id",
+          "depuis",
+          "jusqua",
+          "colonnes",
+          "elements"
+        ],
+        "title": "PageBilan",
+        "type": "object"
+      },
+      "ParametresBilan": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "stock_debut",
+                  "stock_initial",
+                  "entree",
+                  "correction",
+                  "livraison",
+                  "retour",
+                  "envoi",
+                  "reception",
+                  "contre_passation",
+                  "stock_fin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "ParametresBilan",
         "type": "object"
       },
       "PageRapportCommandesFiltres": {

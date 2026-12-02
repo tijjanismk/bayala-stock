@@ -8,8 +8,10 @@ filtres : `GET /rapports/<nom>` (page JSON, `en_json`) et `GET /rapports/<nom>.x
 - `Periode`, `periode`, `debut`, `fin` : jours `AAAA-MM-JJ` stricts, compris, à Bamako ;
   sans borne, les `JOURS_PAR_DEFAUT` derniers jours (T208) ;
 - `Id` : un identifiant en filtre, borné à la colonne `bigint` (422 hors des bornes, jamais 500) ;
-- `numero_d_operation`, `numero_de_commande` : le numéro affiché (ADR 0018) en SQL, construit
-  depuis `metier/numeros.py`, seul endroit de la règle ; JSON et Excel lisent la même colonne.
+- `numero_d_operation`, `numero_de_commande` : le numéro affiché
+  (ADR 0018) en SQL, construit depuis `metier/numeros.py`, seul endroit de la règle ; JSON et
+  Excel lisent la même colonne.
+- `sites_du_magasin` : le magasin et ses entrepôts lisibles (A-27).
 """
 
 import re
@@ -27,6 +29,7 @@ from config.erreurs import Erreur
 from metier.dates import debut_du_jour_a_bamako, jour_a_bamako
 from metier.erreurs import RefusMetier
 from metier.numeros import PREFIXE_COMMANDE, PREFIXES, SEPARATEUR
+from referentiels.models import Site
 
 from .export import TYPE_XLSX
 
@@ -129,3 +132,18 @@ def sites_lus(utilisateur, site) -> list[int]:
     if not lisibles.filter(pk=site).exists():
         raise SiteNonAutorise()
     return [site]
+
+
+MESSAGE_PAS_UN_MAGASIN = "Ce site n'est pas un magasin."
+
+
+def sites_du_magasin(utilisateur, magasin) -> list[int]:
+    """Le magasin et ses entrepôts que l'utilisateur lit (filtre « magasin et ses entrepôts »,
+    A-27, T895). Le magasin doit être lisible (sinon `SiteNonAutorise`, 403, même texte, T49) ;
+    un site lisible qui n'est pas un magasin lève `RefusMetier` (422)."""
+    (magasin_id,) = sites_lus(utilisateur, magasin)
+    lisibles = sites_en_lecture(utilisateur)
+    if not lisibles.filter(pk=magasin_id, nature=Site.Nature.MAGASIN).exists():
+        raise RefusMetier(MESSAGE_PAS_UN_MAGASIN, champs={"magasin": MESSAGE_PAS_UN_MAGASIN})
+    entrepots = Q(magasin_id=magasin_id, nature=Site.Nature.DEPOT)
+    return list(lisibles.filter(Q(pk=magasin_id) | entrepots).values_list("pk", flat=True))
