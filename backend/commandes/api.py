@@ -30,6 +30,9 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   est dans chaque sortie. `…/lignes/{article_id}` se précise par `?site=`. La livraison part
   du site des lignes (`lignes` de `…/livraisons/sites`, `depuis` et `motif` pour le
   superutilisateur) ; les emplacements ne rendent que les sites qui ont du stock.
+- Commande livrée dans le même geste (A-16, T660 à T664) : `POST /commandes` avec
+  `livrer_maintenant` crée puis livre depuis les sites des lignes, dans une transaction et
+  sous une clé ; stock manquant : tout refusé ; la réponse porte les `livraisons`.
 """
 
 from datetime import datetime
@@ -58,6 +61,7 @@ from stock.services import CleDejaUtilisee
 
 from .annulations import annuler_non_livre
 from .livraisons import livrer, livrer_depuis_sites
+from .livree import creer_et_livrer, remettre_les_rangs
 from .models import Annulation, Commande, Livraison, Retour
 from .retours import DROIT as DROIT_RETOUR
 from .retours import recevoir_retour
@@ -67,7 +71,6 @@ from .services import (
     changer_quantite,
     changer_reference,
     changer_site,
-    creer_commande,
     retirer_ligne,
     sommes_annulees,
     sommes_livrees,
@@ -296,6 +299,13 @@ class CommandeCreation(Saisie):
     date_reelle: datetime | None = None
     reference: StrictStr | None = None  # ADR 0019 : vide ou absente, aucune référence
     lignes: list[LigneDeCommande]
+    livrer_maintenant: bool = False  # A-16 : livrée dans le même geste, depuis les sites des lignes
+
+
+class CommandeCreee(CommandeDetail):
+    """La commande créée et, si elle a été livrée dans le même geste, ses livraisons (A-16)."""
+
+    livraisons: list[LivraisonSortie]
 
 
 class ReferenceModification(Saisie):
@@ -317,13 +327,16 @@ class QuantiteModification(Saisie):
 @router.post(
     "/commandes",
     auth=porte("commandes.saisir_commande", site="magasin"),
-    response={201: CommandeDetail, **ECRITURE},
+    response={201: CommandeCreee, **ECRITURE},
     operation_id="creer_commande",
-    summary="Crée une commande (en-tête Idempotency-Key)",
+    summary="Crée une commande, livrée dans le même geste si demandé (Idempotency-Key)",
 )
 def creer(request, saisie: CommandeCreation):
+    """Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la
+    même transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien
+    (A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock."""
     cle = lire_cle(request)
-    creation = creer_commande(
+    faite = creer_et_livrer(
         request.user,
         client=saisie.client,
         magasin=saisie.magasin,
@@ -334,8 +347,11 @@ def creer(request, saisie: CommandeCreation):
             for ligne in saisie.lignes
         ],
         reference=saisie.reference,
+        livrer_maintenant=saisie.livrer_maintenant,
     )
-    return Status(201, detail(creation.commande.pk))
+    sortie = detail(faite.commande.pk)
+    sortie["livraisons"] = [sortie_de_livraison(x) for x in faite.livraisons]
+    return Status(201, sortie)
 
 
 @router.patch(
@@ -520,16 +536,6 @@ def envois_des_lignes(lignes: list[LigneALivrer]) -> tuple[list, list[int]]:
     ]
     rangs = [rang for groupe in groupes.values() for rang, _ in groupe]
     return envois, rangs
-
-
-def remettre_les_rangs(refus: RefusMetier, rangs: list[int]) -> RefusMetier:
-    """Un refus de ligne compte le rang dans l'ordre des envois ; on le rend dans l'ordre où
-    le client a saisi ses lignes (T642)."""
-    lignes = [
-        {**ligne, "rang": rangs[ligne["rang"] - 1]} if isinstance(ligne.get("rang"), int) else ligne
-        for ligne in refus.details.get("lignes") or []
-    ]
-    return RefusMetier(refus.message, **{**refus.details, "lignes": lignes})
 
 
 @router.post(
