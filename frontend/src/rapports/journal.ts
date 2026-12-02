@@ -51,6 +51,8 @@ export const TABLES_AUDIT = {
   comptes_siteautorise: "Sites autorisés",
   commandes_commande: "Commandes",
   commandes_lignecommande: "Lignes de commande",
+  stock_deplacement: "Déplacements",
+  stock_lignedeplacement: "Lignes de déplacement",
 } as const satisfies Record<
   NonNullable<
     NonNullable<operations["rapport_audit"]["parameters"]["query"]>["table"]

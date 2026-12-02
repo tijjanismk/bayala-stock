@@ -46,6 +46,7 @@ ATTENDU = {
         "stock.importer_stock_initial",
         "stock.recevoir_transfert",
         "stock.saisir_entree",
+        "stock.valider_deplacement",
     },
 }
 

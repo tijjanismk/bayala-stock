@@ -89,6 +89,8 @@ erDiagram
   Operation ||--|| Transfert : "détail de l'envoi"
   Transfert ||--o| Reception : "clos par"
   Operation ||--|| Reception : "détail"
+  Deplacement ||--o{ LigneDeplacement : "contient"
+  Deplacement |o--o| Transfert : "validé en"
 ```
 
 ## Du vocabulaire aux tables
@@ -106,7 +108,8 @@ avoir.
 | Livraison | `commandes.Livraison`, `LigneLivraison` + opération `livraison` | ADR 0003 |
 | Annulation du non-livré | `commandes.Annulation`, `LigneAnnulation` + opération `annulation` | H5 |
 | Retour | `commandes.Retour`, `LigneRetour` + opération `retour` | H13 |
-| Transfert | `stock.Transfert` (envoi) et `stock.Reception` | H11 |
+| Transfert | `stock.Transfert` (envoi) et `stock.Reception`, écrits ensemble par la validation d'un déplacement (ADR 0024) | H11 remplacée |
+| Déplacement | `stock.Deplacement`, `stock.LigneDeplacement` : brouillon, puis validé ou rejeté | ADR 0024, M-23 |
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
 | Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original ; un envoi reçu et sa réception se remplacent ensemble, la réception corrigée se rattache à l'envoi corrigé (`Reception.transfert` reste unique) | ADR 0020, M-18, M-20 |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
@@ -115,7 +118,7 @@ avoir.
 | Groupe, Droit | `auth.Group`, `auth.Permission` | ADR 0001 |
 | Site autorisé | `comptes.SiteAutorise` | ADR 0002 |
 | Journal d'audit | `audit.JournalAudit` | ADR 0005 |
-| Brouillon (après la V1) | `assistant.BrouillonCommande`, `LigneBrouillonCommande` | ADR 0006, T31 ; terme nouveau |
+| Brouillon de commande (après la V1) | `assistant.BrouillonCommande`, `LigneBrouillonCommande` | ADR 0006, T31 ; terme nouveau |
 | Jeton MCP (après la V1) | `assistant.JetonMCP` | ADR 0006, T32 ; terme nouveau |
 
 ## Périmètre : ce qui porte un site (ADR 0002, complété par l'ADR 0009)
@@ -128,6 +131,7 @@ avoir.
 | Transfert | origine (`operation.site`) ou `site_destination` | l'un des deux autorisé |
 | Livraison, Annulation, Retour | leur opération | comme l'opération |
 | Reception | son transfert | comme le transfert : origine ou destination (B5) |
+| Deplacement, LigneDeplacement | `origine` ou `destination` | lu par l'un des deux ; préparé, modifié, rejeté et validé sur l'origine en écriture ; la validation écrit aussi sur la destination (T824) |
 | Lignes de commande, de livraison, d'annulation, de retour | leur parent | comme le parent |
 | SiteAutorise | `site` | gérée par les superutilisateurs (H38, ADR 0010) |
 | BrouillonCommande (après la V1) | `magasin` | site autorisé, à la création comme à la validation |
@@ -336,6 +340,32 @@ ne porte que des articles de l'envoi (B8). Insertion seule.
 |---|---|---|---|
 | operation | → Operation (nature `reception`) | clé primaire, un-à-un | T25 |
 | transfert | → Transfert | unique : une seule réception par envoi | H11 |
+
+### 10 bis. `stock.Deplacement` — déplacement entre sites, en brouillon puis décidé (ADR 0024)
+
+Préparé par qui a `envoyer_transfert` sur l'origine ; n'écrit aucun stock tant qu'il est
+brouillon. Validé par qui a `valider_deplacement` : la validation écrit l'envoi et sa
+réception entière, à la même date réelle, et pose `envoi`. Rejeté avec un motif. Brouillon :
+modifiable ; validé ou rejeté : figé ; jamais effacé (déclencheurs). Journal d'audit.
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| origine, destination | → Site | différentes ; destination ouverte à la préparation | H12, ADR 0014 |
+| etat | texte | `brouillon`, `valide` ou `rejete` | ADR 0024 |
+| auteur | → Utilisateur | obligatoire | qui prépare |
+| validateur | → Utilisateur | posé à la validation ou au rejet | qui décide |
+| motif_rejet | texte | non vide si rejeté, vide sinon | ADR 0024 |
+| cree_le, modifie_le, decide_le | horodatage | `decide_le` posé à la décision | traçabilité |
+| cle | uuid | unique : clé de la préparation | ADR 0007, T821 |
+| envoi | → Transfert | un-à-un ; posé si validé, vide sinon | ADR 0024 |
+
+### 10 ter. `stock.LigneDeplacement` — article et quantité d'un déplacement
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| deplacement | → Deplacement | | |
+| article | → Article | une fois par déplacement | B8 |
+| quantite | numeric(12,3) | > 0, deux décimales au plus | H15 |
 
 ### 11. `commandes.Commande` — demande d'un client à un magasin
 
@@ -568,6 +598,8 @@ ceux de la base.
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |
 | référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |
+| refus de DELETE ; refus de UPDATE une fois validé ou rejeté ; lignes figées avec lui | Deplacement, LigneDeplacement | ADR 0024 ; `stock/0008` (M-23) |
+| journal d'audit | Deplacement, LigneDeplacement | ADR 0005, 0024 ; `stock/0008` (M-23) |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |
@@ -593,7 +625,8 @@ groupes n'est ouverte qu'aux superutilisateurs (T128).
 | `commandes.annuler_non_livre` | annuler le non-livré (H5), au chef seul (H59) | | | oui |
 | `commandes.recevoir_retour` | enregistrer un retour (H13) | oui | | oui |
 | `stock.saisir_entree` | enregistrer une entrée (H8) | oui | oui | oui |
-| `stock.envoyer_transfert` | envoyer (H11) | oui | oui | oui |
+| `stock.envoyer_transfert` | préparer et modifier un déplacement depuis ses sites (ADR 0024) | oui | oui | oui |
+| `stock.valider_deplacement` | valider ou rejeter un déplacement, le sien compris (ADR 0024) | | | oui |
 | `stock.recevoir_transfert` | recevoir (H11) | oui | oui | oui |
 | `stock.corriger_stock` | corriger le stock (H9) | | | oui |
 | `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui |
@@ -639,7 +672,7 @@ Une migration par tâche (`docs/plan/taches.md`) : S-2 Site, Article,
 Client ; S-3 SiteAutorise ; S-4 JournalAudit et ses déclencheurs ; M-2
 Operation, Mouvement, Solde ; M-6 Commande, LigneCommande ; M-7 Livraison,
 LigneLivraison ; M-8 Annulation, LigneAnnulation ; M-9 Retour, LigneRetour ;
-M-10 Transfert, Reception ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
+M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
 existent avant S-4 sont posés par la migration de S-4 ; Commande et
 LigneCommande posent le leur en M-6. Après la V1 : A-8 JetonMCP ; A-10
 BrouillonCommande et LigneBrouillonCommande.

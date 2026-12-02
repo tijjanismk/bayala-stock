@@ -45,6 +45,8 @@ TABLES_SUIVIES = {
     "auth_permission": APRES_TOUT_GESTE,  # S-8
     "commandes_commande": APRES_TOUT_GESTE,
     "commandes_lignecommande": APRES_TOUT_GESTE,
+    "stock_deplacement": APRES_TOUT_GESTE,  # M-23 (ADR 0024)
+    "stock_lignedeplacement": APRES_TOUT_GESTE,
     "assistant_jetonmcp": APRES_TOUT_GESTE,
 }
 

@@ -108,8 +108,6 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Retours",
       "Stock",
       "Entrée",
-      "Envoyer un transfert",
-      "Recevoir un transfert",
       "Articles",
       "Clients",
       "Rapports",
@@ -117,8 +115,6 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
     expect(tuiles()).toEqual([
       "Nouvelle commande",
       "Livrer",
-      "Recevoir un transfert",
-      "Envoyer un transfert",
       "Entrée",
       "Retour",
       "Stock",
@@ -134,19 +130,11 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Accueil",
       "Stock",
       "Entrée",
-      "Envoyer un transfert",
-      "Recevoir un transfert",
       "Articles",
       "Rapports",
     ]);
     expect(screen.queryByText("Commandes")).toBeNull();
-    expect(tuiles()).toEqual([
-      "Entrée",
-      "Recevoir un transfert",
-      "Envoyer un transfert",
-      "Stock",
-      "Rapports",
-    ]);
+    expect(tuiles()).toEqual(["Entrée", "Stock", "Rapports"]);
     const principale = screen
       .getByRole("navigation", { name: "Gestes" })
       .querySelector("li");
@@ -161,8 +149,6 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
     expect(tuiles()).toEqual([
       "Nouvelle commande",
       "Livrer",
-      "Recevoir un transfert",
-      "Envoyer un transfert",
       "Entrée",
       "Retour",
       "Correction",

@@ -2149,91 +2149,6 @@
             "Porte": []
           }
         ]
-      },
-      "post": {
-        "operationId": "envoyer_transfert",
-        "summary": "Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransfertDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "stock"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnvoiSaisie"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
       }
     },
     "/api/transferts/destinations": {
@@ -2364,38 +2279,113 @@
         ]
       }
     },
-    "/api/transferts/{transfert_id}/reception": {
-      "post": {
-        "operationId": "recevoir_transfert",
-        "summary": "Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire",
+    "/api/deplacements": {
+      "get": {
+        "operationId": "lister_deplacements",
+        "summary": "Déplacements lus par l'origine ou la destination, filtrés par état, récents d'abord",
         "parameters": [
           {
-            "in": "path",
-            "name": "transfert_id",
+            "in": "query",
+            "name": "page",
             "schema": {
-              "title": "Transfert Id",
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
               "type": "integer"
             },
-            "required": true
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "default": "tous",
+              "enum": [
+                "brouillon",
+                "valide",
+                "rejete",
+                "tous"
+              ],
+              "title": "Etat",
+              "type": "string"
+            },
+            "required": false
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDeplacements"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "preparer_deplacement",
+        "summary": "Prépare un déplacement en brouillon, sans stock ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
         "responses": {
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransfertDetail"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
+                  "$ref": "#/components/schemas/DeplacementDetail"
                 }
               }
             }
@@ -2412,6 +2402,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2452,13 +2452,369 @@
           }
         },
         "tags": [
-          "stock"
+          "déplacements"
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceptionSaisie"
+                "$ref": "#/components/schemas/DeplacementSaisi"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}": {
+      "get": {
+        "operationId": "lire_deplacement",
+        "summary": "Un déplacement : sites, état, lignes, et l'envoi et la réception s'il est validé",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "modifier_deplacement",
+        "summary": "Modifie la destination et les lignes d'un brouillon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeplacementModifie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}/rejet": {
+      "post": {
+        "operationId": "rejeter_deplacement",
+        "summary": "Rejette un brouillon, avec son motif ; il est gardé",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rejet"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}/validation": {
+      "post": {
+        "operationId": "valider_deplacement",
+        "summary": "Valide un brouillon : écrit l'envoi et sa réception entière ; Idempotency-Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Validation"
               }
             }
           },
@@ -6584,862 +6940,6 @@
         ]
       }
     },
-    "/api/rapports/transit": {
-      "get": {
-        "operationId": "rapport_transit",
-        "summary": "Marchandise en transit : envois sans réception, filtres site, article, période",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "par_page",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Par Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "auteur_envoi",
-                    "reference"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageTransit"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/transit.xlsx": {
-      "get": {
-        "operationId": "rapport_transit_xlsx",
-        "summary": "Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes)",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "auteur_envoi",
-                    "reference"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "Fichier Excel du rapport",
-            "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/ecarts": {
-      "get": {
-        "operationId": "rapport_ecarts",
-        "summary": "Écarts à la réception des transferts : filtres site, article, période",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "par_page",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Par Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "recu",
-                    "ecart",
-                    "reception_numero",
-                    "date_reception",
-                    "site_reception_code",
-                    "retour_expediteur",
-                    "auteur_reception",
-                    "motif_reception"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageEcarts"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/ecarts.xlsx": {
-      "get": {
-        "operationId": "rapport_ecarts_xlsx",
-        "summary": "Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes)",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "recu",
-                    "ecart",
-                    "reception_numero",
-                    "date_reception",
-                    "site_reception_code",
-                    "retour_expediteur",
-                    "auteur_reception",
-                    "motif_reception"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "Fichier Excel du rapport",
-            "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
     "/api/rapports/audit": {
       "get": {
         "operationId": "rapport_audit",
@@ -7564,7 +7064,9 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement"
                   ],
                   "type": "string"
                 },
@@ -7766,7 +7268,9 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement"
                   ],
                   "type": "string"
                 },
@@ -10292,6 +9796,39 @@
         "title": "TransfertResume",
         "type": "object"
       },
+      "Destination": {
+        "description": "Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "LigneTransfert": {
         "properties": {
           "article_id": {
@@ -10538,23 +10075,119 @@
         "title": "TransfertDetail",
         "type": "object"
       },
-      "EnvoiSaisie": {
-        "additionalProperties": false,
+      "FiltresDeplacements": {
         "properties": {
-          "site": {
-            "title": "Site",
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
             "type": "integer"
           },
-          "site_destination": {
-            "title": "Site Destination",
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
             "type": "integer"
           },
-          "lignes": {
-            "items": {
-              "$ref": "#/components/schemas/LigneSaisie"
-            },
-            "title": "Lignes",
-            "type": "array"
+          "etat": {
+            "default": "tous",
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
+          }
+        },
+        "title": "FiltresDeplacements",
+        "type": "object"
+      },
+      "DeplacementResume": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "validateur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validateur"
+          },
+          "motif_rejet": {
+            "title": "Motif Rejet",
+            "type": "string"
+          },
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "decide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide Le"
           },
           "date_reelle": {
             "anyOf": [
@@ -10567,21 +10200,286 @@
               }
             ],
             "title": "Date Reelle"
+          },
+          "envoi_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Id"
+          },
+          "envoi_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Numero"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
           }
         },
         "required": [
-          "site",
-          "site_destination",
-          "lignes"
+          "id",
+          "numero",
+          "etat",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "validateur",
+          "motif_rejet",
+          "cree_le",
+          "modifie_le",
+          "decide_le",
+          "date_reelle",
+          "envoi_id",
+          "envoi_numero",
+          "reception_id",
+          "reception_numero",
+          "articles"
         ],
-        "title": "EnvoiSaisie",
+        "title": "DeplacementResume",
         "type": "object"
       },
-      "Destination": {
-        "description": "Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).",
+      "PageDeplacements": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/DeplacementResume"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageDeplacements",
+        "type": "object"
+      },
+      "DeplacementDetail": {
         "properties": {
           "id": {
             "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "validateur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validateur"
+          },
+          "motif_rejet": {
+            "title": "Motif Rejet",
+            "type": "string"
+          },
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "decide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide Le"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "envoi_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Id"
+          },
+          "envoi_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Numero"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeplacementSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "validateur",
+          "motif_rejet",
+          "cree_le",
+          "modifie_le",
+          "decide_le",
+          "date_reelle",
+          "envoi_id",
+          "envoi_numero",
+          "reception_id",
+          "reception_numero",
+          "articles",
+          "lignes"
+        ],
+        "title": "DeplacementDetail",
+        "type": "object"
+      },
+      "LigneDeplacementSortie": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
             "type": "integer"
           },
           "code": {
@@ -10592,34 +10490,35 @@
             "title": "Nom",
             "type": "string"
           },
-          "nature": {
-            "enum": [
-              "magasin",
-              "depot"
-            ],
-            "title": "Nature",
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
             "type": "string"
           }
         },
         "required": [
-          "id",
+          "article_id",
           "code",
           "nom",
-          "nature"
+          "unite",
+          "quantite"
         ],
-        "title": "Destination",
+        "title": "LigneDeplacementSortie",
         "type": "object"
       },
-      "ReceptionSaisie": {
+      "DeplacementSaisi": {
         "additionalProperties": false,
         "properties": {
-          "site": {
-            "title": "Site",
+          "origine": {
+            "title": "Origine",
             "type": "integer"
           },
-          "retour_expediteur": {
-            "title": "Retour Expediteur",
-            "type": "boolean"
+          "destination": {
+            "title": "Destination",
+            "type": "integer"
           },
           "lignes": {
             "items": {
@@ -10627,13 +10526,56 @@
             },
             "title": "Lignes",
             "type": "array"
+          }
+        },
+        "required": [
+          "origine",
+          "destination",
+          "lignes"
+        ],
+        "title": "DeplacementSaisi",
+        "type": "object"
+      },
+      "DeplacementModifie": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "title": "Destination",
+            "type": "integer"
           },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination",
+          "lignes"
+        ],
+        "title": "DeplacementModifie",
+        "type": "object"
+      },
+      "Rejet": {
+        "additionalProperties": false,
+        "properties": {
           "motif": {
-            "default": "",
             "maxLength": 500,
             "title": "Motif",
             "type": "string"
-          },
+          }
+        },
+        "required": [
+          "motif"
+        ],
+        "title": "Rejet",
+        "type": "object"
+      },
+      "Validation": {
+        "additionalProperties": false,
+        "properties": {
           "date_reelle": {
             "anyOf": [
               {
@@ -10647,12 +10589,7 @@
             "title": "Date Reelle"
           }
         },
-        "required": [
-          "site",
-          "retour_expediteur",
-          "lignes"
-        ],
-        "title": "ReceptionSaisie",
+        "title": "Validation",
         "type": "object"
       },
       "FiltresCommandes": {
@@ -14461,946 +14398,6 @@
         "title": "ParametresClients",
         "type": "object"
       },
-      "PageTransitFiltres": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "minimum": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "par_page": {
-            "default": 50,
-            "maximum": 200,
-            "minimum": 1,
-            "title": "Par Page",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "auteur_envoi",
-                  "reference"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "PageTransitFiltres",
-        "type": "object"
-      },
-      "LigneTransit": {
-        "properties": {
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "groupe_libelle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe Libelle"
-          },
-          "transfert_id": {
-            "title": "Transfert Id",
-            "type": "integer"
-          },
-          "transfert_numero": {
-            "title": "Transfert Numero",
-            "type": "string"
-          },
-          "date_envoi": {
-            "format": "date-time",
-            "title": "Date Envoi",
-            "type": "string"
-          },
-          "origine_id": {
-            "title": "Origine Id",
-            "type": "integer"
-          },
-          "origine_code": {
-            "title": "Origine Code",
-            "type": "string"
-          },
-          "origine_nom": {
-            "title": "Origine Nom",
-            "type": "string"
-          },
-          "destination_id": {
-            "title": "Destination Id",
-            "type": "integer"
-          },
-          "destination_code": {
-            "title": "Destination Code",
-            "type": "string"
-          },
-          "destination_nom": {
-            "title": "Destination Nom",
-            "type": "string"
-          },
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "article_code": {
-            "title": "Article Code",
-            "type": "string"
-          },
-          "article_nom": {
-            "title": "Article Nom",
-            "type": "string"
-          },
-          "envoye": {
-            "title": "Envoye",
-            "type": "string"
-          },
-          "auteur_envoi": {
-            "title": "Auteur Envoi",
-            "type": "string"
-          },
-          "reference": {
-            "title": "Reference",
-            "type": "string"
-          }
-        },
-        "required": [
-          "transfert_id",
-          "transfert_numero",
-          "date_envoi",
-          "origine_id",
-          "origine_code",
-          "origine_nom",
-          "destination_id",
-          "destination_code",
-          "destination_nom",
-          "article_id",
-          "article_code",
-          "article_nom",
-          "envoye",
-          "auteur_envoi",
-          "reference"
-        ],
-        "title": "LigneTransit",
-        "type": "object"
-      },
-      "PageTransit": {
-        "properties": {
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "sous_totaux": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SousTotal"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sous Totaux"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "elements": {
-            "items": {
-              "$ref": "#/components/schemas/LigneTransit"
-            },
-            "title": "Elements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "total",
-          "depuis",
-          "jusqua",
-          "elements"
-        ],
-        "title": "PageTransit",
-        "type": "object"
-      },
-      "ParametresTransit": {
-        "properties": {
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "auteur_envoi",
-                  "reference"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "ParametresTransit",
-        "type": "object"
-      },
-      "PageEcartsFiltres": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "minimum": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "par_page": {
-            "default": 50,
-            "maximum": 200,
-            "minimum": 1,
-            "title": "Par Page",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "recu",
-                  "ecart",
-                  "reception_numero",
-                  "date_reception",
-                  "site_reception_code",
-                  "retour_expediteur",
-                  "auteur_reception",
-                  "motif_reception"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "PageEcartsFiltres",
-        "type": "object"
-      },
-      "LigneEcart": {
-        "properties": {
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "groupe_libelle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe Libelle"
-          },
-          "transfert_id": {
-            "title": "Transfert Id",
-            "type": "integer"
-          },
-          "transfert_numero": {
-            "title": "Transfert Numero",
-            "type": "string"
-          },
-          "date_envoi": {
-            "format": "date-time",
-            "title": "Date Envoi",
-            "type": "string"
-          },
-          "origine_id": {
-            "title": "Origine Id",
-            "type": "integer"
-          },
-          "origine_code": {
-            "title": "Origine Code",
-            "type": "string"
-          },
-          "origine_nom": {
-            "title": "Origine Nom",
-            "type": "string"
-          },
-          "destination_id": {
-            "title": "Destination Id",
-            "type": "integer"
-          },
-          "destination_code": {
-            "title": "Destination Code",
-            "type": "string"
-          },
-          "destination_nom": {
-            "title": "Destination Nom",
-            "type": "string"
-          },
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "article_code": {
-            "title": "Article Code",
-            "type": "string"
-          },
-          "article_nom": {
-            "title": "Article Nom",
-            "type": "string"
-          },
-          "envoye": {
-            "title": "Envoye",
-            "type": "string"
-          },
-          "auteur_envoi": {
-            "title": "Auteur Envoi",
-            "type": "string"
-          },
-          "reference": {
-            "title": "Reference",
-            "type": "string"
-          },
-          "recu": {
-            "title": "Recu",
-            "type": "string"
-          },
-          "ecart": {
-            "title": "Ecart",
-            "type": "string"
-          },
-          "reception_id": {
-            "title": "Reception Id",
-            "type": "integer"
-          },
-          "reception_numero": {
-            "title": "Reception Numero",
-            "type": "string"
-          },
-          "date_reception": {
-            "format": "date-time",
-            "title": "Date Reception",
-            "type": "string"
-          },
-          "site_reception_code": {
-            "title": "Site Reception Code",
-            "type": "string"
-          },
-          "retour_expediteur": {
-            "title": "Retour Expediteur",
-            "type": "boolean"
-          },
-          "auteur_reception": {
-            "title": "Auteur Reception",
-            "type": "string"
-          },
-          "motif_reception": {
-            "title": "Motif Reception",
-            "type": "string"
-          }
-        },
-        "required": [
-          "transfert_id",
-          "transfert_numero",
-          "date_envoi",
-          "origine_id",
-          "origine_code",
-          "origine_nom",
-          "destination_id",
-          "destination_code",
-          "destination_nom",
-          "article_id",
-          "article_code",
-          "article_nom",
-          "envoye",
-          "auteur_envoi",
-          "reference",
-          "recu",
-          "ecart",
-          "reception_id",
-          "reception_numero",
-          "date_reception",
-          "site_reception_code",
-          "retour_expediteur",
-          "auteur_reception",
-          "motif_reception"
-        ],
-        "title": "LigneEcart",
-        "type": "object"
-      },
-      "PageEcarts": {
-        "properties": {
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "sous_totaux": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SousTotal"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sous Totaux"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "elements": {
-            "items": {
-              "$ref": "#/components/schemas/LigneEcart"
-            },
-            "title": "Elements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "total",
-          "depuis",
-          "jusqua",
-          "elements"
-        ],
-        "title": "PageEcarts",
-        "type": "object"
-      },
-      "ParametresEcarts": {
-        "properties": {
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "recu",
-                  "ecart",
-                  "reception_numero",
-                  "date_reception",
-                  "site_reception_code",
-                  "retour_expediteur",
-                  "auteur_reception",
-                  "motif_reception"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "ParametresEcarts",
-        "type": "object"
-      },
       "PageAuditFiltres": {
         "properties": {
           "page": {
@@ -15489,7 +14486,9 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement"
                 ],
                 "type": "string"
               },
@@ -15789,7 +14788,9 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement"
                 ],
                 "type": "string"
               },

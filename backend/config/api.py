@@ -28,6 +28,7 @@ from rapports.api_commandes import router as router_rapports_commandes
 from rapports.api_transferts_audit import router as router_rapports_transferts_audit
 from referentiels.api import router as router_referentiels
 from stock.api import router as router_stock
+from stock.api_deplacements import router as router_deplacements
 
 # Défaut sûr (T67) : ninja exempte ses vues du CSRF de Django ; une route sans
 # porte exige quand même la session et le jeton CSRF, et le balayage la refuse.
@@ -51,6 +52,7 @@ def non_connecte(request, exc: AuthenticationError):
 api.add_router("", router_comptes)
 api.add_router("", router_referentiels)
 api.add_router("", router_stock)
+api.add_router("", router_deplacements)  # A-23 (ADR 0024)
 api.add_router("", router_commandes)
 api.add_router("", router_rapports)
 api.add_router("", router_rapports_commandes)

@@ -45,6 +45,7 @@ def test_aucune_route_delete_et_aucun_put_ni_patch_hors_des_referentiels():
         ("PATCH", "/commandes/{commande_id}"),  # A-17 : la référence (ADR 0019)
         ("PATCH", "/commandes/{commande_id}/lignes/{article_id}"),  # A-3
         ("PATCH", "/sites/{site_id}"),  # A-14 : nom et archivage
+        ("PATCH", "/deplacements/{deplacement_id}"),  # A-23 : un brouillon (ADR 0024)
     }
 
 

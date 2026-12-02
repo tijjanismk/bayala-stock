@@ -273,8 +273,6 @@ def test_un_envoi_en_cours_n_a_pas_de_numero_de_reception(monde):
     ).operation
     detail = lire(monde["navigateur"], f"/transferts/{envoi.pk}")
     assert (detail["numero"], detail["reception_numero"]) == (f"ENV-{envoi.pk}", None)
-    transit = lire(monde["navigateur"], "/rapports/transit")["elements"]
-    assert [x["transfert_numero"] for x in transit] == [f"ENV-{envoi.pk}"]
 
 
 def test_la_fiche_d_un_article_rend_le_numero_de_chaque_ligne(monde):
@@ -320,21 +318,6 @@ def test_le_rapport_des_commandes_et_son_fichier_montrent_le_meme_numero(monde):
     assert colonne_numero(navigateur, "/rapports/commandes.xlsx") == [
         e["commande_numero"] for e in elements
     ]
-
-
-def test_le_rapport_des_ecarts_et_son_fichier_montrent_envoi_et_reception(monde):
-    navigateur = monde["navigateur"]
-    envoi = monde["operations"][Nature.ENVOI]
-    reception = monde["operations"][Nature.RECEPTION]
-    (ecart,) = lire(navigateur, "/rapports/ecarts")["elements"]
-    assert (ecart["transfert_numero"], ecart["reception_numero"]) == (
-        f"ENV-{envoi.pk}",
-        f"REC-{reception.pk}",
-    )
-    reponse = navigateur.get("/api/rapports/ecarts.xlsx")
-    lignes = list(load_workbook(BytesIO(reponse.content)).active.iter_rows(values_only=True))
-    valeurs = dict(zip(lignes[0], lignes[1], strict=True))
-    assert (valeurs["Numéro"], valeurs["Réception"]) == (f"ENV-{envoi.pk}", f"REC-{reception.pk}")
 
 
 # Recherche d'une commande par son numéro
@@ -402,13 +385,6 @@ AVANT_A15 = {
     "LigneCommandeRapport": "annule article_code article_id article_nom client_id client_nom "
     "client_quartier commande_id commandee date_reelle livre magasin_code magasin_id "
     "magasin_nom reste retourne sites_livraison soldee unite",
-    "LigneTransit": "article_code article_id article_nom auteur_envoi date_envoi "
-    "destination_code destination_id destination_nom envoye origine_code origine_id "
-    "origine_nom reference transfert_id",
-    "LigneEcart": "article_code article_id article_nom auteur_envoi auteur_reception date_envoi "
-    "date_reception destination_code destination_id destination_nom ecart envoye "
-    "motif_reception origine_code origine_id origine_nom reception_id recu reference "
-    "retour_expediteur site_reception_code transfert_id",
 }
 AJOUTS = {
     "CommandeResume": {"numero", "reference"},  # A-17 : reference (ADR 0019)
@@ -428,12 +404,10 @@ AJOUTS = {
         "site_code",
         "site_nom",
     },
-    "LigneTransit": {"transfert_numero"},
-    "LigneEcart": {"transfert_numero", "reception_numero"},
 }
 # A-20 : une ligne de rapport regroupé porte sa clé de groupe ; facultatifs, rien d'avant ne casse.
 FACULTATIFS_A20 = {"groupe", "groupe_libelle"}
-AVEC_GROUPE = {"LigneJournal", "LigneCommandeRapport", "LigneTransit", "LigneEcart"}
+AVEC_GROUPE = {"LigneJournal", "LigneCommandeRapport"}  # transit et écarts : retirés (A-23)
 
 
 @pytest.mark.parametrize("nom", sorted(AVANT_A15))

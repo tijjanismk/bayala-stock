@@ -35,20 +35,6 @@ const TUILES: Tuile[] = [
     icone: "livrer",
   },
   {
-    id: "recevoir",
-    texte: "Recevoir un transfert",
-    detail: "Marchandise venue d'un autre site",
-    chemin: "/transferts/arrivees",
-    icone: "recevoir",
-  },
-  {
-    id: "envoyer",
-    texte: "Envoyer un transfert",
-    detail: "Marchandise vers un autre site",
-    chemin: "/transferts/envoi",
-    icone: "envoyer",
-  },
-  {
     id: "entree",
     texte: "Entrée",
     detail: "Marchandise qui arrive",
