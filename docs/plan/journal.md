@@ -726,3 +726,32 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - E-27 (modifier une commande, site par ligne) : écrite et poussée ce jour sur
   `claude/e27-modifier-commande-site`, « Site en lecture seule » ; son choix T790 (article ajouté
   au magasin) est repris par E-28.
+
+## 2026-12-02 — inventaire d'un site, dans le serveur, sans écran (ADR 0025)
+
+- Question du porteur : « ou est ce que on a defini comment le rapport c'est a dire le mouvement
+  soit detail de telle sorte qu'on aura pas de probleme de stock de non livre ou commande
+  d'inventaire », puis « dans la partie stock ». Réponse : ADR 0003 et 0004, fiche de l'article
+  (M-11), journal des mouvements (A-5, A-20) ; l'inventaire était hors périmètre (H30).
+- Demande, mot pour mot : « etudie l'inventaire complet d'un site mais ca ne modifie pas le
+  change manuel parce c ca quil se croit a l'aise et protege donc on le suit mais on peut etudie
+  et implementer les inventaire sans le mettre dans l'interface ».
+- Réponses aux quatre questions : « Nature « inventaire » (Recommended) » ; « Ligne à recompter
+  (Recommended) » ; « Partiel permis » (l'avis donné était « Complet obligatoire ») ; « Modèle,
+  services et API (Recommended) ». ADR 0025 accepté ; H30 remplacée.
+- Choisi seul, à valider : T840 (deux droits, au chef), T841 (heure du comptage, validation en
+  plusieurs fois, clôture).
+- Tâches nées : M-24 (après M-23 dans main : même application `stock`), A-24. Aucun écran.
+
+## 2026-12-02 — journal des mouvements à peaufiner (A-25 à A-27, E-31, E-32)
+
+- Demande, mot pour mot : « On doit peaufiner journal de mouvement quel fonctionnalite on peut
+  ajouter ». Relevé du journal d'aujourd'hui (A-5, A-20, E-10, E-26), puis neuf ajouts proposés,
+  dont trois conseillés : bilan de période par article ; document d'origine sur chaque ligne ;
+  entrée, sortie et stock après.
+- Réponse du porteur : il renvoie la liste entière, les trois conseillés et les six autres
+  (date de saisie et saisie après coup, motif, auteur dans une liste, « magasin et ses
+  entrepôts », recherche par commande ou référence, documents remplacés, raccourcis de période).
+  Compris ainsi : tout va au plan. À confirmer.
+- Découpage choisi : A-25 et E-31 (le bilan, rapport nouveau, sans table) ; A-26 et A-27 (le
+  journal côté serveur, en deux temps) ; E-32 (son écran). Tout après A-23.
