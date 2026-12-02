@@ -91,7 +91,8 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
     ("POST", "/sites"): lambda m: Appel(  # A-14 : un nom neuf à chaque appel (code donné, M-16)
-        "/sites", {"nom": f"Balayage {uuid.uuid4().hex}", "nature": "magasin"}
+        "/sites",
+        {"nom": f"Balayage {uuid.uuid4().hex}", "nature": "magasin", "vend_son_stock": True},
     ),
     ("GET", "/unites"): lambda m: Appel("/unites"),  # M-16
     ("PATCH", "/sites/{site_id}"): lambda m: Appel(

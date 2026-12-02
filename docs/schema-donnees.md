@@ -144,9 +144,11 @@ Article, Client (H26), Utilisateur, JournalAudit (droit
 
 ### 1. `referentiels.Site` — lieu qui détient du stock
 
-Un magasin ou un dépôt ; un dépôt dépend d'un seul magasin (H1). Seul un
-magasin livre (H2). Une vingtaine de lignes, créées par l'administrateur
-dans l'admin (H38).
+Un magasin ou un dépôt (« entrepôt » à l'écran, ADR 0023) ; un dépôt dépend d'un seul
+magasin (H1). Seul un magasin livre (H2). Une vingtaine de lignes, créées par
+l'administrateur dans l'admin (H38). Un magasin naît avec son premier dépôt, dans la même
+transaction (`referentiels/services.creer_magasin`, l'admin) et garde toujours un dépôt
+non archivé (ADR 0023, M-22).
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
@@ -154,11 +156,13 @@ dans l'admin (H38).
 | code | varchar(10) | unique, non vide, immuable (déclencheur) ; donné par le serveur : `MAG-001` pour un magasin, `DEP-001` pour un dépôt, une séquence par nature | identifiant court, imprimé dans les rapports ; ADR 0017 |
 | nom | varchar(100) | unique, non vide | H1 |
 | nature | varchar(10) | `magasin` ou `depot` (CHECK) ; immuable (déclencheur, B2) | H1, H2 |
-| magasin | → Site | nul pour un magasin, obligatoire pour un dépôt (CHECK) ; le parent est un magasin (déclencheur, B2) | H1 |
-| archive | boolean | défaut faux ; règle d'archivage (B3) | pas de suppression |
+| magasin | → Site | nul pour un magasin, obligatoire pour un dépôt (CHECK) ; le parent est un magasin (déclencheur, B2) ; le dernier dépôt non archivé d'un magasin non archivé n'en change pas (déclencheur) | H1, ADR 0023 |
+| vend_son_stock | boolean, nul | magasin : vrai ou faux (vrai par défaut, déclencheur, T800) ; dépôt : nul (CHECK) ; à faux, ni mouvement (service unique) ni ligne de commande (service et déclencheur) sur le magasin ; changé par le superutilisateur seul, vers faux avec un stock nul, aucune ligne ouverte et un dépôt (`clean()`) | ADR 0023 |
+| archive | boolean | défaut faux ; règle d'archivage (B3) ; le dernier dépôt non archivé d'un magasin non archivé ne s'archive pas (`clean()` et déclencheur) | pas de suppression ; ADR 0023 |
 
 CHECK : `(nature = 'magasin' AND magasin_id IS NULL) OR (nature = 'depot'
-AND magasin_id IS NOT NULL)`. Un CHECK ne lit pas une autre ligne : un
+AND magasin_id IS NOT NULL)` ; `(nature = 'magasin' AND vend_son_stock IS NOT NULL) OR
+(nature = 'depot' AND vend_son_stock IS NULL)` (M-22). Un CHECK ne lit pas une autre ligne : un
 déclencheur vérifie que le parent est bien un magasin, parce que les sites
 s'écrivent dans l'admin, hors de nos services (B2, H38).
 
@@ -373,7 +377,7 @@ d'une ligne, donc d'un site (ADR 0022).
 | id | bigint | clé primaire | conventions |
 | commande | → Commande | | |
 | article | → Article | non archivé à l'ajout (service) | |
-| site | → Site | le magasin de la commande ou l'un de ses dépôts (service et déclencheur `commandes/0008`) ; obligatoire ; non archivé à l'ajout (service) | ADR 0022, M-21 |
+| site | → Site | le magasin de la commande ou l'un de ses dépôts (service et déclencheur `commandes/0008`), jamais un magasin à `vend_son_stock` faux (service et déclencheur `commandes/0010`) ; obligatoire ; non archivé à l'ajout (service) ; omis à la saisie : le magasin s'il vend son stock, sinon son seul dépôt non archivé, sinon refus | ADR 0022, 0023, M-21, M-22 |
 | quantite | numeric(12,3) | `> 0` | H15 |
 
 Unique (commande, article, site) (H36, ADR 0022) : un article sorti de deux sites
@@ -559,7 +563,8 @@ ceux de la base.
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
 | site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
-| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) |
+| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement ; jamais un magasin qui ne vend pas son stock | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) ; ADR 0023, `commandes/0010` (M-22) |
+| magasin inséré sans `vend_son_stock` : vrai ; dernier dépôt non archivé d'un magasin non archivé : ni archivé, ni rattaché ailleurs | Site | ADR 0023 ; `referentiels/0003` (M-22) |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |
 | référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |

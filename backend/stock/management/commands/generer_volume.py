@@ -22,6 +22,8 @@ reste à zéro ou plus).
 Forme du volume : quelques articles très demandés et une longue traîne (poids
 1 / rang), des livraisons sur les magasins, des entrées surtout sur les dépôts,
 des envois des dépôts vers leur magasin, reçus le lendemain, parfois avec écart.
+Les magasins vendent donc leur propre stock (`vend_son_stock`, ADR 0023) et ont chacun
+au moins un dépôt (`--depots-par-magasin` vaut 1 au moins).
 """
 
 import random
@@ -118,7 +120,12 @@ class Generateur:
         self.magasins, self.depots = [], []
         for i in range(1, o["magasins"] + 1):
             magasin, _ = Site.objects.get_or_create(
-                code=f"VM{i:02}", defaults={"nom": f"Magasin volume {i}", "nature": "magasin"}
+                code=f"VM{i:02}",
+                defaults={
+                    "nom": f"Magasin volume {i}",
+                    "nature": "magasin",
+                    "vend_son_stock": True,  # livré et réapprovisionné sur place (ADR 0023)
+                },
             )
             self.magasins.append(magasin.pk)
             for j in range(1, o["depots_par_magasin"] + 1):

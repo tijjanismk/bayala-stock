@@ -60,8 +60,11 @@ def test_un_magasin_et_un_depot_rattache_se_creent_et_passent_au_journal_d_audit
     auteur = gestionnaire()
     navigateur = navigateur_de(auteur)
 
-    reponse_m = creer(navigateur, nom=" Magasin du Grand Marché ", nature="magasin")
+    reponse_m = creer(
+        navigateur, nom=" Magasin du Grand Marché ", nature="magasin", vend_son_stock=True
+    )
     m1 = reponse_m.json()
+    premier_depot = m1.pop("depot")  # créé avec le magasin (ADR 0023, A-22)
     reponse_d = creer(navigateur, nom="Dépôt de Sogoniko", nature="depot", magasin=m1["id"])
 
     assert reponse_m.status_code == reponse_d.status_code == 201
@@ -73,11 +76,12 @@ def test_un_magasin_et_un_depot_rattache_se_creent_et_passent_au_journal_d_audit
         "nom": "Magasin du Grand Marché",
         "nature": "magasin",
         "magasin": None,
+        "vend_son_stock": True,
         "archive": False,
     }
-    assert reponse_d.json()["magasin"] == m1["id"]
+    assert reponse_d.json()["magasin"] == m1["id"] == premier_depot["magasin"]
     assert Site.objects.get(pk=reponse_d.json()["id"]).magasin_id == m1["id"]
-    for site in (m1["id"], reponse_d.json()["id"]):
+    for site in (m1["id"], premier_depot["id"], reponse_d.json()["id"]):
         trace = JournalAudit.objects.get(
             table_suivie="referentiels_site", objet_id=site, action=JournalAudit.Action.CREATION
         )
@@ -134,7 +138,9 @@ def test_un_depot_rattache_a_un_site_inconnu_est_refuse_sur_le_champ_magasin():
 def test_un_nom_en_double_est_refuse_sur_son_champ():
     magasin("M1")
 
-    reponse = creer(navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin")
+    reponse = creer(
+        navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin", vend_son_stock=True
+    )
 
     assert reponse.status_code == 422
     assert reponse.json()["champs"] == {"nom": "Ce nom existe déjà."}
@@ -151,7 +157,7 @@ def test_un_code_envoye_a_la_creation_est_refuse():
 
 def test_le_meme_site_envoye_deux_fois_en_cree_un_seul():
     navigateur = navigateur_de(gestionnaire())
-    corps = {"nom": "Magasin du Grand Marché", "nature": "magasin"}
+    corps = {"nom": "Magasin du Grand Marché", "nature": "magasin", "vend_son_stock": True}
 
     premier = creer(navigateur, **corps)
     second = creer(navigateur, **corps)
@@ -159,7 +165,7 @@ def test_le_meme_site_envoye_deux_fois_en_cree_un_seul():
     assert premier.status_code == 201
     assert second.status_code == 422
     assert second.json()["champs"]["nom"] == "Ce nom existe déjà."
-    assert Site.objects.count() == 1
+    assert Site.objects.count() == 2  # le magasin et son premier entrepôt (ADR 0023)
 
 
 def manquer_le_premier_controle_d_unicite(monkeypatch):
@@ -180,7 +186,9 @@ def test_un_nom_pris_pendant_la_creation_est_refuse_sur_le_champ_nom(monkeypatch
     magasin("M1")
     manquer_le_premier_controle_d_unicite(monkeypatch)
 
-    reponse = creer(navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin")
+    reponse = creer(
+        navigateur_de(gestionnaire()), nom="Magasin M1", nature="magasin", vend_son_stock=True
+    )
 
     assert reponse.status_code == 422
     assert reponse.json()["champs"] == {"nom": "Ce nom existe déjà."}

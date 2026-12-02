@@ -12,7 +12,8 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
    triés par id (`FOR SHARE`, T70) ; ordre des dates par rapport au stock
    initial du site de l'opération (B7) ; lignes
    refusées : article ou site archivé, ligne hors transit sur un autre site
-   que celui de l'opération (ADR 0002, 0003, T73) ;
+   que celui de l'opération (ADR 0002, 0003, T73), ligne (en transit comprise) sur un
+   magasin qui ne vend pas son propre stock, quelle que soit la nature (ADR 0023, T804) ;
 4. soldes manquants créés à zéro, puis verrouillés (`FOR UPDATE`), triés par
    site puis article (ADR 0004) ; Python n'écrit jamais leur quantité ; puis
    nouvelle lecture de la clé ;
@@ -56,7 +57,7 @@ from metier.dates import controler_date_reelle, controler_date_saisie, controler
 from metier.disponibilite import controler_retrait
 from metier.erreurs import RefusMetier
 from metier.quantites import PLAFOND, afficher_quantite, exiger_signee
-from metier.referentiels import controler_utilisable
+from metier.referentiels import controler_stock_propre, controler_utilisable
 from referentiels.models import Article, Site
 
 from .models import AVEC_MOTIF, Mouvement, Nature, Operation
@@ -302,6 +303,8 @@ def _enregistrer(
                 )
             controler_utilisable(articles[ligne.article].archive, str(articles[ligne.article]))
             controler_utilisable(site.archive, str(site))
+            # Relu après le verrou du site : un passage à « non » simultané attend le geste.
+            controler_stock_propre(str(site), site.nature, site.vend_son_stock)
         except RefusMetier as erreur:
             refus.append(_refus_de_ligne(rang, ligne, articles[ligne.article], erreur, False))
         else:

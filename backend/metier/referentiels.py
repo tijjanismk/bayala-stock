@@ -1,4 +1,5 @@
-"""Un élément de référentiel archivé ne sert plus dans une nouvelle opération (T44)."""
+"""Référentiels : un élément archivé ne sert plus (T44) ; le magasin, ses entrepôts et son
+stock propre (ADR 0023)."""
 
 from .erreurs import RefusMetier
 
@@ -72,3 +73,88 @@ def controler_unite_choisie(nom: str, archivee: bool) -> None:
     porte déjà la garde."""
     if archivee:
         raise RefusMetier(f"L'unité « {nom} » est archivée : elle ne se choisit plus.", libelle=nom)
+
+
+# Magasin, ses entrepôts et son stock propre (ADR 0023, M-22). Le code dit `depot`, les
+# messages disent « entrepôt » (ADR 0023, D2).
+
+
+def controler_stock_propre(libelle: str, nature: str, vend_son_stock: bool | None) -> None:
+    """Refuse d'écrire du stock sur un magasin qui ne vend pas son propre stock : il ne
+    reçoit ni ne sort de marchandise, tout passe par ses entrepôts (ADR 0023, A1). Un
+    entrepôt, ou un magasin à « oui », passe."""
+    if nature == "magasin" and vend_son_stock is False:
+        raise RefusMetier(
+            f"« {libelle} » ne vend pas son propre stock : il ne reçoit ni ne sort de "
+            "marchandise ; passez par l'un de ses entrepôts.",
+            libelle=libelle,
+        )
+
+
+def controler_site_de_vente(libelle: str, nature: str, vend_son_stock: bool | None) -> None:
+    """Une ligne de commande ne porte pas un magasin qui ne vend pas son propre stock
+    (ADR 0023) ; elle se prend dans l'un de ses entrepôts."""
+    if nature == "magasin" and vend_son_stock is False:
+        raise RefusMetier(
+            f"« {libelle} » ne vend pas son propre stock : une ligne se prend dans l'un "
+            "de ses entrepôts.",
+            libelle=libelle,
+        )
+
+
+def site_par_defaut(
+    magasin_id: int, vend_son_stock: bool | None, depots_non_archives: list[int]
+) -> int:
+    """Le site d'une ligne envoyée sans site (T640, ADR 0023) : le magasin s'il vend son
+    stock ; sinon son seul entrepôt non archivé ; sinon le site est exigé, jamais deviné."""
+    if vend_son_stock is not False:
+        return magasin_id
+    if len(depots_non_archives) == 1:
+        return depots_non_archives[0]
+    raise RefusMetier("Indiquez l'entrepôt de cette ligne.", magasin_id=magasin_id)
+
+
+def controler_dernier_depot(libelle_magasin: str, autres_depots_non_archives: int) -> None:
+    """Un magasin garde toujours un entrepôt non archivé (ADR 0023, B1) : le dernier ne
+    s'archive pas et ne change pas de magasin."""
+    if autres_depots_non_archives == 0:
+        raise RefusMetier(
+            f"« {libelle_magasin} » garde toujours un entrepôt : on n'archive pas son "
+            "dernier entrepôt, on n'en change pas le magasin.",
+            libelle=libelle_magasin,
+        )
+
+
+def controler_droit_de_reglage(superutilisateur: bool) -> None:
+    """Changer `vend_son_stock` d'un magasin : le superutilisateur actif seul (ADR 0023, C1)."""
+    if not superutilisateur:
+        raise RefusMetier(
+            "Seul le superutilisateur change ce que vend un magasin (ADR 0023).",
+            droit="superutilisateur",
+        )
+
+
+def controler_passage_a_non(
+    libelle: str, *, stock_non_nul: bool, ligne_ouverte: bool, depots_non_archives: int
+) -> None:
+    """Passer un magasin à « ne vend pas son propre stock » (ADR 0023, C1) exige un stock
+    nul au magasin (transit compris, T801), aucune ligne de commande ouverte sur lui, et un
+    entrepôt non archivé pour servir ses commandes (T802). Passer à « oui » est libre."""
+    if stock_non_nul:
+        raise RefusMetier(
+            f"« {libelle} » a encore du stock : videz-le vers ses entrepôts avant de dire "
+            "qu'il ne vend pas son propre stock.",
+            libelle=libelle,
+        )
+    if ligne_ouverte:
+        raise RefusMetier(
+            f"« {libelle} » porte des lignes de commande encore ouvertes : livrez-les, "
+            "annulez-les ou passez-les à un entrepôt d'abord.",
+            libelle=libelle,
+        )
+    if depots_non_archives == 0:
+        raise RefusMetier(
+            f"« {libelle} » n'a aucun entrepôt : créez-en un avant de dire qu'il ne vend "
+            "pas son propre stock.",
+            libelle=libelle,
+        )

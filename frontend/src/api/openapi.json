@@ -868,7 +868,7 @@
       },
       "post": {
         "operationId": "creer_site",
-        "summary": "Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001)",
+        "summary": "Crée un magasin (MAG-001) avec son premier entrepôt (DEP-001), rendus ensemble, ou un entrepôt rattaché à un magasin",
         "parameters": [],
         "responses": {
           "201": {
@@ -876,7 +876,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SiteSortie"
+                  "$ref": "#/components/schemas/SiteCree"
                 }
               }
             }
@@ -935,7 +935,7 @@
     "/api/sites/{site_id}": {
       "patch": {
         "operationId": "modifier_site",
-        "summary": "Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas",
+        "summary": "Renomme un site, l'archive ou le désarchive, change ce que vend un magasin (superutilisateur) ; code, nature et magasin ne changent pas",
         "parameters": [
           {
             "in": "path",
@@ -3720,7 +3720,7 @@
     "/api/magasins/{magasin_id}/emplacements": {
       "get": {
         "operationId": "emplacements_des_articles",
-        "summary": "Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont",
+        "summary": "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses dépôts s'ils en ont, sinon le seul dépôt d'un magasin qui ne vend pas son stock",
         "parameters": [
           {
             "in": "path",
@@ -3792,7 +3792,7 @@
             }
           }
         },
-        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement\ns'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la\nlecture : 403.",
+        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son\npropre stock, jamais sinon ; un dépôt s'il en a en stock présent ; et, pour un magasin\nqui ne vend pas son stock, quand aucun dépôt n'a l'article, son site par défaut (son seul\ndépôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la lecture : 403.",
         "tags": [
           "commandes"
         ],
@@ -8669,6 +8669,17 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           }
         },
         "required": [
@@ -9062,6 +9073,77 @@
         "title": "ClientModification",
         "type": "object"
       },
+      "SiteCree": {
+        "description": "Le site créé ; pour un magasin, son premier entrepôt dans `depot` (ADR 0023).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          },
+          "depot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteSortie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature",
+          "magasin",
+          "archive"
+        ],
+        "title": "SiteCree",
+        "type": "object"
+      },
       "SiteSortie": {
         "properties": {
           "id": {
@@ -9094,6 +9176,17 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           },
           "archive": {
             "title": "Archive",
@@ -9138,6 +9231,30 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
+          },
+          "nom_depot": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Depot"
           }
         },
         "required": [
@@ -9173,6 +9290,17 @@
               }
             ],
             "title": "Archive"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           }
         },
         "title": "SiteModification",

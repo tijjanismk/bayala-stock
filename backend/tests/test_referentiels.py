@@ -110,6 +110,8 @@ def test_renommer_archiver_et_rerattacher_restent_permis():
     m1 = magasin()
     m2 = magasin(code="M2", nom="Magasin du fleuve")
     d = depot(m1)
+    # M1 garde un entrepôt : le dernier ne s'archive pas ni ne change de magasin (ADR 0023)
+    Site.objects.create(code="D9", nom="Dépôt de réserve", nature="depot", magasin=m1)
     d.nom = "Dépôt de Sébénikoro"
     d.magasin = m2
     d.archive = True
@@ -296,6 +298,8 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_site_archivage",  # posé par la migration de stock (B3, T54)
         "t_referentiels_site_reste_a_livrer",  # posé par la migration de commandes (H55, M-7)
         "t_referentiels_site_audit",  # posé par la migration d'audit (ADR 0005)
+        "t_referentiels_site_reglage_par_defaut",  # ADR 0023, `0003` (M-22)
+        "t_referentiels_site_dernier_depot",  # ADR 0023, `0003` (M-22)
     },
     "referentiels_unite": {  # M-16 (ADR 0017)
         "t_referentiels_unite_nom_immuable",
@@ -408,13 +412,20 @@ def test_l_admin_ne_change_pas_le_code_d_un_article(admin_client):
 
 
 def test_l_admin_cree_un_site_et_un_article_sans_code(admin_client):
-    site = admin_client.post("/admin/referentiels/site/add/", {"nom": "Neuf", "nature": "magasin"})
+    site = admin_client.post(
+        "/admin/referentiels/site/add/",
+        {"nom": "Neuf", "nature": "magasin", "vend_son_stock": "false"},
+    )
     article = admin_client.post(
         "/admin/referentiels/article/add/", {"nom": "Riz", "unite": "pièce"}
     )
 
     assert site.status_code == article.status_code == 302
-    assert Site.objects.get(nom="Neuf").code.startswith("MAG-")
+    neuf = Site.objects.get(nom="Neuf")
+    assert neuf.code.startswith("MAG-") and neuf.vend_son_stock is False
+    # ADR 0023 : le magasin naît avec son premier entrepôt, nom proposé par défaut
+    assert neuf.depots.get().nom == "Entrepôt Neuf"
+    assert neuf.depots.get().code.startswith("DEP-")
     assert Article.objects.get(nom="Riz").code.startswith("ART-")
 
 

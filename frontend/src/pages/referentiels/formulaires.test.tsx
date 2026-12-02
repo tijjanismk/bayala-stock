@@ -77,7 +77,8 @@ function libelle(id: string) {
 describe("« (facultatif) » suit le schéma de l'API", () => {
   // Hors comparaison, chacun pour sa raison : l'unité est une liste toujours
   // remplie (« pièce » d'avance) ; le magasin est exigé pour un dépôt, ce que
-  // le serveur juge ; la nature est en boutons, l'un toujours coché.
+  // le serveur juge ; la nature est en boutons, l'un toujours coché ; le réglage
+  // du magasin et le nom de son premier entrepôt (A-22) arrivent avec E-28.
   test.each<Cas>([
     {
       schema: "ArticleCreation",
@@ -97,7 +98,7 @@ describe("« (facultatif) » suit le schéma de l'API", () => {
       schema: "SiteCreation",
       adresse: "/sites/nouveau",
       prefixe: "site",
-      hors: ["nature", "magasin"],
+      hors: ["nature", "magasin", "vend_son_stock", "nom_depot"],
       reseau: { "GET /api/sites": () => reponseJson(200, [MEDINE]) },
     },
   ])("$schema", async ({ schema, adresse, prefixe, hors, reseau }) => {

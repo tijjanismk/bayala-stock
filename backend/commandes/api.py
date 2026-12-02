@@ -30,6 +30,10 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   est dans chaque sortie. `…/lignes/{article_id}` se précise par `?site=`. La livraison part
   du site des lignes (`lignes` de `…/livraisons/sites`, `depuis` et `motif` pour le
   superutilisateur) ; les emplacements ne rendent que les sites qui ont du stock.
+- Magasin sans stock propre (A-22, ADR 0023) : une ligne sans site prend le site par défaut
+  (le magasin s'il vend son stock, sinon son seul entrepôt) ; sinon 422 sur sa ligne
+  (« Indiquez l'entrepôt de cette ligne. ») ; les emplacements ne rendent pas un magasin à
+  « non », et rendent son seul entrepôt même à zéro quand aucun site n'a l'article.
 - Commande livrée dans le même geste (A-16, T660 à T664) : `POST /commandes` avec
   `livrer_maintenant` crée puis livre depuis les sites des lignes, dans une transaction et
   sous une clé ; stock manquant : tout refusé ; la réponse porte les `livraisons`.
@@ -53,6 +57,7 @@ from config.pagination import Page, Pagination, paginer
 from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
 from metier.numeros import cle_de_commande, numero_commande, numero_operation
+from metier.referentiels import site_par_defaut
 from referentiels.models import Article, Site
 from stock.api import DateReelle
 from stock.api import LigneSaisie as LigneStricte
@@ -596,18 +601,21 @@ class FiltreEmplacements(Schema):
     auth=porte("commandes.saisir_commande", site="magasin_id"),
     response={200: list[Emplacement], **ERREURS},
     operation_id="emplacements_des_articles",
-    summary="Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont",
+    summary=(
+        "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses "
+        "dépôts s'ils en ont, sinon le seul dépôt d'un magasin qui ne vend pas son stock"
+    ),
 )
 def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
     """Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
-    (ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement
-    s'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la
-    lecture : 403."""
-    if (
-        not sites_en_lecture(request.user)
-        .filter(pk=magasin_id, nature=Site.Nature.MAGASIN)
-        .exists()
-    ):
+    (ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son
+    propre stock, jamais sinon ; un dépôt s'il en a en stock présent ; et, pour un magasin
+    qui ne vend pas son stock, quand aucun dépôt n'a l'article, son site par défaut (son seul
+    dépôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la lecture : 403."""
+    magasin = (
+        sites_en_lecture(request.user).filter(pk=magasin_id, nature=Site.Nature.MAGASIN).first()
+    )
+    if magasin is None:
         raise SiteNonAutorise()
     articles = set(filtre.article)
     if Article.objects.filter(pk__in=articles).count() != len(articles):
@@ -618,25 +626,38 @@ def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
             archive=False,
         ).order_by("-nature", "code")  # « magasin » d'abord, puis ses dépôts
     )
+    if magasin.vend_son_stock is False:
+        sites = [site for site in sites if site.pk != magasin_id]
+    try:
+        defaut = site_par_defaut(
+            magasin_id, magasin.vend_son_stock, [s.pk for s in sites if s.pk != magasin_id]
+        )
+    except RefusMetier:
+        defaut = None  # plusieurs dépôts : l'écran fait choisir (« indiquez l'entrepôt »)
     soldes = {
         (site_id, article_id): quantite
         for site_id, article_id, quantite in Solde.objects.filter(
             site__in=sites, article_id__in=articles
         ).values_list("site_id", "article_id", "quantite")
     }
-    return [
-        {
-            "site_id": site.pk,
-            "site_code": site.code,
-            "site_nom": site.nom,
-            "nature": site.nature,
-            "article_id": article_id,
-            "quantite": soldes.get((site.pk, article_id), Decimal("0.000")),
+    rendus = []
+    for article_id in sorted(articles):
+        avec_stock = {
+            site.pk for site in sites if soldes.get((site.pk, article_id), Decimal("0")) > 0
         }
-        for article_id in sorted(articles)
-        for site in sites
-        if site.pk == magasin_id or soldes.get((site.pk, article_id), Decimal("0")) > 0
-    ]
+        for site in sites:
+            if site.pk == defaut or site.pk in avec_stock:
+                rendus.append(
+                    {
+                        "site_id": site.pk,
+                        "site_code": site.code,
+                        "site_nom": site.nom,
+                        "nature": site.nature,
+                        "article_id": article_id,
+                        "quantite": soldes.get((site.pk, article_id), Decimal("0.000")),
+                    }
+                )
+    return rendus
 
 
 @router.post(

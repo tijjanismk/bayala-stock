@@ -36,6 +36,7 @@ class SiteDuPerimetre(Schema):
     archive: bool
     ecriture: bool
     magasin: int | None = None  # magasin de rattachement d'un dépôt (A-14, T401)
+    vend_son_stock: bool | None = None  # magasin : vend son propre stock (ADR 0023) ; nul : dépôt
 
 
 class Moi(Schema):
@@ -62,6 +63,7 @@ def sites_du_perimetre(utilisateur) -> list[dict]:
             "nom": site.nom,
             "nature": site.nature,
             "magasin": site.magasin_id,
+            "vend_son_stock": site.vend_son_stock,
             "archive": site.archive,
             "ecriture": site.pk in ecriture,
         }

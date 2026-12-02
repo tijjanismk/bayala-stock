@@ -411,6 +411,8 @@ def test_archiver_sans_solde_ni_transit_est_permis(magasin, depot, auteur, riz):
     mouvement(reception, riz, "2")
     sortie = operation(depot, auteur, nature="correction", motif="sacs percés")
     mouvement(sortie, riz, "-2")  # solde à zéro, transit clos
+    # le magasin garde un entrepôt : le dernier ne s'archive pas (ADR 0023)
+    Site.objects.create(code="D9", nom="Dépôt de réserve", nature="depot", magasin=magasin)
 
     riz.archive = True
     riz.save()
@@ -424,6 +426,7 @@ def test_archiver_sans_solde_ni_transit_est_permis(magasin, depot, auteur, riz):
 
 def test_un_mouvement_sur_un_article_ou_un_site_archive_est_refuse(magasin, depot, auteur, riz):
     sucre = Article.objects.create(code="SUC1", nom="Sucre 1 kg", archive=True)
+    Site.objects.create(code="D9", nom="Dépôt de réserve", nature="depot", magasin=magasin)
     depot.archive = True
     depot.save()
     op = operation(magasin, auteur)
@@ -718,6 +721,8 @@ def inserer_mouvement(curseur, site_id, auteur_id, article_id, quantite, en_tran
 def deux_sites_et_un_article():
     magasin = Site.objects.create(code="M1", nom="Magasin", nature=Site.Nature.MAGASIN)
     depot = Site.objects.create(code="D1", nom="Dépôt", nature=Site.Nature.DEPOT, magasin=magasin)
+    # le magasin garde un entrepôt quand D1 s'archive (ADR 0023)
+    Site.objects.create(code="D9", nom="Dépôt de réserve", nature="depot", magasin=magasin)
     riz = Article.objects.create(code="RIZ50", nom="Riz brisé 50 kg", unite_id=unite("sac"))
     return magasin, depot, riz
 
