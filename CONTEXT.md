@@ -47,7 +47,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   (H21). Référentiels, droits et commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
-- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008), déplacement (ADR 0024), transfert (T98) ou document remplacé (ADR 0020, T477 ; envoi remplacé : transfert, puis ses opérations, T604), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
+- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008), déplacement (ADR 0024), inventaire (ADR 0025), transfert (T98) ou document remplacé (ADR 0020, T477 ; envoi remplacé : transfert, puis ses opérations, T604), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).
@@ -80,8 +80,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   simulé. Chaque tâche livre ses critères d'acceptation en tests.
 - Qualité : ruff (lint, format) ; ESLint, Prettier, `tsc` strict.
   `scripts/verifier.*` est la seule définition de « vert ».
-- Fins de ligne LF (`.gitattributes`) ; scripts PowerShell sans accent.
-- Commits en français, `type(portée): résumé` (`docs/git.md`).
+- Fins de ligne LF (`.gitattributes`) ; scripts PowerShell sans accent ; commits en français, `type(portée): résumé` (`docs/git.md`).
 - Limites : `CLAUDE.md` 60 lignes, ce fichier 120, `en-cours.md` 20 lignes de 200 caractères au plus.
 
 ## Vocabulaire
@@ -106,6 +105,7 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Entrée | arrivée de marchandise sur un site, référence libre, sans fournisseur (H8) | `Operation`, nature `entree` |
 | Déplacement | d'un site à un autre : brouillon sans stock, puis validé par `stock.valider_deplacement` (envoi et réception entière écrits ensemble, `Transfert` et `Reception`, sans transit) ou rejeté avec motif (ADR 0024, remplace H11) | `stock.Deplacement` |
 | Correction | ajustement de stock, droit dédié et motif obligatoire (H9) | `Operation`, nature `correction` |
+| Inventaire | comptage d'un site, article par article, hors stock ; une ligne dont l'article a bougé depuis se recompte ; validé par `stock.valider_inventaire`, ses écarts s'écrivent sous la nature `inventaire`, jamais en correction ; partiel permis ; serveur et API seulement (ADR 0025) | `stock.Inventaire`, `LigneInventaire` |
 | Stock initial | stock d'un site à l'ouverture, importé une fois (H10) | `Operation`, nature `stock_initial` |
 | Opération | geste validé et tracé : site, auteur, date réelle, date de saisie | `stock.Operation` |
 | Mouvement | variation de stock écrite par une opération : site, article, quantité signée | `stock.Mouvement` |

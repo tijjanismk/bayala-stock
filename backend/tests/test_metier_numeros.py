@@ -23,6 +23,7 @@ TABLE_ADR = {
     Nature.ENVOI: "ENV",
     Nature.RECEPTION: "REC",
     Nature.CONTRE_PASSATION: "CTR",  # ajouté par M-18 (ADR 0020, T471), absent de l'ADR 0018
+    Nature.INVENTAIRE: "INV",  # ajouté par M-24 (ADR 0025, T871), absent de l'ADR 0018
 }
 
 

@@ -642,6 +642,11 @@ DECLENCHEURS_ATTENDUS = {
         "t_stock_lignedeplacement_figee",
         "t_stock_lignedeplacement_audit",
     },
+    "stock_inventaire": {"t_stock_inventaire_fige", "t_stock_inventaire_audit"},  # M-24
+    "stock_ligneinventaire": {
+        "t_stock_ligneinventaire_figee",
+        "t_stock_ligneinventaire_audit",
+    },
 }
 
 

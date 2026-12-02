@@ -2827,6 +2827,551 @@
         ]
       }
     },
+    "/api/inventaires": {
+      "get": {
+        "operationId": "lister_inventaires",
+        "summary": "Inventaires des sites lus, filtrés par site et par état, récents d'abord",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "default": "tous",
+              "enum": [
+                "ouvert",
+                "clos",
+                "tous"
+              ],
+              "title": "Etat",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageInventaires"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "ouvrir_inventaire",
+        "summary": "Ouvre un inventaire sur un site, sans stock ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ouverture"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}": {
+      "get": {
+        "operationId": "lire_inventaire",
+        "summary": "Un inventaire et ses lignes : compté, stock lu, écart, état (dont « à recompter »)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/lignes": {
+      "post": {
+        "operationId": "compter_ligne_inventaire",
+        "summary": "Compte un article de l'inventaire, ou le recompte tant que sa ligne n'est pas validée",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Comptage"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/validation": {
+      "post": {
+        "operationId": "valider_inventaire",
+        "summary": "Valide les lignes comptées : écrit leurs écarts ; les lignes à recompter sont refusées une à une ; Idempotency-Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireValide"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/cloture": {
+      "post": {
+        "operationId": "clore_inventaire",
+        "summary": "Clôt un inventaire : il ne change plus ; ses lignes non validées sont gardées",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/commandes": {
       "get": {
         "operationId": "lister_commandes",
@@ -4575,7 +5120,8 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "inventaire"
                   ],
                   "type": "string"
                 },
@@ -4819,7 +5365,8 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "inventaire"
                   ],
                   "type": "string"
                 },
@@ -7066,7 +7613,9 @@
                     "commandes_commande",
                     "commandes_lignecommande",
                     "stock_deplacement",
-                    "stock_lignedeplacement"
+                    "stock_lignedeplacement",
+                    "stock_inventaire",
+                    "stock_ligneinventaire"
                   ],
                   "type": "string"
                 },
@@ -7270,7 +7819,9 @@
                     "commandes_commande",
                     "commandes_lignecommande",
                     "stock_deplacement",
-                    "stock_lignedeplacement"
+                    "stock_lignedeplacement",
+                    "stock_inventaire",
+                    "stock_ligneinventaire"
                   ],
                   "type": "string"
                 },
@@ -10592,6 +11143,562 @@
         "title": "Validation",
         "type": "object"
       },
+      "FiltresInventaires": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "etat": {
+            "default": "tous",
+            "enum": [
+              "ouvert",
+              "clos",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
+          }
+        },
+        "title": "FiltresInventaires",
+        "type": "object"
+      },
+      "InventaireResume": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides"
+        ],
+        "title": "InventaireResume",
+        "type": "object"
+      },
+      "PageInventaires": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/InventaireResume"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageInventaires",
+        "type": "object"
+      },
+      "InventaireDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneInventaireSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides",
+          "lignes"
+        ],
+        "title": "InventaireDetail",
+        "type": "object"
+      },
+      "LigneInventaireSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite_comptee": {
+            "title": "Quantite Comptee",
+            "type": "string"
+          },
+          "stock_lu": {
+            "title": "Stock Lu",
+            "type": "string"
+          },
+          "ecart": {
+            "title": "Ecart",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "a_valider",
+              "a_recompter",
+              "validee"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "compte_le": {
+            "format": "date-time",
+            "title": "Compte Le",
+            "type": "string"
+          },
+          "saisi_le": {
+            "format": "date-time",
+            "title": "Saisi Le",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "valide_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valide Par"
+          },
+          "valide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valide Le"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "operation_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Numero"
+          }
+        },
+        "required": [
+          "id",
+          "article_id",
+          "code",
+          "nom",
+          "unite",
+          "quantite_comptee",
+          "stock_lu",
+          "ecart",
+          "etat",
+          "compte_le",
+          "saisi_le",
+          "auteur",
+          "valide_par",
+          "valide_le",
+          "operation_id",
+          "operation_numero"
+        ],
+        "title": "LigneInventaireSortie",
+        "type": "object"
+      },
+      "Ouverture": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "Ouverture",
+        "type": "object"
+      },
+      "Comptage": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "compte_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compte Le"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "Comptage",
+        "type": "object"
+      },
+      "InventaireValide": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneInventaireSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "operation_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Numero"
+          },
+          "validees": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Validees",
+            "type": "array"
+          },
+          "refusees": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Refusees",
+            "type": "array"
+          },
+          "deja_enregistree": {
+            "title": "Deja Enregistree",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides",
+          "lignes",
+          "operation_id",
+          "operation_numero",
+          "validees",
+          "refusees",
+          "deja_enregistree"
+        ],
+        "title": "InventaireValide",
+        "type": "object"
+      },
       "FiltresCommandes": {
         "properties": {
           "page": {
@@ -12092,7 +13199,8 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "inventaire"
                 ],
                 "type": "string"
               },
@@ -12507,7 +13615,8 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "inventaire"
                 ],
                 "type": "string"
               },
@@ -14488,7 +15597,9 @@
                   "commandes_commande",
                   "commandes_lignecommande",
                   "stock_deplacement",
-                  "stock_lignedeplacement"
+                  "stock_lignedeplacement",
+                  "stock_inventaire",
+                  "stock_ligneinventaire"
                 ],
                 "type": "string"
               },
@@ -14790,7 +15901,9 @@
                   "commandes_commande",
                   "commandes_lignecommande",
                   "stock_deplacement",
-                  "stock_lignedeplacement"
+                  "stock_lignedeplacement",
+                  "stock_inventaire",
+                  "stock_ligneinventaire"
                 ],
                 "type": "string"
               },

@@ -266,6 +266,31 @@ test("journal : l'export demande le même journal en .xlsx, sans pagination", as
   });
 });
 
+test("journal : le geste « Inventaire » se choisit et filtre (A-24, ADR 0025)", async () => {
+  const reseau = simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/mouvements": ok(pageJournal(1, [mouvement(1)])),
+  });
+  afficher("/rapports/mouvements");
+  await screen.findByText("1 mouvement affiché sur 1.");
+
+  const geste = screen.getByLabelText("Geste");
+  expect(
+    screen.getByRole("option", { name: "Inventaire" }).getAttribute("value"),
+  ).toBe("inventaire");
+  fireEvent.change(geste, { target: { value: "inventaire" } });
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+
+  await waitFor(() =>
+    expect(reseau.vers("/api/rapports/mouvements")).toHaveLength(2),
+  );
+  expect(parametres(reseau.vers("/api/rapports/mouvements")[1])).toEqual({
+    nature: "inventaire",
+    page: "1",
+    par_page: "50",
+  });
+});
+
 test("journal : changer un filtre n'envoie rien avant « Afficher »", async () => {
   const reseau = simuler({
     "/api/sites": ok(SITES),

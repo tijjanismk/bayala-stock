@@ -37,7 +37,14 @@ from .tri import Groupee, Ordre, PageReglee, Sens, reglage
 router = Router(tags=["rapports"])
 
 NatureMouvement = Literal[
-    "stock_initial", "entree", "correction", "livraison", "retour", "envoi", "reception"
+    "stock_initial",
+    "entree",
+    "correction",
+    "livraison",
+    "retour",
+    "envoi",
+    "reception",
+    "inventaire",
 ]
 
 
