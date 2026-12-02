@@ -47,7 +47,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   (H21). Référentiels, droits et commandes modifiables passent au journal d'audit (ADR 0005).
 - La base tient une partie des règles (déclencheurs PL/pgSQL des migrations,
   liste dans `docs/schema-donnees.md`) : insertion seule, solde, audit.
-- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008), transfert (T98) ou document remplacé (ADR 0020, T477 ; envoi remplacé : transfert, puis ses opérations, T604), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
+- Plusieurs lignes écrites = une transaction ; verrous dans l'ordre : commande (ADR 0008), déplacement (ADR 0024), transfert (T98) ou document remplacé (ADR 0020, T477 ; envoi remplacé : transfert, puis ses opérations, T604), client d'une reprise (T116), puis sites, articles, soldes, triés (T70).
 - Une migration par tâche ; on ne modifie jamais une migration appliquée.
 - Refuser plutôt que faire semblant : ce qui ne sait pas faire lève une
   erreur qui le dit (exemple : `BAYALA_DEBUG=oui` est refusé au démarrage).
@@ -104,17 +104,17 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Annulation du non-livré | geste explicite, avec motif, qui solde le reste d'une ligne (H5) | `commandes.Annulation` |
 | Retour | marchandise rendue, rattachée à une livraison, remise en stock ; cause : client ou erreur de saisie (H13, H42) | `commandes.Retour` |
 | Entrée | arrivée de marchandise sur un site, référence libre, sans fournisseur (H8) | `Operation`, nature `entree` |
-| Transfert | d'un site à un autre : envoi, transit, réception, écart noté (H11, H12) | `stock.Transfert`, `stock.Reception` |
+| Déplacement | d'un site à un autre : brouillon sans stock, puis validé par `stock.valider_deplacement` (envoi et réception entière écrits ensemble, `Transfert` et `Reception`, sans transit) ou rejeté avec motif (ADR 0024, remplace H11) | `stock.Deplacement` |
 | Correction | ajustement de stock, droit dédié et motif obligatoire (H9) | `Operation`, nature `correction` |
 | Stock initial | stock d'un site à l'ouverture, importé une fois (H10) | `Operation`, nature `stock_initial` |
 | Opération | geste validé et tracé : site, auteur, date réelle, date de saisie | `stock.Operation` |
 | Mouvement | variation de stock écrite par une opération : site, article, quantité signée | `stock.Mouvement` |
-| Stock | somme des mouvements jusqu'à une date ; le total compte le transit | calculé |
+| Stock | somme des mouvements jusqu'à une date ; plus de transit depuis l'ADR 0024 | calculé |
 | Solde | stock présent d'un article sur un site, tenu par la base (ADR 0004) | `stock.Solde` |
 | Utilisateur | personne qui se connecte | `comptes.Utilisateur` |
 | Groupe | ensemble de droits donné à des utilisateurs (H17) | `auth.Group` |
 | Droit | permission d'accomplir un geste (H17) | `auth.Permission` |
 | Site autorisé | site sur lequel un utilisateur peut agir (H17) | `comptes.SiteAutorise` |
 | Journal d'audit | changements de référentiel et de droits : qui, quand, avant, après | `audit.JournalAudit` |
-| Brouillon | écriture proposée par MCP, validée ou rejetée par une personne (après la V1) | `assistant.BrouillonCommande` |
+| Brouillon de commande | écriture proposée par MCP, validée ou rejetée par une personne (après la V1) | `assistant.BrouillonCommande` |
 | Jeton MCP | clé d'un client MCP, au nom d'un utilisateur (après la V1) | `assistant.JetonMCP` |

@@ -7564,7 +7564,9 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement"
                   ],
                   "type": "string"
                 },
@@ -7766,7 +7768,9 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement"
                   ],
                   "type": "string"
                 },
@@ -15361,7 +15365,9 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement"
                 ],
                 "type": "string"
               },
@@ -15661,7 +15667,9 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement"
                 ],
                 "type": "string"
               },

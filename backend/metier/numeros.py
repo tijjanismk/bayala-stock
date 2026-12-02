@@ -12,6 +12,7 @@ from .erreurs import RefusMetier
 
 SEPARATEUR = "-"
 PREFIXE_COMMANDE = "CMD"
+PREFIXE_DEPLACEMENT = "DPL"  # ADR 0024, T822
 PREFIXES = {
     "stock_initial": "SIN",
     "entree": "ENT",
@@ -37,6 +38,12 @@ def numero_operation(nature: str, cle: int) -> str:
 def numero_commande(cle: int) -> str:
     """« CMD-42 »."""
     return f"{PREFIXE_COMMANDE}{SEPARATEUR}{cle}"
+
+
+def numero_deplacement(cle: int) -> str:
+    """« DPL-7 » : le déplacement n'est pas une opération (ADR 0024 ; « DEP » est le code
+    d'un dépôt, ADR 0017)."""
+    return f"{PREFIXE_DEPLACEMENT}{SEPARATEUR}{cle}"
 
 
 def cle_de_commande(texte: str) -> int:

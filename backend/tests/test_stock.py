@@ -634,6 +634,11 @@ DECLENCHEURS_ATTENDUS = {
     "stock_solde": set(),
     "stock_transfert": {"t_stock_transfert_insertion_seule"},  # M-10
     "stock_reception": {"t_stock_reception_insertion_seule"},  # M-10
+    "stock_deplacement": {"t_stock_deplacement_fige", "t_stock_deplacement_audit"},  # M-23
+    "stock_lignedeplacement": {
+        "t_stock_lignedeplacement_figee",
+        "t_stock_lignedeplacement_audit",
+    },
 }
 
 

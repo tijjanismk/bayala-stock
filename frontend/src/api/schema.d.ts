@@ -3109,7 +3109,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -3177,7 +3177,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -6920,7 +6920,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };
@@ -6975,7 +6975,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };

@@ -7,7 +7,9 @@ La base tient les règles (déclencheurs de la migration `0001_initial`) :
 - l'unité d'un article est figée dès son premier mouvement (B1), et un site ou
   un article qui a un solde ou du transit ne s'archive pas (B3, T54), ni un site
   qui a un envoi non reçu (migration `0004`, T97) ;
-- Transfert et Reception ne reçoivent que des insertions (`0004`).
+- Transfert et Reception ne reçoivent que des insertions (`0004`) ;
+- un déplacement et ses lignes changent tant qu'il est brouillon, plus ensuite, et ne
+  s'effacent pas (`0008`, ADR 0024) ; ils vont au journal d'audit (ADR 0005).
 Les permissions se réduisent à « voir » (T26) ; l'admin est en lecture seule.
 Le seul service qui écrit les opérations est `stock/services.py` (M-3).
 """
@@ -17,6 +19,8 @@ from django.db import models
 from django.db.models.functions import Length, Now, Trim
 from django.db.models.lookups import GreaterThan
 
+from metier import deplacements as regles
+from metier.numeros import numero_deplacement
 from referentiels.models import Article, Site
 
 QUANTITE = {"max_digits": 12, "decimal_places": 3}  # numeric(12,3) (H15, T22)
@@ -285,3 +289,149 @@ class Reception(models.Model):
 
     def __str__(self) -> str:
         return f"réception n° {self.pk}"
+
+
+class Deplacement(models.Model):
+    """Déplacement de marchandise d'un site à un autre, préparé en brouillon puis validé ou
+    rejeté (ADR 0024, M-23).
+
+    Le brouillon n'écrit aucun stock. La validation écrit l'envoi et sa réception entière
+    (`stock/deplacements.py`) et pose `envoi`. Validé ou rejeté, il ne change plus, et il ne
+    s'efface jamais (déclencheurs de `0008`). `validateur` : qui a validé ou rejeté.
+    """
+
+    class Etat(models.TextChoices):
+        BROUILLON = regles.BROUILLON, "brouillon"
+        VALIDE = regles.VALIDE, "validé"
+        REJETE = regles.REJETE, "rejeté"
+
+    origine = models.ForeignKey(
+        Site, verbose_name="origine", on_delete=models.PROTECT, related_name="deplacements_partis"
+    )
+    destination = models.ForeignKey(
+        Site,
+        verbose_name="destination",
+        on_delete=models.PROTECT,
+        related_name="deplacements_arrives",
+    )
+    etat = models.CharField(
+        "état", max_length=10, choices=Etat.choices, default=Etat.BROUILLON, db_default="brouillon"
+    )
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="auteur",
+        on_delete=models.PROTECT,
+        related_name="deplacements_prepares",
+    )
+    validateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="validé ou rejeté par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="deplacements_decides",
+    )
+    motif_rejet = models.TextField("motif du rejet", blank=True, default="", db_default="")
+    cree_le = models.DateTimeField("préparé le", db_default=Now(), editable=False)
+    modifie_le = models.DateTimeField("modifié le", db_default=Now())
+    decide_le = models.DateTimeField("validé ou rejeté le", null=True, blank=True)
+    # Clé d'idempotence de la préparation (ADR 0007, T821) ; celle de la validation est la
+    # clé de l'opération d'envoi (T823).
+    cle = models.UUIDField("clé d'idempotence")
+    envoi = models.OneToOneField(
+        "Transfert",
+        verbose_name="envoi écrit",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="deplacement",
+    )
+
+    class Meta:
+        verbose_name = "déplacement"
+        verbose_name_plural = "déplacements"
+        ordering = ["-cree_le", "-id"]
+        default_permissions = ["view"]
+        permissions = [("valider_deplacement", "Valider ou rejeter un déplacement")]  # ADR 0024
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(etat__in=regles.ETATS), name="stock_deplacement_etat_valide"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(origine=models.F("destination")),
+                name="stock_deplacement_deux_sites",
+                violation_error_message="Un déplacement va vers un autre site (H12).",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    etat=regles.BROUILLON,
+                    validateur__isnull=True,
+                    decide_le__isnull=True,
+                    envoi__isnull=True,
+                    motif_rejet="",
+                )
+                | models.Q(
+                    etat=regles.VALIDE,
+                    validateur__isnull=False,
+                    decide_le__isnull=False,
+                    envoi__isnull=False,
+                    motif_rejet="",
+                )
+                | models.Q(
+                    GreaterThan(Length(Trim("motif_rejet")), 0),
+                    etat=regles.REJETE,
+                    validateur__isnull=False,
+                    decide_le__isnull=False,
+                    envoi__isnull=True,
+                ),
+                name="stock_deplacement_etat_coherent",
+                violation_error_message=(
+                    "Un déplacement validé porte son envoi ; un déplacement rejeté, son motif."
+                ),
+            ),
+            models.UniqueConstraint(fields=["cle"], name="stock_deplacement_cle_unique"),
+        ]
+        indexes = [models.Index(fields=["etat", "cree_le"], name="stock_depl_etat_cree")]
+
+    def __str__(self) -> str:
+        return f"déplacement {self.numero}"
+
+    @property
+    def numero(self) -> str:
+        return numero_deplacement(self.pk)
+
+
+class LigneDeplacement(models.Model):
+    """Un article d'un déplacement et sa quantité ; une fois par déplacement (B8)."""
+
+    deplacement = models.ForeignKey(
+        Deplacement, verbose_name="déplacement", on_delete=models.PROTECT, related_name="lignes"
+    )
+    article = models.ForeignKey(
+        Article,
+        verbose_name="article",
+        on_delete=models.PROTECT,
+        related_name="lignes_deplacement",
+    )
+    quantite = models.DecimalField("quantité", **QUANTITE)
+
+    class Meta:
+        verbose_name = "ligne de déplacement"
+        verbose_name_plural = "lignes de déplacement"
+        ordering = ["deplacement", "id"]
+        default_permissions = ["view"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="stock_lignedeplacement_quantite_positive",
+                violation_error_message="Une quantité doit être strictement positive.",
+            ),
+            models.UniqueConstraint(
+                fields=["deplacement", "article"],
+                name="stock_lignedeplacement_article_une_fois",
+                violation_error_message="Un article ne figure qu'une fois par déplacement (B8).",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantite} {self.article.code}"
