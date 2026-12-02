@@ -699,3 +699,30 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   porteur) : lot 1 « Oui, lot 2 », lot 2 « Oui, code E-21 » ; règles 2, 3 et 4 de
   `docs/interface.md` changées : « Oui, les trois » ; découpage : « Oui, ce découpage » ; Entrée
   tapée avant les propositions : « Oui, dans E-21 ». E-20 était pris (ADR 0021) : E-21 à E-23.
+
+## 2026-12-02 — magasin sans stock propre, « entrepôt », déplacement en brouillon (ADR 0023, 0024)
+
+- Second poste (clone du jour). Le porteur rapporte son client, mot pour mot : « le choix des
+  sites doit etre dans la commande on ne vend pas d'un magasin selon mon client mais je sais
+  dans des magasins eloigne on n'est oblige de faire ca ou lors de la creation du magasin decder
+  sil le fait ou non donc on peut creer un depot lors de la creation du magasin lu meme me parle
+  de entreprot je sais pas la difference et la livraison suivra la commande ainsi que des retours
+  deonc tout partir de la commande etudie ca d'abord ».
+- Étude rendue : le site à la commande, la livraison et le retour qui la suivent existent déjà
+  (ADR 0022, 0016). Manque : le magasin qui ne vend pas son propre stock. Cela ferme les deux
+  questions restées ouvertes le 2026-11-29 (d'où sortent les fers ; sens de « magasin »).
+- Réponses du porteur aux cinq questions : « un entrepot sert un magasin, magasin a toujours des
+  entrepots lies, un retour revient au site au depot au magasin tu comprend deplacement en
+  brouillon ainsi que la validateur du superutilisateur ou droit ». Plus tôt le même jour : « ce
+  qui est transit on ne gere pas ».
+- Décisions, mot pour mot : ADR 0023 : « Oui, mais afficher « Entrepôt » » (réglage par magasin,
+  dépôt créé d'office, superutilisateur pour changer ; le mot affiché change, pas le code) ;
+  ADR 0024 : « c'est une seule personne qui valider ca cas meme » (une validation, sans
+  réception) ; qui valide : « Un droit donné au chef (Recommandé) ».
+- Tâches nées : M-22, A-22, E-28 (ADR 0023) ; M-23, A-23, E-29 (ADR 0024) ; E-30 (le mot
+  affiché). À relire à cause de l'ADR 0024 : A-18 (branche non fusionnée), E-19, A-21.
+- Méthode demandée par le porteur : « on code avec des sessions enfant pour aller vite en opus
+  5.5 eleve et tu verie leur travail et session fable pour les nterface utlisareur ».
+- E-27 (modifier une commande, site par ligne) : écrite et poussée ce jour sur
+  `claude/e27-modifier-commande-site`, « Site en lecture seule » ; son choix T790 (article ajouté
+  au magasin) est repris par E-28.

@@ -1,6 +1,6 @@
 # ADR 0015 — Une commande se sert dans le magasin et ses dépôts
 
-Statut : accepté le 2026-11-28
+Statut : accepté le 2026-11-28 ; décision A1 remplacée par l'ADR 0022 ; le stock propre du magasin revu par l'ADR 0023 le 2026-12-02
 
 Un ADR s'écrit avant la mise en œuvre, est numéroté dans l'ordre, et ne
 se réécrit jamais : pour changer d'avis, on écrit un nouvel ADR qui
