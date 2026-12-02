@@ -61,6 +61,21 @@ export const MENU: GroupeMenu[] = [
         icone: "entree",
         droit: "stock.saisir_entree",
       },
+      // ADR 0024 (E-29) : préparer un déplacement demande le droit de l'ancien
+      // envoi ; la liste se lit sans droit, comme sa route.
+      {
+        id: "deplacement-nouveau",
+        texte: "Déplacer de la marchandise",
+        chemin: "/deplacements/nouveau",
+        icone: "envoyer",
+        droit: "stock.envoyer_transfert",
+      },
+      {
+        id: "deplacements",
+        texte: "Déplacements",
+        chemin: "/deplacements",
+        icone: "recevoir",
+      },
       {
         id: "correction",
         texte: "Correction",
