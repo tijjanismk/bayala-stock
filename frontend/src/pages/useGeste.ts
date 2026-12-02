@@ -15,7 +15,9 @@ export type Issue<Rendu> =
  * Envoi d'un geste avec sa clé d'idempotence (ADR 0007) et la règle du
  * porteur après une réponse non reçue : « Figer la saisie » (T249).
  *
- * - La clé naît à l'ouverture et ne change qu'après un succès.
+ * - La clé naît à l'ouverture et change après un succès, un 409, un abandon,
+ *   ou quand l'écran envoie un autre geste (`autreCle` : la commande renvoyée
+ *   après un refus, T763).
  * - Pas de réponse (coupure) ou une erreur 5xx : la saisie se fige ; seul
  *   « Réessayer le même envoi » renvoie le même corps sous la même clé. Le
  *   serveur rend le geste déjà enregistré, ou l'enregistre une fois. Un 5xx
@@ -49,14 +51,22 @@ export function useGeste<Corps, Rendu>(
   const envoyer = async (
     corps: Corps,
     envoyes: number[],
+    /**
+     * Un autre geste que celui refusé : dans la commande, tout renvoi après
+     * un refus part sous une clé neuve (T662, T763), gardée ensuite pour
+     * « Réessayer le même envoi » après une coupure.
+     */
+    autreCle = false,
   ): Promise<Issue<Rendu>> => {
     if (enCours.current) return null;
+    const utilisee = autreCle ? nouvelleCle() : cle;
+    if (autreCle) setCle(utilisee);
     enCours.current = true;
     setEnvoi(true);
     setRefus(null);
     setEnregistree(null);
     setAbandonnee(false);
-    const resultat = await envoyerGeste(() => poster(corps, cle));
+    const resultat = await envoyerGeste(() => poster(corps, utilisee));
     enCours.current = false;
     setEnvoi(false);
 

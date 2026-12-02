@@ -17,6 +17,11 @@ export function useLignes<Extra extends object>(
   nouvelle: () => Extra,
   /** Lignes de départ : celles d'une commande rouverte pour la modifier (E-3). */
   depart: LigneSaisie<Extra>[] = [],
+  /**
+   * Ce qui désigne une ligne : son article par défaut ; une clé à elle quand
+   * le même article peut faire deux lignes (la commande, E-17, T760).
+   */
+  cle: (ligne: LigneSaisie<Extra>) => number = (ligne) => ligne.article.id,
 ) {
   const [lignes, setLignes] = useState<LigneSaisie<Extra>[]>(depart);
   const [erreurs, setErreurs] = useState<Map<number, string>>(new Map());
@@ -29,16 +34,28 @@ export function useLignes<Extra extends object>(
    * `quantite` : déjà tapée dans la recherche après une Entrée trop tôt (E-21).
    */
   const ajouter = (article: Article, quantite = "") => {
-    const deja = champs.current.get(article.id);
+    const deja = lignes.find((ligne) => ligne.article.id === article.id);
     if (deja) {
-      deja.focus();
+      champs.current.get(cle(deja))?.focus();
       return;
     }
-    aFocaliser.current = article.id;
-    setLignes((avant) => [
-      ...avant,
-      { article, quantite, ...nouvelle() } as LigneSaisie<Extra>,
-    ]);
+    const ligne = { article, quantite, ...nouvelle() } as LigneSaisie<Extra>;
+    aFocaliser.current = cle(ligne);
+    setLignes((avant) => [...avant, ligne]);
+  };
+
+  /**
+   * Ajoute une ligne telle quelle, même si son article est déjà là (un autre
+   * site, E-17), juste après la ligne `apres` ; focus sur sa quantité.
+   */
+  const inserer = (ligne: LigneSaisie<Extra>, apres?: number) => {
+    aFocaliser.current = cle(ligne);
+    setLignes((avant) => {
+      const rang = avant.findIndex((choix) => cle(choix) === apres);
+      return rang < 0
+        ? [...avant, ligne]
+        : [...avant.slice(0, rang + 1), ligne, ...avant.slice(rang + 1)];
+    });
   };
 
   /** Le refus d'une ligne s'efface dès qu'on la change ou qu'on la retire. */
@@ -50,22 +67,27 @@ export function useLignes<Extra extends object>(
       return apres;
     });
 
-  const changer = (id: number, valeurs: Partial<LigneSaisie<Extra>>) => {
+  const changer = (
+    id: number,
+    valeurs: Partial<LigneSaisie<Extra>>,
+    /** Un complément posé par l'écran (le site proposé, E-17), pas une correction. */
+    garderRefus = false,
+  ) => {
     setLignes((avant) =>
       avant.map((ligne) =>
-        ligne.article.id === id ? { ...ligne, ...valeurs } : ligne,
+        cle(ligne) === id ? { ...ligne, ...valeurs } : ligne,
       ),
     );
-    oublierRefus(id);
+    if (!garderRefus) oublierRefus(id);
   };
 
   const retirer = (id: number) => {
-    setLignes((avant) => avant.filter((ligne) => ligne.article.id !== id));
+    setLignes((avant) => avant.filter((ligne) => cle(ligne) !== id));
     oublierRefus(id);
     recherche.current?.focus();
   };
 
-  /** Le champ de quantité d'une ligne ; prend le focus quand la ligne arrive. */
+  /** Le champ de quantité d'une ligne (par sa clé) ; prend le focus quand la ligne arrive. */
   const champQuantite = (id: number) => (champ: HTMLInputElement | null) => {
     if (!champ) {
       champs.current.delete(id);
@@ -78,7 +100,10 @@ export function useLignes<Extra extends object>(
     }
   };
 
-  /** Rattache les refus du serveur aux lignes envoyées ; focus sur la première. */
+  /**
+   * Rattache les refus du serveur aux lignes envoyées (leurs clés, dans
+   * l'ordre d'envoi) ; focus sur la première.
+   */
   const montrerRefus = (refus: Refus | null, envoyes: number[]) => {
     const parArticle = new Map<number, string>();
     refus?.lignes.forEach((message, rang) => {
@@ -100,6 +125,8 @@ export function useLignes<Extra extends object>(
     erreurs,
     recherche,
     ajouter,
+    inserer,
+    cle,
     changer,
     retirer,
     champQuantite,

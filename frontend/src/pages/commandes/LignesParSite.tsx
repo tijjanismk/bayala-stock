@@ -1,0 +1,228 @@
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { useEffect } from "react";
+import type { Colonne } from "@/components/formulaire/TableLignes";
+import { Button } from "@/components/ui/button";
+import {
+  nomDuSite,
+  requeteEmplacements,
+  type Emplacement,
+} from "@/pages/commandes/commandes";
+import {
+  aDuStock,
+  compteDesLignes,
+  sitesAProposer,
+  type LigneParSite,
+  type SaisieParSite,
+} from "@/pages/commandes/lignes";
+import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
+import { avecUnite } from "@/pages/saisie";
+import { quantiteLisible } from "@/stock/formats";
+
+const COLONNES: Colonne[] = [{ entete: "Site", className: "w-[40%]" }];
+
+/**
+ * Les lignes de la commande à saisir (E-17) : la recherche au-dessus de la
+ * table, dans la section (T762, T776), puis N° | Article | Site | Quantité.
+ * Le site se choisit sur la ligne parmi ceux que le serveur rend pour
+ * l'article (T643 : le magasin toujours, un dépôt s'il en a, T777) ; « Autre
+ * site » fait une deuxième ligne du même article. L'écran ne juge rien : une
+ * quantité au-delà du stock part telle quelle, la commande est la source.
+ */
+export function LignesParSite({
+  saisie,
+  magasin,
+  nouvelleCle,
+}: {
+  saisie: SaisieParSite;
+  /** Le magasin de la commande : lui et ses dépôts servent les lignes. */
+  magasin: { id: number; nom: string };
+  /** La clé d'une ligne ajoutée par « Autre site ». */
+  nouvelleCle: () => number;
+}) {
+  const ids = [...new Set(saisie.lignes.map((ligne) => ligne.article.id))];
+  const lectures = useQueries({
+    queries: ids.map((id) => requeteEmplacements(magasin.id, [id])),
+  });
+  const lectureDe = (article: number) => lectures[ids.indexOf(article)];
+  const sitesDe = (article: number) =>
+    lectureDe(article)?.data?.filter((site) => site.article_id === article);
+
+  // Un seul endroit pose les sites d'office, pour que deux lignes du même
+  // article n'aient jamais le même (B1 de la relecture du 2026-12-02).
+  const poses = sitesAProposer(saisie.lignes, sitesDe);
+  const signature = poses
+    .map((pose) => `${pose.cle}:${pose.site.site_id}`)
+    .join(",");
+  const { changer } = saisie;
+  useEffect(() => {
+    for (const pose of poses) {
+      changer(
+        pose.cle,
+        { site: pose.site.site_id, nomDuSite: nomDuSite(pose.site) },
+        true,
+      );
+    }
+    // `poses` se recalcule à chaque rendu ; sa signature dit s'il a changé.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+
+  // Deux lignes d'un même article : « ligne 2 » distingue leurs noms (T774).
+  const precision = (ligne: LigneParSite, rang: number) =>
+    saisie.lignes.filter((autre) => autre.article.id === ligne.article.id)
+      .length > 1
+      ? `ligne ${rang + 1}`
+      : undefined;
+
+  return (
+    <LignesDeSaisie
+      saisie={saisie}
+      titre="Articles commandés"
+      colonnes={COLONNES}
+      avantQuantite
+      rechercheAuDessus
+      precision={precision}
+      pied={<strong>{compteDesLignes(saisie.lignes)}</strong>}
+      cases={(ligne) => [
+        <CaseSite
+          key="site"
+          ligne={ligne}
+          saisie={saisie}
+          magasin={magasin}
+          lecture={lectureDe(ligne.article.id)}
+          sites={sitesDe(ligne.article.id) ?? []}
+          precision={precision(ligne, saisie.lignes.indexOf(ligne))}
+          nouvelleCle={nouvelleCle}
+        />,
+      ]}
+    />
+  );
+}
+
+/**
+ * Le site d'une ligne : n'affiche que `ligne.site` (T769). La liste propose
+ * aussi les sites que les autres lignes du même article n'ont pas pris.
+ */
+function CaseSite({
+  ligne,
+  saisie,
+  magasin,
+  lecture,
+  sites,
+  precision,
+  nouvelleCle,
+}: {
+  ligne: LigneParSite;
+  saisie: SaisieParSite;
+  magasin: { id: number; nom: string };
+  lecture: UseQueryResult<Emplacement[]> | undefined;
+  sites: Emplacement[];
+  precision?: string;
+  nouvelleCle: () => number;
+}) {
+  const { article } = ligne;
+  const plus = precision ? `, ${precision}` : "";
+  if (!lecture?.data) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {lecture?.isError
+          ? `Le stock par site ne se lit pas : la ligne part du magasin ${magasin.nom}.`
+          : "Lecture du stock par site…"}
+      </p>
+    );
+  }
+  const memeArticle = saisie.lignes.filter(
+    (autre) => autre.article.id === article.id,
+  );
+  const prisAilleurs = new Set(
+    memeArticle
+      .filter((autre) => autre.cle !== ligne.cle)
+      .map((autre) => autre.site),
+  );
+  const prisPartout = new Set(memeArticle.map((autre) => autre.site));
+  const libres = sites.filter((site) => !prisPartout.has(site.site_id));
+  const quantite = (site: Emplacement) =>
+    avecUnite(quantiteLisible(site.quantite), article.unite);
+  // Le site de la ligne d'abord tel que lu ; s'il n'est plus rendu, son nom.
+  const options: { id: number; texte: string; site?: Emplacement }[] = [
+    ...sites
+      .filter((site) => !prisAilleurs.has(site.site_id))
+      .map((site) => ({
+        id: site.site_id,
+        texte: `${nomDuSite(site)} : ${quantite(site)}`,
+        site,
+      })),
+  ];
+  if (ligne.site !== null && !options.some((o) => o.id === ligne.site)) {
+    options.unshift({
+      id: ligne.site,
+      texte: `${ligne.nomDuSite ?? "Site"} : plus en stock`,
+    });
+  }
+  const id = `site-${ligne.cle}`;
+  const courante = options.find((option) => option.id === ligne.site);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {ligne.site === null ? (
+        // Un site libre est posé juste après ce rendu (T768) ; sinon, le dire.
+        <p className={options.length ? "py-2.5" : "py-2.5 text-refus"}>
+          {options.length
+            ? "Choix du site…"
+            : "Aucun autre site n'a cet article : retirez cette ligne."}
+        </p>
+      ) : options.length > 1 ? (
+        <>
+          <label htmlFor={id} className="sr-only">
+            {`Site de ${article.nom}, stock présent${plus}`}
+          </label>
+          <select
+            id={id}
+            value={ligne.site}
+            onChange={(evenement) => {
+              const choisie = options.find(
+                (option) => option.id === Number(evenement.target.value),
+              );
+              if (choisie?.site) {
+                saisie.changer(ligne.cle, {
+                  site: choisie.site.site_id,
+                  nomDuSite: nomDuSite(choisie.site),
+                });
+              }
+            }}
+            className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
+          >
+            {options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.texte}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <p className="py-2.5">{courante?.texte}</p>
+      )}
+      {libres.length > 0 && (
+        <Button
+          type="button"
+          variant="link"
+          className="min-h-11 px-0"
+          onClick={() => {
+            const site = libres.find(aDuStock) ?? libres[0];
+            saisie.inserer(
+              {
+                article,
+                quantite: "",
+                cle: nouvelleCle(),
+                site: site.site_id,
+                nomDuSite: nomDuSite(site),
+              },
+              ligne.cle,
+            );
+          }}
+        >
+          Autre site{" "}
+          <span className="sr-only">{`pour ${article.nom}${plus}`}</span>
+        </Button>
+      )}
+    </div>
+  );
+}

@@ -153,6 +153,10 @@ export type Refus = {
   lignes: Map<number, string>;
   /** Messages par champ, quand le serveur nomme le champ en défaut (E-18). */
   champs?: Record<string, string>;
+  /** Le site de chaque ligne refusée, par rang, quand le serveur le dit (E-17, T772). */
+  sites?: Map<number, number>;
+  /** Les rangs refusés pour un manque de stock (`manque` du refus, T771). */
+  manques?: Set<number>;
 };
 
 export class RefusLu extends Error {
@@ -175,6 +179,8 @@ function estObjet(valeur: unknown): valeur is Record<string, unknown> {
 export function lireRefus(statut: number, corps: unknown): Refus {
   const erreur = estObjet(corps) ? corps : {};
   const lignes = new Map<number, string>();
+  const sites = new Map<number, number>();
+  const manques = new Set<number>();
   for (const ligne of Array.isArray(erreur.lignes) ? erreur.lignes : []) {
     if (
       estObjet(ligne) &&
@@ -182,6 +188,14 @@ export function lireRefus(statut: number, corps: unknown): Refus {
       typeof ligne.message === "string"
     ) {
       lignes.set(ligne.rang, ligne.message);
+      if (typeof ligne.site_id === "number")
+        sites.set(ligne.rang, ligne.site_id);
+      if (
+        typeof ligne.manque === "string" ||
+        typeof ligne.manque === "number"
+      ) {
+        manques.add(ligne.rang);
+      }
     }
   }
   const champs: Record<string, string> = {};
@@ -199,6 +213,8 @@ export function lireRefus(statut: number, corps: unknown): Refus {
           ? "Vous n'êtes pas connecté. Connectez-vous, puis réessayez."
           : `Le serveur a répondu par une erreur (${statut}). Réessayez ; si elle revient, prévenez le chef.`,
     lignes,
+    sites,
+    manques,
   };
 }
 

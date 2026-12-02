@@ -61,7 +61,36 @@ const ARTICLES = Array.from({ length: 12 }, (_, rang) => {
   };
 });
 
-type Ligne = { article: number; quantite: string };
+type Ligne = { article: number; quantite: string; site?: number };
+const KALABAN = { ...DEPOT, id: 3, code: "KAL", nom: "Kalaban" };
+
+/**
+ * Le stock par site comme le serveur le rend (A-19, T643) : le magasin
+ * toujours, même à zéro ; un dépôt seulement s'il en a.
+ */
+function stockParSite(
+  stocks: [typeof MAGASIN, string][],
+  articles: string[],
+): Response {
+  return json(
+    200,
+    articles.flatMap((article) =>
+      stocks
+        .filter(
+          ([site, quantite]) =>
+            site.nature === "magasin" || /[1-9]/.test(quantite),
+        )
+        .map(([site, quantite]) => ({
+          site_id: site.id,
+          site_code: site.code,
+          site_nom: site.nom,
+          nature: site.nature,
+          article_id: Number(article),
+          quantite,
+        })),
+    ),
+  );
+}
 
 /** Une commande telle que le serveur la rend. */
 function commande(
@@ -82,13 +111,16 @@ function commande(
     figee_le,
     soldee_le: null,
     reference: null,
-    lignes: lignes.map(({ article, quantite }) => {
+    lignes: lignes.map(({ article, quantite, site: site_id }, rang) => {
       const trouve = ARTICLES.find((choix) => choix.id === article)!;
+      const site =
+        [MAGASIN, DEPOT, KALABAN].find((choix) => choix.id === site_id) ??
+        MAGASIN;
       return {
-        id: trouve.id + 1000,
-        site_id: MAGASIN.id,
-        site_code: MAGASIN.code,
-        site_nom: MAGASIN.nom,
+        id: trouve.id + 1000 + rang * 100,
+        site_id: site.id,
+        site_code: site.code,
+        site_nom: site.nom,
         article_id: trouve.id,
         article_code: trouve.code,
         article_nom: trouve.nom,
@@ -139,7 +171,7 @@ function fauxServeur({
   /** Réponse de la recherche de clients, à la place de la liste simulée. */
   clients?: () => Response;
   /** Réponse du stock par site, à la place des emplacements simulés. */
-  emplacements?: () => Response;
+  emplacements?: (magasin: number, articles: string[]) => Response;
 } = {}) {
   const appels: Appel[] = [];
   const parCle = new Map<string, Commande>();
@@ -149,27 +181,21 @@ function fauxServeur({
     const chemin = url.pathname;
     const texte = (url.searchParams.get("recherche") ?? "").toLowerCase();
     if (chemin === "/api/sites") return json(200, sites);
-    // Stock par site (A-13) : le magasin, puis ses deux dépôts ; chaque article
-    // a 3 au magasin, 10 à Sogoniko, 0 à Kalaban.
+    // Stock par site (A-13) : chaque article a 3 au magasin, 10 à Sogoniko,
+    // 0 à Kalaban, que le serveur ne rend donc pas (T643).
     if (/^\/api\/magasins\/\d+\/emplacements$/.test(chemin)) {
-      lectures.emplacements.push(url.searchParams.getAll("article"));
-      if (emplacements) return emplacements();
-      return json(
-        200,
-        url.searchParams.getAll("article").flatMap((article) =>
-          [
-            [MAGASIN, "3.000"],
-            [DEPOT, "10.000"],
-            [{ ...DEPOT, id: 3, code: "KAL", nom: "Kalaban" }, "0.000"],
-          ].map(([site, quantite]) => ({
-            site_id: (site as typeof MAGASIN).id,
-            site_code: (site as typeof MAGASIN).code,
-            site_nom: (site as typeof MAGASIN).nom,
-            nature: (site as typeof MAGASIN).nature,
-            article_id: Number(article),
-            quantite,
-          })),
-        ),
+      const articles = url.searchParams.getAll("article");
+      lectures.emplacements.push(articles);
+      if (emplacements) {
+        return emplacements(Number(chemin.split("/")[3]), articles);
+      }
+      return stockParSite(
+        [
+          [MAGASIN, "3.000"],
+          [DEPOT, "10.000"],
+          [KALABAN, "0.000"],
+        ],
+        articles,
       );
     }
     if (chemin === "/api/articles") {
@@ -208,8 +234,19 @@ function fauxServeur({
       const issue = creations.shift();
       if (!issue) throw new Error("POST de commande inattendu");
       if (issue instanceof Response) return issue;
-      const corps = appel.corps as { lignes: Ligne[] };
-      const creee = commande(40 + parCle.size + 2, corps.lignes);
+      const corps = appel.corps as {
+        lignes: Ligne[];
+        livrer_maintenant: boolean;
+      };
+      // A-16 : la réponse porte les livraisons du geste, une par site touché.
+      const creee = {
+        ...commande(40 + parCle.size + 2, corps.lignes),
+        livraisons: corps.livrer_maintenant
+          ? [...new Set(corps.lignes.map((ligne) => ligne.site))].map(
+              (site, rang) => ({ numero: `LIV-${rang + 1}`, site_id: site }),
+            )
+          : [],
+      };
       parCle.set(appel.cle ?? "", creee);
       if (issue === "perdue") throw new TypeError("Failed to fetch");
       return json(201, creee);
@@ -279,6 +316,23 @@ async function saisirLigne(code: string, nom: string, quantite: string) {
   fireEvent.keyDown(actif(), { key: "Enter" });
 }
 
+/** Attend que les `nombre` lignes aient leur liste de sites, site posé (E-17). */
+async function attendreSites(nombre: number) {
+  await waitFor(() => {
+    const listes = screen.getAllByLabelText(/^Site de /, {
+      selector: "select",
+    }) as HTMLSelectElement[];
+    expect(listes.filter((liste) => liste.value !== "")).toHaveLength(nombre);
+  });
+}
+
+/** La liste des sites de la ligne de l'article (une seule ligne de l'article). */
+function listeDesSites(nom: string) {
+  return screen.getByLabelText(`Site de ${nom}, stock présent`, {
+    selector: "select",
+  }) as HTMLSelectElement;
+}
+
 /** Le client au clavier : nom, Entrée ; le focus passe aux articles. */
 async function choisirClient() {
   const champ = await screen.findByRole("combobox", { name: "Client" });
@@ -323,6 +377,7 @@ describe("nouvelle commande", () => {
     }
     // Au pied de la table des lignes, et dans le résumé de la barre (E-21).
     expect(screen.getAllByText("10 articles")).toHaveLength(2);
+    await attendreSites(10);
 
     await valider("Enregistrer la commande");
 
@@ -335,37 +390,70 @@ describe("nouvelle commande", () => {
       magasin: MAGASIN.id,
       date_reelle: null,
       reference: null,
-      livrer_maintenant: false, // A-16 : la case « Livrer maintenant » est d'E-17
+      livrer_maintenant: false, // la case « Livrer maintenant » reste décochée
+      // Le site proposé : le premier qui a du stock, le magasin d'abord (T761).
       lignes: ARTICLES.slice(0, 10).map((article, rang) => ({
         article: article.id,
         quantite: `${rang + 1}.5`,
+        site: MAGASIN.id,
       })),
     });
   }, 60_000);
 
-  test("E-12 : l'article choisi montre son stock dans le magasin et ses dépôts qui en ont, sans rien réserver", async () => {
+  test("E-17 : la ligne propose les sites que le serveur rend pour l'article, avec leur stock présent", async () => {
     const serveur = fauxServeur({ creations: ["ok"] });
     afficher("/commandes/nouvelle");
     await choisirClient();
     await saisirLigne("ART-01", "Article 01", "12");
-    const liste = await waitFor(() =>
-      screen.getByLabelText("Stock de Article 01 par site"),
-    );
-    // Le magasin d'abord, tel que le serveur l'ordonne ; l'écran ne calcule
-    // rien. Un site sans stock ne s'affiche pas (porteur, E-21) : Kalaban, à 0.
-    expect(liste.textContent).toBe(
-      "Magasin Médine,3 sacs en stockDépôt Sogoniko,10 sacs en stock",
-    );
+    await attendreSites(1);
+    const site = listeDesSites("Article 01");
+    // Ce que le serveur rend, dans son ordre : l'écran ne trie rien (T777).
+    expect([...site.options].map((option) => option.text)).toEqual([
+      "Magasin Médine : 3 sacs",
+      "Dépôt Sogoniko : 10 sacs",
+    ]);
+    expect(site.value).toBe(String(MAGASIN.id));
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
-    // La ligne de la commande part sans site : il se choisit à la livraison.
+    fireEvent.change(site, { target: { value: String(DEPOT.id) } });
     await valider("Enregistrer la commande");
     await screen.findByText("Commande CMD-42 enregistrée.");
     expect(serveur.creations()[0].corps).toMatchObject({
-      lignes: [{ article: 101, quantite: "12" }],
+      lignes: [{ article: 101, quantite: "12", site: DEPOT.id }],
     });
   });
 
-  test("E-12 : le stock par site illisible n'empêche pas la saisie", async () => {
+  test("E-17 : sans stock nulle part, le magasin reste, seul ; vide au magasin, le dépôt qui en a est proposé", async () => {
+    let stock = { magasin: "0.000", sogoniko: "0.000" };
+    fauxServeur({
+      emplacements: (_, articles) =>
+        stockParSite(
+          [
+            [MAGASIN, stock.magasin],
+            [DEPOT, stock.sogoniko],
+          ],
+          articles,
+        ),
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "4");
+    // Un seul site : écrit, sans liste ni « Autre site ».
+    await screen.findByText("Magasin Médine : 0 sac");
+    expect(screen.queryByLabelText(/^Site de Article 01/)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Autre site pour Article 01" }),
+    ).toBeNull();
+    cleanup();
+
+    stock = { magasin: "0.000", sogoniko: "10.000" };
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "4");
+    await attendreSites(1);
+    expect(listeDesSites("Article 01").value).toBe(String(DEPOT.id));
+  });
+
+  test("E-17 : le stock par site illisible n'empêche pas la saisie ; la ligne part sans site, donc du magasin", async () => {
     const serveur = fauxServeur({
       creations: ["ok"],
       emplacements: () => json(503, { detail: "Indisponible." }),
@@ -374,11 +462,16 @@ describe("nouvelle commande", () => {
     await choisirClient();
     await saisirLigne("ART-01", "Article 01", "2");
     await screen.findByText(
-      "Le stock par site ne se lit pas ; la commande s'enregistre quand même.",
+      "Le stock par site ne se lit pas : la ligne part du magasin Médine.",
     );
     await valider("Enregistrer la commande");
     await screen.findByText("Commande CMD-42 enregistrée.");
-    expect(serveur.creations()).toHaveLength(1);
+    expect(serveur.creations()[0].corps).toMatchObject({
+      lignes: [{ article: 101, quantite: "2" }],
+    });
+    expect(
+      (serveur.creations()[0].corps as { lignes: object[] }).lignes[0],
+    ).not.toHaveProperty("site");
   });
 
   test("un article choisi deux fois ramène à sa ligne (T248)", async () => {
@@ -1020,6 +1113,7 @@ describe("E-21 : le formulaire de la commande refait", () => {
     await choisirClient();
     await saisirLigne("ART-01", "Article 01", "2");
     await saisirLigne("ART-02", "Article 02", "3,555");
+    await attendreSites(2);
     await valider("Enregistrer la commande");
 
     const bandeau = await screen.findByRole("alert");
@@ -1027,7 +1121,8 @@ describe("E-21 : le formulaire de la commande refait", () => {
       "1 point à corriger avant d'enregistrer",
     );
     const lien = within(bandeau).getByRole("link", {
-      name: "Ligne 2, Article 02 : Une quantité a deux décimales au plus.",
+      // Le point nomme le site de la ligne (T767).
+      name: "Ligne 2, Article 02, Magasin Médine : Une quantité a deux décimales au plus.",
     });
     const ligne = champQuantite("Article 02");
     expect(ligne.getAttribute("aria-invalid")).toBe("true");
@@ -1428,5 +1523,534 @@ describe("E-18 : la référence de la commande", () => {
       }).champs,
     ).toEqual({ reference: "Trop longue" });
     expect(lireRefus(422, { detail: "x" }).champs).toEqual({});
+  });
+});
+
+describe("E-17 : site par ligne et livraison enchaînée", () => {
+  /** Stock : 0 au magasin, 10 à Sogoniko, 4 à Kalaban. */
+  const deuxDepots = (_: number, articles: string[]) =>
+    stockParSite(
+      [
+        [MAGASIN, "0.000"],
+        [DEPOT, "10.000"],
+        [KALABAN, "4.000"],
+      ],
+      articles,
+    );
+
+  /** Les champs de quantité des lignes d'un article, dans l'ordre de la table. */
+  const quantites = (nom: string) =>
+    screen.getAllByLabelText(new RegExp(`^Quantité de ${nom}, en sac`), {
+      selector: "input",
+    }) as HTMLInputElement[];
+
+  /** « Autre site » sur la ligne `rang` de l'article : la nouvelle ligne prend le focus. */
+  async function autreSite(nom: string, quantite: string, rang?: number) {
+    const avant = quantites(nom).length;
+    const boutons = await screen.findAllByRole("button", {
+      name: new RegExp(`^Autre site pour ${nom}`),
+    });
+    fireEvent.click(rang ? boutons[rang - 1] : boutons[0]);
+    await waitFor(() => {
+      expect(quantites(nom)).toHaveLength(avant + 1);
+      expect(quantites(nom)).toContain(actif());
+    });
+    fireEvent.change(actif(), { target: { value: quantite } });
+  }
+
+  /** Les sites posés des lignes d'un article, dans l'ordre de la table. */
+  const sitesDe = (nom: string) =>
+    (
+      screen.getAllByLabelText(new RegExp(`^Site de ${nom}`), {
+        selector: "select",
+      }) as HTMLSelectElement[]
+    ).map((liste) => liste.value);
+
+  /** Le refus de stock du serveur pour la ligne `rang`, depuis `site`. */
+  const refusDeStock = (rang: number, site: number) =>
+    json(422, {
+      detail: "Stock insuffisant : disponible 10, manque 5.",
+      lignes: [
+        {
+          rang,
+          site_id: site,
+          article_id: 101,
+          message: "Stock insuffisant : disponible 10, manque 5.",
+          disponible: "10.000",
+          manque: "5.000",
+        },
+      ],
+    });
+
+  test("une commande se saisit et se livre depuis deux sites en un seul envoi", async () => {
+    const serveur = fauxServeur({ creations: ["ok"] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await attendreSites(1);
+    await autreSite("Article 01", "5");
+    const livrer = screen.getByRole("checkbox", { name: "Livrer maintenant" });
+    expect((livrer as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(livrer);
+    await valider("Enregistrer et livrer la commande");
+
+    await screen.findByText("Commande CMD-42 enregistrée et livrée.");
+    expect(serveur.creations()).toHaveLength(1);
+    expect(serveur.creations()[0].corps).toMatchObject({
+      livrer_maintenant: true,
+      lignes: [
+        { article: 101, quantite: "2", site: MAGASIN.id },
+        { article: 101, quantite: "5", site: DEPOT.id },
+      ],
+    });
+  });
+
+  test("un article pris dans deux dépôts fait deux lignes ; un site pris n'est pas reproposé", async () => {
+    const serveur = fauxServeur({
+      creations: ["ok"],
+      emplacements: deuxDepots,
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "6");
+    // Vide au magasin : Sogoniko, premier site qui en a, est proposé (T761).
+    await attendreSites(1);
+    expect(sitesDe("Article 01")).toEqual([String(DEPOT.id)]);
+    await autreSite("Article 01", "3");
+    expect(sitesDe("Article 01")).toEqual([
+      String(DEPOT.id),
+      String(KALABAN.id),
+    ]);
+    // Chaque ligne ne propose pas le site de l'autre.
+    const premiere = screen.getByLabelText(
+      "Site de Article 01, stock présent, ligne 1",
+    ) as HTMLSelectElement;
+    expect([...premiere.options].map((option) => option.value)).toEqual([
+      String(MAGASIN.id),
+      String(DEPOT.id),
+    ]);
+    // Le pied compte les articles, pas les lignes (T773).
+    expect(screen.getAllByText("1 article sur 2 lignes")).toHaveLength(2);
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({
+      livrer_maintenant: false,
+      lignes: [
+        { article: 101, quantite: "6", site: DEPOT.id },
+        { article: 101, quantite: "3", site: KALABAN.id },
+      ],
+    });
+  });
+
+  test("deux lignes d'un article ont des noms distincts : site, quantité, « Autre site », « Retirer » (T774)", async () => {
+    fauxServeur({ emplacements: deuxDepots });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "6");
+    await attendreSites(1);
+    await autreSite("Article 01", "3");
+    for (const rang of [1, 2]) {
+      screen.getByLabelText(`Site de Article 01, stock présent, ligne ${rang}`);
+      screen.getByLabelText(`Quantité de Article 01, en sac, ligne ${rang}`);
+      screen.getByRole("button", { name: `Retirer Article 01, ligne ${rang}` });
+      screen.getByRole("button", {
+        name: `Autre site pour Article 01, ligne ${rang}`,
+      });
+    }
+  });
+
+  test("une quantité au-delà du stock part telle quelle : la commande est la source", async () => {
+    const serveur = fauxServeur({ creations: ["ok"] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "500");
+    await attendreSites(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({
+      lignes: [{ article: 101, quantite: "500", site: MAGASIN.id }],
+    });
+  });
+
+  test("décochée, aucune livraison n'est demandée ; sans le droit de livrer, la case n'est pas là", async () => {
+    const serveur = fauxServeur({ creations: ["ok"] });
+    afficher("/commandes/nouvelle", ["commandes.saisir_commande"]);
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    expect(
+      screen.queryByRole("checkbox", { name: "Livrer maintenant" }),
+    ).toBeNull();
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    expect(serveur.creations()[0].corps).toMatchObject({
+      livrer_maintenant: false,
+    });
+  });
+
+  test("un refus de stock se dit sous la ligne et son site, rien n'est enregistré ; « Enregistrer sans livrer », dans l'alerte, garde la commande sous une autre clé", async () => {
+    const serveur = fauxServeur({
+      creations: [refusDeStock(2, DEPOT.id), "ok"],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await attendreSites(1);
+    await autreSite("Article 01", "15");
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+    );
+    await valider("Enregistrer et livrer la commande");
+
+    const bandeau = await screen.findByRole("alert");
+    within(bandeau).getByRole("link", {
+      name: "Ligne 2, Article 01, Dépôt Sogoniko : Stock insuffisant : disponible 10, manque 5.",
+    });
+    // Sous la ligne 2 (Sogoniko), pas sous la ligne 1 (le magasin).
+    const champs = quantites("Article 01");
+    expect(champs.map((champ) => champ.getAttribute("aria-invalid"))).toEqual([
+      "false",
+      "true",
+    ]);
+    expect(
+      document.getElementById(champs[1].getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("Stock insuffisant : disponible 10, manque 5.");
+    expect(serveur.enregistrees()).toBe(0);
+    // L'offre s'annonce avec le refus, et dit que la case sera décochée.
+    within(bandeau).getByText(/la case « Livrer maintenant » sera décochée/);
+
+    await act(async () => {
+      fireEvent.click(
+        within(bandeau).getByRole("button", {
+          name: "Enregistrer sans livrer",
+        }),
+      );
+    });
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    const [refusee, gardee] = serveur.creations();
+    expect(gardee.corps).toMatchObject({
+      livrer_maintenant: false,
+      lignes: [
+        { article: 101, quantite: "2", site: MAGASIN.id },
+        { article: 101, quantite: "15", site: DEPOT.id },
+      ],
+    });
+    expect(gardee.cle).not.toBe(refusee.cle);
+  });
+
+  test("B3 : après un refus, la case décochée à la main, la commande part sous une clé neuve", async () => {
+    const serveur = fauxServeur({
+      creations: [refusDeStock(1, MAGASIN.id), "ok"],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "50");
+    await attendreSites(1);
+    const livrer = screen.getByRole("checkbox", { name: "Livrer maintenant" });
+    fireEvent.click(livrer);
+    await valider("Enregistrer et livrer la commande");
+    await screen.findByRole("alert");
+    fireEvent.click(livrer);
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    const [refusee, gardee] = serveur.creations();
+    expect(gardee.corps).toMatchObject({ livrer_maintenant: false });
+    expect(gardee.cle).not.toBe(refusee.cle);
+  });
+
+  test("B3 : « Enregistrer sans livrer », coupure, « Réessayer » : la reprise garde sa clé, une seule commande", async () => {
+    const serveur = fauxServeur({
+      creations: [refusDeStock(1, MAGASIN.id), "perdue"],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "50");
+    await attendreSites(1);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+    );
+    await valider("Enregistrer et livrer la commande");
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Enregistrer sans livrer" }),
+      );
+    });
+    // La réponse est perdue : la saisie se fige ; le focus ne se perd pas.
+    const reessayer = await screen.findByRole("button", {
+      name: "Réessayer le même envoi",
+    });
+    await waitFor(() => expect(actif()).toBe(reessayer));
+    await act(async () => {
+      fireEvent.click(reessayer);
+    });
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    const [refusee, perdue, reprise] = serveur.creations();
+    expect(perdue.cle).not.toBe(refusee.cle);
+    expect(reprise.cle).toBe(perdue.cle);
+    expect(reprise.corps).toEqual(perdue.corps);
+    expect(serveur.enregistrees()).toBe(1);
+  });
+
+  test("un refus qui n'est pas un manque de stock ne propose pas « Enregistrer sans livrer » (T771)", async () => {
+    fauxServeur({
+      creations: [
+        json(422, {
+          detail: "Une quantité a deux décimales au plus.",
+          lignes: [
+            {
+              rang: 1,
+              site_id: MAGASIN.id,
+              message: "Une quantité a deux décimales au plus.",
+              manque: null,
+            },
+          ],
+        }),
+      ],
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1,555");
+    await attendreSites(1);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+    );
+    await valider("Enregistrer et livrer la commande");
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByRole("button", { name: "Enregistrer sans livrer" }),
+    ).toBeNull();
+  });
+
+  test("« Enregistrer sans livrer » sans client : rien ne part, le champ du client le dit, la case reste cochée (T771)", async () => {
+    const serveur = fauxServeur({ creations: [refusDeStock(1, MAGASIN.id)] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "50");
+    await attendreSites(1);
+    const livrer = screen.getByRole("checkbox", {
+      name: "Livrer maintenant",
+    }) as HTMLInputElement;
+    fireEvent.click(livrer);
+    await valider("Enregistrer et livrer la commande");
+    const offre = await screen.findByRole("button", {
+      name: "Enregistrer sans livrer",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Changer de client" }));
+    await act(async () => {
+      fireEvent.click(offre);
+    });
+    expect(actif()).toBe(screen.getByRole("combobox", { name: "Client" }));
+    screen.getByRole("link", { name: /^Client : Choisissez le client/ });
+    expect(livrer.checked).toBe(true);
+    expect(serveur.creations()).toHaveLength(1);
+  });
+
+  test("le bandeau nomme le site du refus, même quand la ligne est partie sans site (T772)", async () => {
+    fauxServeur({
+      creations: [refusDeStock(1, MAGASIN.id)],
+      emplacements: () => json(503, { detail: "Indisponible." }),
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "50");
+    await screen.findByText(/Le stock par site ne se lit pas/);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+    );
+    await valider("Enregistrer et livrer la commande");
+    const bandeau = await screen.findByRole("alert");
+    within(bandeau).getByRole("link", {
+      name: "Ligne 1, Article 01, Magasin Médine : Stock insuffisant : disponible 10, manque 5.",
+    });
+  });
+
+  test("un refus dans un ordre mélangé va à la ligne envoyée à ce rang", async () => {
+    fauxServeur({ creations: [refusDeStock(2, DEPOT.id)] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    await saisirLigne("ART-02", "Article 02", "1");
+    await attendreSites(2);
+    // « Autre site » insère la ligne juste sous l'Article 01 : elle est 2e.
+    await autreSite("Article 01", "15");
+    await valider("Enregistrer la commande");
+    await screen.findByRole("alert");
+    expect(
+      screen
+        .getByLabelText("Quantité de Article 01, en sac, ligne 2")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(champQuantite("Article 02").getAttribute("aria-invalid")).toBe(
+      "false",
+    );
+  });
+
+  test("un double appui sur le bouton n'envoie qu'une commande", async () => {
+    const serveur = fauxServeur({ creations: ["ok", "ok"] });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    await attendreSites(1);
+    const formulaire = screen
+      .getByRole("button", { name: "Enregistrer la commande" })
+      .closest("form")!;
+    await act(async () => {
+      fireEvent.submit(formulaire);
+      fireEvent.submit(formulaire);
+    });
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    expect(serveur.creations()).toHaveLength(1);
+  });
+
+  test("T762 : la recherche est dans la section des lignes, au-dessus de la table ; au clavier, site, « Autre site », quantité, puis la case et le bouton", async () => {
+    fauxServeur();
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "1");
+    await attendreSites(1);
+    const section = screen.getByRole("region", { name: "Articles commandés" });
+    const recherche = within(section).getByRole("combobox", {
+      name: "Ajouter un article",
+    });
+    const table = within(section).getByRole("table");
+    expect(
+      recherche.compareDocumentPosition(table) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // L'ordre du focus suit l'ordre du document (aucun tabindex positif).
+    const ordre = [
+      listeDesSites("Article 01"),
+      screen.getByRole("button", { name: "Autre site pour Article 01" }),
+      champQuantite("Article 01"),
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+      screen.getByRole("button", { name: "Enregistrer la commande" }),
+    ];
+    for (let rang = 1; rang < ordre.length; rang += 1) {
+      expect(
+        ordre[rang - 1].compareDocumentPosition(ordre[rang]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(
+      document.querySelector("[tabindex]:not([tabindex='-1'])"),
+    ).toBeNull();
+  });
+
+  test("B1, T766 : changer de magasin repropose les sites, sans jamais donner le même à deux lignes d'un article", async () => {
+    const AUTRE = { ...MAGASIN, id: 9, code: "BAC", nom: "Bacodjicoroni" };
+    const DEPOT_AUTRE = { ...DEPOT, id: 10, code: "BKO", nom: "Badalabougou" };
+    const TROISIEME = { ...DEPOT, id: 11, code: "SEN", nom: "Sénou" };
+    // Trois sites de chaque côté : chaque ligne garde une liste à choisir.
+    const serveur = fauxServeur({
+      creations: ["ok"],
+      sites: [MAGASIN, AUTRE],
+      emplacements: (magasin, articles) =>
+        magasin === AUTRE.id
+          ? stockParSite(
+              [
+                [AUTRE, "4.000"],
+                [DEPOT_AUTRE, "6.000"],
+                [TROISIEME, "2.000"],
+              ],
+              articles,
+            )
+          : stockParSite(
+              [
+                [MAGASIN, "3.000"],
+                [DEPOT, "10.000"],
+                [KALABAN, "4.000"],
+              ],
+              articles,
+            ),
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await attendreSites(1);
+    await autreSite("Article 01", "5");
+    expect(sitesDe("Article 01")).toEqual([
+      String(MAGASIN.id),
+      String(DEPOT.id),
+    ]);
+    fireEvent.change(screen.getByLabelText("Magasin"), {
+      target: { value: String(AUTRE.id) },
+    });
+    await waitFor(() =>
+      expect(sitesDe("Article 01")).toEqual([
+        String(AUTRE.id),
+        String(DEPOT_AUTRE.id),
+      ]),
+    );
+    await valider("Enregistrer la commande");
+    await screen.findByText("Commande CMD-42 enregistrée.");
+    // Ce qui part est ce qui s'affiche.
+    expect(serveur.creations()[0].corps).toMatchObject({
+      magasin: AUTRE.id,
+      lignes: [
+        { article: 101, quantite: "2", site: AUTRE.id },
+        { article: 101, quantite: "5", site: DEPOT_AUTRE.id },
+      ],
+    });
+  });
+
+  test("B1 : sans site libre pour la deuxième ligne, elle n'en reçoit pas et le dit", async () => {
+    const AUTRE = { ...MAGASIN, id: 9, code: "BAC", nom: "Bacodjicoroni" };
+    fauxServeur({
+      sites: [MAGASIN, AUTRE],
+      emplacements: (magasin, articles) =>
+        magasin === AUTRE.id
+          ? stockParSite([[AUTRE, "4.000"]], articles)
+          : stockParSite(
+              [
+                [MAGASIN, "3.000"],
+                [DEPOT, "10.000"],
+              ],
+              articles,
+            ),
+    });
+    afficher("/commandes/nouvelle");
+    await choisirClient();
+    await saisirLigne("ART-01", "Article 01", "2");
+    await attendreSites(1);
+    await autreSite("Article 01", "5");
+    fireEvent.change(screen.getByLabelText("Magasin"), {
+      target: { value: String(AUTRE.id) },
+    });
+    await screen.findByText(
+      "Aucun autre site n'a cet article : retirez cette ligne.",
+    );
+    expect(screen.getAllByText("Magasin Bacodjicoroni : 4 sacs")).toHaveLength(
+      1,
+    );
+  });
+
+  test("B2 : un article sur deux sites, la fiche ne propose pas « Modifier la commande » et le dit", async () => {
+    fauxServeur({
+      lue: () =>
+        commande(42, [
+          { article: 101, quantite: "2", site: MAGASIN.id },
+          { article: 101, quantite: "5", site: DEPOT.id },
+        ]),
+    });
+    afficher("/commandes/42");
+    await screen.findByText(
+      "Un article de cette commande est servi par deux sites : elle ne se modifie pas encore.",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Modifier la commande" }),
+    ).toBeNull();
+  });
+
+  test("la modification montre encore le stock par site en lecture seule (E-12)", async () => {
+    const serveur = fauxServeur({
+      lue: () => commande(42, [{ article: 101, quantite: "20" }]),
+    });
+    afficher("/commandes/42/modifier");
+    const liste = await screen.findByLabelText("Stock de Article 01 par site");
+    expect(liste.textContent).toBe(
+      "Magasin Médine,3 sacs en stockDépôt Sogoniko,10 sacs en stock",
+    );
+    expect(serveur.lectures.emplacements).toEqual([["101"]]);
   });
 });
