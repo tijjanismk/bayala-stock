@@ -154,7 +154,7 @@ export interface paths {
         /** Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir */
         get: operations["lister_sites"];
         put?: never;
-        /** Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001) */
+        /** Crée un magasin (MAG-001) avec son premier entrepôt (DEP-001), rendus ensemble, ou un entrepôt rattaché à un magasin */
         post: operations["creer_site"];
         delete?: never;
         options?: never;
@@ -175,7 +175,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas */
+        /** Renomme un site, l'archive ou le désarchive, change ce que vend un magasin (superutilisateur) ; code, nature et magasin ne changent pas */
         patch: operations["modifier_site"];
         trace?: never;
     };
@@ -574,11 +574,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont
+         * Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses dépôts s'ils en ont, sinon le seul dépôt d'un magasin qui ne vend pas son stock
          * @description Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
-         *     (ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement
-         *     s'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la
-         *     lecture : 403.
+         *     (ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son
+         *     propre stock, jamais sinon ; un dépôt s'il en a en stock présent ; et, pour un magasin
+         *     qui ne vend pas son stock, quand aucun dépôt n'a l'article, son site par défaut (son seul
+         *     dépôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la lecture : 403.
          */
         get: operations["emplacements_des_articles"];
         put?: never;
@@ -1130,6 +1131,8 @@ export interface components {
             ecriture: boolean;
             /** Magasin */
             magasin?: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
         };
         /**
          * Erreur
@@ -1269,6 +1272,30 @@ export interface components {
             /** Archive */
             archive?: boolean | null;
         };
+        /**
+         * SiteCree
+         * @description Le site créé ; pour un magasin, son premier entrepôt dans `depot` (ADR 0023).
+         */
+        SiteCree: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+            /** Magasin */
+            magasin: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
+            /** Archive */
+            archive: boolean;
+            depot?: components["schemas"]["SiteSortie"] | null;
+        };
         /** SiteSortie */
         SiteSortie: {
             /** Id */
@@ -1284,6 +1311,8 @@ export interface components {
             nature: "magasin" | "depot";
             /** Magasin */
             magasin: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
             /** Archive */
             archive: boolean;
         };
@@ -1298,6 +1327,10 @@ export interface components {
             nature: "magasin" | "depot";
             /** Magasin */
             magasin?: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
+            /** Nom Depot */
+            nom_depot?: string | null;
         };
         /** SiteModification */
         SiteModification: {
@@ -1305,6 +1338,8 @@ export interface components {
             nom?: string | null;
             /** Archive */
             archive?: boolean | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
         };
         /** FiltresUnites */
         FiltresUnites: {
@@ -4005,7 +4040,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SiteSortie"];
+                    "application/json": components["schemas"]["SiteCree"];
                 };
             };
             /** @description Unauthorized */

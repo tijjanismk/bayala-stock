@@ -1,6 +1,6 @@
 # ADR 0022 — Le dépôt se choisit à la commande, pas à la livraison
 
-Statut : proposé le 2026-11-30 ; accepté le 2026-11-30 (porteur : « Oui, accepté ») ; remplace en partie l'ADR 0015 (sa décision A1)
+Statut : proposé le 2026-11-30 ; accepté le 2026-11-30 (porteur : « Oui, accepté ») ; remplace en partie l'ADR 0015 (sa décision A1) ; « le magasin toujours » remplacé par l'ADR 0023 le 2026-12-02
 
 Un ADR s'écrit avant la mise en œuvre, est numéroté dans l'ordre, et ne
 se réécrit jamais : pour changer d'avis, on écrit un nouvel ADR qui

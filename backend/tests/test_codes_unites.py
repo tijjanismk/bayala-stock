@@ -106,18 +106,21 @@ def test_un_magasin_recoit_mag_et_un_depot_dep():
     recommencer("referentiels_site_depot_code_seq")
     navigateur = connecte("referentiels.gerer_sites", superutilisateur=True)
 
-    m = envoyer(navigateur, "post", "/sites", {"nom": "Grand Marché", "nature": "magasin"})
+    magasin = {"nature": "magasin", "vend_son_stock": True}
+    m = envoyer(navigateur, "post", "/sites", {"nom": "Grand Marché"} | magasin)
     d = envoyer(
         navigateur,
         "post",
         "/sites",
         {"nom": "Sogoniko", "nature": "depot", "magasin": m.json()["id"]},
     )
-    m2 = envoyer(navigateur, "post", "/sites", {"nom": "Kalaban", "nature": "magasin"})
+    m2 = envoyer(navigateur, "post", "/sites", {"nom": "Kalaban"} | magasin)
 
-    assert [m.json()["code"], d.json()["code"], m2.json()["code"]] == [
+    # un magasin naît avec son premier entrepôt (ADR 0023) : DEP-001 est le sien
+    assert [m.json()["code"], m.json()["depot"]["code"], d.json()["code"], m2.json()["code"]] == [
         "MAG-001",
         "DEP-001",
+        "DEP-002",
         "MAG-002",
     ]
 

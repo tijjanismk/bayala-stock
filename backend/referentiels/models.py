@@ -13,6 +13,10 @@ reste un solde ou du transit (B3). Le contrôle d'archivage est aussi fait par
 client qui a une commande non soldée ne s'archive pas : déclencheur posé par la
 migration de `commandes` (B3, T83), même contrôle dans `Client.clean()` ; et un
 article qui a un reste à livrer, un magasin qui a une commande non soldée (M-7, H55).
+
+Un magasin garde toujours un entrepôt non archivé, et dit s'il vend son propre stock
+(`vend_son_stock`, ADR 0023, M-22) : contrôles dans `clean()`, filet dans la base
+(`0003`).
 """
 
 from decimal import Decimal
@@ -28,7 +32,9 @@ from metier.referentiels import (
     controler_archivable,
     controler_article_sans_reste,
     controler_client_archivable,
+    controler_dernier_depot,
     controler_magasin_sans_commande_ouverte,
+    controler_passage_a_non,
     controler_unite_choisie,
 )
 
@@ -45,11 +51,21 @@ def controler_archivage(instance: models.Model, filtre: str) -> None:
     modele = type(instance)
     if not modele.objects.filter(pk=instance.pk, archive=False).exists():
         return  # déjà archivé
+    try:
+        controler_archivable(str(instance), *etat_du_stock(filtre, instance.pk))
+    except RefusMetier as refus:
+        raise ValidationError(refus.message) from refus
+
+
+def etat_du_stock(filtre: str, pk: int) -> tuple[bool, bool, bool]:
+    """(solde non nul, transit non nul, envoi non reçu) d'un site (`filtre="site_id"`) ou
+    d'un article (`"article_id"`) : ce qui empêche de l'archiver (B3), ou de dire qu'un
+    magasin ne vend pas son propre stock (ADR 0023)."""
     Solde = apps.get_model("stock", "Solde")
     Mouvement = apps.get_model("stock", "Mouvement")
-    solde_non_nul = Solde.objects.filter(**{filtre: instance.pk}).exclude(quantite=0).exists()
+    solde_non_nul = Solde.objects.filter(**{filtre: pk}).exclude(quantite=0).exists()
     en_transit = (
-        Mouvement.objects.filter(**{filtre: instance.pk}, en_transit=True)
+        Mouvement.objects.filter(**{filtre: pk}, en_transit=True)
         .values("site_id", "article_id")
         .annotate(total=models.Sum("quantite"))
         .exclude(total=0)
@@ -61,16 +77,13 @@ def controler_archivage(instance: models.Model, filtre: str) -> None:
         filtre == "site_id"
         and apps.get_model("stock", "Transfert")
         .objects.filter(
-            operation__site_id=instance.pk,
+            operation__site_id=pk,
             reception__isnull=True,
             operation__remplacee_par__isnull=True,
         )
         .exists()
     )
-    try:
-        controler_archivable(str(instance), solde_non_nul, en_transit, transit_sortant)
-    except RefusMetier as refus:
-        raise ValidationError(refus.message) from refus
+    return solde_non_nul, en_transit, transit_sortant
 
 
 def controler_reste_a_livrer(instance: models.Model) -> None:
@@ -95,31 +108,34 @@ def controler_reste_a_livrer(instance: models.Model) -> None:
             ).exists()
             controler_magasin_sans_commande_ouverte(str(instance), ouverte)
         else:
-            LigneCommande = apps.get_model("commandes", "LigneCommande")
-            # Une sous-requête par cumul : deux `Sum` sur deux relations inverses dans un
-            # même `annotate` gonfleraient les sommes. Le repris pour erreur (retours de
-            # cause `erreur_saisie`) redevient dû (B12, H42).
-            livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"), via="livraison")
-            annule = _somme_par_ligne(
-                apps.get_model("commandes", "LigneAnnulation"), via="annulation"
-            )
-            repris = _somme_par_ligne(
-                apps.get_model("commandes", "LigneRetour"),
-                "ligne_livraison__ligne_commande",
-                via="retour",
-                retour__cause="erreur_saisie",
-            )
-            reste = (
-                LigneCommande.objects.filter(
-                    article_id=instance.pk, commande__soldee_le__isnull=True
-                )
-                .annotate(livre=livre, annule=annule, repris=repris)
-                .filter(quantite__gt=models.F("livre") + models.F("annule") - models.F("repris"))
-                .exists()
-            )
-            controler_article_sans_reste(str(instance), reste)
+            controler_article_sans_reste(str(instance), lignes_ouvertes(article_id=instance.pk))
     except RefusMetier as refus:
         raise ValidationError(refus.message) from refus
+
+
+def lignes_ouvertes(**filtre) -> bool:
+    """Vrai si une ligne de commande non soldée, restreinte par `filtre` (`article_id`,
+    `site_id`), a encore un reste à livrer (M-7, ADR 0023).
+
+    Une sous-requête par cumul : deux `Sum` sur deux relations inverses dans un même
+    `annotate` gonfleraient les sommes. Le repris pour erreur (retours de cause
+    `erreur_saisie`) redevient dû (B12, H42).
+    """
+    LigneCommande = apps.get_model("commandes", "LigneCommande")
+    livre = _somme_par_ligne(apps.get_model("commandes", "LigneLivraison"), via="livraison")
+    annule = _somme_par_ligne(apps.get_model("commandes", "LigneAnnulation"), via="annulation")
+    repris = _somme_par_ligne(
+        apps.get_model("commandes", "LigneRetour"),
+        "ligne_livraison__ligne_commande",
+        via="retour",
+        retour__cause="erreur_saisie",
+    )
+    return (
+        LigneCommande.objects.filter(**filtre, commande__soldee_le__isnull=True)
+        .annotate(livre=livre, annule=annule, repris=repris)
+        .filter(quantite__gt=models.F("livre") + models.F("annule") - models.F("repris"))
+        .exists()
+    )
 
 
 def _somme_par_ligne(modele, lien: str = "ligne_commande", *, via: str, **filtre) -> Coalesce:
@@ -216,7 +232,12 @@ class Unite(models.Model):
 
 
 class Site(CodeGenere):
-    """Lieu qui détient du stock : magasin ou dépôt (H1, H2) ; code `MAG-001` ou `DEP-001`."""
+    """Lieu qui détient du stock : magasin ou dépôt (H1, H2) ; code `MAG-001` ou `DEP-001`.
+
+    `vend_son_stock` (ADR 0023) : un magasin dit s'il vend aussi son propre stock ; à
+    « non », ni stock ni ligne de commande sur lui. Un dépôt ne l'a pas (vide, CHECK). Un
+    magasin enregistré sans réglage le prend à « oui », comme les magasins d'avant (T800).
+    """
 
     class Nature(models.TextChoices):
         MAGASIN = "magasin", "magasin"
@@ -233,6 +254,15 @@ class Site(CodeGenere):
         blank=True,
         related_name="depots",
         help_text="Obligatoire pour un dépôt, vide pour un magasin.",
+    )
+    vend_son_stock = models.BooleanField(
+        "vend aussi son propre stock",
+        null=True,
+        blank=True,
+        help_text=(
+            "Magasin seulement : « oui » s'il vend aussi ce qu'il garde sur place, « non » si "
+            "tout sort de ses entrepôts. Vide pour un entrepôt."
+        ),
     )
     archive = models.BooleanField("archivé", default=False, db_default=False)
 
@@ -256,10 +286,23 @@ class Site(CodeGenere):
                     "Un dépôt est rattaché à un magasin ; un magasin n'a pas de rattachement."
                 ),
             ),
+            models.CheckConstraint(
+                condition=models.Q(nature="magasin", vend_son_stock__isnull=False)
+                | models.Q(nature="depot", vend_son_stock__isnull=True),
+                name="referentiels_site_reglage_selon_nature",
+                violation_error_message=(
+                    "Un magasin dit s'il vend son propre stock ; un entrepôt n'a pas ce réglage."
+                ),
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.code} — {self.nom}"
+
+    def save(self, *args, **kwargs):
+        if self.nature == self.Nature.MAGASIN and self.vend_son_stock is None:
+            self.vend_son_stock = True  # comme les magasins d'avant (T800)
+        super().save(*args, **kwargs)
 
     def code_suivant(self) -> str:
         return tirer_code("referentiels_code_site", self.nature)
@@ -271,8 +314,59 @@ class Site(CodeGenere):
             raise ValidationError({"magasin": "Un dépôt doit être rattaché à un magasin."})
         if self.nature == self.Nature.MAGASIN and self.magasin_id is not None:
             raise ValidationError({"magasin": "Un magasin n'est rattaché à aucun site."})
+        if self.nature == self.Nature.DEPOT and self.vend_son_stock is not None:
+            raise ValidationError(
+                {"vend_son_stock": "Un entrepôt n'a pas ce réglage : seul un magasin l'a."}
+            )
+        if self.nature == self.Nature.MAGASIN and self.vend_son_stock is None:
+            if self.pk is not None:
+                raise ValidationError({"vend_son_stock": "Ce champ ne peut pas être vide."})
+            self.vend_son_stock = True  # comme `save()` et la base (T800), avant le CHECK
         controler_archivage(self, "site_id")
         controler_reste_a_livrer(self)
+        controler_dernier_depot_garde(self)
+        controler_reglage(self)
+
+
+def controler_dernier_depot_garde(site: Site) -> None:
+    """Le dernier entrepôt non archivé d'un magasin non archivé ne s'archive pas et ne
+    change pas de magasin (ADR 0023, B1, T803) ; la base le refuse aussi (`0003`)."""
+    if site.pk is None or site.nature != Site.Nature.DEPOT:
+        return
+    avant = Site.objects.filter(pk=site.pk).values("archive", "magasin_id").first()
+    if avant is None or avant["archive"]:
+        return
+    if not site.archive and site.magasin_id == avant["magasin_id"]:
+        return
+    magasin = Site.objects.filter(pk=avant["magasin_id"], archive=False).first()
+    if magasin is None:
+        return  # un magasin archivé ne sert plus : ses entrepôts s'archivent
+    autres = magasin.depots.filter(archive=False).exclude(pk=site.pk).count()
+    try:
+        controler_dernier_depot(str(magasin), autres)
+    except RefusMetier as refus:
+        raise ValidationError(refus.message) from refus
+
+
+def controler_reglage(site: Site) -> None:
+    """Passer un magasin à « ne vend pas son propre stock » exige un stock nul (transit
+    compris), aucune ligne de commande ouverte sur lui et un entrepôt non archivé (ADR 0023,
+    C1, T801, T802). Le droit (superutilisateur seul) se juge dans le geste
+    (`referentiels/services.py`) et dans l'admin."""
+    if site.pk is None or site.nature != Site.Nature.MAGASIN or site.vend_son_stock is not False:
+        return
+    if not Site.objects.filter(pk=site.pk, vend_son_stock=True).exists():
+        return  # déjà à « non »
+    solde_non_nul, en_transit, transit_sortant = etat_du_stock("site_id", site.pk)
+    try:
+        controler_passage_a_non(
+            str(site),
+            stock_non_nul=solde_non_nul or en_transit or transit_sortant,
+            ligne_ouverte=lignes_ouvertes(site_id=site.pk),
+            depots_non_archives=site.depots.filter(archive=False).count(),
+        )
+    except RefusMetier as refus:
+        raise ValidationError({"vend_son_stock": refus.message}) from refus
 
 
 class Article(CodeGenere):

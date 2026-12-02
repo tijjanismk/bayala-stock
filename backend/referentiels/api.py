@@ -12,6 +12,12 @@ périmètre ; les créer, renommer ou archiver demande
 article, un site rejoué est refusé par l'unicité de son nom (ADR 0007 ne vise que les
 opérations et les commandes).
 
+Magasin et entrepôt (A-22, ADR 0023) : `vend_son_stock` se lit dans chaque sortie d'un site
+(nul pour un entrepôt) ; un magasin se crée avec ce réglage (exigé) et son premier entrepôt
+(`nom_depot`, « Entrepôt » suivi du nom du magasin s'il manque, T805), dans une transaction ;
+la réponse porte le magasin et, dans `depot`, l'entrepôt (T806). `PATCH` change le réglage :
+s'il change, superutilisateur seul (403, `droit`), puis les refus de `Site.clean()` (422).
+
 Toute écriture passe par `full_clean()` : les refus de `clean()` (archivage
 avec du stock, unité figée…) rendent 422 au lieu d'une erreur de la base (T182).
 Les règles des sites qui ne vivent que dans la base (rattachement d'un dépôt à un
@@ -32,6 +38,7 @@ from comptes.portes import GLOBALE, PERIMETRE, porte
 from config.erreurs import MESSAGE_SAISIE_REFUSEE, Erreur
 from config.pagination import Page, Pagination, paginer
 from referentiels.models import Article, Client, Site, Unite
+from referentiels.services import creer_magasin, juger_reglage, nom_du_premier_depot
 
 router = Router(tags=["référentiels"])
 
@@ -238,6 +245,8 @@ class SiteSortie(Schema):
     nom: str
     nature: Literal["magasin", "depot"]
     magasin: int | None  # magasin de rattachement d'un dépôt
+    # Magasin : vend-il aussi son propre stock (ADR 0023) ; nul pour un entrepôt.
+    vend_son_stock: bool | None = None
     archive: bool
 
     @staticmethod
@@ -245,26 +254,51 @@ class SiteSortie(Schema):
         return site.magasin_id
 
 
+class SiteCree(SiteSortie):
+    """Le site créé ; pour un magasin, son premier entrepôt dans `depot` (ADR 0023)."""
+
+    depot: SiteSortie | None = None
+
+
 class SiteCreation(Saisie):
     nom: str = Field(min_length=1, max_length=100)
     nature: Literal["magasin", "depot"]
     magasin: int | None = None
+    # Magasin seulement, exigé : vend-il aussi son propre stock (ADR 0023).
+    vend_son_stock: bool | None = None
+    # Magasin seulement : nom de son premier entrepôt ; absent, « Entrepôt <nom> » (T805).
+    nom_depot: str | None = Field(None, min_length=1, max_length=100)
 
 
 class SiteModification(Saisie):
     nom: str | None = Field(None, min_length=1, max_length=100)
     archive: bool | None = None
+    vend_son_stock: bool | None = None  # magasin : superutilisateur seul (ADR 0023)
 
 
 @router.post(
     "/sites",
     auth=porte("referentiels.gerer_sites", site=GLOBALE),
-    response={201: SiteSortie, **ERREURS},
+    response={201: SiteCree, **ERREURS},
     operation_id="creer_site",
-    summary="Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001)",
+    summary=(
+        "Crée un magasin (MAG-001) avec son premier entrepôt (DEP-001), rendus ensemble, ou "
+        "un entrepôt rattaché à un magasin"
+    ),
 )
 def creer_site(request, saisie: SiteCreation):
     donnees = saisie.dict()
+    reglage, nom_depot = donnees.pop("vend_son_stock"), donnees.pop("nom_depot")
+    if saisie.nature == Site.Nature.MAGASIN:
+        if saisie.magasin is not None:
+            raise ValidationError({"magasin": "Un magasin n'est rattaché à aucun site."})
+        return Status(201, creer_un_magasin(request.user, saisie.nom, reglage, nom_depot))
+    if reglage is not None:
+        raise ValidationError(
+            {"vend_son_stock": "Un entrepôt n'a pas ce réglage : seul un magasin l'a."}
+        )
+    if nom_depot is not None:
+        raise ValidationError({"nom_depot": "Seul un magasin nomme son premier entrepôt."})
     site = Site(**donnees | {"magasin_id": donnees.pop("magasin")})
     controler_site(site)
     try:
@@ -278,18 +312,45 @@ def creer_site(request, saisie: SiteCreation):
     return Status(201, site)
 
 
+def creer_un_magasin(utilisateur, nom: str, reglage: bool | None, nom_depot: str | None) -> Site:
+    """Le magasin et son premier entrepôt (`creer_magasin`, ADR 0023) ; un doublon de nom
+    arrivé entre le contrôle et l'écriture est refusé sur son champ, `nom` ou `nom_depot`."""
+    try:
+        magasin, depot = creer_magasin(
+            utilisateur, nom=nom, vend_son_stock=reglage, nom_depot=nom_depot
+        )
+    except IntegrityError as erreur:
+        if Site.objects.filter(nom=nom).exists():
+            raise ValidationError({"nom": MESSAGE_NOM_PRIS}) from None
+        if Site.objects.filter(nom=nom_depot or nom_du_premier_depot(nom)).exists():
+            raise ValidationError({"nom_depot": MESSAGE_NOM_PRIS}) from None
+        raise ValidationError(message_de_la_base(erreur)) from None
+    magasin.depot = depot  # lu par `SiteCree`
+    return magasin
+
+
 @router.patch(
     "/sites/{site_id}",
     auth=porte("referentiels.gerer_sites", site=GLOBALE),
     response={200: SiteSortie, 404: Erreur, **ERREURS},
     operation_id="modifier_site",
-    summary="Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas",
+    summary=(
+        "Renomme un site, l'archive ou le désarchive, change ce que vend un magasin "
+        "(superutilisateur) ; code, nature et magasin ne changent pas"
+    ),
 )
 def modifier_site(request, site_id: int, saisie: SiteModification):
     if not -(2**63) <= site_id < 2**63:
         raise Http404(MESSAGE_SITE_INCONNU)
+
+    def controler(site: Site) -> None:
+        # Lu dans la transaction, sous le verrou de `modifier` : la valeur d'avant.
+        avant = Site.objects.filter(pk=site.pk).values_list("vend_son_stock", flat=True).get()
+        juger_reglage(request.user, site, avant)
+        controler_site(site)
+
     try:
-        return modifier(Site, site_id, saisie, MESSAGE_SITE_INCONNU, controler=controler_site)
+        return modifier(Site, site_id, saisie, MESSAGE_SITE_INCONNU, controler=controler)
     except IntegrityError as erreur:
         # Le nom est unique : un doublon arrivé entre le contrôle et l'écriture est
         # refusé sur son champ par un nouveau contrôle ; sinon, le message de la base.
