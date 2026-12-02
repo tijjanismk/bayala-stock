@@ -470,6 +470,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventaires des sites lus, filtrés par site et par état, récents d'abord */
+        get: operations["lister_inventaires"];
+        put?: never;
+        /** Ouvre un inventaire sur un site, sans stock ; en-tête Idempotency-Key obligatoire */
+        post: operations["ouvrir_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un inventaire et ses lignes : compté, stock lu, écart, état (dont « à recompter ») */
+        get: operations["lire_inventaire"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/lignes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compte un article de l'inventaire, ou le recompte tant que sa ligne n'est pas validée */
+        post: operations["compter_ligne_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Valide les lignes comptées : écrit leurs écarts ; les lignes à recompter sont refusées une à une ; Idempotency-Key */
+        post: operations["valider_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/cloture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clôt un inventaire : il ne change plus ; ses lignes non validées sont gardées */
+        post: operations["clore_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commandes": {
         parameters: {
             query?: never;
@@ -2014,6 +2100,207 @@ export interface components {
             /** Date Reelle */
             date_reelle?: string | null;
         };
+        /** FiltresInventaires */
+        FiltresInventaires: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Site */
+            site?: number | null;
+            /**
+             * Etat
+             * @default tous
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos" | "tous";
+        };
+        /** InventaireResume */
+        InventaireResume: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+        };
+        /** PageInventaires */
+        PageInventaires: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["InventaireResume"][];
+        };
+        /** InventaireDetail */
+        InventaireDetail: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneInventaireSortie"][];
+        };
+        /** LigneInventaireSortie */
+        LigneInventaireSortie: {
+            /** Id */
+            id: number;
+            /** Article Id */
+            article_id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Unite */
+            unite: string;
+            /** Quantite Comptee */
+            quantite_comptee: string;
+            /** Stock Lu */
+            stock_lu: string;
+            /** Ecart */
+            ecart: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "a_valider" | "a_recompter" | "validee";
+            /**
+             * Compte Le
+             * Format: date-time
+             */
+            compte_le: string;
+            /**
+             * Saisi Le
+             * Format: date-time
+             */
+            saisi_le: string;
+            /** Auteur */
+            auteur: string;
+            /** Valide Par */
+            valide_par: string | null;
+            /** Valide Le */
+            valide_le: string | null;
+            /** Operation Id */
+            operation_id: number | null;
+            /** Operation Numero */
+            operation_numero: string | null;
+        };
+        /** Ouverture */
+        Ouverture: {
+            /** Site */
+            site: number;
+        };
+        /** Comptage */
+        Comptage: {
+            /** Article */
+            article: number;
+            /** Quantite */
+            quantite: string;
+            /** Compte Le */
+            compte_le?: string | null;
+        };
+        /** InventaireValide */
+        InventaireValide: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneInventaireSortie"][];
+            /** Operation Id */
+            operation_id: number | null;
+            /** Operation Numero */
+            operation_numero: string | null;
+            /** Validees */
+            validees: number[];
+            /** Refusees */
+            refusees: {
+                [key: string]: unknown;
+            }[];
+            /** Deja Enregistree */
+            deja_enregistree: boolean;
+        };
         /** FiltresCommandes */
         FiltresCommandes: {
             /**
@@ -2541,7 +2828,7 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
             /** Commande */
             commande?: string | null;
             /** Reference */
@@ -2713,7 +3000,7 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
             /** Commande */
             commande?: string | null;
             /** Reference */
@@ -2870,7 +3157,7 @@ export interface components {
             /** Article */
             article?: number | null;
             /** Tri */
-            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
         };
@@ -2934,7 +3221,7 @@ export interface components {
             /** Article */
             article?: number | null;
             /** Tri */
-            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
         };
@@ -3265,7 +3552,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -3333,7 +3620,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -5365,6 +5652,390 @@ export interface operations {
             };
         };
     };
+    lister_inventaires: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                site?: number | null;
+                etat?: "ouvert" | "clos" | "tous";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInventaires"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    ouvrir_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ouverture"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    compter_ligne_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Comptage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    valider_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireValide"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    clore_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     lister_commandes: {
         parameters: {
             query?: {
@@ -6406,7 +7077,7 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
                 commande?: string | null;
                 reference?: string | null;
                 apres_coup?: boolean | null;
@@ -6517,7 +7188,7 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
                 commande?: string | null;
                 reference?: string | null;
                 apres_coup?: boolean | null;
@@ -6800,7 +7471,7 @@ export interface operations {
                 jusqua?: string | null;
                 site: number;
                 article?: number | null;
-                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
                 sens?: ("asc" | "desc") | null;
             };
             header?: never;
@@ -6854,7 +7525,7 @@ export interface operations {
                 jusqua?: string | null;
                 site: number;
                 article?: number | null;
-                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
                 sens?: ("asc" | "desc") | null;
             };
             header?: never;
@@ -7262,7 +7933,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };
@@ -7317,7 +7988,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };
