@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/coque/Page";
+import { nomAvecNature } from "@/lib/sites";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import { ChampReference, ID_REFERENCE } from "@/pages/commandes/ChampReference";
 import {
@@ -17,15 +18,21 @@ import {
   etapesDeModification,
   lireCommande,
   nomDeLaCommande,
+  nomDuSiteDeLaLigne,
   quantiteDeDepart,
   refusDeLaReference,
   useCommande,
   type Commande,
   type Etape,
-  articles,
+  type LigneCommande,
 } from "@/pages/commandes/commandes";
 import { LignesCommande } from "@/pages/commandes/LignesCommande";
-import { pointsDesLignes } from "@/pages/commandes/lignes";
+import {
+  compteDesLignes,
+  pointsDesLignes,
+  type LigneParSite,
+  type SiteDeLaLigne,
+} from "@/pages/commandes/lignes";
 import { lireRefus, retenirEntree } from "@/pages/saisie";
 import { useLignes } from "@/pages/useLignes";
 import { dateHeureLongue } from "@/stock/formats";
@@ -39,22 +46,41 @@ function appeler(id: number, etape: Etape) {
       body: { reference: etape.reference },
     });
   }
-  const chemin = { commande_id: id, article_id: etape.article };
+  // La ligne se désigne par son article et son site (`?site=`, A-19, T640).
+  const ligne = {
+    path: { commande_id: id, article_id: etape.article },
+    query: { site: etape.site },
+  };
   if (etape.genre === "ajout") {
     return api.POST("/api/commandes/{commande_id}/lignes", {
       params: { path: { commande_id: id } },
-      body: { article: etape.article, quantite: etape.quantite },
+      body: {
+        article: etape.article,
+        quantite: etape.quantite,
+        site: etape.site,
+      },
     });
   }
   if (etape.genre === "quantite") {
     return api.PATCH("/api/commandes/{commande_id}/lignes/{article_id}", {
-      params: { path: chemin },
+      params: ligne,
       body: { quantite: etape.quantite },
     });
   }
   return api.POST("/api/commandes/{commande_id}/lignes/{article_id}/retrait", {
-    params: { path: chemin },
+    params: ligne,
   });
+}
+
+/** Une ligne enregistrée, rouverte à l'écran : sa clé est son `id` (E-27). */
+function ligneRouverte(commande: Commande, ligne: LigneCommande): LigneParSite {
+  return {
+    article: articleDeLaLigne(ligne),
+    quantite: quantiteDeDepart(ligne.quantite),
+    cle: ligne.id,
+    site: ligne.site_id,
+    nomDuSite: nomDuSiteDeLaLigne(commande, ligne),
+  };
 }
 
 /**
@@ -84,7 +110,9 @@ type Arret =
 /**
  * Modification d'une commande tant que rien n'est livré (E-3, H6, ADR 0008) :
  * l'écran de saisie rouvert avec ses lignes. Le client, le magasin et la date
- * ne changent pas : aucune route ne les modifie.
+ * ne changent pas : aucune route ne les modifie. Chaque ligne est celle d'un
+ * article à un site (E-27, ADR 0022) : un article sur deux sites fait deux
+ * lignes ; le site se lit, il ne se change pas ici (porteur, 2026-12-02).
  */
 export function ModifierCommande() {
   const { commandeId } = useParams();
@@ -163,12 +191,17 @@ function Modification({ depart }: { depart: Commande }) {
   const enCours = useRef(false);
   const [reference, setReference] = useState(depart.reference ?? "");
   const [refusReference, setRefusReference] = useState<string | null>(null);
-  const saisie = useLignes(
-    () => ({}),
-    depart.lignes.map((ligne) => ({
-      article: articleDeLaLigne(ligne),
-      quantite: quantiteDeDepart(ligne.quantite),
-    })),
+  // Une ligne lue garde son `id` pour clé ; une ligne ajoutée ici en reçoit une
+  // négative, jamais celle d'une ligne lue, et va au magasin (T790).
+  const compteur = useRef(0);
+  const saisie = useLignes<SiteDeLaLigne>(
+    () => ({
+      cle: (compteur.current -= 1),
+      site: depart.magasin_id,
+      nomDuSite: nomAvecNature(depart.magasin_nom, "magasin"),
+    }),
+    depart.lignes.map((ligne) => ligneRouverte(depart, ligne)),
+    (ligne) => ligne.cle,
   );
 
   const retenir = (lue: Commande) => {
@@ -241,25 +274,26 @@ function Modification({ depart }: { depart: Commande }) {
           lignes: new Map([[1, refus.detail]]),
         };
         let surLigne = false;
-        if (
-          statut === 422 &&
-          etape.genre !== "retrait" &&
-          saisie.lignes.some((vue) => vue.article.id === etape.article)
-        ) {
-          saisie.montrerRefus(sousLaLigne, [etape.article]);
+        // La ligne de l'étape : même article, même site (E-27).
+        const vue = saisie.lignes.find(
+          (ligne) =>
+            ligne.article.id === etape.article && ligne.site === etape.site,
+        );
+        if (statut === 422 && etape.genre !== "retrait" && vue) {
+          saisie.montrerRefus(sousLaLigne, [vue.cle]);
           surLigne = true;
         }
         // Un retrait refusé (la dernière ligne) : la ligne est encore
         // enregistrée, elle revient à l'écran avec sa quantité (point 4).
         const gardee = courante.lignes.find(
-          (enregistree) => enregistree.article_id === etape.article,
+          (enregistree) =>
+            enregistree.article_id === etape.article &&
+            enregistree.site_id === etape.site,
         );
         if (statut === 422 && etape.genre === "retrait" && gardee) {
-          saisie.ajouter(articleDeLaLigne(gardee));
-          saisie.changer(gardee.article_id, {
-            quantite: quantiteDeDepart(gardee.quantite),
-          });
-          saisie.montrerRefus(sousLaLigne, [gardee.article_id]);
+          const revenue = ligneRouverte(courante, gardee);
+          saisie.inserer(revenue);
+          saisie.montrerRefus(sousLaLigne, [revenue.cle]);
           surLigne = true;
         }
         setArret({ genre: "refus", detail: refus.detail, faites, surLigne });
@@ -278,12 +312,12 @@ function Modification({ depart }: { depart: Commande }) {
     return <Figee id={base.id} detail={arret.detail} />;
   }
 
-  const nombre = saisie.lignes.length;
   const points = [
     ...(refusReference
       ? [{ cible: ID_REFERENCE, texte: `Référence : ${refusReference}` }]
       : []),
-    ...pointsDesLignes(saisie),
+    // Le point nomme le site de la ligne, comme à la saisie (T767).
+    ...pointsDesLignes(saisie, (ligne) => ligne.nomDuSite),
   ];
   return (
     <form
@@ -361,7 +395,8 @@ function Modification({ depart }: { depart: Commande }) {
       <BarreValidation
         resume={
           <>
-            <strong>{articles(nombre)}</strong> pour {base.client_nom}
+            <strong>{compteDesLignes(saisie.lignes)}</strong> pour{" "}
+            {base.client_nom}
           </>
         }
       >

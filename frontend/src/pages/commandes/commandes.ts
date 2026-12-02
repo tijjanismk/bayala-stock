@@ -160,46 +160,55 @@ export function quantiteDeDepart(valeur: string): string {
   return quantiteLisible(valeur);
 }
 
+/** Une ligne se désigne par son article et son site (ADR 0022, E-27). */
 export type Etape =
   | { genre: "reference"; reference: string | null }
-  | { genre: "ajout"; article: number; quantite: string }
-  | { genre: "quantite"; article: number; quantite: string }
-  | { genre: "retrait"; article: number };
+  | { genre: "ajout"; article: number; site: number; quantite: string }
+  | { genre: "quantite"; article: number; site: number; quantite: string }
+  | { genre: "retrait"; article: number; site: number };
 
 /**
  * Les appels qui amènent la commande enregistrée à la saisie de l'écran
  * (T275) : la référence si elle a changé (E-18 ; son refus ne laisse rien
  * d'enregistré), puis les ajouts, puis les quantités changées, puis les
  * retraits, car le serveur refuse de retirer la dernière ligne. `reference`
- * absent : l'écran ne la modifie pas.
+ * absent : l'écran ne la modifie pas. Les lignes se comparent par article et
+ * site (E-27) ; une ligne saisie sans site est au magasin de la commande.
  */
 export function etapesDeModification(
   commande: Commande,
-  saisie: { article: Article; quantite: string }[],
+  saisie: { article: Article; quantite: string; site?: number | null }[],
   reference?: string,
 ): Etape[] {
+  const designe = (article: number, site: number) => `${article}:${site}`;
   const enregistrees = new Map(
-    commande.lignes.map((ligne) => [ligne.article_id, ligne.quantite]),
+    commande.lignes.map((ligne) => [
+      designe(ligne.article_id, ligne.site_id),
+      ligne.quantite,
+    ]),
   );
-  const voulues = new Set(saisie.map((ligne) => ligne.article.id));
+  const voulues = new Set<string>();
   const ajouts: Etape[] = [];
   const quantites: Etape[] = [];
   for (const ligne of saisie) {
+    const article = ligne.article.id;
+    const site = ligne.site ?? commande.magasin_id;
     const quantite = quantitePourEnvoi(ligne.quantite);
-    const avant = enregistrees.get(ligne.article.id);
+    const avant = enregistrees.get(designe(article, site));
+    voulues.add(designe(article, site));
     if (avant === undefined) {
-      ajouts.push({ genre: "ajout", article: ligne.article.id, quantite });
+      ajouts.push({ genre: "ajout", article, site, quantite });
     } else if (quantiteComparable(avant) !== quantiteComparable(quantite)) {
-      quantites.push({
-        genre: "quantite",
-        article: ligne.article.id,
-        quantite,
-      });
+      quantites.push({ genre: "quantite", article, site, quantite });
     }
   }
   const retraits: Etape[] = commande.lignes
-    .filter((ligne) => !voulues.has(ligne.article_id))
-    .map((ligne) => ({ genre: "retrait", article: ligne.article_id }));
+    .filter((ligne) => !voulues.has(designe(ligne.article_id, ligne.site_id)))
+    .map((ligne) => ({
+      genre: "retrait",
+      article: ligne.article_id,
+      site: ligne.site_id,
+    }));
   const nouvelle =
     reference === undefined ? null : referencePourEnvoi(reference);
   const changee = reference !== undefined && nouvelle !== commande.reference;

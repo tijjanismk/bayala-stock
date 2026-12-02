@@ -94,11 +94,9 @@ export function FicheCommande() {
 
   const lue = commande.data;
   const { titre: titreEtat, texte } = etat(lue);
-  // Un article sur deux sites : la modification, encore par article, enverrait
-  // une ligne que le serveur refuse ; masquée (porteur, « Masquer, tâche à
-  // part », T770).
-  const surDeuxSites = nombreDArticles(lue.lignes) < lue.lignes.length;
-  const modifiable = !lue.figee_le && !surDeuxSites;
+  // Un article sur deux sites se modifie aussi : l'écran désigne chaque ligne
+  // par son article et son site (E-27 ; le masque de T770 est retiré).
+  const modifiable = !lue.figee_le;
   const aLivrer = nombreDArticles(
     lue.lignes.filter((ligne) => quantiteLisible(ligne.reste) !== "0"),
   );
@@ -114,9 +112,7 @@ export function FicheCommande() {
           <AlertDescription>
             {lue.figee_le
               ? texte
-              : modifiable
-                ? "Rien n'est encore livré : elle se modifie tant que c'est le cas."
-                : "Rien n'est encore livré."}
+              : "Rien n'est encore livré : elle se modifie tant que c'est le cas."}
           </AlertDescription>
         </Alert>
       )}
@@ -168,12 +164,6 @@ export function FicheCommande() {
           </Table>
         </div>
       </Card>
-      {!lue.figee_le && surDeuxSites && (
-        <p className="text-muted-foreground">
-          Un article de cette commande est servi par deux sites : elle ne se
-          modifie pas encore.
-        </p>
-      )}
       <BarreValidation
         fixe={false}
         resume={

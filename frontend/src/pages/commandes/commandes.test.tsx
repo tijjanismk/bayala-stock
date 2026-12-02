@@ -145,6 +145,8 @@ function json(statut: number, corps: unknown) {
 type Appel = {
   methode: string;
   chemin: string;
+  /** Ce qui suit le chemin : « ?site=2 » (E-27), ou vide. */
+  requete: string;
   cle: string | null;
   corps: unknown;
 };
@@ -221,6 +223,7 @@ function fauxServeur({
     const appel: Appel = {
       methode: requete.method,
       chemin,
+      requete: url.search,
       cle: requete.headers.get("Idempotency-Key"),
       corps: requete.body ? await requete.json() : null,
     };
@@ -769,7 +772,12 @@ describe("modification de la commande", () => {
         corps,
       ]),
     ).toEqual([
-      ["POST", "/api/commandes/42/lignes", { article: 103, quantite: "2" }],
+      // Un article ajouté ici va au magasin de la commande, dit dans l'envoi (T790).
+      [
+        "POST",
+        "/api/commandes/42/lignes",
+        { article: 103, quantite: "2", site: MAGASIN.id },
+      ],
       ["PATCH", "/api/commandes/42/lignes/101", { quantite: "25" }],
       ["POST", "/api/commandes/42/lignes/102/retrait", null],
     ]);
@@ -901,7 +909,9 @@ describe("étapes d'une modification", () => {
     ).toEqual([]);
     expect(
       etapesDeModification(base, [{ article, quantite: "1284,6" }]),
-    ).toEqual([{ genre: "quantite", article: 101, quantite: "1284.6" }]);
+    ).toEqual([
+      { genre: "quantite", article: 101, site: MAGASIN.id, quantite: "1284.6" },
+    ]);
   });
 });
 
@@ -1502,7 +1512,12 @@ describe("E-18 : la référence de la commande", () => {
   test("étapes : la référence change d'abord, vide devient null, absente n'est pas touchée", () => {
     const depart = avecReference("FAC-1");
     const saisie = [{ article: ARTICLES[0], quantite: "25" }];
-    const quantite = { genre: "quantite", article: 101, quantite: "25" };
+    const quantite = {
+      genre: "quantite",
+      article: 101,
+      site: MAGASIN.id,
+      quantite: "25",
+    };
     expect(etapesDeModification(depart, saisie, " FAC-2 ")).toEqual([
       { genre: "reference", reference: "FAC-2" },
       quantite,
@@ -2025,23 +2040,6 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
     );
   });
 
-  test("B2 : un article sur deux sites, la fiche ne propose pas « Modifier la commande » et le dit", async () => {
-    fauxServeur({
-      lue: () =>
-        commande(42, [
-          { article: 101, quantite: "2", site: MAGASIN.id },
-          { article: 101, quantite: "5", site: DEPOT.id },
-        ]),
-    });
-    afficher("/commandes/42");
-    await screen.findByText(
-      "Un article de cette commande est servi par deux sites : elle ne se modifie pas encore.",
-    );
-    expect(
-      screen.queryByRole("link", { name: "Modifier la commande" }),
-    ).toBeNull();
-  });
-
   test("la modification montre encore le stock par site en lecture seule (E-12)", async () => {
     const serveur = fauxServeur({
       lue: () => commande(42, [{ article: 101, quantite: "20" }]),
@@ -2052,5 +2050,239 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
       "Magasin Médine,3 sacs en stockDépôt Sogoniko,10 sacs en stock",
     );
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
+  });
+});
+
+describe("E-27 : modifier une commande, site par ligne", () => {
+  // Article 01 servi par le magasin (2) et par le dépôt Sogoniko (5), puis
+  // Article 02 au magasin : la commande 42 de la relecture d'E-17 (B2).
+  const SUR_DEUX_SITES = [
+    { article: 101, quantite: "2.000", site: MAGASIN.id },
+    { article: 101, quantite: "5.000", site: DEPOT.id },
+    { article: 102, quantite: "6.500", site: MAGASIN.id },
+  ];
+  const AU_MAGASIN = "Quantité de Article 01, en sac, ligne 1";
+  const AU_DEPOT = "Quantité de Article 01, en sac, ligne 2";
+
+  /** Les lignes de la table, sans l'en-tête, la ligne d'ajout ni le pied. */
+  function lignesDeLaTable() {
+    const table = screen.getByRole("table", { name: "Articles commandés" });
+    return within(table)
+      .getAllByRole("row")
+      .filter((ligne) => within(ligne).queryByLabelText(/^Quantité de /));
+  }
+
+  async function ouvrir() {
+    afficher("/commandes/42/modifier");
+    return (await screen.findByLabelText(AU_DEPOT)) as HTMLInputElement;
+  }
+
+  const envois = (serveur: ReturnType<typeof fauxServeur>) =>
+    serveur.appels.map(({ methode, chemin, requete, corps }) => [
+      methode,
+      `${chemin}${requete}`,
+      corps,
+    ]);
+
+  test("un article sur deux sites montre ses deux lignes, chacune avec son site", async () => {
+    fauxServeur({ lue: () => commande(42, SUR_DEUX_SITES) });
+    const auDepot = await ouvrir();
+    expect(auDepot.value).toBe("5");
+    expect(screen.getByLabelText(AU_MAGASIN)).toHaveProperty("value", "2");
+    expect(champQuantite("Article 02")).toHaveProperty("value", "6,5");
+
+    const table = screen.getByRole("table", { name: "Articles commandés" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((colonne) => colonne.textContent),
+    ).toEqual(["N°", "Article", "Site", "Quantité", "Retirer"]);
+    const lignes = lignesDeLaTable();
+    expect(lignes).toHaveLength(3);
+    expect(within(lignes[0]).getByText("Magasin Médine")).toBeTruthy();
+    expect(within(lignes[1]).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(lignes[2]).getByText("Magasin Médine")).toBeTruthy();
+    // Le site se lit : aucune liste pour le changer (porteur, 2026-12-02).
+    expect(within(table).queryAllByRole("combobox")).toHaveLength(1);
+    expect(screen.queryByLabelText(/^Site de /)).toBeNull();
+    // Deux lignes du même article : deux noms, pour chaque champ et bouton.
+    expect(
+      screen.getByRole("button", { name: "Retirer Article 01, ligne 1" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Retirer Article 01, ligne 2" }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByLabelText("Stock de Article 01 par site, ligne 2"),
+    ).toBeTruthy();
+    // Deux articles sur trois lignes, au pied de la table et dans la barre.
+    expect(screen.getAllByText("2 articles sur 3 lignes")).toHaveLength(2);
+  });
+
+  test("changer la quantité d'une seule ligne n'envoie que celle-là, avec son site", async () => {
+    let enregistree = commande(42, SUR_DEUX_SITES);
+    const serveur = fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = commande(42, [
+            SUR_DEUX_SITES[0],
+            { article: 101, quantite: "7", site: DEPOT.id },
+            SUR_DEUX_SITES[2],
+          ]);
+          return json(200, enregistree);
+        },
+      ],
+    });
+    fireEvent.change(await ouvrir(), { target: { value: "7" } });
+    await valider("Enregistrer les modifications");
+    await screen.findByText("Commande CMD-42 modifiée.");
+    expect(envois(serveur)).toEqual([
+      [
+        "PATCH",
+        `/api/commandes/42/lignes/101?site=${DEPOT.id}`,
+        { quantite: "7" },
+      ],
+    ]);
+  });
+
+  test("retirer une seule des deux lignes ne retire que celle-là, avec son site", async () => {
+    let enregistree = commande(42, SUR_DEUX_SITES);
+    const serveur = fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = commande(42, [SUR_DEUX_SITES[1], SUR_DEUX_SITES[2]]);
+          return json(200, enregistree);
+        },
+      ],
+    });
+    await ouvrir();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retirer Article 01, ligne 1" }),
+    );
+    // Une seule ligne de l'article reste : son nom n'a plus besoin de « ligne ».
+    expect(champQuantite("Article 01")).toHaveProperty("value", "5");
+    await valider("Enregistrer les modifications");
+    await screen.findByText("Commande CMD-42 modifiée.");
+    expect(envois(serveur)).toEqual([
+      ["POST", `/api/commandes/42/lignes/101/retrait?site=${MAGASIN.id}`, null],
+    ]);
+  });
+
+  test("enregistrer sans rien toucher n'envoie rien", async () => {
+    const serveur = fauxServeur({ lue: () => commande(42, SUR_DEUX_SITES) });
+    await ouvrir();
+    await valider("Enregistrer les modifications");
+    await screen.findByText("Rien n'a changé");
+    expect(serveur.appels).toHaveLength(0);
+  });
+
+  test("un refus du serveur s'affiche sous la ligne et son site, pas sous l'autre ligne de l'article", async () => {
+    const DETAIL = "Une quantité a deux décimales au plus.";
+    fauxServeur({
+      lue: () => commande(42, SUR_DEUX_SITES),
+      modifications: [() => json(422, { detail: DETAIL })],
+    });
+    const auDepot = await ouvrir();
+    fireEvent.change(auDepot, { target: { value: "5,123" } });
+    await valider("Enregistrer les modifications");
+
+    const bandeau = await screen.findByRole("alert");
+    expect(
+      within(bandeau).getByRole("link", {
+        name: `Ligne 2, Article 01, Dépôt Sogoniko : ${DETAIL}`,
+      }),
+    ).toBeTruthy();
+    expect(auDepot.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(auDepot.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe(DETAIL);
+    expect(screen.getByLabelText(AU_MAGASIN).getAttribute("aria-invalid")).toBe(
+      "false",
+    );
+    expect(actif()).toBe(auDepot);
+    // Dit sous sa ligne, rien d'enregistré avant : pas de rappel en tête.
+    expect(screen.queryByText("Enregistrement arrêté")).toBeNull();
+  });
+
+  test("la dernière ligne, retirée puis refusée, revient avec son site", async () => {
+    let enregistree = commande(42, SUR_DEUX_SITES.slice(0, 2));
+    const serveur = fauxServeur({
+      lue: () => enregistree,
+      modifications: [
+        () => {
+          enregistree = commande(42, [SUR_DEUX_SITES[1]]);
+          return json(200, enregistree);
+        },
+        () => json(422, { detail: "Une commande garde au moins une ligne." }),
+      ],
+    });
+    await ouvrir();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retirer Article 01, ligne 1" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retirer Article 01" }));
+    await valider("Enregistrer les modifications");
+
+    const revenue = await waitFor(() => champQuantite("Article 01"));
+    expect(revenue).toHaveProperty("value", "5");
+    expect(revenue.getAttribute("aria-invalid")).toBe("true");
+    const [ligne] = lignesDeLaTable();
+    expect(within(ligne).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(envois(serveur).map(([, adresse]) => adresse)).toEqual([
+      `/api/commandes/42/lignes/101/retrait?site=${MAGASIN.id}`,
+      `/api/commandes/42/lignes/101/retrait?site=${DEPOT.id}`,
+    ]);
+  });
+
+  test("un article ajouté ici se montre au magasin, où il part", async () => {
+    fauxServeur({ lue: () => commande(42, SUR_DEUX_SITES) });
+    await ouvrir();
+    screen.getByRole("combobox", { name: "Ajouter un article" }).focus();
+    await saisirLigne("ART-03", "Article 03", "4");
+    const lignes = lignesDeLaTable();
+    expect(lignes).toHaveLength(4);
+    expect(within(lignes[3]).getByText("Magasin Médine")).toBeTruthy();
+  });
+
+  test("étapes : les lignes se comparent par article et par site", () => {
+    const base = commande(42, SUR_DEUX_SITES);
+    const ligne = (rang: number, quantite: string, site: number | null) => ({
+      article: ARTICLES[rang],
+      quantite,
+      site,
+    });
+    // Rien de changé, dans un autre ordre : rien ne part.
+    expect(
+      etapesDeModification(base, [
+        ligne(1, "6,5", MAGASIN.id),
+        ligne(0, "5", DEPOT.id),
+        ligne(0, "2", MAGASIN.id),
+      ]),
+    ).toEqual([]);
+    // La ligne du dépôt change, celle du magasin part, un article arrive.
+    expect(
+      etapesDeModification(base, [
+        ligne(0, "8", DEPOT.id),
+        ligne(1, "6,5", MAGASIN.id),
+        ligne(2, "1", MAGASIN.id),
+      ]),
+    ).toEqual([
+      { genre: "ajout", article: 103, site: MAGASIN.id, quantite: "1" },
+      { genre: "quantite", article: 101, site: DEPOT.id, quantite: "8" },
+      { genre: "retrait", article: 101, site: MAGASIN.id },
+    ]);
+  });
+
+  test("la fiche propose de nouveau « Modifier la commande » pour un article sur deux sites", async () => {
+    fauxServeur({ lue: () => commande(42, SUR_DEUX_SITES) });
+    afficher("/commandes/42");
+    const lien = await screen.findByRole("link", {
+      name: "Modifier la commande",
+    });
+    expect(lien.getAttribute("href")).toBe("/commandes/42/modifier");
+    expect(screen.queryByText(/ne se modifie pas encore/)).toBeNull();
   });
 });

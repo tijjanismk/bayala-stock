@@ -2,9 +2,6 @@ import type { Point } from "@/components/formulaire/BandeauPoints";
 import { articles, type Emplacement } from "@/pages/commandes/commandes";
 import type { LigneSaisie, useLignes } from "@/pages/useLignes";
 
-/** Les lignes saisies d'une commande (E-3), telles que `useLignes` les tient. */
-export type Saisie = ReturnType<typeof useLignes<object>>;
-
 /**
  * L'`id` du champ de quantité d'une ligne, cible du bandeau des refus (E-21) ;
  * `cle` : ce qui désigne la ligne, son article ou sa clé (T760).
