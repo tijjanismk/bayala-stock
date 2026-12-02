@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useSession } from "@/coque/moi";
@@ -220,8 +220,16 @@ export type Emplacement = components["schemas"]["Emplacement"];
  * lignes). Sans relecture au retour sur l'onglet, comme la commande à livrer.
  */
 export function useEmplacements(magasin: number | undefined, ids: number[]) {
+  return useQuery(requeteEmplacements(magasin, ids));
+}
+
+/** La lecture d'`useEmplacements`, pour `useQueries` (un article par ligne, E-17). */
+export function requeteEmplacements(
+  magasin: number | undefined,
+  ids: number[],
+) {
   const tries = [...new Set(ids)].sort((a, b) => a - b);
-  return useQuery({
+  return queryOptions({
     queryKey: ["emplacements", magasin, tries],
     enabled: magasin !== undefined && tries.length > 0,
     refetchOnWindowFocus: false,

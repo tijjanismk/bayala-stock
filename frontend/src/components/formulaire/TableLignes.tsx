@@ -22,8 +22,9 @@ import { cn } from "@/lib/utils";
  * colonne du geste sur son rang, avec son petit libellé, sous un filet. Côte
  * à côte, un champ de quantité et un site ne tiennent pas dans 288 px.
  * Les rôles sont écrits : une table repliée en grille garde sa sémantique.
- * Sans `ajout`, la table a des lignes fixes (réception, retour, livraison, E-23) :
- * ni « Ajouter un article », ni « Retirer ».
+ * Sans `ajout`, pas de dernière ligne « Ajouter un article » ; sans `retirable`
+ * non plus, les lignes sont fixes (réception, retour, livraison, E-23), sans
+ * « Retirer ». La commande (E-17) met sa recherche au-dessus, dans `avant`.
  */
 
 /** Une colonne propre au geste : « Quantité », « Site ». */
@@ -51,6 +52,7 @@ export function TableLignes({
   ajout,
   pied,
   retirable = ajout !== undefined,
+  avant,
   children,
 }: {
   titre: string;
@@ -65,6 +67,8 @@ export function TableLignes({
    * la recherche est au-dessus de la table (la commande, E-17).
    */
   retirable?: boolean;
+  /** Ce qui vient entre le titre et la table : la recherche de la commande (T776). */
+  avant?: ReactNode;
   children: ReactNode;
 }) {
   const toutes = colonnes.length + (retirable ? 3 : 2);
@@ -73,6 +77,7 @@ export function TableLignes({
       <h2 id={idTitre} className="text-lg font-bold">
         {titre}
       </h2>
+      {avant}
       <Table role="table" aria-label={titre}>
         <TableHeader role="rowgroup" className="@max-[40rem]:sr-only">
           <TableRow role="row" className="hover:bg-transparent">
@@ -150,6 +155,7 @@ export function LigneTable({
   idErreur,
   messages,
   onRetirer,
+  precision,
 }: {
   numero: number;
   article: NomDeLigne;
@@ -164,6 +170,8 @@ export function LigneTable({
   messages?: { id: string; texte: string }[];
   /** Absent d'une table à lignes fixes : pas de bouton « Retirer ». */
   onRetirer?: () => void;
+  /** Ce qui distingue deux lignes d'un même article : « ligne 2 » (T774). */
+  precision?: string;
 }) {
   const toutes = colonnes.length + (onRetirer ? 3 : 2);
   const refus = messages ?? (erreur ? [{ id: idErreur, texte: erreur }] : []);
@@ -227,7 +235,7 @@ export function LigneTable({
               type="button"
               variant="outline"
               size="icon"
-              aria-label={`Retirer ${article.nom}`}
+              aria-label={`Retirer ${article.nom}${precision ? `, ${precision}` : ""}`}
               onClick={onRetirer}
             >
               <Icone nom="fermer" />
