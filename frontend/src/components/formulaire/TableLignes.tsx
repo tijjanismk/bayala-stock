@@ -50,6 +50,7 @@ export function TableLignes({
   prochain,
   ajout,
   pied,
+  retirable = ajout !== undefined,
   children,
 }: {
   titre: string;
@@ -59,9 +60,13 @@ export function TableLignes({
   prochain?: number;
   ajout?: ReactNode;
   pied?: ReactNode;
+  /**
+   * Les lignes ont « Retirer » : par défaut avec `ajout` ; vrai sans lui quand
+   * la recherche est au-dessus de la table (la commande, E-17).
+   */
+  retirable?: boolean;
   children: ReactNode;
 }) {
-  const retirable = ajout !== undefined;
   const toutes = colonnes.length + (retirable ? 3 : 2);
   return (
     <section aria-labelledby={idTitre} className="min-w-0 space-y-2">
@@ -95,7 +100,7 @@ export function TableLignes({
         </TableHeader>
         <TableBody role="rowgroup">
           {children}
-          {retirable && (
+          {ajout !== undefined && (
             <TableRow
               role="row"
               className="bg-fond hover:bg-fond @max-[40rem]:grid @max-[40rem]:grid-cols-6"

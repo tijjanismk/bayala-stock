@@ -49,14 +49,22 @@ export function useGeste<Corps, Rendu>(
   const envoyer = async (
     corps: Corps,
     envoyes: number[],
+    /**
+     * Un autre geste que celui refusé : la commande renvoyée sans livraison
+     * après un refus (T662, T763) part sous une clé neuve, gardée ensuite
+     * pour « Réessayer le même envoi ».
+     */
+    autreCle = false,
   ): Promise<Issue<Rendu>> => {
     if (enCours.current) return null;
+    const utilisee = autreCle ? nouvelleCle() : cle;
+    if (autreCle) setCle(utilisee);
     enCours.current = true;
     setEnvoi(true);
     setRefus(null);
     setEnregistree(null);
     setAbandonnee(false);
-    const resultat = await envoyerGeste(() => poster(corps, cle));
+    const resultat = await envoyerGeste(() => poster(corps, utilisee));
     enCours.current = false;
     setEnvoi(false);
 

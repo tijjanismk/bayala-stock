@@ -23,12 +23,15 @@ import {
   referencePourEnvoi,
   refusDeLaReference,
   type Client,
-  type Commande,
   articles,
 } from "@/pages/commandes/commandes";
 import { ChampReference, ID_REFERENCE } from "@/pages/commandes/ChampReference";
-import { LignesCommande } from "@/pages/commandes/LignesCommande";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
+import {
+  LignesParSite,
+  type SiteDeLaLigne,
+} from "@/pages/commandes/LignesParSite";
+import { peutLivrer, useDroits } from "@/pages/commandes/livraison";
 import { RechercheClient } from "@/pages/commandes/RechercheClient";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
@@ -47,6 +50,7 @@ const ID_CLIENT = "commande-client";
 const SANS_CLIENT = "Choisissez le client, ou créez-le par « Nouveau client ».";
 
 type CorpsCommande = components["schemas"]["CommandeCreation"];
+type CommandeCreee = components["schemas"]["CommandeCreee"];
 
 /**
  * Saisie rapide d'une commande (E-3, refaite par E-21 selon la maquette
@@ -72,7 +76,22 @@ export function NouvelleCommande() {
   const [sansClient, setSansClient] = useState(false);
   const [reference, setReference] = useState("");
   const champClient = useRef<HTMLInputElement>(null);
-  const saisie = useLignes(() => ({}));
+  // Chaque ligne a sa clé : un article pris sur deux sites fait deux lignes
+  // (ADR 0022, T760).
+  const compteur = useRef(0);
+  const nouvelleCle = () => (compteur.current += 1);
+  const saisie = useLignes<SiteDeLaLigne>(
+    () => ({ cle: nouvelleCle(), site: null, nomDuSite: null }),
+    [],
+    (ligne) => ligne.cle,
+  );
+  // « Livrer maintenant » (A-16, T765) : à qui a le droit de livrer, décochée
+  // d'avance ; le serveur juge le droit et le stock.
+  const livraisonPermise = peutLivrer(useDroits());
+  const [livrer, setLivrer] = useState(false);
+  // Refus d'une commande à livrer qui visait des lignes : « Enregistrer sans
+  // livrer » la renvoie décochée, sous une autre clé (T662, T763).
+  const [sansLivrerPossible, setSansLivrerPossible] = useState(false);
   const geste = useGeste((corps: CorpsCommande, cle: string) =>
     api.POST("/api/commandes", {
       headers: { "Idempotency-Key": cle },
@@ -98,21 +117,45 @@ export function NouvelleCommande() {
     return () => clearTimeout(minuterie);
   }, [allerA, recherche]);
 
-  const conclure = (issue: Issue<Commande>) => {
+  const conclure = (issue: Issue<CommandeCreee>, livree: boolean) => {
     if (!issue) return;
     if ("enregistre" in issue) {
+      const fait = issue.enregistre.livraisons.length
+        ? "enregistrée et livrée"
+        : "enregistrée";
       navigate(`/commandes/${issue.enregistre.id}`, {
         state: {
-          message: `${nomDeLaCommande(issue.enregistre.numero)} enregistrée.`,
+          message: `${nomDeLaCommande(issue.enregistre.numero)} ${fait}.`,
         },
       });
     } else {
+      setSansLivrerPossible(livree && issue.refus.lignes.size > 0);
       saisie.montrerRefus(issue.refus, issue.envoyes);
       // Le refus de la référence se dit sous son champ : le focus y va.
       if (refusDeLaReference(issue.refus)) {
         document.getElementById(ID_REFERENCE)?.focus();
       }
     }
+  };
+
+  const envoyer = async (avecLivraison: boolean, autreCle = false) => {
+    if (!magasin || !client || geste.figee) return;
+    setSansLivrerPossible(false);
+    const corps: CorpsCommande = {
+      client: client.id,
+      magasin: magasin.id,
+      date_reelle: dateReelle(jour),
+      reference: referencePourEnvoi(reference),
+      livrer_maintenant: avecLivraison,
+      lignes: saisie.lignes.map((ligne) => ({
+        article: ligne.article.id,
+        quantite: quantitePourEnvoi(ligne.quantite),
+        // Sans site lu, le serveur prend le magasin de la commande (T640).
+        ...(ligne.site === null ? {} : { site: ligne.site }),
+      })),
+    };
+    const envoyes = saisie.lignes.map((ligne) => ligne.cle);
+    conclure(await geste.envoyer(corps, envoyes, autreCle), avecLivraison);
   };
 
   const enregistrer = async (evenement: FormEvent) => {
@@ -124,19 +167,13 @@ export function NouvelleCommande() {
       champClient.current?.focus();
       return;
     }
-    const corps: CorpsCommande = {
-      client: client.id,
-      magasin: magasin.id,
-      date_reelle: dateReelle(jour),
-      reference: referencePourEnvoi(reference),
-      livrer_maintenant: false, // la case est l'affaire d'E-17
-      lignes: saisie.lignes.map((ligne) => ({
-        article: ligne.article.id,
-        quantite: quantitePourEnvoi(ligne.quantite),
-      })),
-    };
-    const envoyes = saisie.lignes.map((ligne) => ligne.article.id);
-    conclure(await geste.envoyer(corps, envoyes));
+    await envoyer(livrer && livraisonPermise);
+  };
+
+  /** Après un refus de la commande à livrer : la garder, sans livraison. */
+  const enregistrerSansLivrer = async () => {
+    setLivrer(false);
+    await envoyer(false, true);
   };
 
   if (!sites.data?.length) {
@@ -172,7 +209,7 @@ export function NouvelleCommande() {
     ...(refusReference
       ? [{ cible: ID_REFERENCE, texte: `Référence : ${refusReference}` }]
       : []),
-    ...pointsDesLignes(saisie),
+    ...pointsDesLignes(saisie, (ligne) => ligne.nomDuSite),
   ];
   const nombre = saisie.lignes.length;
   const jourAffiche = jour ?? aujourdhui;
@@ -186,7 +223,25 @@ export function NouvelleCommande() {
         className="space-y-5"
       >
         {points.length > 0 && !geste.figee ? (
-          <BandeauPoints points={points} />
+          <>
+            <BandeauPoints points={points} />
+            {sansLivrerPossible && (
+              <div className="flex flex-col items-start gap-2 rounded-md border bg-card p-4 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
+                <p>
+                  Rien n'est enregistré, ni la commande ni la livraison.
+                  Corrigez les lignes, ou gardez la commande sans la livrer.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={geste.envoi}
+                  onClick={enregistrerSansLivrer}
+                >
+                  Enregistrer sans livrer
+                </Button>
+              </div>
+            )}
+          </>
         ) : (
           <MessageEnvoi
             // Un refus qui visait des lignes est dit sous elles et compté par
@@ -221,9 +276,17 @@ export function NouvelleCommande() {
                     <select
                       {...attributs}
                       value={magasin.id}
-                      onChange={(evenement) =>
-                        setMagasinChoisi(Number(evenement.target.value))
-                      }
+                      onChange={(evenement) => {
+                        setMagasinChoisi(Number(evenement.target.value));
+                        // Les sites de l'autre magasin ne servent pas celui-ci :
+                        // chaque ligne reçoit de nouveau un site proposé (T766).
+                        for (const ligne of saisie.lignes) {
+                          saisie.changer(ligne.cle, {
+                            site: null,
+                            nomDuSite: null,
+                          });
+                        }
+                      }}
                       className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
                     >
                       {magasins.map((choix) => (
@@ -269,7 +332,32 @@ export function NouvelleCommande() {
               className="@min-[40rem]:max-w-sm"
             />
           </Card>
-          <LignesCommande saisie={saisie} magasin={magasin.id} />
+          <LignesParSite
+            saisie={saisie}
+            magasin={magasin}
+            nouvelleCle={nouvelleCle}
+          />
+          {livraisonPermise && (
+            <div>
+              <label className="flex min-h-11 w-fit items-center gap-3 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={livrer}
+                  onChange={(evenement) => setLivrer(evenement.target.checked)}
+                  aria-describedby="aide-livrer-maintenant"
+                  className="size-6 accent-primary"
+                />
+                Livrer maintenant
+              </label>
+              <p
+                id="aide-livrer-maintenant"
+                className="text-sm text-muted-foreground"
+              >
+                Cochée, la commande est aussi livrée, depuis le site de chaque
+                ligne. Décochée, elle est seulement enregistrée.
+              </p>
+            </div>
+          )}
         </fieldset>
         <BarreValidation
           resume={
@@ -282,7 +370,9 @@ export function NouvelleCommande() {
           {geste.figee ? (
             <BoutonsFiges
               envoi={geste.envoi}
-              onReessayer={async () => conclure(await geste.reessayer())}
+              onReessayer={async () =>
+                conclure(await geste.reessayer(), livrer && livraisonPermise)
+              }
               onAbandonner={() => {
                 // Le client et la date restent : seules les lignes, peut-être
                 // déjà enregistrées, sont à refaire après vérification (T297).
@@ -292,7 +382,11 @@ export function NouvelleCommande() {
             />
           ) : (
             <Button type="submit" disabled={geste.envoi}>
-              {geste.envoi ? "Enregistrement…" : "Enregistrer la commande"}
+              {geste.envoi
+                ? "Enregistrement…"
+                : livrer && livraisonPermise
+                  ? "Enregistrer et livrer la commande"
+                  : "Enregistrer la commande"}
             </Button>
           )}
         </BarreValidation>

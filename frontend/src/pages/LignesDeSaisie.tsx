@@ -27,6 +27,7 @@ export function LignesDeSaisie<Extra extends object>({
   cases,
   avantQuantite = false,
   nettoyer = (texte) => texte,
+  rechercheAuDessus = false,
 }: {
   saisie: ReturnType<typeof useLignes<Extra>>;
   titre: string;
@@ -38,38 +39,46 @@ export function LignesDeSaisie<Extra extends object>({
   avantQuantite?: boolean;
   /** Ce qu'on retire de la quantité tapée (le signe d'une correction, T248). */
   nettoyer?: (texte: string) => string;
+  /**
+   * La recherche au-dessus de la table, pas en dernière ligne (la commande,
+   * E-17, T762).
+   */
+  rechercheAuDessus?: boolean;
 }) {
   const nombre = saisie.lignes.length;
   const toutes = avantQuantite
     ? [...colonnes, QUANTITE]
     : [QUANTITE, ...colonnes];
-  return (
+  const recherche = (
+    <RechercheArticle
+      champ={saisie.recherche}
+      onChoisir={saisie.ajouter}
+      enLigne={!rechercheAuDessus}
+    />
+  );
+  const table = (
     <TableLignes
       titre={titre}
       idTitre="titre-lignes"
       colonnes={toutes}
       prochain={nombre + 1}
       pied={<strong>{articles(nombre)}</strong>}
-      ajout={
-        <RechercheArticle
-          champ={saisie.recherche}
-          onChoisir={saisie.ajouter}
-          enLigne
-        />
-      }
+      ajout={rechercheAuDessus ? undefined : recherche}
+      retirable
     >
       {saisie.lignes.map((ligne, rang) => {
-        const id = idQuantite(ligne.article.id);
-        const erreur = saisie.erreurs.get(ligne.article.id);
+        const cle = saisie.cle(ligne);
+        const id = idQuantite(cle);
+        const erreur = saisie.erreurs.get(cle);
         return (
           <LigneTable
-            key={ligne.article.id}
+            key={cle}
             numero={rang + 1}
             article={ligne.article}
             colonnes={toutes}
             erreur={erreur}
             idErreur={`${id}-erreur`}
-            onRetirer={() => saisie.retirer(ligne.article.id)}
+            onRetirer={() => saisie.retirer(cle)}
             cases={(() => {
               const quantite = (
                 <CaseQuantite
@@ -79,9 +88,9 @@ export function LignesDeSaisie<Extra extends object>({
                   valeur={ligne.quantite}
                   erreur={erreur}
                   idErreur={`${id}-erreur`}
-                  champ={saisie.champQuantite(ligne.article.id)}
+                  champ={saisie.champQuantite(cle)}
                   onChange={(quantite) =>
-                    saisie.changer(ligne.article.id, {
+                    saisie.changer(cle, {
                       quantite: nettoyer(quantite),
                     } as Partial<LigneSaisie<Extra>>)
                   }
@@ -97,5 +106,13 @@ export function LignesDeSaisie<Extra extends object>({
         );
       })}
     </TableLignes>
+  );
+  return rechercheAuDessus ? (
+    <div className="space-y-4">
+      {recherche}
+      {table}
+    </div>
+  ) : (
+    table
   );
 }
