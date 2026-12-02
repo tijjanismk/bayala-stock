@@ -2,6 +2,10 @@ import type { RouteObject } from "react-router";
 import { Coque } from "@/coque/Coque";
 import { MENU } from "@/coque/menu";
 import { Session } from "@/coque/Session";
+import { FicheDeplacement } from "@/deplacements/FicheDeplacement";
+import { ListeDeplacements } from "@/deplacements/ListeDeplacements";
+import { ModifierDeplacement } from "@/deplacements/ModifierDeplacement";
+import { NouveauDeplacement } from "@/deplacements/NouveauDeplacement";
 import { Accueil } from "@/pages/Accueil";
 import { FicheArticle } from "@/pages/articles/FicheArticle";
 import { ListeArticles } from "@/pages/articles/ListeArticles";
@@ -53,6 +57,13 @@ const ECRANS: RouteObject[] = [
   { path: "/sites/:id", element: <FicheSite /> }, // E-13
   { path: "/entree", element: <Entree /> }, // E-6
   { path: "/correction", element: <Correction /> }, // E-6
+  { path: "/deplacements", element: <ListeDeplacements /> }, // E-29
+  { path: "/deplacements/nouveau", element: <NouveauDeplacement /> }, // E-29
+  { path: "/deplacements/:deplacementId", element: <FicheDeplacement /> }, // E-29
+  {
+    path: "/deplacements/:deplacementId/modifier",
+    element: <ModifierDeplacement />,
+  }, // E-29
   { path: "/stock", element: <PageStock /> }, // E-8
   { path: "/commandes/nouvelle", element: <NouvelleCommande /> }, // E-3
   { path: "/commandes/:commandeId", element: <FicheCommande /> }, // E-3

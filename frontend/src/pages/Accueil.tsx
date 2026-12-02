@@ -42,6 +42,20 @@ const TUILES: Tuile[] = [
     icone: "entree",
   },
   {
+    id: "deplacement-nouveau",
+    texte: "Déplacer de la marchandise",
+    detail: "D'un site à un autre, en brouillon",
+    chemin: "/deplacements/nouveau",
+    icone: "envoyer",
+  },
+  {
+    id: "deplacements",
+    texte: "Déplacements",
+    detail: "Brouillons à valider, validés, rejetés",
+    chemin: "/deplacements",
+    icone: "recevoir",
+  },
+  {
     id: "retours",
     texte: "Retour",
     detail: "Marchandise rendue par un client",
