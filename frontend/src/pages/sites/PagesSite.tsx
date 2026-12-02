@@ -1,18 +1,20 @@
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert, AlertTitle } from "@/components/ui/alert";
+import { useSession } from "@/coque/moi";
 import { Page } from "@/coque/Page";
 import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
 import { exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import {
   NATURES,
+  reglageEnMots,
   useRafraichirSites,
   useSites,
   type Site,
 } from "@/pages/sites/donnees";
 import {
-  NomDuSiteFormulaire,
+  ModifierSiteFormulaire,
   NouveauSiteFormulaire,
 } from "@/pages/sites/FormulaireSite";
 import { entierPositif } from "@/stock/donnees";
@@ -31,7 +33,10 @@ function ErreurDeLecture({ message }: { message: string }) {
   );
 }
 
-/** Nouveau site (E-13) ; une fois enregistré, retour à la liste. */
+/**
+ * Nouveau site (E-13) ; une fois enregistré, retour à la liste. Un magasin
+ * est créé avec son premier entrepôt (ADR 0023) : les deux sont annoncés.
+ */
 export function NouveauSite() {
   const naviguer = useNavigate();
   const { data, error } = useSites();
@@ -52,6 +57,11 @@ export function NouveauSite() {
             state: {
               succes: {
                 titre: `Site ${site.nom} enregistré, code ${site.code}.`,
+                ...(site.depot
+                  ? {
+                      detail: `Son premier entrepôt, ${site.depot.nom}, est enregistré aussi, code ${site.depot.code}.`,
+                    }
+                  : {}),
               },
             },
           })
@@ -61,7 +71,12 @@ export function NouveauSite() {
   );
 }
 
-/** Fiche d'un site lu (E-13) : code, nature et magasin en texte ; le nom. */
+/**
+ * Fiche d'un site lu (E-13) : code, nature et magasin en texte ; le nom. Le
+ * réglage d'un magasin (E-28, ADR 0023) se lit en mots ; seul le
+ * superutilisateur, tel que `/api/moi` le dit, le voit en écriture : l'écran
+ * masque, le serveur juge (403).
+ */
 export function FicheSiteContenu({
   site,
   magasin,
@@ -72,7 +87,9 @@ export function FicheSiteContenu({
   const naviguer = useNavigate();
   const ici = useLocation();
   const rafraichir = useRafraichirSites();
+  const superutilisateur = useSession()?.moi.superutilisateur ?? false;
   const nature = NATURES[site.nature];
+  const reglage = reglageEnMots(site);
 
   return (
     <Page titre={site.nom} sousTitre={nature} fil={FIL}>
@@ -98,13 +115,20 @@ export function FicheSiteContenu({
             </dd>
           </>
         )}
+        {reglage && (
+          <>
+            <dt className="text-muted-foreground">Stock propre</dt>
+            <dd className="font-semibold">{reglage}</dd>
+          </>
+        )}
       </dl>
       <p className="max-w-xl text-muted-foreground">
         Le code, la nature et le magasin de rattachement ne se modifient pas.
       </p>
-      <NomDuSiteFormulaire
-        key={`${site.id}-${site.nom}`}
+      <ModifierSiteFormulaire
+        key={`${site.id}-${site.nom}-${site.vend_son_stock}`}
         site={site}
+        reglageModifiable={superutilisateur && site.nature === "magasin"}
         onEnregistre={(enregistre) =>
           naviguer(ici, {
             replace: true,

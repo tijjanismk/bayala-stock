@@ -199,7 +199,8 @@ export function NouvelleCommande() {
       lignes: saisie.lignes.map((ligne) => ({
         article: ligne.article.id,
         quantite: quantitePourEnvoi(ligne.quantite),
-        // Sans site lu, le serveur prend le magasin de la commande (T640).
+        // Sans site lu, le serveur prend le magasin de la commande (T640), ou
+        // l'entrepôt d'un magasin qui ne vend pas son stock (ADR 0023).
         ...(ligne.site === null ? {} : { site: ligne.site }),
       })),
     };

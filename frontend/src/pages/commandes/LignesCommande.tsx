@@ -10,12 +10,15 @@ import { avecUnite, type Article } from "@/pages/saisie";
 import { quantiteLisible } from "@/stock/formats";
 
 const COLONNES: Colonne[] = [{ entete: "Site", className: "w-[34%]" }];
+const SANS_SITE = "Entrepôt donné par le serveur à l'enregistrement";
 
 /**
  * Les lignes d'une commande rouverte (E-21, E-27) : la table des lignes d'un
  * geste (`LignesDeSaisie`), N° | Article | Site | Quantité. La colonne Site
  * dit le site de la ligne, en lecture seule (porteur, 2026-12-02 : « Site en
- * lecture seule »), puis le stock de l'article par site (E-12).
+ * lecture seule »), puis le stock de l'article par site (E-12). Une ligne
+ * ajoutée sans site (magasin qui ne vend pas son propre stock, E-28) le dit :
+ * le serveur lui donne son entrepôt à l'enregistrement, ou le demande.
  */
 export function LignesCommande({
   saisie,
@@ -41,7 +44,11 @@ export function LignesCommande({
       pied={<strong>{compteDesLignes(saisie.lignes)}</strong>}
       cases={(ligne) => [
         <div key="site" className="flex flex-col gap-1">
-          <p>{ligne.nomDuSite}</p>
+          {ligne.nomDuSite ? (
+            <p>{ligne.nomDuSite}</p>
+          ) : (
+            <p className="text-muted-foreground">{SANS_SITE}</p>
+          )}
           <StockParSite
             magasin={magasin}
             article={ligne.article}

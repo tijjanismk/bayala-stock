@@ -41,6 +41,20 @@ export function useSuperutilisateur(): boolean {
 }
 
 /**
+ * Vrai quand `/api/moi` dit que ce magasin ne vend pas son propre stock
+ * (`vend_son_stock` à faux, ADR 0023) ; faux s'il le vend, ou sans session
+ * connue. Il ne sert qu'à ne pas prendre le magasin d'office pour une ligne :
+ * le serveur juge le site de chaque ligne.
+ */
+export function useMagasinSansStockPropre(magasin: number): boolean {
+  return (
+    useSession()?.moi.sites.some(
+      (site) => site.id === magasin && site.vend_son_stock === false,
+    ) ?? false
+  );
+}
+
+/**
  * Le site d'une ligne en mots (ADR 0022) : « Magasin Médine » si c'est celui de
  * la commande, sinon « Dépôt Kalaban » ; le serveur ne met sur une ligne que
  * le magasin de la commande ou l'un de ses dépôts. L'écran ne fait qu'écrire.
@@ -160,12 +174,50 @@ export function quantiteDeDepart(valeur: string): string {
   return quantiteLisible(valeur);
 }
 
-/** Une ligne se désigne par son article et son site (ADR 0022, E-27). */
+/**
+ * Une ligne se désigne par son article et son site (ADR 0022, E-27). Un ajout
+ * sans site (`null`, E-28) : le serveur donne le sien à la ligne, ou le
+ * demande (ADR 0023).
+ */
 export type Etape =
   | { genre: "reference"; reference: string | null }
-  | { genre: "ajout"; article: number; site: number; quantite: string }
+  | { genre: "ajout"; article: number; site: number | null; quantite: string }
   | { genre: "quantite"; article: number; site: number; quantite: string }
   | { genre: "retrait"; article: number; site: number };
+
+type LigneVoulue = { article: Article; quantite: string; site?: number | null };
+
+/**
+ * La ligne enregistrée que désigne chaque ligne saisie, dans l'ordre de la
+ * saisie : celle de son article et de son site (E-27). Une ligne saisie sans
+ * site désigne la ligne de son article qu'aucune autre ne désigne : celle que
+ * le serveur a mise au site de son choix (E-28). `undefined` : pas enregistrée.
+ */
+export function lignesDesignees(
+  commande: Commande,
+  saisie: Pick<LigneVoulue, "article" | "site">[],
+): (LigneCommande | undefined)[] {
+  const parSite = saisie.map((ligne) =>
+    ligne.site == null
+      ? undefined
+      : commande.lignes.find(
+          (enregistree) =>
+            enregistree.article_id === ligne.article.id &&
+            enregistree.site_id === ligne.site,
+        ),
+  );
+  const prises = new Set(parSite.flatMap((ligne) => (ligne ? [ligne.id] : [])));
+  return saisie.map((ligne, rang) => {
+    if (ligne.site != null) return parSite[rang];
+    const libre = commande.lignes.find(
+      (enregistree) =>
+        enregistree.article_id === ligne.article.id &&
+        !prises.has(enregistree.id),
+    );
+    if (libre) prises.add(libre.id);
+    return libre;
+  });
+}
 
 /**
  * Les appels qui amènent la commande enregistrée à la saisie de l'écran
@@ -173,37 +225,44 @@ export type Etape =
  * d'enregistré), puis les ajouts, puis les quantités changées, puis les
  * retraits, car le serveur refuse de retirer la dernière ligne. `reference`
  * absent : l'écran ne la modifie pas. Les lignes se comparent par article et
- * site (E-27) ; une ligne saisie sans site est au magasin de la commande.
+ * site (E-27, `lignesDesignees`) ; une ligne saisie sans site et pas encore
+ * enregistrée part sans site (E-28).
  */
 export function etapesDeModification(
   commande: Commande,
-  saisie: { article: Article; quantite: string; site?: number | null }[],
+  saisie: LigneVoulue[],
   reference?: string,
 ): Etape[] {
-  const designe = (article: number, site: number) => `${article}:${site}`;
-  const enregistrees = new Map(
-    commande.lignes.map((ligne) => [
-      designe(ligne.article_id, ligne.site_id),
-      ligne.quantite,
-    ]),
-  );
-  const voulues = new Set<string>();
+  const designees = lignesDesignees(commande, saisie);
   const ajouts: Etape[] = [];
   const quantites: Etape[] = [];
-  for (const ligne of saisie) {
+  saisie.forEach((ligne, rang) => {
     const article = ligne.article.id;
-    const site = ligne.site ?? commande.magasin_id;
     const quantite = quantitePourEnvoi(ligne.quantite);
-    const avant = enregistrees.get(designe(article, site));
-    voulues.add(designe(article, site));
-    if (avant === undefined) {
-      ajouts.push({ genre: "ajout", article, site, quantite });
-    } else if (quantiteComparable(avant) !== quantiteComparable(quantite)) {
-      quantites.push({ genre: "quantite", article, site, quantite });
+    const enregistree = designees[rang];
+    if (!enregistree) {
+      ajouts.push({
+        genre: "ajout",
+        article,
+        site: ligne.site ?? null,
+        quantite,
+      });
+    } else if (
+      quantiteComparable(enregistree.quantite) !== quantiteComparable(quantite)
+    ) {
+      quantites.push({
+        genre: "quantite",
+        article,
+        site: enregistree.site_id,
+        quantite,
+      });
     }
-  }
+  });
+  const gardees = new Set(
+    designees.flatMap((ligne) => (ligne ? [ligne.id] : [])),
+  );
   const retraits: Etape[] = commande.lignes
-    .filter((ligne) => !voulues.has(designe(ligne.article_id, ligne.site_id)))
+    .filter((ligne) => !gardees.has(ligne.id))
     .map((ligne) => ({
       genre: "retrait",
       article: ligne.article_id,

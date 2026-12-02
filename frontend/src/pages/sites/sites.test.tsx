@@ -1,13 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "@/App";
 import { chef, json, monter, simuler } from "@/coque/essais";
+import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 import {
   afficher,
   attendreSousLeChamp,
@@ -108,29 +112,358 @@ test("un dépôt se crée sous son magasin et apparaît sous lui dans la liste",
   expect(within(ligne).getByText("DEP-002")).toBeDefined();
 });
 
-test("un magasin se crée sans rattachement ni code ; le serveur rend le code", async () => {
-  const reseau = simulerReseau({
-    "GET /api/sites": () => reponseJson(200, [MEDINE]),
-    "POST /api/sites": () => reponseJson(201, KATI),
+// E-28 (ADR 0023) : un magasin se crée avec son réglage et son premier entrepôt.
+
+const REGLAGE = "Ce magasin vend aussi son propre stock";
+const NOM_ENTREPOT = "Nom de son premier entrepôt (facultatif)";
+const OUI = /^Oui : il vend aussi/;
+const NON = /^Non : tout sort de ses entrepôts/;
+const ENTREPOT_KATI = site({
+  id: 6,
+  code: "DEP-003",
+  nom: "Entrepôt Magasin Kati",
+  nature: "depot",
+  magasin: 2,
+});
+
+/** Les deux choix du réglage, dans l'ordre de l'écran. */
+function choixDuReglage() {
+  const groupe = screen.getByRole("radiogroup", { name: REGLAGE });
+  return within(groupe).getAllByRole("radio") as HTMLInputElement[];
+}
+
+/** La création d'un magasin remplie : son nom, puis « Non » au réglage. */
+function remplirMagasinKati() {
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: "Magasin Kati" },
   });
-  afficher(routes, "/sites/nouveau");
+  fireEvent.click(screen.getByLabelText(NON));
+}
+
+test("E-28 : un magasin se crée en un geste avec son réglage et son premier entrepôt ; les deux sites sont annoncés", async () => {
+  let sites = [MEDINE];
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, sites),
+    "POST /api/sites": () => {
+      const cree = { ...KATI, vend_son_stock: false };
+      sites = [...sites, cree, ENTREPOT_KATI];
+      return reponseJson(201, { ...cree, depot: ENTREPOT_KATI });
+    },
+  });
+  const routeur = afficher(routes, "/sites/nouveau");
 
   expect(screen.queryByLabelText("Magasin de rattachement")).toBeNull();
   // Aucun champ code : le serveur le génère (ADR 0017, M-16).
   expect(screen.queryByLabelText(/code/i)).toBeNull();
-  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  // Deux choix, aucun coché d'avance.
+  expect(choixDuReglage().map((choix) => choix.checked)).toEqual([
+    false,
+    false,
+  ]);
+  expect(screen.getByLabelText(OUI)).toBe(choixDuReglage()[0]);
+  expect(screen.getByLabelText(NON)).toBe(choixDuReglage()[1]);
+  // Le nom du premier entrepôt est proposé d'après celui du magasin (T805).
+  const entrepot = screen.getByLabelText(NOM_ENTREPOT) as HTMLInputElement;
+  expect(entrepot.value).toBe("");
+  remplirMagasinKati();
+  expect(entrepot.value).toBe("Entrepôt Magasin Kati");
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+
+  // Les deux sites créés sont annoncés, chacun avec son code.
+  const titre = await screen.findByText(
+    "Site Magasin Kati enregistré, code MAG-002.",
+  );
+  expect(
+    within(titre.closest('[role="status"]') as HTMLElement).getByText(
+      "Son premier entrepôt, Entrepôt Magasin Kati, est enregistré aussi, code DEP-003.",
+    ),
+  ).toBeDefined();
+  expect(routeur.state.location.pathname).toBe("/sites");
+  // Un seul envoi pour les deux sites.
+  const envois = reseau.pour("POST /api/sites");
+  expect(envois).toHaveLength(1);
+  expect(await envois[0].json()).toEqual({
+    nom: "Magasin Kati",
+    nature: "magasin",
+    vend_son_stock: false,
+    nom_depot: "Entrepôt Magasin Kati",
+  });
+  await waitFor(() =>
+    expect(lignes()).toEqual([
+      "Magasin Kati",
+      "↳ Entrepôt Magasin Kati",
+      "Magasin Médine",
+    ]),
+  );
+});
+
+test("E-28 : le nom du premier entrepôt se modifie et ne suit plus celui du magasin ; vidé, il ne part pas", async () => {
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE]),
+    "POST /api/sites": () =>
+      reponseJson(201, {
+        ...KATI,
+        vend_son_stock: true,
+        depot: { ...ENTREPOT_KATI, nom: "Entrepôt de la gare" },
+      }),
+  });
+  afficher(routes, "/sites/nouveau");
+
+  const entrepot = screen.getByLabelText(NOM_ENTREPOT) as HTMLInputElement;
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: "Magasin" },
+  });
+  fireEvent.change(entrepot, { target: { value: "Entrepôt de la gare" } });
   fireEvent.change(screen.getByLabelText("Nom"), {
     target: { value: "Magasin Kati" },
   });
+  expect(entrepot.value).toBe("Entrepôt de la gare");
+  fireEvent.click(screen.getByLabelText(OUI));
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
-
   expect(
-    await screen.findByText("Site Magasin Kati enregistré, code MAG-002."),
+    await screen.findByText(
+      "Son premier entrepôt, Entrepôt de la gare, est enregistré aussi, code DEP-003.",
+    ),
   ).toBeDefined();
   expect(await reseau.pour("POST /api/sites")[0].json()).toEqual({
     nom: "Magasin Kati",
     nature: "magasin",
+    vend_son_stock: true,
+    nom_depot: "Entrepôt de la gare",
   });
+  cleanup();
+
+  // Vidé : le champ reste vide, rien ne part pour lui, le serveur le nomme.
+  afficher(routes, "/sites/nouveau");
+  remplirMagasinKati();
+  const vide = screen.getByLabelText(NOM_ENTREPOT) as HTMLInputElement;
+  fireEvent.change(vide, { target: { value: "" } });
+  expect(vide.value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+  await screen.findByText("Site Magasin Kati enregistré, code MAG-002.");
+  expect(await reseau.pour("POST /api/sites")[1].json()).toEqual({
+    nom: "Magasin Kati",
+    nature: "magasin",
+    vend_son_stock: false,
+  });
+});
+
+test("E-28 : sans choix, le réglage part vide ; le refus du serveur s'affiche sous lui, compté par le bandeau", async () => {
+  const REFUS = "Ce champ ne peut pas être vide.";
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE]),
+    "POST /api/sites": () =>
+      reponseJson(422, {
+        detail: `« vend_son_stock » : ${REFUS}`,
+        champs: { vend_son_stock: REFUS },
+      }),
+  });
+  afficher(routes, "/sites/nouveau");
+
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: "Magasin Kati" },
+  });
+  // L'écran ne juge rien : aucun choix n'est fait à la place de l'utilisateur.
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+
+  const message = await screen.findByText(REFUS);
+  expect(message.id).toBe("site-vend_son_stock-erreur");
+  expect(message.closest('[role="alert"]')).toBeNull();
+  const groupe = screen.getByRole("radiogroup", { name: REGLAGE });
+  expect(groupe.contains(message)).toBe(true);
+  expect(groupe.getAttribute("aria-invalid")).toBe("true");
+  expect(groupe.getAttribute("aria-describedby")).toBe(message.id);
+  for (const choix of choixDuReglage()) {
+    expect(choix.getAttribute("aria-describedby")).toBe(message.id);
+    expect(choix.checked).toBe(false);
+  }
+  const bandeau = screen
+    .getByText("1 point à corriger avant d'enregistrer")
+    .closest('[role="alert"]') as HTMLElement;
+  expect(
+    within(bandeau).getByRole("link", { name: `${REGLAGE} : ${REFUS}` }),
+  ).toHaveProperty("hash", "#site-vend_son_stock");
+  await waitFor(() => expect(document.activeElement).toBe(choixDuReglage()[0]));
+  expect(
+    (await reseau.pour("POST /api/sites")[0].json()).vend_son_stock,
+  ).toBeNull();
+});
+
+test("E-28 : un nom d'entrepôt refusé par le serveur s'affiche sous son champ", async () => {
+  simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE]),
+    "POST /api/sites": () =>
+      reponseJson(422, {
+        detail: "« nom_depot » : Ce nom existe déjà.",
+        champs: { nom_depot: "Ce nom existe déjà." },
+      }),
+  });
+  afficher(routes, "/sites/nouveau");
+
+  remplirMagasinKati();
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+
+  const message = await screen.findByText("Ce nom existe déjà.");
+  attendreSousLeChamp(message, "site-nom_depot", "Nom de son premier entrepôt");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText(NOM_ENTREPOT)),
+  );
+  // Rien n'est annoncé : le serveur n'a créé aucun des deux sites.
+  expect(screen.queryByText(/enregistré/)).toBeNull();
+});
+
+test("E-28 : un dépôt n'a ni réglage ni nom de premier entrepôt", async () => {
+  simulerReseau({ "GET /api/sites": () => reponseJson(200, [MEDINE]) });
+  afficher(routes, "/sites/nouveau");
+
+  expect(screen.getByRole("radiogroup", { name: REGLAGE })).toBeDefined();
+  fireEvent.click(screen.getByLabelText(/^Dépôt/));
+  expect(screen.queryByRole("radiogroup", { name: REGLAGE })).toBeNull();
+  expect(screen.queryByLabelText(NOM_ENTREPOT)).toBeNull();
+});
+
+// E-28 : la fiche dit le réglage en mots ; seul le superutilisateur le change.
+
+const MEDINE_OUI = { ...MEDINE, vend_son_stock: true };
+const KATI_NON = { ...KATI, vend_son_stock: false };
+const VEND = "Ce magasin vend aussi son propre stock.";
+const NE_VEND_PAS =
+  "Ce magasin ne vend pas son propre stock : tout sort de ses entrepôts.";
+
+/** La fiche ouverte dans une session, telle que `/api/moi` la dit. */
+function afficherEnSession(adresse: string, superutilisateur: boolean) {
+  const requetes = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const routeur = createMemoryRouter(routes, { initialEntries: [adresse] });
+  const session: SessionOuverte = {
+    moi: {
+      ...chef,
+      droits: [...chef.droits, "referentiels.gerer_sites"],
+      superutilisateur,
+    },
+    site: null,
+    deconnecter: async () => null,
+  };
+  render(
+    <QueryClientProvider client={requetes}>
+      <ContexteSession.Provider value={session}>
+        <RouterProvider router={routeur} />
+      </ContexteSession.Provider>
+    </QueryClientProvider>,
+  );
+  return routeur;
+}
+
+test("E-28 : la fiche dit le réglage en mots ; sans superutilisateur, il ne se montre pas en écriture", async () => {
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE_OUI, KATI_NON, DEP_KATI]),
+    "PATCH /api/sites/2": () =>
+      reponseJson(200, { ...KATI_NON, nom: "Magasin de Kati" }),
+  });
+  afficherEnSession("/sites/1", false);
+  await screen.findByRole("heading", { name: "Magasin Médine" });
+  expect(screen.getByText(VEND, { selector: "dd" })).toBeDefined();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  cleanup();
+
+  afficherEnSession("/sites/2", false);
+  await screen.findByRole("heading", { name: "Magasin Kati" });
+  expect(screen.getByText(NE_VEND_PAS, { selector: "dd" })).toBeDefined();
+  expect(screen.queryByRole("radio")).toBeNull();
+  // Le nom se modifie toujours, et lui seul part.
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: "Magasin de Kati" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+  await screen.findByText("Site Magasin de Kati enregistré.");
+  expect(await reseau.pour("PATCH /api/sites/2")[0].json()).toEqual({
+    nom: "Magasin de Kati",
+  });
+  cleanup();
+
+  // Un entrepôt n'a pas ce réglage : la fiche n'en dit rien, même au superutilisateur.
+  afficherEnSession("/sites/5", true);
+  await screen.findByRole("heading", { name: "Dépôt Kati 1" });
+  expect(screen.queryByText("Stock propre")).toBeNull();
+  expect(screen.queryByRole("radio")).toBeNull();
+});
+
+test("E-28 : le superutilisateur change le réglage ; il part seul, et la fiche le redit", async () => {
+  let lu = MEDINE_OUI;
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [lu, DEP_MEDINE]),
+    "PATCH /api/sites/1": () => {
+      lu = { ...MEDINE_OUI, vend_son_stock: false };
+      return reponseJson(200, lu);
+    },
+  });
+  afficherEnSession("/sites/1", true);
+
+  await screen.findByRole("heading", { name: "Magasin Médine" });
+  expect(screen.getByText(VEND, { selector: "dd" })).toBeDefined();
+  // Le réglage enregistré est coché d'avance.
+  expect(choixDuReglage().map((choix) => choix.checked)).toEqual([true, false]);
+  fireEvent.click(screen.getByLabelText(NON));
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+
+  expect(
+    await screen.findByText("Site Magasin Médine enregistré."),
+  ).toBeDefined();
+  const envois = reseau.pour("PATCH /api/sites/1");
+  expect(envois).toHaveLength(1);
+  expect(await envois[0].json()).toEqual({ vend_son_stock: false });
+  await screen.findByText(NE_VEND_PAS, { selector: "dd" });
+  expect(choixDuReglage().map((choix) => choix.checked)).toEqual([false, true]);
+});
+
+test("E-28 : le refus du serveur pour le réglage (stock restant) s'affiche sous lui", async () => {
+  const REFUS =
+    "« MAG-MED — Magasin Médine » a encore du stock : videz-le vers ses entrepôts avant de dire qu'il ne vend pas son propre stock.";
+  simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE_OUI, DEP_MEDINE]),
+    "PATCH /api/sites/1": () =>
+      reponseJson(422, {
+        detail: `« vend_son_stock » : ${REFUS}`,
+        champs: { vend_son_stock: REFUS },
+      }),
+  });
+  afficherEnSession("/sites/1", true);
+
+  fireEvent.click(await screen.findByLabelText(NON));
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+
+  const message = await screen.findByText(REFUS);
+  expect(message.id).toBe("site-vend_son_stock-erreur");
+  expect(message.closest('[role="alert"]')).toBeNull();
+  const groupe = screen.getByRole("radiogroup", { name: REGLAGE });
+  expect(groupe.contains(message)).toBe(true);
+  expect(groupe.getAttribute("aria-invalid")).toBe("true");
+  const bandeau = screen
+    .getByText("1 point à corriger avant d'enregistrer")
+    .closest('[role="alert"]') as HTMLElement;
+  expect(
+    within(bandeau).getByRole("link", { name: `${REGLAGE} : ${REFUS}` }),
+  ).toHaveProperty("hash", "#site-vend_son_stock");
+  await waitFor(() => expect(document.activeElement).toBe(choixDuReglage()[0]));
+  // Rien n'a changé : la fiche dit toujours le réglage enregistré.
+  expect(screen.getByText(VEND, { selector: "dd" })).toBeDefined();
+});
+
+test("E-28 : superutilisateur, rien de changé : rien ne part", async () => {
+  const reseau = simulerReseau({
+    "GET /api/sites": () => reponseJson(200, [MEDINE_OUI, DEP_MEDINE]),
+  });
+  afficherEnSession("/sites/1", true);
+
+  fireEvent.click(await screen.findByLabelText(NON));
+  fireEvent.click(screen.getByLabelText(OUI));
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
+  expect(
+    await screen.findByText("Rien n'a changé : il n'y a rien à enregistrer."),
+  ).toBeDefined();
+  expect(reseau.pour("PATCH /api/sites/1")).toHaveLength(0);
 });
 
 test("le code et la nature ne sont pas modifiables à l'écran ; seul le nom part", async () => {
