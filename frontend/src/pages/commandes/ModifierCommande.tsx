@@ -16,12 +16,14 @@ import { ChampReference, ID_REFERENCE } from "@/pages/commandes/ChampReference";
 import {
   articleDeLaLigne,
   etapesDeModification,
+  lignesDesignees,
   lireCommande,
   nomDeLaCommande,
   nomDuSiteDeLaLigne,
   quantiteDeDepart,
   refusDeLaReference,
   useCommande,
+  useMagasinSansStockPropre,
   type Commande,
   type Etape,
   type LigneCommande,
@@ -46,21 +48,22 @@ function appeler(id: number, etape: Etape) {
       body: { reference: etape.reference },
     });
   }
-  // La ligne se désigne par son article et son site (`?site=`, A-19, T640).
-  const ligne = {
-    path: { commande_id: id, article_id: etape.article },
-    query: { site: etape.site },
-  };
   if (etape.genre === "ajout") {
     return api.POST("/api/commandes/{commande_id}/lignes", {
       params: { path: { commande_id: id } },
       body: {
         article: etape.article,
         quantite: etape.quantite,
-        site: etape.site,
+        // Sans site : le serveur donne le sien à la ligne (ADR 0023, E-28).
+        ...(etape.site === null ? {} : { site: etape.site }),
       },
     });
   }
+  // La ligne se désigne par son article et son site (`?site=`, A-19, T640).
+  const ligne = {
+    path: { commande_id: id, article_id: etape.article },
+    query: { site: etape.site },
+  };
   if (etape.genre === "quantite") {
     return api.PATCH("/api/commandes/{commande_id}/lignes/{article_id}", {
       params: ligne,
@@ -81,6 +84,28 @@ function ligneRouverte(commande: Commande, ligne: LigneCommande): LigneParSite {
     site: ligne.site_id,
     nomDuSite: nomDuSiteDeLaLigne(commande, ligne),
   };
+}
+
+/**
+ * Le site que le serveur a donné à chaque ligne saisie sans site, par la clé
+ * de la ligne (E-28) : celui de la ligne enregistrée qu'elle désigne.
+ */
+function sitesRendus(
+  commande: Commande,
+  lignes: LigneParSite[],
+): Map<number, Pick<SiteDeLaLigne, "site" | "nomDuSite">> {
+  const designees = lignesDesignees(commande, lignes);
+  const rendus = new Map<number, Pick<SiteDeLaLigne, "site" | "nomDuSite">>();
+  lignes.forEach((ligne, rang) => {
+    const enregistree = designees[rang];
+    if (ligne.site === null && enregistree) {
+      rendus.set(ligne.cle, {
+        site: enregistree.site_id,
+        nomDuSite: nomDuSiteDeLaLigne(commande, enregistree),
+      });
+    }
+  });
+  return rendus;
 }
 
 /**
@@ -113,6 +138,9 @@ type Arret =
  * ne changent pas : aucune route ne les modifie. Chaque ligne est celle d'un
  * article à un site (E-27, ADR 0022) : un article sur deux sites fait deux
  * lignes ; le site se lit, il ne se change pas ici (porteur, 2026-12-02).
+ * Un article ajouté va au magasin (T790), sauf si le magasin ne vend pas son
+ * propre stock (E-28, ADR 0023) : il part alors sans site, et la ligne montre
+ * celui que le serveur lui donne.
  */
 export function ModifierCommande() {
   const { commandeId } = useParams();
@@ -192,13 +220,17 @@ function Modification({ depart }: { depart: Commande }) {
   const [reference, setReference] = useState(depart.reference ?? "");
   const [refusReference, setRefusReference] = useState<string | null>(null);
   // Une ligne lue garde son `id` pour clé ; une ligne ajoutée ici en reçoit une
-  // négative, jamais celle d'une ligne lue, et va au magasin (T790).
+  // négative, jamais celle d'une ligne lue, et va au magasin (T790) ; sans
+  // site si le magasin ne vend pas son propre stock (E-28).
+  const sansStockPropre = useMagasinSansStockPropre(depart.magasin_id);
   const compteur = useRef(0);
   const saisie = useLignes<SiteDeLaLigne>(
     () => ({
       cle: (compteur.current -= 1),
-      site: depart.magasin_id,
-      nomDuSite: nomAvecNature(depart.magasin_nom, "magasin"),
+      site: sansStockPropre ? null : depart.magasin_id,
+      nomDuSite: sansStockPropre
+        ? null
+        : nomAvecNature(depart.magasin_nom, "magasin"),
     }),
     depart.lignes.map((ligne) => ligneRouverte(depart, ligne)),
     (ligne) => ligne.cle,
@@ -212,7 +244,19 @@ function Modification({ depart }: { depart: Commande }) {
   const enregistrer = async (evenement: FormEvent) => {
     evenement.preventDefault();
     if (enCours.current || arret?.genre === "figee") return;
-    const etapes = etapesDeModification(base, saisie.lignes, reference);
+    // Une ligne partie sans site prend, dès que le serveur l'a enregistrée, le
+    // site qu'il lui a donné : à l'écran, et pour les étapes d'après (E-28).
+    let lignes = saisie.lignes;
+    const adopter = (lue: Commande) => {
+      const rendus = sitesRendus(lue, lignes);
+      lignes = lignes.map((ligne) => ({
+        ...ligne,
+        ...rendus.get(ligne.cle),
+      }));
+      rendus.forEach((site, cle) => saisie.changer(cle, site, true));
+    };
+    adopter(base);
+    const etapes = etapesDeModification(base, lignes, reference);
     saisie.montrerRefus(null, []);
     setRefusReference(null);
     if (!etapes.length) {
@@ -231,6 +275,7 @@ function Modification({ depart }: { depart: Commande }) {
           faites += 1;
           courante = reponse.commande;
           retenir(reponse.commande);
+          adopter(reponse.commande);
           continue;
         }
         const { statut, error } = reponse;
@@ -238,7 +283,9 @@ function Modification({ depart }: { depart: Commande }) {
           // Pas de réponse sûre : l'étape est peut-être faite. On relit la
           // commande ; le prochain enregistrement repart de ce qu'elle est.
           try {
-            retenir(await lireCommande(base.id));
+            const relue = await lireCommande(base.id);
+            retenir(relue);
+            adopter(relue);
             setArret({ genre: "coupure", relue: true });
           } catch {
             setArret({ genre: "coupure", relue: false });
@@ -274,8 +321,9 @@ function Modification({ depart }: { depart: Commande }) {
           lignes: new Map([[1, refus.detail]]),
         };
         let surLigne = false;
-        // La ligne de l'étape : même article, même site (E-27).
-        const vue = saisie.lignes.find(
+        // La ligne de l'étape : même article, même site (E-27) ; aucun site
+        // pour un ajout parti sans (E-28).
+        const vue = lignes.find(
           (ligne) =>
             ligne.article.id === etape.article && ligne.site === etape.site,
         );
