@@ -402,12 +402,17 @@ def autre_site(ligne):
     return ligne["site_id"], ligne["en_transit"], ligne["autre_site_id"], ligne["autre_site_nom"]
 
 
+# Les dates d'`a()` sont fixes (septembre 2026) : sans période, la fiche tous sites ne lit que
+# les 90 derniers jours (T189) et les perdrait avec le temps (T667).
+DEPUIS = {"depuis": "2026-09-01"}
+
+
 def test_la_fiche_dit_l_autre_site_d_un_envoi_et_de_sa_reception(chef, magasin, depot, riz):
     entree(chef, magasin, a(1), riz, "10")
     premier = envoi(chef, magasin, depot, a(2), riz, "3")
     recevoir(chef, premier, depot, a(3), riz, "3")
 
-    fiche = connecte(compte(magasin, depot)).get(f"/api/stock/articles/{riz.pk}").json()
+    fiche = connecte(compte(magasin, depot)).get(f"/api/stock/articles/{riz.pk}", DEPUIS).json()
 
     lignes = [(e["nature"], *autre_site(e)) for e in fiche["elements"] if e["nature"] != "entree"]
     assert sorted(lignes) == sorted(
@@ -426,7 +431,7 @@ def test_la_fiche_dit_l_autre_site_d_un_retour_a_l_expediteur(chef, magasin, dep
     premier = envoi(chef, magasin, depot, a(2), riz, "3")
     recevoir(chef, premier, magasin, a(3), riz, "3", "Camion en panne")  # retour à l'expéditeur
 
-    fiche = connecte(compte(magasin, depot)).get(f"/api/stock/articles/{riz.pk}").json()
+    fiche = connecte(compte(magasin, depot)).get(f"/api/stock/articles/{riz.pk}", DEPUIS).json()
 
     receptions = [autre_site(e) for e in fiche["elements"] if e["nature"] == "reception"]
     assert sorted(receptions) == sorted(
