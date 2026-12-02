@@ -71,6 +71,7 @@ MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}/lignes/{article_id}"))  # A-3, non figée
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}"))  # A-17 : la référence (ADR 0019)
 MODIFIABLES.add(("PATCH", "/sites/{site_id}"))  # A-14 : nom et archivage
+MODIFIABLES.add(("PATCH", "/deplacements/{deplacement_id}"))  # A-23 : un brouillon (ADR 0024)
 
 EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/sante"): lambda m: Appel("/sante"),
@@ -164,15 +165,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/clients.xlsx"): lambda m: Appel(
         f"/rapports/clients.xlsx?site={m.site_interdit.pk}"
     ),
-    # A-7 : rapports des transferts et journal d'audit
-    ("GET", "/rapports/transit"): lambda m: Appel(f"/rapports/transit?site={m.site_interdit.pk}"),
-    ("GET", "/rapports/transit.xlsx"): lambda m: Appel(
-        f"/rapports/transit.xlsx?site={m.site_interdit.pk}"
-    ),
-    ("GET", "/rapports/ecarts"): lambda m: Appel(f"/rapports/ecarts?site={m.site_interdit.pk}"),
-    ("GET", "/rapports/ecarts.xlsx"): lambda m: Appel(
-        f"/rapports/ecarts.xlsx?site={m.site_interdit.pk}"
-    ),
+    # A-7 : journal d'audit (transit et écarts retirés par A-23, ADR 0024)
     ("GET", "/rapports/audit"): lambda m: Appel("/rapports/audit"),
     ("GET", "/rapports/audit.xlsx"): lambda m: Appel("/rapports/audit.xlsx"),
     # I-1 : imports ; porte sans site, refusée avant la lecture du fichier (401, 403)

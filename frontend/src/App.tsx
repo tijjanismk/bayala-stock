@@ -32,16 +32,9 @@ import { PageRapports } from "@/rapports/PageRapports";
 import { RapportClient } from "@/rapports/RapportClient";
 import { RapportClients } from "@/rapports/RapportClients";
 import { RapportCommandes } from "@/rapports/RapportCommandes";
-import {
-  RapportEcarts,
-  RapportRuptures,
-  RapportTransit,
-} from "@/rapports/RapportsSiteArticle";
+import { RapportRuptures } from "@/rapports/RapportsSiteArticle";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
-import { EnvoiTransfert } from "@/transferts/EnvoiTransfert";
-import { ListeTransferts } from "@/transferts/ListeTransferts";
-import { ReceptionTransfert } from "@/transferts/ReceptionTransfert";
 
 /**
  * Les écrans faits, une ligne par route. Une entrée du menu qui n'a pas sa
@@ -73,23 +66,6 @@ const ECRANS: RouteObject[] = [
     element: <RetourLivraison />,
   }, // E-5
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
-  { path: "/transferts/envoi", element: <EnvoiTransfert /> }, // E-7
-  {
-    path: "/transferts/envois",
-    element: <ListeTransferts key="envois" sens="envois" />,
-  }, // E-7
-  {
-    path: "/transferts/arrivees",
-    element: <ListeTransferts key="arrivees" sens="arrivees" />,
-  }, // E-7
-  {
-    path: "/transferts/:transfertId/reception",
-    element: <ReceptionTransfert key="reception" retour={false} />,
-  }, // E-7
-  {
-    path: "/transferts/:transfertId/retour",
-    element: <ReceptionTransfert key="retour" retour />,
-  }, // E-7
   { path: "/rapports", element: <PageRapports /> }, // E-9
   { path: "/rapports/commandes", element: <RapportCommandes /> }, // E-9
   { path: "/rapports/client", element: <RapportClient /> }, // E-9
@@ -103,8 +79,6 @@ const ECRANS: RouteObject[] = [
     element: <JournalMouvements key="corrections" corrections />,
   }, // E-10
   { path: "/rapports/ruptures", element: <RapportRuptures /> }, // E-10
-  { path: "/rapports/transit", element: <RapportTransit /> }, // E-10
-  { path: "/rapports/ecarts", element: <RapportEcarts /> }, // E-10
   { path: "/rapports/audit", element: <JournalAudit /> }, // E-10
   { path: "/imports/articles", element: <ImportArticles /> }, // I-1
   { path: "/imports/clients", element: <ImportClients /> }, // I-2

@@ -62,20 +62,6 @@ export const MENU: GroupeMenu[] = [
         droit: "stock.saisir_entree",
       },
       {
-        id: "envoyer",
-        texte: "Envoyer un transfert",
-        chemin: "/transferts/envoi",
-        icone: "envoyer",
-        droit: "stock.envoyer_transfert",
-      },
-      {
-        id: "recevoir",
-        texte: "Recevoir un transfert",
-        chemin: "/transferts/arrivees",
-        icone: "recevoir",
-        droit: "stock.recevoir_transfert",
-      },
-      {
         id: "correction",
         texte: "Correction",
         chemin: "/correction",

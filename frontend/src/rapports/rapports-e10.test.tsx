@@ -140,8 +140,6 @@ test("la page Rapports montre les rapports d'E-10, sans le journal d'audit pour 
   expect(liensDeLaSection("Marchandise")).toEqual([
     "/stock",
     "/rapports/mouvements",
-    "/rapports/transit",
-    "/rapports/ecarts",
     "/rapports/corrections",
   ]);
   expect(liensDeLaSection("Commandes et clients")).toContain(
@@ -431,7 +429,7 @@ test("corrections : aucune sur la période, l'écran le dit", async () => {
   ).toBeDefined();
 });
 
-// Ruptures, transit, écarts
+// Ruptures (transit et écarts retirés par A-23, ADR 0024)
 
 test("ruptures : filtres envoyés, magasins seuls au choix, nombre d'annulations du serveur", async () => {
   const reseau = simuler({
@@ -473,131 +471,6 @@ test("ruptures : filtres envoyés, magasins seuls au choix, nombre d'annulations
     .getAllByRole("option")
     .map((o) => o.textContent);
   expect(options).toEqual(["Magasin Médine", "Tous mes sites"]);
-});
-
-function envoi(i: number) {
-  return {
-    transfert_id: 40 + i,
-    transfert_numero: `ENV-${40 + i}`,
-    date_envoi: "2026-11-26T11:20:00Z",
-    origine_id: 3,
-    origine_code: "MED",
-    origine_nom: "Magasin Médine",
-    destination_id: 4,
-    destination_code: "DM1",
-    destination_nom: "Dépôt Médine 1",
-    article_id: 12,
-    article_code: "RIZ-50",
-    article_nom: "Riz brisé 50 kg",
-    envoye: "20.000",
-    auteur_envoi: "Awa Diarra",
-    reference: "BL-17",
-  };
-}
-
-test("transit : sans période, le serveur n'en met pas et l'écran le dit", async () => {
-  const reseau = simuler({
-    "/api/sites": ok(SITES),
-    "/api/rapports/transit": ok({
-      depuis: null,
-      jusqua: null,
-      total: 1,
-      elements: [envoi(1)],
-    }),
-  });
-  afficher("/rapports/transit?site=4&article=12");
-  await screen.findByText(/Envois pas encore reçus/);
-  expect(parametres(reseau.vers("/api/rapports/transit")[0])).toEqual({
-    site: "4",
-    article: "12",
-    page: "1",
-    par_page: "50",
-  });
-  expect(screen.getByText(/^de toute date, Dépôt Médine 1/)).toBeDefined();
-  expect(cellules(lignesDuTableau()[0])).toEqual([
-    "ENV-41",
-    "26/11/2026 11 h 20",
-    "Magasin Médine",
-    "Dépôt Médine 1",
-    "Riz brisé 50 kgRIZ-50",
-    "20",
-    "Awa Diarra",
-    "BL-17",
-  ]);
-});
-
-test("transit : rien en route, l'écran le dit", async () => {
-  simuler({
-    "/api/sites": ok(SITES),
-    "/api/rapports/transit": ok({
-      depuis: null,
-      jusqua: null,
-      total: 0,
-      elements: [],
-    }),
-  });
-  afficher("/rapports/transit");
-  expect(
-    await screen.findByText("Aucun envoi en transit pour ces filtres."),
-  ).toBeDefined();
-});
-
-test("écarts : envoyé, reçu et écart tels que le serveur les rend, retour à l'expéditeur dit", async () => {
-  const reseau = simuler({
-    "/api/sites": ok(SITES),
-    "/api/rapports/ecarts": ok({
-      depuis: "2026-08-28",
-      jusqua: "2026-11-26",
-      total: 1,
-      elements: [
-        {
-          ...envoi(1),
-          recu: "18.000",
-          ecart: "2.000",
-          reception_id: 77,
-          reception_numero: "REC-77",
-          date_reception: "2026-11-27T08:00:00Z",
-          site_reception_code: "MED",
-          retour_expediteur: true,
-          auteur_reception: "Ibrahim Coulibaly",
-          motif_reception: "Deux sacs mouillés",
-        },
-      ],
-    }),
-  });
-  afficher("/rapports/ecarts?depuis=2026-08-28");
-  await screen.findByText(/Écarts à la réception/);
-  expect(parametres(reseau.vers("/api/rapports/ecarts")[0])).toEqual({
-    depuis: "2026-08-28",
-    page: "1",
-    par_page: "50",
-  });
-  expect(cellules(lignesDuTableau()[0]).slice(5)).toEqual([
-    "20",
-    "18",
-    "2",
-    "27/11/2026 08 h 00retour à l'expéditeur",
-    "Ibrahim Coulibaly",
-    "Deux sacs mouillés",
-  ]);
-});
-
-test("écarts : site hors de vos sites (403), le message du serveur", async () => {
-  simuler({
-    "/api/sites": ok(SITES),
-    "/api/rapports/ecarts": () =>
-      json(403, { detail: "Ce site n'est pas dans vos sites." }),
-  });
-  afficher("/rapports/ecarts?site=9");
-  expect(
-    await screen.findByText("Ce site n'est pas dans vos sites."),
-  ).toBeDefined();
-});
-
-test("écarts : panne du réseau, le message de la panne", async () => {
-  simuler({ "/api/sites": ok(SITES), "/api/rapports/ecarts": panne });
-  afficher("/rapports/ecarts");
-  expect(await screen.findByText(MESSAGE_RESEAU)).toBeDefined();
 });
 
 // Journal d'audit
@@ -764,16 +637,6 @@ const ECRANS_E10 = [
     chemin: "/rapports/ruptures",
     api: "/api/rapports/ruptures",
     vide: "Aucune rupture pour ces filtres.",
-  },
-  {
-    chemin: "/rapports/transit",
-    api: "/api/rapports/transit",
-    vide: "Aucun envoi en transit pour ces filtres.",
-  },
-  {
-    chemin: "/rapports/ecarts",
-    api: "/api/rapports/ecarts",
-    vide: "Aucun écart pour ces filtres.",
   },
   {
     chemin: "/rapports/audit",
@@ -986,7 +849,7 @@ test("ruptures : un dépôt passé par l'adresse se montre sous son nom", async 
 
 test.each([
   ["/rapports/mouvements", "/api/rapports/mouvements"],
-  ["/rapports/transit", "/api/rapports/transit"],
+  ["/rapports/ruptures", "/api/rapports/ruptures"], // à la place du transit, retiré (A-23)
   ["/rapports/audit", "/api/rapports/audit"],
 ])(
   "%s : « Imprimer » ouvre l'impression du navigateur",

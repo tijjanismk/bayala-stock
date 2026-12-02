@@ -359,8 +359,7 @@ export interface paths {
         /** Transferts lus par l'origine (envois) ou la destination (arrivées), récents d'abord */
         get: operations["lister_transferts"];
         put?: never;
-        /** Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire */
-        post: operations["envoyer_transfert"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -401,7 +400,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/transferts/{transfert_id}/reception": {
+    "/api/deplacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Déplacements lus par l'origine ou la destination, filtrés par état, récents d'abord */
+        get: operations["lister_deplacements"];
+        put?: never;
+        /** Prépare un déplacement en brouillon, sans stock ; en-tête Idempotency-Key obligatoire */
+        post: operations["preparer_deplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un déplacement : sites, état, lignes, et l'envoi et la réception s'il est validé */
+        get: operations["lire_deplacement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie la destination et les lignes d'un brouillon */
+        patch: operations["modifier_deplacement"];
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}/rejet": {
         parameters: {
             query?: never;
             header?: never;
@@ -410,8 +445,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire */
-        post: operations["recevoir_transfert"];
+        /** Rejette un brouillon, avec son motif ; il est gardé */
+        post: operations["rejeter_deplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Valide un brouillon : écrit l'envoi et sa réception entière ; Idempotency-Key */
+        post: operations["valider_deplacement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -823,74 +875,6 @@ export interface paths {
         };
         /** Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes) */
         get: operations["rapport_clients_xlsx"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/transit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Marchandise en transit : envois sans réception, filtres site, article, période */
-        get: operations["rapport_transit"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/transit.xlsx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes) */
-        get: operations["rapport_transit_xlsx"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/ecarts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Écarts à la réception des transferts : filtres site, article, période */
-        get: operations["rapport_ecarts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/ecarts.xlsx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes) */
-        get: operations["rapport_ecarts_xlsx"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1661,6 +1645,23 @@ export interface components {
             /** Articles */
             articles: number;
         };
+        /**
+         * Destination
+         * @description Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).
+         */
+        Destination: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+        };
         /** LigneTransfert */
         LigneTransfert: {
             /** Article Id */
@@ -1752,47 +1753,178 @@ export interface components {
             lignes: components["schemas"]["LigneTransfert"][];
             reception: components["schemas"]["ReceptionSortie"] | null;
         };
-        /** EnvoiSaisie */
-        EnvoiSaisie: {
-            /** Site */
-            site: number;
-            /** Site Destination */
-            site_destination: number;
-            /** Lignes */
-            lignes: components["schemas"]["LigneSaisie"][];
-            /** Date Reelle */
-            date_reelle?: string | null;
+        /** FiltresDeplacements */
+        FiltresDeplacements: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /**
+             * Etat
+             * @default tous
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete" | "tous";
         };
-        /**
-         * Destination
-         * @description Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).
-         */
-        Destination: {
+        /** DeplacementResume */
+        DeplacementResume: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete";
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /** Validateur */
+            validateur: string | null;
+            /** Motif Rejet */
+            motif_rejet: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /**
+             * Modifie Le
+             * Format: date-time
+             */
+            modifie_le: string;
+            /** Decide Le */
+            decide_le: string | null;
+            /** Date Reelle */
+            date_reelle: string | null;
+            /** Envoi Id */
+            envoi_id: number | null;
+            /** Envoi Numero */
+            envoi_numero: string | null;
+            /** Reception Id */
+            reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
+            /** Articles */
+            articles: number;
+        };
+        /** PageDeplacements */
+        PageDeplacements: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["DeplacementResume"][];
+        };
+        /** DeplacementDetail */
+        DeplacementDetail: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete";
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /** Validateur */
+            validateur: string | null;
+            /** Motif Rejet */
+            motif_rejet: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /**
+             * Modifie Le
+             * Format: date-time
+             */
+            modifie_le: string;
+            /** Decide Le */
+            decide_le: string | null;
+            /** Date Reelle */
+            date_reelle: string | null;
+            /** Envoi Id */
+            envoi_id: number | null;
+            /** Envoi Numero */
+            envoi_numero: string | null;
+            /** Reception Id */
+            reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
+            /** Articles */
+            articles: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDeplacementSortie"][];
+        };
+        /** LigneDeplacementSortie */
+        LigneDeplacementSortie: {
+            /** Article Id */
+            article_id: number;
             /** Code */
             code: string;
             /** Nom */
             nom: string;
-            /**
-             * Nature
-             * @enum {string}
-             */
-            nature: "magasin" | "depot";
+            /** Unite */
+            unite: string;
+            /** Quantite */
+            quantite: string;
         };
-        /** ReceptionSaisie */
-        ReceptionSaisie: {
-            /** Site */
-            site: number;
-            /** Retour Expediteur */
-            retour_expediteur: boolean;
+        /** DeplacementSaisi */
+        DeplacementSaisi: {
+            /** Origine */
+            origine: number;
+            /** Destination */
+            destination: number;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
-            /**
-             * Motif
-             * @default
-             */
+        };
+        /** DeplacementModifie */
+        DeplacementModifie: {
+            /** Destination */
+            destination: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** Rejet */
+        Rejet: {
+            /** Motif */
             motif: string;
+        };
+        /** Validation */
+        Validation: {
             /** Date Reelle */
             date_reelle?: string | null;
         };
@@ -2860,233 +2992,6 @@ export interface components {
             jusqua?: string | null;
             /** Site */
             site?: number | null;
-        };
-        /** PageTransitFiltres */
-        PageTransitFiltres: {
-            /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Par Page
-             * @default 50
-             */
-            par_page: number;
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** LigneTransit */
-        LigneTransit: {
-            /** Groupe */
-            groupe?: string | null;
-            /** Groupe Libelle */
-            groupe_libelle?: string | null;
-            /** Transfert Id */
-            transfert_id: number;
-            /** Transfert Numero */
-            transfert_numero: string;
-            /**
-             * Date Envoi
-             * Format: date-time
-             */
-            date_envoi: string;
-            /** Origine Id */
-            origine_id: number;
-            /** Origine Code */
-            origine_code: string;
-            /** Origine Nom */
-            origine_nom: string;
-            /** Destination Id */
-            destination_id: number;
-            /** Destination Code */
-            destination_code: string;
-            /** Destination Nom */
-            destination_nom: string;
-            /** Article Id */
-            article_id: number;
-            /** Article Code */
-            article_code: string;
-            /** Article Nom */
-            article_nom: string;
-            /** Envoye */
-            envoye: string;
-            /** Auteur Envoi */
-            auteur_envoi: string;
-            /** Reference */
-            reference: string;
-        };
-        /** PageTransit */
-        PageTransit: {
-            /** Total */
-            total: number;
-            /** Tri */
-            tri?: string | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: string | null;
-            /** Sous Totaux */
-            sous_totaux?: components["schemas"]["SousTotal"][] | null;
-            /** Depuis */
-            depuis: string | null;
-            /** Jusqua */
-            jusqua: string | null;
-            /** Elements */
-            elements: components["schemas"]["LigneTransit"][];
-        };
-        /** ParametresTransit */
-        ParametresTransit: {
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** PageEcartsFiltres */
-        PageEcartsFiltres: {
-            /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Par Page
-             * @default 50
-             */
-            par_page: number;
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** LigneEcart */
-        LigneEcart: {
-            /** Groupe */
-            groupe?: string | null;
-            /** Groupe Libelle */
-            groupe_libelle?: string | null;
-            /** Transfert Id */
-            transfert_id: number;
-            /** Transfert Numero */
-            transfert_numero: string;
-            /**
-             * Date Envoi
-             * Format: date-time
-             */
-            date_envoi: string;
-            /** Origine Id */
-            origine_id: number;
-            /** Origine Code */
-            origine_code: string;
-            /** Origine Nom */
-            origine_nom: string;
-            /** Destination Id */
-            destination_id: number;
-            /** Destination Code */
-            destination_code: string;
-            /** Destination Nom */
-            destination_nom: string;
-            /** Article Id */
-            article_id: number;
-            /** Article Code */
-            article_code: string;
-            /** Article Nom */
-            article_nom: string;
-            /** Envoye */
-            envoye: string;
-            /** Auteur Envoi */
-            auteur_envoi: string;
-            /** Reference */
-            reference: string;
-            /** Recu */
-            recu: string;
-            /** Ecart */
-            ecart: string;
-            /** Reception Id */
-            reception_id: number;
-            /** Reception Numero */
-            reception_numero: string;
-            /**
-             * Date Reception
-             * Format: date-time
-             */
-            date_reception: string;
-            /** Site Reception Code */
-            site_reception_code: string;
-            /** Retour Expediteur */
-            retour_expediteur: boolean;
-            /** Auteur Reception */
-            auteur_reception: string;
-            /** Motif Reception */
-            motif_reception: string;
-        };
-        /** PageEcarts */
-        PageEcarts: {
-            /** Total */
-            total: number;
-            /** Tri */
-            tri?: string | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: string | null;
-            /** Sous Totaux */
-            sous_totaux?: components["schemas"]["SousTotal"][] | null;
-            /** Depuis */
-            depuis: string | null;
-            /** Jusqua */
-            jusqua: string | null;
-            /** Elements */
-            elements: components["schemas"]["LigneEcart"][];
-        };
-        /** ParametresEcarts */
-        ParametresEcarts: {
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
         };
         /** PageAuditFiltres */
         PageAuditFiltres: {
@@ -4722,75 +4627,6 @@ export interface operations {
             };
         };
     };
-    envoyer_transfert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnvoiSaisie"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransfertDetail"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
     destinations_d_un_envoi: {
         parameters: {
             query?: never;
@@ -4887,18 +4723,67 @@ export interface operations {
             };
         };
     };
-    recevoir_transfert: {
+    lister_deplacements: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                etat?: "brouillon" | "valide" | "rejete" | "tous";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDeplacements"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    preparer_deplacement: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                transfert_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReceptionSaisie"];
+                "application/json": components["schemas"]["DeplacementSaisi"];
             };
         };
         responses: {
@@ -4908,7 +4793,269 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransfertDetail"];
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    modifier_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeplacementModifie"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rejeter_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rejet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    valider_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Validation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
                 };
             };
             /** @description Bad Request */
@@ -6642,230 +6789,6 @@ export interface operations {
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fichier Excel du rapport */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_transit: {
-        parameters: {
-            query?: {
-                page?: number;
-                par_page?: number;
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageTransit"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_transit_xlsx: {
-        parameters: {
-            query?: {
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fichier Excel du rapport */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_ecarts: {
-        parameters: {
-            query?: {
-                page?: number;
-                par_page?: number;
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEcarts"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_ecarts_xlsx: {
-        parameters: {
-            query?: {
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
             };
             header?: never;
             path?: never;
