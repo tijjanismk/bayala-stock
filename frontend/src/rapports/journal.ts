@@ -26,6 +26,7 @@ export const NATURES = [
   "reception",
   "correction",
   "stock_initial",
+  "inventaire", // écarts d'un inventaire validé (ADR 0025)
 ] as const satisfies readonly Nature[];
 
 export function natureDeLAdresse(texte: string | null): Nature | undefined {
@@ -53,6 +54,8 @@ export const TABLES_AUDIT = {
   commandes_lignecommande: "Lignes de commande",
   stock_deplacement: "Déplacements",
   stock_lignedeplacement: "Lignes de déplacement",
+  stock_inventaire: "Inventaires",
+  stock_ligneinventaire: "Lignes d'inventaire",
 } as const satisfies Record<
   NonNullable<
     NonNullable<operations["rapport_audit"]["parameters"]["query"]>["table"]

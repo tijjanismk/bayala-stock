@@ -53,6 +53,8 @@ PROPOSITION: dict[str, list[str]] = {
         "stock.recevoir_transfert",
         "stock.saisir_entree",
         "stock.valider_deplacement",  # ADR 0024, M-23
+        "stock.saisir_inventaire",  # ADR 0025, M-24, T840
+        "stock.valider_inventaire",
     ],
 }
 

@@ -17,7 +17,8 @@ soldée ; `maintenant` vaut
 la date réelle simulée, sinon l'antidatage borné à sept jours (H35) refuserait
 l'historique. La commande tient son propre stock : aucun retrait n'est refusé ;
 chaque envoi est reçu en entier le lendemain, parfois avec un écart (le transit
-reste à zéro ou plus).
+reste à zéro ou plus). Un inventaire (M-24, ADR 0025) est joué une fois, sans hasard, avant le
+premier jour : compté à l'heure simulée, validé une seconde après, puis clos.
 
 Forme du volume : quelques articles très demandés et une longue traîne (poids
 1 / rang), des livraisons sur les magasins, des entrées surtout sur les dépôts,
@@ -43,6 +44,12 @@ from comptes.models import Utilisateur
 from metier.commandes import CAUSES_ANNULATION, CAUSES_RETOUR
 from metier.dates import FUSEAU, jour_a_bamako
 from referentiels.models import Article, Client, Site
+from stock.inventaires import (
+    clore_inventaire,
+    compter_ligne,
+    ouvrir_inventaire,
+    valider_inventaire,
+)
 from stock.models import Mouvement, Nature, Operation
 from stock.services import Ligne, enregistrer_operation
 from stock.transferts import envoyer_transfert, recevoir_transfert
@@ -151,9 +158,14 @@ class Generateur:
             compte.save()
         compte.user_permissions.add(
             Permission.objects.get(content_type__app_label="comptes", codename="acces_tous_sites"),
-            *Permission.objects.filter(  # gestes du transfert (M-10)
+            *Permission.objects.filter(  # gestes du transfert (M-10) et de l'inventaire (M-24)
                 content_type__app_label="stock",
-                codename__in=["envoyer_transfert", "recevoir_transfert"],
+                codename__in=[
+                    "envoyer_transfert",
+                    "recevoir_transfert",
+                    "saisir_inventaire",
+                    "valider_inventaire",
+                ],
             ),
             *Permission.objects.filter(  # commande, livraison, annulation, retour (M-6 à M-9)
                 content_type__app_label="commandes",
@@ -245,6 +257,26 @@ class Generateur:
         self.annuler(magasin, ensuite())
         transfert = self.envoyer(depot, magasin, [(article, un)], ensuite())
         self.recevoir(transfert, magasin, [(article, un)], ensuite())
+        self.inventorier(depot, article, ensuite(), ensuite())
+
+    def inventorier(self, site, article, compte_le, valide_le):
+        """Un inventaire d'un article, compté une unité de moins que le stock (une de plus
+        s'il est vide), validé puis clos par ses gestes (M-24, ADR 0025), sans hasard."""
+        stock = self.stock.get((site, article), Decimal(0))
+        compte = stock - 1 if stock >= 1 else stock + 1
+        inventaire = ouvrir_inventaire(self.compte, site=site, cle=uuid.uuid4()).inventaire
+        compter_ligne(
+            self.compte,
+            inventaire.pk,
+            article=article,
+            quantite=compte,
+            compte_le=compte_le,
+            maintenant=compte_le,
+        )
+        valider_inventaire(self.compte, inventaire.pk, cle=uuid.uuid4(), maintenant=valide_le)
+        clore_inventaire(self.compte, inventaire.pk)
+        self.stock[(site, article)] = compte
+        self.mouvements += 1
 
     def jouer_jour(self, jour: date, cible: int, tous: list[int]):
         """Joue des gestes jusqu'à `cible` mouvements, ou jusqu'à la fermeture."""

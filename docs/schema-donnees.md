@@ -91,6 +91,8 @@ erDiagram
   Operation ||--|| Reception : "détail"
   Deplacement ||--o{ LigneDeplacement : "contient"
   Deplacement |o--o| Transfert : "validé en"
+  Inventaire ||--o{ LigneInventaire : "contient"
+  LigneInventaire }o--o| Operation : "écart écrit par"
 ```
 
 ## Du vocabulaire aux tables
@@ -110,6 +112,7 @@ avoir.
 | Retour | `commandes.Retour`, `LigneRetour` + opération `retour` | H13 |
 | Transfert | `stock.Transfert` (envoi) et `stock.Reception`, écrits ensemble par la validation d'un déplacement (ADR 0024) | H11 remplacée |
 | Déplacement | `stock.Deplacement`, `stock.LigneDeplacement` : brouillon, puis validé ou rejeté | ADR 0024, M-23 |
+| Inventaire | `stock.Inventaire`, `stock.LigneInventaire` : comptage hors stock, puis validation par ligne en une opération `inventaire` | ADR 0025, M-24 |
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
 | Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original ; un envoi reçu et sa réception se remplacent ensemble, la réception corrigée se rattache à l'envoi corrigé (`Reception.transfert` reste unique) | ADR 0020, M-18, M-20 |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
@@ -131,6 +134,7 @@ avoir.
 | Transfert | origine (`operation.site`) ou `site_destination` | l'un des deux autorisé |
 | Livraison, Annulation, Retour | leur opération | comme l'opération |
 | Reception | son transfert | comme le transfert : origine ou destination (B5) |
+| Inventaire, LigneInventaire | `site` de l'inventaire | site autorisé en lecture ; ouvert, compté, validé et clos sur le site en écriture |
 | Deplacement, LigneDeplacement | `origine` ou `destination` | lu par l'un des deux ; préparé, modifié, rejeté et validé sur l'origine en écriture ; la validation écrit aussi sur la destination (T824) |
 | Lignes de commande, de livraison, d'annulation, de retour | leur parent | comme le parent |
 | SiteAutorise | `site` | gérée par les superutilisateurs (H38, ADR 0010) |
@@ -259,7 +263,7 @@ pourquoi. Insertion seule. De l'ordre de 1 000 à 1 500 lignes par jour.
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire ; numéro affiché avec le préfixe de la nature | T24 |
-| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation` (CHECK) | ADR 0003, 0020 |
+| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation`, `inventaire` (CHECK) | ADR 0003, 0020, 0025 |
 | site | → Site | | chaque opération porte son site |
 | auteur | → Utilisateur | | traçabilité |
 | date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée, H45 |
@@ -366,6 +370,41 @@ modifiable ; validé ou rejeté : figé ; jamais effacé (déclencheurs). Journa
 | deplacement | → Deplacement | | |
 | article | → Article | une fois par déplacement | B8 |
 | quantite | numeric(12,3) | > 0, deux décimales au plus | H15 |
+
+### 10 quater. `stock.Inventaire` — inventaire d'un site (ADR 0025)
+
+Ouvert par qui a `saisir_inventaire` sur le site, jamais sur un magasin qui ne vend pas son
+stock (ADR 0023). N'écrit aucun stock : ses lignes se valident, en une ou plusieurs fois, par
+qui a `valider_inventaire`. Ouvert : modifiable ; clos : figé, lignes non validées gardées ;
+jamais effacé (déclencheurs). Journal d'audit. Numéro affiché `CPT-<id>` (T871).
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| site | → Site | | ADR 0025 |
+| etat | texte | `ouvert` ou `clos` ; `clos_par` et `clos_le` posés si et seulement si clos (CHECK) | T841 |
+| auteur | → Utilisateur | obligatoire | qui ouvre |
+| ouvert_le, clos_le | horodatage | `ouvert_le` posé par la base | traçabilité |
+| clos_par | → Utilisateur | posé à la clôture | qui clôt |
+| cle | uuid | unique : clé de l'ouverture | ADR 0007, T872 |
+
+### 10 quinquies. `stock.LigneInventaire` — un article compté
+
+Comptée ou recomptée tant qu'elle n'est pas validée et que l'inventaire est ouvert. « À
+recompter » (calculé, jamais stocké) dès qu'un mouvement de l'article sur le site est daté
+après `compte_le` ou saisi après `saisi_le`, ou que le solde n'est plus `stock_lu` (T870).
+Validée : l'écart (compté − lu) non nul est un mouvement de l'opération `inventaire` ; figée.
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| inventaire | → Inventaire | | |
+| article | → Article | une fois par inventaire | B8 |
+| quantite_comptee | numeric(12,3) | ≥ 0, deux décimales au plus | ADR 0025, H15 |
+| stock_lu | numeric(12,3) | ≥ 0 ; le solde lu par le serveur (`FOR SHARE`) | ADR 0025 |
+| compte_le | horodatage | heure du comptage ; `saisi_le` par défaut, jamais future, antidatée selon H35 | T841 |
+| saisi_le | horodatage | instant du relevé du stock lu, horloge de la base | T870 |
+| auteur | → Utilisateur | qui a compté en dernier | |
+| valide_par, valide_le, cle_validation | | posés ensemble à la validation (CHECK) ; la clé, celle de l'opération s'il y a un écart | ADR 0007, T872 |
+| operation | → Operation (nature `inventaire`) | posée si et seulement si validée avec un écart (CHECK) | ADR 0025 |
 
 ### 11. `commandes.Commande` — demande d'un client à un magasin
 
@@ -600,6 +639,8 @@ ceux de la base.
 | référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |
 | refus de DELETE ; refus de UPDATE une fois validé ou rejeté ; lignes figées avec lui | Deplacement, LigneDeplacement | ADR 0024 ; `stock/0008` (M-23) |
 | journal d'audit | Deplacement, LigneDeplacement | ADR 0005, 0024 ; `stock/0008` (M-23) |
+| refus de DELETE ; inventaire clos figé ; ligne figée une fois validée ou l'inventaire clos | Inventaire, LigneInventaire | ADR 0025 ; `stock/0009` (M-24) |
+| journal d'audit | Inventaire, LigneInventaire | ADR 0005, 0025 ; `stock/0009` (M-24) |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |
@@ -628,6 +669,8 @@ groupes n'est ouverte qu'aux superutilisateurs (T128).
 | `stock.envoyer_transfert` | préparer et modifier un déplacement depuis ses sites (ADR 0024) | oui | oui | oui |
 | `stock.valider_deplacement` | valider ou rejeter un déplacement, le sien compris (ADR 0024) | | | oui |
 | `stock.recevoir_transfert` | recevoir (H11) | oui | oui | oui |
+| `stock.saisir_inventaire` | ouvrir un inventaire, compter et recompter ses lignes (ADR 0025, T840) | | | oui |
+| `stock.valider_inventaire` | valider les lignes comptées, clore un inventaire (ADR 0025, T840) | | | oui |
 | `stock.corriger_stock` | corriger le stock (H9) | | | oui |
 | `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui |
 | `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée) | oui | oui | oui |
@@ -672,7 +715,7 @@ Une migration par tâche (`docs/plan/taches.md`) : S-2 Site, Article,
 Client ; S-3 SiteAutorise ; S-4 JournalAudit et ses déclencheurs ; M-2
 Operation, Mouvement, Solde ; M-6 Commande, LigneCommande ; M-7 Livraison,
 LigneLivraison ; M-8 Annulation, LigneAnnulation ; M-9 Retour, LigneRetour ;
-M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
+M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; M-24 Inventaire, LigneInventaire (`stock/0009`) ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
 existent avant S-4 sont posés par la migration de S-4 ; Commande et
 LigneCommande posent le leur en M-6. Après la V1 : A-8 JetonMCP ; A-10
 BrouillonCommande et LigneBrouillonCommande.

@@ -28,7 +28,7 @@ from comptes.models import SiteAutorise, Utilisateur
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
 from referentiels.models import Article, Client, Site
 from stock.models import Nature, Operation
-from tests import exemples_commandes, exemples_transferts
+from tests import exemples_commandes, exemples_inventaires, exemples_transferts
 
 
 @dataclass(frozen=True)
@@ -132,6 +132,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ),
     **exemples_commandes.EXEMPLES,  # A-3
     **exemples_transferts.EXEMPLES,  # A-4
+    **exemples_inventaires.EXEMPLES,  # A-24 (ADR 0025)
     # A-5 : rapports des mouvements
     ("GET", "/rapports/mouvements"): lambda m: Appel(
         f"/rapports/mouvements?site={m.site_interdit.pk}"
