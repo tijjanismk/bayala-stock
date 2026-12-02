@@ -1,8 +1,9 @@
 """Déplacement de marchandise entre sites : brouillon, puis validation ou rejet (ADR 0024, M-23).
 
 Préparer et modifier : qui a `stock.envoyer_transfert` et l'origine dans son périmètre en
-écriture ; la destination est tout site ouvert, lu ou non (ADR 0014). Le brouillon n'écrit
-aucun stock et ne réserve rien (ADR 0004, 0015).
+écriture ; la destination est tout site ouvert, lu ou non (ADR 0014). Ni l'origine ni la
+destination n'est un magasin qui ne vend pas son propre stock (ADR 0023). Le brouillon
+n'écrit aucun stock et ne réserve rien (ADR 0004, 0015).
 
 Valider et rejeter : qui a `stock.valider_deplacement` (le superutilisateur l'a d'office),
 son propre brouillon compris. La validation écrit, dans une seule transaction et à la même
@@ -41,7 +42,7 @@ from metier.deplacements import (
 )
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
-from metier.referentiels import controler_utilisable
+from metier.referentiels import controler_stock_propre, controler_utilisable
 from referentiels.models import Article, Site
 
 from .gestes import _refus, exiger_droit, lire_lignes
@@ -79,6 +80,10 @@ def preparer_deplacement(
         return deja
     exiger_droit(utilisateur, DROIT_PREPARER, "de préparer un déplacement")
     site_origine = exiger_site(utilisateur, origine)
+    try:  # rien ne sort d'un magasin qui ne vend pas son propre stock (ADR 0023)
+        controler_stock_propre(str(site_origine), site_origine.nature, site_origine.vend_son_stock)
+    except RefusMetier as refus:
+        raise RefusMetier(refus.message, champs={"origine": refus.message}) from None
     destination_id = _destination(site_origine.pk, destination)
     lues = _lire_lignes(lignes, site_origine.pk)
 
@@ -281,6 +286,9 @@ def _destination(origine: int, destination: object) -> int:
     controler_sites(origine, site.pk)
     try:
         controler_utilisable(site.archive, str(site))
+        # Un magasin qui ne vend pas son stock ne reçoit rien (ADR 0023) : dit dès le
+        # brouillon ; le service unique le refuse encore à la validation (T804).
+        controler_stock_propre(str(site), site.nature, site.vend_son_stock)
     except RefusMetier as refus:
         raise RefusMetier(refus.message, champs={"destination": refus.message}) from None
     return site.pk

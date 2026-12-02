@@ -446,6 +446,56 @@ def test_une_destination_refusee(cas, awa, magasin, tiers, riz):
     assert not Deplacement.objects.exists()
 
 
+def sans_stock_propre(site):
+    """Passe un magasin à « ne vend pas son propre stock » sans les contrôles du geste
+    (ADR 0023) : ici seul compte ce que le déplacement en fait."""
+    Site.objects.filter(pk=site.pk).update(vend_son_stock=False)
+
+
+@pytest.mark.parametrize("cote", ["origine", "destination"])
+def test_un_magasin_qui_ne_vend_pas_son_stock_est_refuse_des_le_brouillon(
+    cote, awa, magasin, depot, tiers, riz
+):
+    sans_stock_propre(magasin if cote == "origine" else tiers)
+    with pytest.raises(RefusMetier) as refus:
+        preparer_deplacement(
+            awa,
+            origine=magasin.pk,
+            destination=depot.pk if cote == "origine" else tiers.pk,
+            lignes=[(riz.pk, "1")],
+            cle=uuid.uuid4(),
+        )
+    assert list(refus.value.details["champs"]) == [cote]
+    assert "ne vend pas son propre stock" in refus.value.message
+    assert not Deplacement.objects.exists()
+
+
+def test_modifier_vers_un_magasin_qui_ne_vend_pas_son_stock_est_refuse(awa, brouillon, tiers, riz):
+    sans_stock_propre(tiers)
+    with pytest.raises(RefusMetier) as refus:
+        modifier_deplacement(awa, brouillon.pk, destination=tiers.pk, lignes=[(riz.pk, "1")])
+    assert list(refus.value.details["champs"]) == ["destination"]
+    assert Deplacement.objects.get(pk=brouillon.pk).destination_id != tiers.pk
+
+
+def test_la_validation_refuse_une_destination_passee_a_non_et_laisse_le_brouillon(
+    admin, awa, kadi, magasin, tiers, riz
+):
+    stocker(admin, magasin, riz, "5")
+    deplacement = preparer(awa, magasin, tiers, (riz, "2"))
+    sans_stock_propre(tiers)  # le réglage change entre le brouillon et la validation
+    avant = comptes()
+
+    with pytest.raises(RefusMetier) as refus:
+        valider(kadi, deplacement)
+
+    assert "ne vend pas son propre stock" in str(refus.value.details)
+    assert comptes() == avant
+    relu = Deplacement.objects.get(pk=deplacement.pk)
+    assert (relu.etat, relu.envoi_id) == ("brouillon", None)
+    assert solde(magasin, riz) == D("5") and solde(tiers, riz) == D("0")
+
+
 def test_les_lignes_fautives_sont_refusees_a_leur_rang(awa, magasin, depot, riz, mil):
     mil.archive = True
     mil.save()
