@@ -200,9 +200,11 @@ def test_le_fichier_relu_quantites_dates_en_tetes_et_motif(chef, scenario, magas
     quantite = feuille["F3"]
     assert quantite.data_type == "n" and quantite.number_format == "0.000"
     assert D(str(quantite.value)) == D("4.5")
-    motifs = [c.value for c in feuille["L"]]
+    # La colonne du motif se cherche par son en-tête : A-26 et A-27 en ont ajouté avant elle.
+    lettre = next(c.column_letter for c in feuille[1] if c.value == "Motif")
+    motifs = [c.value for c in feuille[lettre]]
     assert "=SOMME(A1:A9) casse" in motifs
-    assert all(c.data_type == "s" for c in feuille["L"] if c.value)
+    assert all(c.data_type == "s" for c in feuille[lettre] if c.value)
 
 
 def test_json_quantites_en_chaines_et_dates_a_bamako(chef, scenario, magasin):
@@ -602,12 +604,13 @@ def test_sous_totaux_par_article_somment_la_quantite_nette(chef, scenario):
     assert corps["groupe"] == "article"
     assert corps["sous_totaux"] == [
         {
-            "groupe": "RIZ", "libelle": "RIZ — Riz 50 kg", "lignes": 5,
-            "commandes": None, "quantites": {"quantite": "18.620"},
+            "groupe": "RIZ", "libelle": "RIZ — Riz 50 kg", "lignes": 5, "commandes": None,
+            # Entrées et sorties : A-27.
+            "quantites": {"quantite": "18.620", "entree": "20.120", "sortie": "-1.500"},
         },
         {
-            "groupe": "SUC", "libelle": "SUC — Sucre 1 kg", "lignes": 4,
-            "commandes": None, "quantites": {"quantite": "8.750"},
+            "groupe": "SUC", "libelle": "SUC — Sucre 1 kg", "lignes": 4, "commandes": None,
+            "quantites": {"quantite": "8.750", "entree": "8.750", "sortie": "0.000"},
         },
     ]  # fmt: skip
     # Les lignes sont rangées par groupe, puis du plus récent au plus ancien.
@@ -660,10 +663,10 @@ def test_les_sous_totaux_couvrent_tout_le_jeu_filtre_pas_la_page(chef, scenario,
 def test_l_export_regroupe_porte_une_seconde_feuille_de_sous_totaux(chef, scenario):
     chemin = f"/rapports/mouvements.xlsx?{TOUT}&groupe=article"
     lignes = feuille_des_sous_totaux(chef, chemin)
-    assert lignes[0] == ("Groupe", "Lignes", "Quantité")
-    assert [(g, n, D(str(q))) for g, n, q in lignes[1:]] == [
-        ("RIZ — Riz 50 kg", 5, D("18.62")),
-        ("SUC — Sucre 1 kg", 4, D("8.75")),
+    assert lignes[0] == ("Groupe", "Lignes", "Quantité", "Entrée", "Sortie")  # A-27
+    assert [(g, n, *(D(str(q)) for q in qs)) for g, n, *qs in lignes[1:]] == [
+        ("RIZ — Riz 50 kg", 5, D("18.62"), D("20.12"), D("-1.5")),
+        ("SUC — Sucre 1 kg", 4, D("8.75"), D("8.75"), D("0")),
     ]
     # Sans regroupement, le fichier garde sa seule feuille.
     assert classeur_de(chef, f"/rapports/mouvements.xlsx?{TOUT}").sheetnames == [

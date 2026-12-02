@@ -683,8 +683,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Journal des mouvements : filtres site, article, nature, auteur, période */
+        /** Journal des mouvements : filtres site, magasin et ses entrepôts, article, nature, auteur, période, commande, référence, saisis après coup */
         get: operations["rapport_mouvements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/mouvements/auteurs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auteurs des mouvements lisibles, identifiant seul (filtre par auteur du journal) */
+        get: operations["rapport_mouvements_auteurs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -770,6 +787,40 @@ export interface paths {
         };
         /** Ruptures en fichier Excel (mêmes filtres, toutes les lignes) */
         get: operations["rapport_ruptures_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bilan de période par article : stock au début, une colonne par nature, à la fin */
+        get: operations["rapport_bilan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_bilan_xlsx"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2474,7 +2525,7 @@ export interface components {
              */
             par_page: number;
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -2490,7 +2541,15 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+            /** Commande */
+            commande?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Apres Coup */
+            apres_coup?: boolean | null;
+            /** Magasin */
+            magasin?: number | null;
         };
         /** LigneJournal */
         LigneJournal: {
@@ -2519,6 +2578,12 @@ export interface components {
             article_nom: string;
             /** Quantite */
             quantite: string;
+            /** Entree */
+            entree: string | null;
+            /** Sortie */
+            sortie: string | null;
+            /** Stock Apres */
+            stock_apres: string | null;
             /** En Transit */
             en_transit: boolean;
             /** Nature */
@@ -2529,6 +2594,36 @@ export interface components {
             operation_id: number;
             /** Numero */
             numero: string;
+            /** Commande Id */
+            commande_id: number | null;
+            /** Commande Numero */
+            commande_numero: string | null;
+            /** Client Id */
+            client_id: number | null;
+            /** Client Nom */
+            client_nom: string | null;
+            /** Deplacement Id */
+            deplacement_id: number | null;
+            /** Deplacement Numero */
+            deplacement_numero: string | null;
+            /** Origine Code */
+            origine_code: string | null;
+            /** Origine Nom */
+            origine_nom: string | null;
+            /** Destination Code */
+            destination_code: string | null;
+            /** Destination Nom */
+            destination_nom: string | null;
+            /** Annule Operation Id */
+            annule_operation_id: number | null;
+            /** Annule Numero */
+            annule_numero: string | null;
+            /** Document Etat */
+            document_etat: ("remplacé" | "contre-passé") | null;
+            /** Remplacant Operation Id */
+            remplacant_operation_id: number | null;
+            /** Remplacant Numero */
+            remplacant_numero: string | null;
             /** Auteur */
             auteur: string;
             /**
@@ -2536,6 +2631,8 @@ export interface components {
              * Format: date-time
              */
             date_saisie: string;
+            /** Saisi Apres Coup */
+            saisi_apres_coup: boolean;
             /** Motif */
             motif: string;
             /** Reference */
@@ -2557,6 +2654,7 @@ export interface components {
             depuis: string | null;
             /** Jusqua */
             jusqua: string | null;
+            totaux?: components["schemas"]["TotauxJournal"] | null;
             /** Elements */
             elements: components["schemas"]["LigneJournal"][];
         };
@@ -2575,10 +2673,31 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** TotauxJournal */
+        TotauxJournal: {
+            /** Entrees */
+            entrees: string;
+            /** Sorties */
+            sorties: string;
+        };
+        /** Auteur */
+        Auteur: {
+            /** Id */
+            id: number;
+            /** Identifiant */
+            identifiant: string;
+        };
+        /** PageAuteurs */
+        PageAuteurs: {
+            /** Elements */
+            elements: components["schemas"]["Auteur"][];
+            /** Total */
+            total: number;
+        };
         /** ParametresJournal */
         ParametresJournal: {
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -2594,7 +2713,15 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+            /** Commande */
+            commande?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Apres Coup */
+            apres_coup?: boolean | null;
+            /** Magasin */
+            magasin?: number | null;
         };
         /** PageCorrectionsFiltres */
         PageCorrectionsFiltres: {
@@ -2721,6 +2848,95 @@ export interface components {
             site?: number | null;
             /** Article */
             article?: number | null;
+        };
+        /** PageBilanFiltres */
+        PageBilanFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site: number;
+            /** Article */
+            article?: number | null;
+            /** Tri */
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+        };
+        /** ColonneDeNature */
+        ColonneDeNature: {
+            /** Cle */
+            cle: string;
+            /** Titre */
+            titre: string;
+        };
+        /** LigneBilan */
+        LigneBilan: {
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Unite */
+            unite: string;
+            /** Stock Debut */
+            stock_debut: string;
+            /** Natures */
+            natures: {
+                [key: string]: string;
+            };
+            /** Stock Fin */
+            stock_fin: string;
+        };
+        /** PageBilan */
+        PageBilan: {
+            /** Total */
+            total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
+            /** Site Id */
+            site_id: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Colonnes */
+            colonnes: components["schemas"]["ColonneDeNature"][];
+            /** Elements */
+            elements: components["schemas"]["LigneBilan"][];
+        };
+        /** ParametresBilan */
+        ParametresBilan: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site: number;
+            /** Article */
+            article?: number | null;
+            /** Tri */
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
         };
         /** PageRapportCommandesFiltres */
         PageRapportCommandesFiltres: {
@@ -6182,7 +6398,7 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -6190,7 +6406,11 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+                commande?: string | null;
+                reference?: string | null;
+                apres_coup?: boolean | null;
+                magasin?: number | null;
             };
             header?: never;
             path?: never;
@@ -6236,10 +6456,60 @@ export interface operations {
             };
         };
     };
+    rapport_mouvements_auteurs: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAuteurs"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_mouvements_xlsx: {
         parameters: {
             query?: {
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -6247,7 +6517,11 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation") | null;
+                commande?: string | null;
+                reference?: string | null;
+                apres_coup?: boolean | null;
+                magasin?: number | null;
             };
             header?: never;
             path?: never;
@@ -6472,6 +6746,116 @@ export interface operations {
                 jusqua?: string | null;
                 site?: number | null;
                 article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan: {
+        parameters: {
+            query: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site: number;
+                article?: number | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+                sens?: ("asc" | "desc") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageBilan"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_xlsx: {
+        parameters: {
+            query: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site: number;
+                article?: number | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "stock_fin") | null;
+                sens?: ("asc" | "desc") | null;
             };
             header?: never;
             path?: never;
