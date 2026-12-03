@@ -19,6 +19,9 @@ const TRACES = {
   client: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   rapport: "M5 20V10M12 20V4M19 20v-7M3 20h18",
   correction: "M4 8h6M7 5v6M14 17h6M18 5L6 19",
+  // Une feuille de comptage et ses lignes (E-33) ; dessinée ici, sans maquette.
+  inventaire:
+    "M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9zM8.5 11.5h7M8.5 15h7",
   site: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   fermer: "M6 6l12 12M18 6L6 18",
   sortir: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",

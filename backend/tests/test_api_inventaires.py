@@ -1,16 +1,17 @@
-"""A-24 : routes de l'inventaire d'un site, sans écran (ADR 0025).
+"""A-24 : routes de l'inventaire d'un site (ADR 0025).
 
 Critères de la ligne A-24 : balayage des portes (`test_api_balayage.py`, exemples dans
 `tests/exemples_inventaires.py`) ; validation : refus des lignes à recompter dit par ligne,
 200 pour le reste ; nature « inventaire » lue dans le journal des mouvements et la fiche de
-l'article ; `npm run api` à jour (étape « contrat » du vérificateur) ; aucun écran.
+l'article ; `npm run api` à jour (étape « contrat » du vérificateur).
+Le test « aucun écran ni lien de menu » est retiré : le porteur a décidé les écrans le
+2026-12-03 (E-33, `frontend/src/inventaires/`).
 """
 
 import json
 import uuid
 from datetime import timedelta
 from decimal import Decimal as D
-from pathlib import Path
 
 import pytest
 from django.contrib.auth.models import Permission
@@ -229,16 +230,6 @@ def test_le_journal_se_filtre_par_la_nature_inventaire(stock_a, compteur_a, chef
     ]
     entrees = lire(chef, f"/rapports/mouvements?site={a.pk}&nature=entree").json()["elements"]
     assert {e["nature"] for e in entrees} == {"entree"}
-
-
-def test_aucun_ecran_ni_lien_de_menu_pour_l_inventaire():
-    """ADR 0025 : serveur et API seulement ; le navigateur ne nomme que la nature."""
-    source = Path(__file__).resolve().parents[2] / "frontend" / "src"
-    fichiers = [f for f in source.rglob("*.ts*") if f.name != "schema.d.ts"]
-    assert not [f for f in fichiers if "inventaire" in f.name.lower()]
-    for nom in ("menu.ts", "App.tsx"):
-        (fichier,) = [f for f in fichiers if f.name == nom]
-        assert "/inventaires" not in fichier.read_text(encoding="utf-8")
 
 
 # Routes
