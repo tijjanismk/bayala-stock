@@ -26,6 +26,7 @@ from config.rendu import RenduJSON
 from imports.api import router as router_imports
 from rapports.api import router as router_rapports
 from rapports.api_commandes import router as router_rapports_commandes
+from rapports.api_retours import router as router_rapports_retours
 from rapports.api_transferts_audit import router as router_rapports_transferts_audit
 from referentiels.api import router as router_referentiels
 from stock.api import router as router_stock
@@ -60,6 +61,7 @@ api.add_router("", router_inventaires)  # A-24 (ADR 0025), sans écran
 api.add_router("", router_commandes)
 api.add_router("", router_rapports)
 api.add_router("", router_rapports_commandes)
+api.add_router("", router_rapports_retours)  # A-29
 api.add_router("", router_rapports_transferts_audit)
 api.add_router("", router_imports)
 api.add_router("", router_remplacement_stock)  # A-18 (ADR 0020), superutilisateur seul

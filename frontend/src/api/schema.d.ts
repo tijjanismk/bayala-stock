@@ -1028,6 +1028,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/retours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retours, un par ligne : filtres période, site, magasin et ses entrepôts, client, commande, article, cause, auteur ; tri par colonne */
+        get: operations["rapport_retours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/retours.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retours en fichier Excel (mêmes filtres et même tri, toutes les lignes) */
+        get: operations["rapport_retours_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/audit": {
         parameters: {
             query?: never;
@@ -3718,6 +3752,147 @@ export interface components {
             jusqua?: string | null;
             /** Site */
             site?: number | null;
+        };
+        /** PageRetoursFiltres */
+        PageRetoursFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Tri */
+            tri?: ("date_reelle" | "numero" | "client_nom" | "client_quartier" | "commande_numero" | "livraison_numero" | "site_code" | "site_nom" | "articles" | "quantite" | "cause_libelle" | "motif" | "auteur" | "date_saisie" | "document_etat" | "remplacant_numero" | "remplace_numero") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Magasin */
+            magasin?: number | null;
+            /** Client */
+            client?: number | null;
+            /** Commande */
+            commande?: string | null;
+            /** Article */
+            article?: number | null;
+            /** Cause */
+            cause?: ("client" | "erreur_saisie") | null;
+            /** Auteur */
+            auteur?: number | null;
+        };
+        /** LigneRetourRapport */
+        LigneRetourRapport: {
+            /** Operation Id */
+            operation_id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /**
+             * Date Saisie
+             * Format: date-time
+             */
+            date_saisie: string;
+            /** Client Id */
+            client_id: number;
+            /** Client Nom */
+            client_nom: string;
+            /** Client Quartier */
+            client_quartier: string;
+            /** Commande Id */
+            commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
+            /** Livraison Id */
+            livraison_id: number;
+            /** Livraison Numero */
+            livraison_numero: string;
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Articles */
+            articles: number;
+            /** Quantite */
+            quantite: string;
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "client" | "erreur_saisie";
+            /** Cause Libelle */
+            cause_libelle: string;
+            /** Motif */
+            motif: string;
+            /** Auteur */
+            auteur: string;
+            /** Document Etat */
+            document_etat: "remplacé" | null;
+            /** Remplacant Operation Id */
+            remplacant_operation_id: number | null;
+            /** Remplacant Numero */
+            remplacant_numero: string | null;
+            /** Remplace Operation Id */
+            remplace_operation_id: number | null;
+            /** Remplace Numero */
+            remplace_numero: string | null;
+        };
+        /** PageRapportRetours */
+        PageRapportRetours: {
+            /** Total */
+            total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Elements */
+            elements: components["schemas"]["LigneRetourRapport"][];
+        };
+        /** ParametresRetours */
+        ParametresRetours: {
+            /** Tri */
+            tri?: ("date_reelle" | "numero" | "client_nom" | "client_quartier" | "commande_numero" | "livraison_numero" | "site_code" | "site_nom" | "articles" | "quantite" | "cause_libelle" | "motif" | "auteur" | "date_saisie" | "document_etat" | "remplacant_numero" | "remplace_numero") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Magasin */
+            magasin?: number | null;
+            /** Client */
+            client?: number | null;
+            /** Commande */
+            commande?: string | null;
+            /** Article */
+            article?: number | null;
+            /** Cause */
+            cause?: ("client" | "erreur_saisie") | null;
+            /** Auteur */
+            auteur?: number | null;
         };
         /** PageAuditFiltres */
         PageAuditFiltres: {
@@ -8310,6 +8485,126 @@ export interface operations {
                 depuis?: string | null;
                 jusqua?: string | null;
                 site?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_retours: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                tri?: ("date_reelle" | "numero" | "client_nom" | "client_quartier" | "commande_numero" | "livraison_numero" | "site_code" | "site_nom" | "articles" | "quantite" | "cause_libelle" | "motif" | "auteur" | "date_saisie" | "document_etat" | "remplacant_numero" | "remplace_numero") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                magasin?: number | null;
+                client?: number | null;
+                commande?: string | null;
+                article?: number | null;
+                cause?: ("client" | "erreur_saisie") | null;
+                auteur?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRapportRetours"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_retours_xlsx: {
+        parameters: {
+            query?: {
+                tri?: ("date_reelle" | "numero" | "client_nom" | "client_quartier" | "commande_numero" | "livraison_numero" | "site_code" | "site_nom" | "articles" | "quantite" | "cause_libelle" | "motif" | "auteur" | "date_saisie" | "document_etat" | "remplacant_numero" | "remplace_numero") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                magasin?: number | null;
+                client?: number | null;
+                commande?: string | null;
+                article?: number | null;
+                cause?: ("client" | "erreur_saisie") | null;
+                auteur?: number | null;
             };
             header?: never;
             path?: never;
