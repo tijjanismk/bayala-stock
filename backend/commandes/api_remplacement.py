@@ -9,8 +9,9 @@ le service et rend l'original, sa contre-passation et le corrigé, avec les lien
 « remplacé par ».
 
 Une livraison qui a des retours se remplace avec eux (T620) : `retours` en donne un par retour
-vivant, désigné par son id. Une ligne refusée d'un de ces retours porte `retour` (l'id du
-retour remplacé) en plus de son rang dans les lignes de ce retour (T925).
+vivant, désigné par son id, avec sa date réelle, obligatoire elle aussi (A-28). Une ligne
+refusée d'un de ces retours porte `retour` (l'id du retour remplacé) en plus de son rang dans
+les lignes de ce retour (T925). Les retours vivants se lisent dans `GET …/livraisons` (A-28).
 """
 
 from typing import Literal
@@ -22,8 +23,8 @@ from pydantic import StrictInt, StrictStr
 from comptes.perimetre import sites_en_lecture
 from comptes.portes import porte_superutilisateur
 from config.idempotence import lire_cle
-from stock.api import DateReelle, OperationSortie, detailler, operation_lisible
 from stock.api import LigneSaisie as LigneStricte
+from stock.api import OperationSortie, detailler, operation_lisible
 from stock.api_remplacement import DateExigee
 from stock.remplacement import Remplacement
 
@@ -69,21 +70,29 @@ class RemplacementSaisie(Saisie):
     date_reelle: DateExigee  # du corrigé, toujours donnée (T923, porteur le 2026-12-03)
 
 
+class LigneDeLivraisonCorrigee(LigneDeCommandeStricte):
+    """Une ligne de la livraison corrigée : une quantité vide n'est pas refusée par la saisie,
+    sans rang (`champs.quantite`), mais par le service, sous sa ligne (`lignes`, rang, A-28)."""
+
+    quantite: StrictStr = Field(max_length=30)
+
+
 class RetourRemplace(Saisie):
-    """Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux
-    du retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste
-    facultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher)."""
+    """Le retour corrigé d'un retour de la livraison remplacée ; cause et motif : ceux du
+    retour remplacé par défaut, quantités toujours à donner (T624). Sa date est obligatoire,
+    jamais `null`, comme celle du document corrigé (T923 ; décision par délégation du
+    2026-12-03, A-28) ; le refus est `champs.date_reelle`, sans le rang du retour."""
 
     retour: StrictInt  # id du retour remplacé
     lignes: list[LigneStricte]
     cause: Literal["client", "erreur_saisie"] | None = None
-    date_reelle: DateReelle = None
+    date_reelle: DateExigee
     motif: StrictStr | None = Field(None, min_length=1, max_length=500)
 
 
 class RemplacementLivraisonSaisie(RemplacementSaisie):
     site: StrictInt | None = None  # d'où part le corrigé ; absent : celui de l'original
-    lignes: list[LigneDeCommandeStricte]
+    lignes: list[LigneDeLivraisonCorrigee]
     retours: list[RetourRemplace] = []  # chaque retour vivant de la livraison, ni plus ni moins
 
 

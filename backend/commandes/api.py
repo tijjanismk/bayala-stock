@@ -41,6 +41,9 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   sorties d'une livraison, d'une annulation et d'un retour disent « remplace » et « remplacé
   par » (id et numéro) ; une livraison remplacée a un retournable nul (T924) ; la date réelle
   du corrigé y est obligatoire (T923, porteur le 2026-12-03), contrairement aux autres routes.
+- Lectures pour remplacer (A-28) : chaque livraison de `GET …/livraisons` porte ses `retours`
+  vivants (id, cause, motif, date, lignes) ; `GET …/annulations` rend les annulations de la
+  commande, remplacées comprises, avec leurs liens.
 """
 
 from datetime import datetime
@@ -707,6 +710,32 @@ def sortie_d_annulation(annulation: Annulation) -> dict:
     }
 
 
+class PageAnnulations(Page):
+    elements: list[AnnulationSortie]
+
+
+@router.get(
+    "/commandes/{commande_id}/annulations",
+    auth=porte(site=OBJET),
+    response={200: PageAnnulations, 404: Erreur, **ERREURS},
+    operation_id="lister_annulations",
+    summary="Annulations du non-livré d'une commande, avec leurs lignes et leurs liens",
+)
+def lister_annulations(request, commande_id: int, pagination: Query[Pagination]):
+    """Toutes les annulations de la commande, remplacées comprises, comme les livraisons : une
+    remplacée dit son remplaçant (`remplacee_par_id`), une corrigée ce qu'elle remplace (A-28).
+    Même porte et même périmètre que la lecture des livraisons (404 hors du périmètre, T183)."""
+    commande = commande_lue(request, commande_id)
+    requete = (
+        Annulation.objects.filter(commande=commande)
+        .select_related("operation__remplace", "operation__remplacee_par")
+        .order_by("operation__date_reelle", "pk")
+    )
+    page = paginer(requete, pagination)
+    page["elements"] = [sortie_d_annulation(annulation) for annulation in page["elements"]]
+    return page
+
+
 # Retours (A-4)
 
 
@@ -719,32 +748,6 @@ class LigneLivree(Schema):
     livre: Decimal
     retourne: Decimal  # causes « client » et « erreur_saisie » confondues (H13)
     retournable: Decimal  # livré − retourné
-
-
-class LivraisonDetail(LiensDeRemplacement):
-    id: int
-    numero: str  # « LIV-1234 »
-    commande_id: int
-    commande_numero: str
-    operation_id: int
-    site_id: int
-    site_code: str  # A-13
-    site_nom: str
-    auteur: str
-    date_reelle: datetime  # l'écran la propose pour une reprise (T117, T203)
-    lignes: list[LigneLivree]
-
-
-class PageLivraisons(Page):
-    elements: list[LivraisonDetail]
-
-
-class RetourSaisie(Saisie):
-    site: StrictInt
-    cause: Literal["client", "erreur_saisie"]
-    motif: StrictStr = Field(min_length=1, max_length=500)
-    date_reelle: DateReelle = None  # absente : l'heure du serveur, reprise comprise (T203)
-    lignes: list[LigneStricte]
 
 
 class RetourSortie(LiensDeRemplacement):
@@ -762,10 +765,55 @@ class RetourSortie(LiensDeRemplacement):
     lignes: list[LigneDuGeste]
 
 
+class LivraisonDetail(LiensDeRemplacement):
+    id: int
+    numero: str  # « LIV-1234 »
+    commande_id: int
+    commande_numero: str
+    operation_id: int
+    site_id: int
+    site_code: str  # A-13
+    site_nom: str
+    auteur: str
+    date_reelle: datetime  # l'écran la propose pour une reprise (T117, T203)
+    lignes: list[LigneLivree]
+    # A-28 : les retours vivants, ceux que le remplacement de la livraison exige (T620) ;
+    # facultatif dans le schéma, comme les liens (T922) : rien d'avant ne casse ; toujours
+    # rendu, vide sans retour vivant.
+    retours: list[RetourSortie] | None = None
+
+
+class PageLivraisons(Page):
+    elements: list[LivraisonDetail]
+
+
+class RetourSaisie(Saisie):
+    site: StrictInt
+    cause: Literal["client", "erreur_saisie"]
+    motif: StrictStr = Field(min_length=1, max_length=500)
+    date_reelle: DateReelle = None  # absente : l'heure du serveur, reprise comprise (T203)
+    lignes: list[LigneStricte]
+
+
+def retours_vivants(livraison: Livraison):
+    """Les retours d'une livraison qu'aucun autre ne remplace, par date réelle puis id : ceux
+    que `retourne` additionne et que le remplacement de la livraison exige (T620, A-28)."""
+    return (
+        Retour.objects.filter(livraison=livraison, operation__remplacee_par__isnull=True)
+        .select_related(
+            "operation__remplace",
+            "operation__remplacee_par",
+            "livraison__operation",
+        )
+        .order_by("operation__date_reelle", "pk")
+    )
+
+
 def detailler_livraison(livraison: Livraison) -> dict:
     """Une livraison et, par ligne, livré, retourné (retours vivants) et retournable ; une
     livraison remplacée garde ses lignes mais ne reçoit plus de retour (T623) : son
-    retournable est nul (A-18, T924)."""
+    retournable est nul (A-18, T924). `retours` : ses retours vivants, avec leurs ids et leurs
+    lignes (A-28) ; vide pour une livraison remplacée, dont les retours le sont aussi."""
     retourne = sommes_retournees(livraison)
     liens = liens_de_remplacement(livraison.operation)
     remplacee = liens["remplacee_par_id"] is not None
@@ -798,6 +846,7 @@ def detailler_livraison(livraison: Livraison) -> dict:
             }
             for ligne in lignes
         ],
+        "retours": [sortie_de_retour(retour) for retour in retours_vivants(livraison)],
     }
 
 
@@ -817,7 +866,10 @@ def livraison_lue(request, livraison_id: int) -> Livraison:
     auth=porte(site=OBJET),
     response={200: PageLivraisons, 404: Erreur, **ERREURS},
     operation_id="lister_livraisons",
-    summary="Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne",
+    summary=(
+        "Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne, "
+        "et leurs retours vivants"
+    ),
 )
 def lister_livraisons(request, commande_id: int, pagination: Query[Pagination]):
     commande = commande_lue(request, commande_id)

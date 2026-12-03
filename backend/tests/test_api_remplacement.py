@@ -556,6 +556,11 @@ def livree_avec_retour(monde):
     return livree, retour(monde, livree, (monde.riz, "2"))
 
 
+def corrige_de(rendu, *lignes):
+    """Un retour corrigé du corps d'une livraison : sa date se donne toujours (A-28, T923)."""
+    return {"retour": rendu.pk, "date_reelle": date_de(rendu), "lignes": list(lignes)}
+
+
 def corps_livraison(monde, livree, *retours, lignes=None):
     return {
         "motif": "Erreur de saisie",
@@ -582,7 +587,7 @@ def test_une_livraison_remplacee_avec_son_retour_dit_tous_les_liens(
     monde, navigateur, livree_avec_retour
 ):
     livree, rendu = livree_avec_retour
-    corps = corps_livraison(monde, livree, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
+    corps = corps_livraison(monde, livree, corrige_de(rendu, ligne(monde.riz, "1")))
     reponse = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps)
     assert reponse.status_code == 201, reponse.json()
     sortie = reponse.json()
@@ -602,10 +607,7 @@ def test_une_livraison_remplacee_avec_son_retour_dit_tous_les_liens(
 def test_une_ligne_refusee_d_un_retour_dit_son_retour(monde, navigateur, livree_avec_retour):
     """B1 : le rang compte dans les lignes du retour ; `retour` dit lequel."""
     livree, rendu = livree_avec_retour
-    retour_corrige = {
-        "retour": rendu.pk,
-        "lignes": [ligne(monde.riz, "1"), ligne(monde.mil, "abc")],
-    }
+    retour_corrige = corrige_de(rendu, ligne(monde.riz, "1"), ligne(monde.mil, "abc"))
     avant = operations()
     reponse = poster(
         navigateur,
@@ -626,7 +628,7 @@ def test_un_retour_corrige_au_dela_du_livre_corrige_est_refuse_sur_sa_ligne(
     monde, navigateur, livree_avec_retour
 ):
     livree, rendu = livree_avec_retour
-    retour_corrige = {"retour": rendu.pk, "lignes": [ligne(monde.mil, "1"), ligne(monde.riz, "10")]}
+    retour_corrige = corrige_de(rendu, ligne(monde.mil, "1"), ligne(monde.riz, "10"))
     reponse = poster(
         navigateur,
         f"/livraisons/{livree.pk}/remplacement",
@@ -650,7 +652,7 @@ def test_une_ligne_refusee_de_la_livraison_ne_porte_pas_de_retour(
     corps = corps_livraison(
         monde,
         livree,
-        {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]},
+        corrige_de(rendu, ligne(monde.riz, "1")),
         lignes=[ligne(monde.riz, "9"), ligne(monde.mil, "abc")],
     )
     reponse = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps)
@@ -693,7 +695,7 @@ def test_la_liste_des_livraisons_dit_les_liens_et_qu_une_remplacee_ne_se_retourn
     monde, navigateur, livree_avec_retour
 ):
     livree, rendu = livree_avec_retour
-    corps = corps_livraison(monde, livree, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
+    corps = corps_livraison(monde, livree, corrige_de(rendu, ligne(monde.riz, "1")))
     corrigee = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps).json()["corrige"]
     elements = lire(navigateur, f"/commandes/{livree.commande_id}/livraisons").json()["elements"]
     par_id = {e["id"]: e for e in elements}

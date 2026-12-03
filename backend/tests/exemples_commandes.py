@@ -138,6 +138,9 @@ EXEMPLES = {
     ("POST", "/commandes/{commande_id}/lignes/{article_id}/retrait"): retirer,
     ("POST", "/commandes/{commande_id}/livraisons"): livrer,
     ("POST", "/commandes/{commande_id}/annulations"): annuler,
+    ("GET", "/commandes/{commande_id}/annulations"): lambda m: balayage.Appel(  # A-28
+        f"/commandes/{_commande(m)}/annulations"
+    ),
     ("POST", "/commandes/{commande_id}/livraisons/sites"): livrer_sites,  # A-13
     ("GET", "/magasins/{magasin_id}/emplacements"): lambda m: balayage.Appel(
         f"/magasins/{m.site_interdit.pk}/emplacements?article={m.article.pk}"

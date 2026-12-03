@@ -4413,7 +4413,7 @@
       },
       "get": {
         "operationId": "lister_livraisons",
-        "summary": "Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne",
+        "summary": "Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne, et leurs retours vivants",
         "parameters": [
           {
             "in": "path",
@@ -4804,6 +4804,105 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "lister_annulations",
+        "summary": "Annulations du non-livré d'une commande, avec leurs lignes et leurs liens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAnnulations"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "description": "Toutes les annulations de la commande, remplacées comprises, comme les livraisons : une\nremplacée dit son remplaçant (`remplacee_par_id`), une corrigée ce qu'elle remplace (A-28).\nMême porte et même périmètre que la lecture des livraisons (404 hors du périmètre, T183).",
+        "tags": [
+          "commandes"
+        ],
         "security": [
           {
             "Porte": []
@@ -10838,6 +10937,17 @@
             },
             "title": "Lignes",
             "type": "array"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
           }
         },
         "required": [
@@ -14093,6 +14203,20 @@
             },
             "title": "Lignes",
             "type": "array"
+          },
+          "retours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RetourSortie"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retours"
           }
         },
         "required": [
@@ -14130,6 +14254,122 @@
           "elements"
         ],
         "title": "PageLivraisons",
+        "type": "object"
+      },
+      "RetourSortie": {
+        "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "livraison_id": {
+            "title": "Livraison Id",
+            "type": "integer"
+          },
+          "livraison_numero": {
+            "title": "Livraison Numero",
+            "type": "string"
+          },
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDuGeste"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "livraison_id",
+          "livraison_numero",
+          "commande_id",
+          "commande_numero",
+          "operation_id",
+          "site_id",
+          "date_reelle",
+          "cause",
+          "motif",
+          "lignes"
+        ],
+        "title": "RetourSortie",
         "type": "object"
       },
       "LivraisonsSortie": {
@@ -14482,120 +14722,25 @@
         "title": "AnnulationSaisie",
         "type": "object"
       },
-      "RetourSortie": {
+      "PageAnnulations": {
         "properties": {
-          "remplace_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remplace Id"
-          },
-          "remplace_numero": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remplace Numero"
-          },
-          "remplacee_par_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remplacee Par Id"
-          },
-          "remplacee_par_numero": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remplacee Par Numero"
-          },
-          "id": {
-            "title": "Id",
+          "total": {
+            "title": "Total",
             "type": "integer"
           },
-          "numero": {
-            "title": "Numero",
-            "type": "string"
-          },
-          "livraison_id": {
-            "title": "Livraison Id",
-            "type": "integer"
-          },
-          "livraison_numero": {
-            "title": "Livraison Numero",
-            "type": "string"
-          },
-          "commande_id": {
-            "title": "Commande Id",
-            "type": "integer"
-          },
-          "commande_numero": {
-            "title": "Commande Numero",
-            "type": "string"
-          },
-          "operation_id": {
-            "title": "Operation Id",
-            "type": "integer"
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "integer"
-          },
-          "date_reelle": {
-            "format": "date-time",
-            "title": "Date Reelle",
-            "type": "string"
-          },
-          "cause": {
-            "title": "Cause",
-            "type": "string"
-          },
-          "motif": {
-            "title": "Motif",
-            "type": "string"
-          },
-          "lignes": {
+          "elements": {
             "items": {
-              "$ref": "#/components/schemas/LigneDuGeste"
+              "$ref": "#/components/schemas/AnnulationSortie"
             },
-            "title": "Lignes",
+            "title": "Elements",
             "type": "array"
           }
         },
         "required": [
-          "id",
-          "numero",
-          "livraison_id",
-          "livraison_numero",
-          "commande_id",
-          "commande_numero",
-          "operation_id",
-          "site_id",
-          "date_reelle",
-          "cause",
-          "motif",
-          "lignes"
+          "total",
+          "elements"
         ],
-        "title": "RetourSortie",
+        "title": "PageAnnulations",
         "type": "object"
       },
       "RetourSaisie": {
@@ -19085,9 +19230,9 @@
         "title": "RemplacementRetourSortie",
         "type": "object"
       },
-      "LigneDeCommandeStricte": {
+      "LigneDeLivraisonCorrigee": {
         "additionalProperties": false,
-        "description": "Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de\ncommande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).",
+        "description": "Une ligne de la livraison corrigée : une quantité vide n'est pas refusée par la saisie,\nsans rang (`champs.quantite`), mais par le service, sous sa ligne (`lignes`, rang, A-28).",
         "properties": {
           "article": {
             "title": "Article",
@@ -19095,7 +19240,6 @@
           },
           "quantite": {
             "maxLength": 30,
-            "minLength": 1,
             "title": "Quantite",
             "type": "string"
           },
@@ -19115,7 +19259,7 @@
           "article",
           "quantite"
         ],
-        "title": "LigneDeCommandeStricte",
+        "title": "LigneDeLivraisonCorrigee",
         "type": "object"
       },
       "RemplacementLivraisonSaisie": {
@@ -19158,7 +19302,7 @@
           },
           "lignes": {
             "items": {
-              "$ref": "#/components/schemas/LigneDeCommandeStricte"
+              "$ref": "#/components/schemas/LigneDeLivraisonCorrigee"
             },
             "title": "Lignes",
             "type": "array"
@@ -19182,7 +19326,7 @@
       },
       "RetourRemplace": {
         "additionalProperties": false,
-        "description": "Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux\ndu retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste\nfacultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher).",
+        "description": "Le retour corrigé d'un retour de la livraison remplacée ; cause et motif : ceux du\nretour remplacé par défaut, quantités toujours à donner (T624). Sa date est obligatoire,\njamais `null`, comme celle du document corrigé (T923 ; décision par délégation du\n2026-12-03, A-28) ; le refus est `champs.date_reelle`, sans le rang du retour.",
         "properties": {
           "retour": {
             "title": "Retour",
@@ -19211,16 +19355,9 @@
             "title": "Cause"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "motif": {
             "anyOf": [
@@ -19238,7 +19375,8 @@
         },
         "required": [
           "retour",
-          "lignes"
+          "lignes",
+          "date_reelle"
         ],
         "title": "RetourRemplace",
         "type": "object"
@@ -19261,6 +19399,39 @@
           "corrige"
         ],
         "title": "RemplacementAnnulationSortie",
+        "type": "object"
+      },
+      "LigneDeCommandeStricte": {
+        "additionalProperties": false,
+        "description": "Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de\ncommande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).",
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Quantite",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "LigneDeCommandeStricte",
         "type": "object"
       },
       "RemplacementAnnulationSaisie": {

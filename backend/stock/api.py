@@ -15,6 +15,8 @@ requête de `stock/` et laissent `config/erreurs.py` traduire les refus (T177).
   déplacement (`stock/api_deplacements.py`) : leurs routes sont retirées.
 - Documents remplacés (ADR 0020, A-21) : la fiche article et les transferts disent
   « remplace » et « remplacé par » (T943, T944) ; un envoi remplacé n'est plus « en cours ».
+- Détail d'une opération (A-28) : `document_id`, l'id de la livraison, de l'annulation ou du
+  retour qu'elle porte ; une annulation dit aussi sa commande et son client.
 """
 
 import re
@@ -121,14 +123,18 @@ class OperationSortie(LiensDeRemplacement):
     date_saisie: datetime
     motif: str
     reference: str
-    # Pourquoi (A-11, T259) : la commande et le client d'une livraison ou d'un retour,
-    # vides sinon ; du client, le nom et le quartier, jamais le téléphone (T215).
+    # Pourquoi (A-11, T259) : la commande et le client d'une livraison, d'une annulation
+    # (A-28) ou d'un retour, vides sinon ; du client, le nom et le quartier, jamais le
+    # téléphone (T215).
     commande_id: int | None
     commande_numero: str | None
     client_id: int | None
     client_nom: str | None
     client_quartier: str | None
     lignes: list[LigneOperation]
+    # A-28 : l'id de la livraison, de l'annulation ou du retour que porte l'opération, celui
+    # de sa route de remplacement ; vide pour les autres natures. Facultatif : rien ne casse.
+    document_id: int | None = None
 
 
 def liens_de_remplacement(operation: Operation) -> dict:
@@ -151,22 +157,36 @@ def liens_de_remplacement(operation: Operation) -> dict:
     }
 
 
-def commande_de(operation: Operation):
-    """La commande d'une livraison ou d'un retour, par les relations inverses, que
-    `operation_lisible` charge dans sa requête (T262) ; `None` pour les autres natures."""
+def document_de(operation: Operation):
+    """La livraison, l'annulation ou le retour que porte l'opération, par les relations
+    inverses que `operation_lisible` charge dans sa requête (A-28) ; `None` pour les autres
+    natures."""
     if operation.nature == Nature.LIVRAISON:
-        return operation.livraison.commande
+        return operation.livraison
+    if operation.nature == Nature.ANNULATION:
+        return operation.annulation
+    if operation.nature == Nature.RETOUR:
+        return operation.retour
+    return None
+
+
+def commande_de(operation: Operation):
+    """La commande d'une livraison, d'une annulation (A-28) ou d'un retour (T262) ; `None`
+    pour les autres natures."""
     if operation.nature == Nature.RETOUR:
         return operation.retour.livraison.commande
-    return None
+    document = document_de(operation)
+    return None if document is None else document.commande
 
 
 def detailler(operation: Operation) -> dict:
     mouvements = Mouvement.objects.filter(operation=operation).select_related("article")
     commande = commande_de(operation)
     client = None if commande is None else commande.client
+    document = document_de(operation)
     return {
         "id": operation.pk,
+        "document_id": None if document is None else document.pk,
         "numero": numero_operation(operation.nature, operation.pk),
         "nature": operation.nature,
         "site_id": operation.site_id,
@@ -220,6 +240,7 @@ def operation_lisible(utilisateur, operation_id: int) -> Operation:
             "site",
             "auteur",
             "livraison__commande__client",
+            "annulation__commande__client",  # A-28
             "retour__livraison__commande__client",
             "remplace",  # liens de remplacement (A-18)
             "remplacee_par",
