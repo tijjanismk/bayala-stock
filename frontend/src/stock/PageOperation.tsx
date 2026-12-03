@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams, useSearchParams } from "react-router";
-import { api } from "@/api/client";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import type { components } from "@/api/schema";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -14,9 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
+import { useSuperutilisateur } from "@/pages/commandes/commandes";
 import { BoutonImprimer } from "./BoutonImprimer";
-import { appelerApi, entierPositif, nomDuSite, useSites } from "./donnees";
+import { entierPositif, nomDuSite, useOperation, useSites } from "./donnees";
 import { dateHeureLongue, mouvementLisible, natureLisible } from "./formats";
+import { cheminDeLaFiche, cheminModifier, seModifie } from "./remplacement";
 
 type Operation = components["schemas"]["OperationSortie"];
 
@@ -44,9 +45,28 @@ function retourVersLaFiche(etat: unknown, articleId: number): string {
   return fiche;
 }
 
+/** L'annonce d'un remplacement qu'on vient d'enregistrer (E-19), si l'on en vient. */
+function annonceRecue(etat: unknown): string | null {
+  if (etat && typeof etat === "object" && "annonce" in etat) {
+    return typeof etat.annonce === "string" ? etat.annonce : null;
+  }
+  return null;
+}
+
+// Une mention d'état : des mots, que le cadre coloré et le gras redoublent,
+// sans signe dessiné (ADR 0021), comme au journal des mouvements.
+const MENTION =
+  "rounded-full border border-attention bg-attention-fond px-2 py-0.5 font-semibold text-attention";
+const LIEN =
+  "inline-flex min-h-11 items-center font-semibold text-bleu underline underline-offset-4";
+
 /**
  * Détail d'une opération (E-8) : qui, où, quand (date du geste et date de la
- * saisie), pourquoi, et ses lignes. Une opération validée ne se modifie pas.
+ * saisie), pourquoi, et ses lignes. Une opération validée ne se modifie pas ;
+ * le superutilisateur seul l'annule et la remplace (ADR 0020, E-19) : le
+ * bouton « Modifier » ne se montre qu'à lui, sur un document vivant, et le
+ * serveur juge. L'original dit « remplacé par », le corrigé « remplace », avec
+ * le lien de l'autre document.
  */
 export function PageOperation() {
   const { operationId } = useParams();
@@ -55,19 +75,12 @@ export function PageOperation() {
   const id = entierPositif(operationId);
   const articleId = entierPositif(parametres.get("article"));
   const sites = useSites();
-
-  const operation = useQuery({
-    queryKey: ["operation", id],
-    queryFn: () =>
-      appelerApi(() =>
-        api.GET("/api/operations/{operation_id}", {
-          params: { path: { operation_id: id! } },
-        }),
-      ),
-    enabled: id !== null,
-  });
+  const superutilisateur = useSuperutilisateur();
+  const operation = useOperation(id);
+  const annonce = annonceRecue(state);
 
   const op = operation.data;
+  const modifiable = !!op && superutilisateur && seModifie(op);
   const titre = op
     ? `${natureLisible(op.nature)} ${op.numero}`
     : id !== null
@@ -107,12 +120,52 @@ export function PageOperation() {
             : ""}
         </p>
 
+        {op && annonce && (
+          <Alert variant="succes">
+            <AlertTitle>Modification enregistrée</AlertTitle>
+            <AlertDescription>{annonce}.</AlertDescription>
+          </Alert>
+        )}
         {op && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p>Geste enregistré : il ne se modifie pas et ne s'efface pas.</p>
-              <BoutonImprimer />
+              <p>
+                {modifiable
+                  ? "Geste enregistré : il ne s'efface pas. Le modifier écrit sa contre-passation et un document corrigé."
+                  : "Geste enregistré : il ne se modifie pas et ne s'efface pas."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {modifiable && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="pas-a-l-impression"
+                  >
+                    <Link to={cheminModifier(op.id)}>Modifier</Link>
+                  </Button>
+                )}
+                <BoutonImprimer />
+              </div>
             </div>
+            {op.remplacee_par_id != null && op.remplacee_par_numero && (
+              <p>
+                <span className={MENTION}>Document remplacé</span> par{" "}
+                <Link
+                  to={cheminDeLaFiche(op.remplacee_par_id)}
+                  className={LIEN}
+                >
+                  {op.remplacee_par_numero}
+                </Link>
+              </p>
+            )}
+            {op.remplace_id != null && op.remplace_numero && (
+              <p>
+                Remplace{" "}
+                <Link to={cheminDeLaFiche(op.remplace_id)} className={LIEN}>
+                  {op.remplace_numero}
+                </Link>
+              </p>
+            )}
             <Card>
               <h2 className="text-lg font-bold">Qui, où, quand, pourquoi</h2>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[auto_1fr]">

@@ -38,6 +38,7 @@ import { RapportClient } from "@/rapports/RapportClient";
 import { RapportClients } from "@/rapports/RapportClients";
 import { RapportCommandes } from "@/rapports/RapportCommandes";
 import { RapportRuptures } from "@/rapports/RapportsSiteArticle";
+import { ModifierOperation } from "@/stock/ModifierOperation";
 import { PageOperation } from "@/stock/PageOperation";
 import { PageStock } from "@/stock/PageStock";
 
@@ -78,6 +79,7 @@ const ECRANS: RouteObject[] = [
     element: <RetourLivraison />,
   }, // E-5
   { path: "/operations/:operationId", element: <PageOperation /> }, // E-8
+  { path: "/operations/:operationId/modifier", element: <ModifierOperation /> }, // E-19
   { path: "/rapports", element: <PageRapports /> }, // E-9
   { path: "/rapports/commandes", element: <RapportCommandes /> }, // E-9
   { path: "/rapports/client", element: <RapportClient /> }, // E-9
