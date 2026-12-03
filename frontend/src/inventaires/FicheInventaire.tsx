@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { api } from "@/api/client";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
@@ -169,6 +169,21 @@ function Fiche({ lu, annonce }: { lu: InventaireDetail; annonce?: string }) {
   const recherche = useRef<HTMLInputElement>(null);
   const boutonValider = useRef<HTMLButtonElement>(null);
   const boutonClore = useRef<HTMLButtonElement>(null);
+  const annonceDuGeste = useRef<HTMLDivElement>(null);
+  const clotureFaite = fait?.genre === "cloture" && lu.etat === "clos";
+  const validationFaite = fait?.genre === "validation";
+  useEffect(() => {
+    // Après une clôture, les boutons ont disparu avec l'inventaire ouvert : le
+    // focus va à l'annonce, comme après une livraison. Après une validation,
+    // seulement s'il s'est perdu (« Réessayer le même envoi » a laissé sa
+    // place) ; sinon il reste sur « Valider l'inventaire ».
+    if (
+      clotureFaite ||
+      (validationFaite && document.activeElement === document.body)
+    ) {
+      annonceDuGeste.current?.focus();
+    }
+  }, [fait, clotureFaite, validationFaite]);
   const geste = useGeste<null, InventaireValide>((_, cle) =>
     api.POST("/api/inventaires/{inventaire_id}/validation", {
       params: { path: { inventaire_id: lu.id } },
@@ -295,30 +310,32 @@ function Fiche({ lu, annonce }: { lu: InventaireDetail; annonce?: string }) {
         </Alert>
       )}
       {fait?.genre === "validation" && (
-        <Alert variant="succes">
-          <AlertTitle>
-            {fait.deja
-              ? "Validation déjà enregistrée"
-              : fait.refusees > 0
-                ? "Inventaire validé en partie"
-                : "Inventaire validé"}
-          </AlertTitle>
-          <AlertDescription>
-            {lignes(fait.validees)} {fait.validees > 1 ? "validées" : "validée"}
-            .{" "}
-            {fait.operationId !== null && fait.operationNumero ? (
-              <>
-                Écarts écrits dans le stock, opération{" "}
-                <Link to={`/operations/${fait.operationId}`} className={LIEN}>
-                  {fait.operationNumero}
-                </Link>
-                .
-              </>
-            ) : (
-              "Aucun mouvement écrit."
-            )}
-          </AlertDescription>
-        </Alert>
+        <div ref={annonceDuGeste} tabIndex={-1} className="outline-none">
+          <Alert variant="succes">
+            <AlertTitle>
+              {fait.deja
+                ? "Validation déjà enregistrée"
+                : fait.refusees > 0
+                  ? "Inventaire validé en partie"
+                  : "Inventaire validé"}
+            </AlertTitle>
+            <AlertDescription>
+              {lignes(fait.validees)}{" "}
+              {fait.validees > 1 ? "validées" : "validée"}.{" "}
+              {fait.operationId !== null && fait.operationNumero ? (
+                <>
+                  Écarts écrits dans le stock, opération{" "}
+                  <Link to={`/operations/${fait.operationId}`} className={LIEN}>
+                    {fait.operationNumero}
+                  </Link>
+                  .
+                </>
+              ) : (
+                "Aucun mouvement écrit."
+              )}
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
       {fait?.genre === "validation" && fait.refusees > 0 && (
         <Alert variant="attention">
@@ -331,14 +348,16 @@ function Fiche({ lu, annonce }: { lu: InventaireDetail; annonce?: string }) {
           </AlertDescription>
         </Alert>
       )}
-      {fait?.genre === "cloture" && lu.etat === "clos" && (
-        <Alert variant="succes">
-          <AlertTitle>Inventaire clos</AlertTitle>
-          <AlertDescription>
-            Il ne change plus. Ses lignes non validées sont gardées ; elles
-            n'ont pas touché au stock.
-          </AlertDescription>
-        </Alert>
+      {clotureFaite && (
+        <div ref={annonceDuGeste} tabIndex={-1} className="outline-none">
+          <Alert variant="succes">
+            <AlertTitle>Inventaire clos</AlertTitle>
+            <AlertDescription>
+              Il ne change plus. Ses lignes non validées sont gardées ; elles
+              n'ont pas touché au stock.
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
       {annonce && !fait && ouvert && !geste.refus && !geste.abandonnee && (
         <Alert variant="succes">

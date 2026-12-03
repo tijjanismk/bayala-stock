@@ -973,6 +973,76 @@ describe("clore un inventaire", () => {
   });
 });
 
+describe("le focus après un geste réussi", () => {
+  /** L'annonce qui reçoit le focus : le cadre, hors de l'ordre de Tab, autour du bandeau. */
+  function annonceDe(titre: string): HTMLElement {
+    return screen.getByText(titre).closest<HTMLElement>('[tabindex="-1"]')!;
+  }
+
+  test("après une clôture, les boutons ont disparu : le focus va à l'annonce « Inventaire clos », pas en haut de page", async () => {
+    const avant = inventaire([ligne(1)]);
+    fauxServeur({
+      [LECTURE]: () => json(200, avant),
+      [CLOTURE]: () => json(200, clos(avant)),
+    });
+    afficher("/inventaires/3", tous());
+
+    const bouton = await screen.findByRole("button", {
+      name: "Clore l'inventaire",
+    });
+    bouton.focus();
+    fireEvent.click(bouton);
+    const confirmer = within(await screen.findByRole("dialog")).getByRole(
+      "button",
+      { name: "Confirmer la clôture" },
+    );
+    confirmer.focus();
+    fireEvent.click(confirmer);
+
+    await screen.findByText("Inventaire clos");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(actif()).toBe(annonceDe("Inventaire clos")));
+    // La fenêtre fermée ne reprend pas le focus un instant plus tard.
+    await act(async () => {
+      await new Promise((suite) => setTimeout(suite, 20));
+    });
+    expect(actif()).toBe(annonceDe("Inventaire clos"));
+    expect(actif()).not.toBe(document.body);
+    expect(annonceDe("Inventaire clos").getAttribute("role")).toBeNull();
+    expect(
+      within(annonceDe("Inventaire clos")).getByRole("status"),
+    ).toBeTruthy();
+  });
+
+  test("après une validation reprise par « Réessayer le même envoi », ce bouton a disparu : le focus va à l'annonce", async () => {
+    let couper: () => void = () => {};
+    const apres = inventaire([validee(ligne(1))]);
+    fauxServeur({
+      [LECTURE]: () => json(200, inventaire([ligne(1)])),
+      [VALIDATION]: [
+        () =>
+          new Promise<Response>((_, rejeter) => {
+            couper = () => rejeter(new TypeError("coupure"));
+          }),
+        () => json(200, reponseDeValidation(apres)),
+      ],
+    });
+    afficher("/inventaires/3", tous());
+
+    await validerEtConfirmer();
+    await act(async () => couper());
+    const reessayer = await screen.findByRole("button", {
+      name: "Réessayer le même envoi",
+    });
+    reessayer.focus();
+    fireEvent.click(reessayer);
+
+    await screen.findByText("Inventaire validé");
+    await waitFor(() => expect(actif()).toBe(annonceDe("Inventaire validé")));
+    expect(screen.queryByRole("button", { name: /Réessayer/ })).toBeNull();
+  });
+});
+
 describe("le lien de menu", () => {
   test("« Inventaires » est sous « Marchandise », pour qui compte ou pour qui valide, et mène à la liste", async () => {
     const marchandise = (droits: string[]) =>
