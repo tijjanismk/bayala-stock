@@ -650,11 +650,14 @@ ceux de la base.
 Chaque droit se déclare dans le modèle de son application. La répartition
 par groupe est une proposition : un superutilisateur l'ajuste dans l'admin.
 Les rapports suivent le périmètre des sites, sans droit à part, sauf le
-journal d'audit. Trois groupes : l'administrateur de H38 est un
-superutilisateur, sans groupe (ADR 0010) ; l'admin des comptes et des
-groupes n'est ouverte qu'aux superutilisateurs (T128).
+journal d'audit. Trois groupes : « Gestionnaire de magasin »,
+« Gestionnaire d'entrepôt » (nommé « Gestionnaire de dépôt » avant S-13 ;
+`initialiser_groupes` renomme le groupe déjà créé, membres et droits gardés)
+et « Chef ». L'administrateur de H38 est un superutilisateur, sans groupe
+(ADR 0010) ; l'admin des comptes et des groupes n'est ouverte qu'aux
+superutilisateurs (T128).
 
-| Droit | Geste | Magasin | Dépôt | Chef |
+| Droit | Geste | Magasin | Entrepôt | Chef |
 |---|---|---|---|---|
 | `referentiels.gerer_sites` | créer, modifier, archiver un site | | | superutilisateurs seuls (T131) |
 | `referentiels.gerer_articles` | créer, modifier, archiver un article | | | oui |

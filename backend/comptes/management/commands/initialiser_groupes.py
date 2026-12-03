@@ -7,7 +7,11 @@ droits de `RETIRES` : le superutilisateur ajuste les groupes dans l'admin (T65).
 Elle écrit ce qu'elle retire et ce qui dépasse la proposition. Lancée deux
 fois, elle donne le même résultat.
 Les groupes sont repérés par leur nom : un groupe renommé dans l'admin est
-recréé sous son nom d'origine au passage suivant.
+recréé sous son nom d'origine au passage suivant. Un groupe proposé que la
+commande a renommé (`ANCIENS_NOMS`, S-13) passe d'abord à son nouveau nom :
+la même ligne en base, donc mêmes membres et mêmes droits ; si les deux noms
+existent, les membres et les droits de l'ancien passent au nouveau, puis
+l'ancien est supprimé. Le journal d'audit le suit par ses déclencheurs.
 Pas de groupe Administrateur : l'administrateur est un superutilisateur
 (ADR 0010). Un groupe Administrateur créé avant S-7 n'est ni retiré ni
 modifié : il se retire à la main dans l'admin. Aucun droit sur les comptes
@@ -28,7 +32,7 @@ PROPOSITION: dict[str, list[str]] = {
         "stock.recevoir_transfert",
         "stock.saisir_entree",
     ],
-    "Gestionnaire de dépôt": [
+    "Gestionnaire d'entrepôt": [
         "stock.envoyer_transfert",
         "stock.recevoir_transfert",
         "stock.saisir_entree",
@@ -69,6 +73,12 @@ HORS_GROUPES: dict[str, str] = {
 # ou à un groupe qui n'est pas dans `PROPOSITION`, dans l'admin.
 RETIRES: tuple[str, ...] = ("stock.antidater", "stock.antidater_long")
 
+# Ancien nom d'un groupe proposé, vers son nom d'aujourd'hui : le groupe déjà créé est
+# renommé, jamais recréé à côté (S-13 ; le mot montré est « entrepôt », ADR 0023).
+ANCIENS_NOMS: dict[str, str] = {
+    "Gestionnaire de dépôt": "Gestionnaire d'entrepôt",
+}
+
 
 def nom_du_droit(droit: Permission) -> str:
     return f"{droit.content_type.app_label}.{droit.codename}"
@@ -86,10 +96,34 @@ def trouver(nom: str) -> Permission:
 
 
 class Command(BaseCommand):
-    help = "Crée les groupes, ajoute les droits proposés et retire ceux de RETIRES."
+    help = (
+        "Renomme les groupes d'ANCIENS_NOMS, crée les groupes, ajoute les droits proposés "
+        "et retire ceux de RETIRES."
+    )
+
+    def renommer(self, ancien_nom: str, nouveau_nom: str) -> None:
+        ancien = Group.objects.filter(name=ancien_nom).first()
+        if ancien is None:
+            return
+        nouveau = Group.objects.filter(name=nouveau_nom).first()
+        if nouveau is None:
+            ancien.name = nouveau_nom
+            ancien.save(update_fields=["name"])
+            self.stdout.write(f"renommé : « {ancien_nom} » devient « {nouveau_nom} »")
+            return
+        membres = list(ancien.user_set.all())
+        nouveau.user_set.add(*membres)
+        nouveau.permissions.add(*ancien.permissions.all())
+        ancien.delete()
+        self.stdout.write(
+            f"réuni : les {len(membres)} membres et les droits de « {ancien_nom} » passent "
+            f"à « {nouveau_nom} », puis « {ancien_nom} » est supprimé"
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
+        for ancien_nom, nouveau_nom in ANCIENS_NOMS.items():
+            self.renommer(ancien_nom, nouveau_nom)
         a_retirer = {trouver(nom) for nom in RETIRES}
         for nom_groupe, noms in PROPOSITION.items():
             proposes = [trouver(nom) for nom in noms]
