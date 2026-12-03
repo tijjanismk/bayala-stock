@@ -157,6 +157,12 @@ export type Refus = {
   sites?: Map<number, number>;
   /** Les rangs refusés pour un manque de stock (`manque` du refus, T771). */
   manques?: Set<number>;
+  /**
+   * Les lignes refusées d'un retour corrigé avec sa livraison (`retour`, l'id
+   * du retour remplacé, T925) : par retour, puis par rang dans les lignes de
+   * ce retour. Elles ne sont pas dans `lignes`, qui sont celles du document.
+   */
+  retours?: Map<number, Map<number, string>>;
 };
 
 export class RefusLu extends Error {
@@ -181,12 +187,19 @@ export function lireRefus(statut: number, corps: unknown): Refus {
   const lignes = new Map<number, string>();
   const sites = new Map<number, number>();
   const manques = new Set<number>();
+  const retours = new Map<number, Map<number, string>>();
   for (const ligne of Array.isArray(erreur.lignes) ? erreur.lignes : []) {
     if (
       estObjet(ligne) &&
       typeof ligne.rang === "number" &&
       typeof ligne.message === "string"
     ) {
+      if (typeof ligne.retour === "number") {
+        // Son rang est celui des lignes de ce retour, pas du document (T925).
+        const duRetour = retours.get(ligne.retour) ?? new Map<number, string>();
+        retours.set(ligne.retour, duRetour.set(ligne.rang, ligne.message));
+        continue;
+      }
       lignes.set(ligne.rang, ligne.message);
       if (typeof ligne.site_id === "number")
         sites.set(ligne.rang, ligne.site_id);
@@ -215,6 +228,7 @@ export function lireRefus(statut: number, corps: unknown): Refus {
     lignes,
     sites,
     manques,
+    retours,
   };
 }
 

@@ -61,3 +61,20 @@ test("seules les lignes refusées bien formées sont gardées", () => {
     lireRefus(422, { detail: "x", lignes: "pas une liste" }).lignes.size,
   ).toBe(0);
 });
+
+test("les lignes refusées d'un retour corrigé sont rangées par retour, hors des lignes du document (T925)", () => {
+  const refus = lireRefus(422, {
+    detail: "2 lignes refusées.",
+    lignes: [
+      { rang: 1, message: "Ligne de la livraison." },
+      { rang: 1, retour: 14, message: "Ligne 1 du retour 14." },
+      { rang: 2, retour: 14, message: "Ligne 2 du retour 14." },
+    ],
+  });
+  expect([...refus.lignes]).toEqual([[1, "Ligne de la livraison."]]);
+  expect([...refus.retours!.get(14)!]).toEqual([
+    [1, "Ligne 1 du retour 14."],
+    [2, "Ligne 2 du retour 14."],
+  ]);
+  expect(lireRefus(422, { detail: "x" }).retours!.size).toBe(0);
+});

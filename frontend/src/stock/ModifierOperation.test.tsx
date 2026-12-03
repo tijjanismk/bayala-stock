@@ -17,12 +17,18 @@ import { attendreSousLeChamp } from "@/pages/referentiels/essais";
 // E-19, « Modifier un document » (ADR 0020) : réseau simulé. Le bouton sur la
 // fiche d'une opération, la saisie pré-remplie, l'envoi en un geste, les refus
 // du serveur sous le champ et sous la ligne, « remplacé par » sur l'original.
+// E-35 : le retour, l'annulation du non-livré, la livraison avec ses retours.
 
 type Operation = components["schemas"]["OperationSortie"];
 type Livraison = components["schemas"]["LivraisonDetail"];
+type Retour = components["schemas"]["RetourSortie"];
+type Annulation = components["schemas"]["AnnulationSortie"];
+type Commande = components["schemas"]["CommandeDetail"];
 type CorpsEntree = components["schemas"]["RemplacementEntreeSaisie"];
 type CorpsCorrection = components["schemas"]["RemplacementCorrectionSaisie"];
 type CorpsLivraison = components["schemas"]["RemplacementLivraisonSaisie"];
+type CorpsRetour = components["schemas"]["RemplacementRetourSaisie"];
+type CorpsAnnulation = components["schemas"]["RemplacementAnnulationSaisie"];
 
 const SITES: SessionOuverte["moi"]["sites"] = [
   {
@@ -179,8 +185,111 @@ const LIVRAISONS: Livraison[] = [
         retournable: "4.000",
       },
     ],
+    retours: [],
   },
 ];
+
+/** Deux retours vivants de LIV-90 (A-28), et leurs opérations. */
+const RET_93: Retour = {
+  id: 13,
+  numero: "RET-93",
+  livraison_id: 7,
+  livraison_numero: "LIV-90",
+  commande_id: 18350,
+  commande_numero: "CMD-18350",
+  operation_id: 93,
+  site_id: 1,
+  date_reelle: "2026-11-28T10:00:00Z",
+  cause: "client",
+  motif: "Sacs mouillés à l'ouverture",
+  lignes: [
+    { article_id: 101, site_id: 1, site_code: "MED", quantite: "2.000" },
+  ],
+};
+const RET_94: Retour = {
+  ...RET_93,
+  id: 14,
+  numero: "RET-94",
+  operation_id: 94,
+  date_reelle: "2026-11-29T15:30:00Z",
+  cause: "erreur_saisie",
+  motif: "Livraison saisie en trop",
+  lignes: [
+    { article_id: 102, site_id: 2, site_code: "SOG", quantite: "1.000" },
+    { article_id: 101, site_id: 1, site_code: "MED", quantite: "1.500" },
+  ],
+};
+const AVEC_RETOURS: Livraison[] = [
+  LIVRAISONS[0],
+  { ...LIVRAISONS[1], retours: [RET_93, RET_94] },
+];
+const RETOUR: Operation = {
+  ...LIVRAISON,
+  id: 93,
+  numero: "RET-93",
+  nature: "retour",
+  date_reelle: RET_93.date_reelle,
+  motif: RET_93.motif,
+  document_id: 13,
+  lignes: [mouvement(101, "2.000")],
+};
+
+/** Une annulation du non-livré : son opération n'a pas de mouvement ; elle se lit dans sa commande. */
+const ANNULATION: Operation = {
+  ...LIVRAISON,
+  id: 60,
+  numero: "ANN-60",
+  nature: "annulation",
+  motif: "Plus de stock avant la saison",
+  document_id: 5,
+  lignes: [],
+};
+const ANNULEE: Annulation = {
+  id: 5,
+  numero: "ANN-60",
+  commande_id: 18350,
+  commande_numero: "CMD-18350",
+  operation_id: 60,
+  date_reelle: "2026-11-27T09:50:00Z",
+  cause: "rupture",
+  motif: "Plus de stock avant la saison",
+  lignes: [
+    { article_id: 101, site_id: 1, site_code: "MED", quantite: "3.000" },
+    { article_id: 102, site_id: 2, site_code: "SOG", quantite: "6.000" },
+  ],
+};
+const COMMANDE: Commande = {
+  id: 18350,
+  numero: "CMD-18350",
+  client_id: 8,
+  client_nom: "Kiosque Coulibaly",
+  magasin_id: 1,
+  magasin_code: "MED",
+  magasin_nom: "Médine",
+  date_reelle: "2026-11-19T09:00:00Z",
+  date_saisie: "2026-11-19T09:00:00Z",
+  figee_le: "2026-11-20T08:00:00Z",
+  soldee_le: null,
+  reference: null,
+  lignes: [
+    [101, 1, "MED", "Médine"] as const,
+    [102, 2, "SOG", "Entrepôt Sogoniko"] as const,
+  ].map(([article, site, code, nom], rang) => ({
+    id: rang + 1,
+    site_id: site,
+    site_code: code,
+    site_nom: nom,
+    article_id: article,
+    article_code: `ART-0${rang + 1}`,
+    article_nom: `Article 0${rang + 1}`,
+    unite: "sac",
+    quantite: "20.000",
+    livre: "12.000",
+    annule: "3.000",
+    repris: "0.000",
+    reste: "5.000",
+  })),
+};
 
 function json(statut: number, corps: unknown) {
   return new Response(JSON.stringify(corps), {
@@ -199,13 +308,18 @@ const inattendues: string[] = [];
 
 /**
  * Faux serveur : `operations` est ce que chaque fiche rend (un test le change
- * pour la suite d'un remplacement) ; `reponses` sert les POST, dans l'ordre.
+ * pour la suite d'un remplacement) ; `reponses` sert les POST, dans l'ordre ;
+ * `commande` : ce que la commande CMD-18350 rend de ses livraisons et de ses
+ * annulations.
  */
 function fauxServeur(
   operations: Record<number, Operation>,
   reponses: (() => Response | Promise<Response>)[] = [],
+  commande: { livraisons?: Livraison[]; annulations?: Annulation[] } = {},
 ) {
   const envois: Envoi[] = [];
+  const page = (elements: unknown[]) =>
+    json(200, { total: elements.length, elements });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (requete: Request) => {
@@ -220,10 +334,13 @@ function fauxServeur(
           return json(200, { elements, total: elements.length });
         }
         if (url.pathname === "/api/commandes/18350/livraisons") {
-          return json(200, {
-            total: LIVRAISONS.length,
-            elements: LIVRAISONS,
-          });
+          return page(commande.livraisons ?? LIVRAISONS);
+        }
+        if (url.pathname === "/api/commandes/18350/annulations") {
+          return page(commande.annulations ?? [ANNULEE]);
+        }
+        if (url.pathname === "/api/commandes/18350") {
+          return json(200, COMMANDE);
         }
         const lue = /^\/api\/operations\/(\d+)$/.exec(url.pathname);
         if (lue) {
@@ -358,12 +475,12 @@ describe("la fiche d'un document validé", () => {
     ["un document déjà remplacé", ENTREE_REMPLACEE],
     ["une contre-passation", CONTRE_PASSATION],
     [
-      "un retour, que l'écran ne sait pas remplacer",
-      {
-        ...LIVRAISON,
-        numero: "RET-90",
-        nature: "retour",
-      },
+      "un retour déjà remplacé",
+      { ...RETOUR, remplacee_par_id: 97, remplacee_par_numero: "RET-97" },
+    ],
+    [
+      "une annulation déjà remplacée",
+      { ...ANNULATION, remplacee_par_id: 66, remplacee_par_numero: "ANN-66" },
     ],
     [
       "un stock initial",
@@ -376,6 +493,28 @@ describe("la fiche d'un document validé", () => {
 
     expect(screen.queryByRole("link", { name: "Modifier" })).toBeNull();
   });
+
+  test.each([
+    ["un retour vivant", RETOUR, "Retour RET-93"],
+    ["une annulation vivante", ANNULATION, "Annulation du non-livré ANN-60"],
+  ])(
+    "« Modifier » est sur %s pour le superutilisateur, et pour lui seul (E-35)",
+    async (_, lue, titre) => {
+      fauxServeur({ [lue.id]: lue });
+      afficher(`/operations/${lue.id}`);
+      await screen.findByRole("heading", { level: 1, name: titre });
+      expect(
+        (await screen.findByRole("link", { name: "Modifier" })).getAttribute(
+          "href",
+        ),
+      ).toBe(`/operations/${lue.id}/modifier`);
+
+      cleanup();
+      afficher(`/operations/${lue.id}`, false);
+      await screen.findByText("Qui, où, quand, pourquoi");
+      expect(screen.queryByRole("link", { name: "Modifier" })).toBeNull();
+    },
+  );
 
   test("l'original dit « remplacé par » avec le lien du corrigé", async () => {
     fauxServeur({ 42: ENTREE_REMPLACEE });
@@ -885,9 +1024,9 @@ describe("modifier une livraison", () => {
     ]);
   });
 
-  test("une livraison qui a des retours : le refus du serveur se dit en mots", async () => {
+  test("un refus général du serveur se dit en mots, et la saisie reste", async () => {
     const detail =
-      "LIV-90 a déjà des retours (RET-93) : une livraison ne se remplace pas sans ses retours ; remplacez-les ensemble, avec les quantités rendues (ADR 0020).";
+      "LIV-90 : le client « Kiosque Coulibaly » est archivé : ce remplacement rouvrirait sa commande ; désarchivez-le d'abord (H57).";
     fauxServeur({ 90: LIVRAISON }, [() => json(422, { detail })]);
     afficher("/operations/90/modifier");
     await ouvrirLeFormulaire("Modifier la livraison LIV-90");
@@ -902,6 +1041,252 @@ describe("modifier une livraison", () => {
         screen.getByRole("button", { name: "Enregistrer la modification" }),
       ).toHaveProperty("disabled", false),
     );
+  });
+
+  describe("avec ses retours (E-35)", () => {
+    const ouvrir = async (
+      reponses: (() => Response)[] = [],
+      operations: Record<number, Operation> = { 90: LIVRAISON },
+    ) => {
+      const envois = fauxServeur(operations, reponses, {
+        livraisons: AVEC_RETOURS,
+      });
+      const routeur = afficher("/operations/90/modifier");
+      await ouvrirLeFormulaire("Modifier la livraison LIV-90");
+      await screen.findByText("Entrepôt Sogoniko");
+      return { envois, routeur };
+    };
+    const rendu = (nom: string, retour: string) =>
+      quantite(nom, `, retour ${retour}`);
+
+    test("chaque retour vivant est pré-rempli, avec sa date ; l'envoi en porte un corrigé par retour", async () => {
+      const corrigee: Operation = {
+        ...LIVRAISON,
+        id: 95,
+        numero: "LIV-95",
+        remplace_id: 90,
+        remplace_numero: "LIV-90",
+      };
+      const { envois, routeur } = await ouvrir(
+        [
+          () =>
+            json(201, {
+              original: {
+                ...livree("LIV-90", 7, 90),
+                remplacee_par_id: 95,
+                remplacee_par_numero: "LIV-95",
+              },
+              contre_passation: {
+                ...CONTRE_PASSATION,
+                id: 94,
+                numero: "CTR-94",
+              },
+              corrige: livree("LIV-95", 9, 95),
+              retours: [],
+            }),
+        ],
+        { 90: LIVRAISON, 95: corrigee },
+      );
+
+      expect(
+        screen.getByText(/Cette livraison a 2 retours/).textContent,
+      ).toContain("le serveur les remplace avec elle");
+      const premier = screen.getByRole("region", { name: "Retour RET-93" });
+      expect(premier.textContent).toContain(
+        "Le client rend la marchandise. Motif : Sacs mouillés à l'ouverture.",
+      );
+      expect(champ("Date du retour RET-93").value).toBe("2026-11-28");
+      expect(champ("Date du retour RET-94").value).toBe("2026-11-29");
+      expect(rendu("Article 01", "RET-93").value).toBe("2");
+      expect(rendu("Article 02", "RET-94").value).toBe("1");
+      expect(rendu("Article 01", "RET-94").value).toBe("1,5");
+      // La livraison garde ses propres lignes, avec leur site.
+      expect(quantite("Article 01", ", Médine").value).toBe("12");
+
+      fireEvent.change(rendu("Article 01", "RET-93"), {
+        target: { value: "1" },
+      });
+      fireEvent.change(champ("Date du retour RET-94"), {
+        target: { value: "2026-11-30" },
+      });
+      ecrireLeMotif("Un seul sac rendu");
+      enregistrer();
+
+      await screen.findByText("Modification enregistrée");
+      expect(routeur.state.location.pathname).toBe("/operations/95");
+      expect(envois).toHaveLength(1);
+      expect(envois[0].chemin).toBe("/api/livraisons/7/remplacement");
+      expect(envois[0].cle).toMatch(/^[0-9a-f-]{36}$/);
+      expect(envois[0].corps).toEqual({
+        motif: "Un seul sac rendu",
+        date_reelle: "2026-11-27T09:50:00Z",
+        lignes: [
+          { article: 101, quantite: "12", site: 1 },
+          { article: 102, quantite: "4", site: 2 },
+        ],
+        retours: [
+          {
+            retour: 13,
+            // La date non touchée d'un retour part telle que le serveur l'a rendue.
+            date_reelle: "2026-11-28T10:00:00Z",
+            lignes: [{ article: 101, quantite: "1" }],
+          },
+          {
+            retour: 14,
+            date_reelle: "2026-11-30T12:00:00+00:00",
+            lignes: [
+              { article: 102, quantite: "1" },
+              { article: 101, quantite: "1.5" },
+            ],
+          },
+        ],
+      } satisfies CorpsLivraison);
+    });
+
+    test("la ligne refusée d'un retour corrigé se dit sous la ligne de ce retour (T925)", async () => {
+      const message =
+        "RET-94 corrigé : Article 02 : on ne rend pas plus que le livré.";
+      await ouvrir([
+        () =>
+          json(422, {
+            detail: message,
+            // Rang 1 dans les lignes de RET-94, pas dans celles de la livraison.
+            lignes: [
+              { rang: 1, article: 102, site_id: 2, retour: 14, message },
+            ],
+          }),
+      ]);
+
+      ecrireLeMotif();
+      enregistrer();
+
+      const sousLaLigne = await screen.findByText(message);
+      const refusee = rendu("Article 02", "RET-94");
+      expect(sousLaLigne.id).toBe(`${refusee.id}-erreur`);
+      expect(sousLaLigne.closest('[role="alert"]')).toBeNull();
+      expect(refusee.getAttribute("aria-describedby")).toBe(sousLaLigne.id);
+      expect(actif()).toBe(refusee);
+      // Ni la ligne 1 de la livraison ni celle de l'autre retour ne sont en cause.
+      for (const autre of [
+        quantite("Article 01", ", Médine"),
+        rendu("Article 01", "RET-93"),
+        rendu("Article 01", "RET-94"),
+      ]) {
+        expect(autre.getAttribute("aria-invalid")).toBe("false");
+      }
+      const bandeau = screen.getByRole("alert");
+      expect(
+        within(bandeau).getByRole("link", {
+          name: `Retour RET-94, ligne 1, Article 02 : ${message}`,
+        }),
+      ).toHaveProperty("hash", `#${refusee.id}`);
+      expect(bandeau.textContent).toContain("1 point à corriger");
+      expect(screen.queryByText("Rien n'est enregistré")).toBeNull();
+    });
+
+    test("une ligne de la livraison et une ligne de retour refusées ensemble : chacune sous la sienne", async () => {
+      await ouvrir([
+        () =>
+          json(422, {
+            detail: "2 lignes refusées.",
+            lignes: [
+              { rang: 1, article: 101, site_id: 1, message: "Refus du livré." },
+              { rang: 1, article: 101, retour: 13, message: "Refus du rendu." },
+            ],
+          }),
+      ]);
+
+      ecrireLeMotif();
+      enregistrer();
+
+      const duLivre = await screen.findByText("Refus du livré.");
+      expect(duLivre.id).toBe(
+        `${quantite("Article 01", ", Médine").id}-erreur`,
+      );
+      expect(screen.getByText("Refus du rendu.").id).toBe(
+        `${rendu("Article 01", "RET-93").id}-erreur`,
+      );
+      expect(actif()).toBe(quantite("Article 01", ", Médine"));
+      expect(
+        screen.getByText("2 points à corriger avant d'enregistrer"),
+      ).toBeDefined();
+    });
+
+    test("la date vidée d'un retour : le refus du serveur, qui ne dit pas quel retour, va sous la date partie vide (T963)", async () => {
+      const message = "Une date est un texte ISO 8601 avec son fuseau.";
+      const { envois } = await ouvrir([
+        () =>
+          json(422, {
+            detail: `« date_reelle » : ${message}`,
+            champs: { date_reelle: message },
+          }),
+      ]);
+
+      fireEvent.change(champ("Date du retour RET-94"), {
+        target: { value: "" },
+      });
+      ecrireLeMotif();
+      enregistrer();
+
+      attendreSousLeChamp(
+        await screen.findByText(message),
+        "date-retour-14",
+        "Date du retour RET-94",
+      );
+      expect(actif()).toBe(champ("Date du retour RET-94"));
+      expect(champ("Date de la livraison").getAttribute("aria-invalid")).toBe(
+        null,
+      );
+      expect(champ("Date du retour RET-93").getAttribute("aria-invalid")).toBe(
+        null,
+      );
+      expect(
+        (envois[0].corps as CorpsLivraison).retours.map(
+          (retour) => retour.date_reelle,
+        ),
+      ).toEqual(["2026-11-28T10:00:00Z", ""]);
+    });
+
+    test("une date refusée sans qu'aucune soit partie vide : le bandeau dit que ce peut être celle d'un retour", async () => {
+      const message = "Ce champ est obligatoire.";
+      await ouvrir([
+        () =>
+          json(422, {
+            detail: `« date_reelle » : ${message}`,
+            champs: { date_reelle: message },
+          }),
+      ]);
+
+      ecrireLeMotif();
+      enregistrer();
+
+      attendreSousLeChamp(
+        await screen.findByText(message),
+        "date-reelle",
+        "Date de la livraison ou d'un de ses retours",
+      );
+      expect(actif()).toBe(champ("Date de la livraison"));
+    });
+
+    test("une ligne de retour retirée ne part pas ; le focus passe à sa voisine du même retour", async () => {
+      const { envois } = await ouvrir([
+        () => json(422, { detail: "Refus d'essai." }),
+      ]);
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Retirer Article 02, retour RET-94",
+        }),
+      );
+      expect(actif()).toBe(rendu("Article 01", "RET-94"));
+      ecrireLeMotif();
+      enregistrer();
+
+      await screen.findByText("Refus d'essai.");
+      expect((envois[0].corps as CorpsLivraison).retours[1].lignes).toEqual([
+        { article: 101, quantite: "1.5" },
+      ]);
+    });
   });
 
   test("refus 422 d'une ligne : sous la ligne, avec son site dans le bandeau", async () => {
@@ -929,5 +1314,381 @@ describe("modifier une livraison", () => {
         name: `Ligne 2, Article 02, Entrepôt Sogoniko : ${message}`,
       }),
     ).toBeDefined();
+  });
+});
+
+describe("modifier un retour (E-35)", () => {
+  const rendu = (numero: string, id: number, operation: number): Retour => ({
+    ...RET_93,
+    id,
+    numero,
+    operation_id: operation,
+  });
+  const ouvrir = async (
+    reponses: (() => Response)[] = [],
+    superutilisateur = true,
+  ) => {
+    const corrige: Operation = {
+      ...RETOUR,
+      id: 97,
+      numero: "RET-97",
+      document_id: 17,
+      remplace_id: 93,
+      remplace_numero: "RET-93",
+    };
+    const envois = fauxServeur({ 93: RETOUR, 97: corrige }, reponses, {
+      livraisons: AVEC_RETOURS,
+    });
+    const routeur = afficher("/operations/93/modifier", superutilisateur);
+    await ouvrirLeFormulaire("Modifier le retour RET-93");
+    return { envois, routeur };
+  };
+  const remplace = () =>
+    json(201, {
+      original: {
+        ...rendu("RET-93", 13, 93),
+        remplacee_par_id: 97,
+        remplacee_par_numero: "RET-97",
+      },
+      contre_passation: { ...CONTRE_PASSATION, id: 96, numero: "CTR-96" },
+      corrige: {
+        ...rendu("RET-97", 17, 97),
+        remplace_id: 93,
+        remplace_numero: "RET-93",
+      },
+    });
+
+  test("il est pré-rempli depuis les retours de sa livraison ; un seul envoi, annoncé avec les deux numéros", async () => {
+    const { envois, routeur } = await ouvrir([remplace]);
+
+    expect(champ("Date du retour").value).toBe("2026-11-28");
+    expect(champ("Le client rend la marchandise").checked).toBe(true);
+    expect(champ("Motif du retour").value).toBe("Sacs mouillés à l'ouverture");
+    expect(quantite("Article 01").value).toBe("2");
+    expect(
+      screen.getByText("CMD-18350, Kiosque Coulibaly, livraison LIV-90"),
+    ).toBeDefined();
+    // Les lignes d'un retour sont celles de l'original : pas de recherche d'article.
+    expect(screen.queryByRole("combobox")).toBeNull();
+
+    fireEvent.change(quantite("Article 01"), { target: { value: "1" } });
+    fireEvent.click(champ("Erreur de saisie de la livraison"));
+    ecrireLeMotif("Un seul sac rendu, par erreur de saisie");
+    enregistrer();
+
+    const annonce = await screen.findByText("Modification enregistrée");
+    // « Retour » est masculin : l'annonce s'accorde.
+    expect(annonce.closest('[role="status"]')!.textContent).toBe(
+      "Modification enregistréeRET-93 remplacé par RET-97.",
+    );
+    expect(routeur.state.location.pathname).toBe("/operations/97");
+    expect(envois).toHaveLength(1);
+    // La route prend l'id du retour (`document_id`), pas celui de l'opération.
+    expect(envois[0].chemin).toBe("/api/retours/13/remplacement");
+    expect(envois[0].cle).toMatch(/^[0-9a-f-]{36}$/);
+    expect(envois[0].corps).toEqual({
+      motif: "Un seul sac rendu, par erreur de saisie",
+      motif_du_corrige: "Sacs mouillés à l'ouverture",
+      date_reelle: "2026-11-28T10:00:00Z",
+      cause: "erreur_saisie",
+      lignes: [{ article: 101, quantite: "1" }],
+    } satisfies CorpsRetour);
+  });
+
+  test("refus 422 : la cause et le motif refusés se disent sous leur champ ; le renvoi part sous une clé neuve", async () => {
+    const { envois } = await ouvrir([
+      () =>
+        json(422, {
+          detail: "« motif » : Ce champ ne peut pas être vide.",
+          champs: {
+            motif: "Ce champ ne peut pas être vide.",
+            cause: "Valeurs permises : 'client' ou 'erreur_saisie'.",
+          },
+        }),
+      remplace,
+    ]);
+
+    enregistrer();
+
+    attendreSousLeChamp(
+      await screen.findByText("Ce champ ne peut pas être vide."),
+      "motif-modification",
+      "Motif de la modification",
+    );
+    const sousLaCause = screen.getByText(
+      "Valeurs permises : 'client' ou 'erreur_saisie'.",
+    );
+    expect(sousLaCause.id).toBe("cause-erreur");
+    expect(sousLaCause.closest('[role="alert"]')).toBeNull();
+    expect(
+      screen
+        .getByRole("group", { name: "Cause" })
+        .getAttribute("aria-describedby"),
+    ).toBe("cause-erreur");
+    // Le premier point, dans l'ordre de l'écran : la cause.
+    expect(actif()).toBe(champ("Le client rend la marchandise"));
+    ecrireLeMotif();
+    enregistrer();
+
+    await screen.findByText("Modification enregistrée");
+    expect(envois).toHaveLength(2);
+    expect(envois[1].cle).not.toBe(envois[0].cle);
+  });
+
+  test("refus 422 d'une ligne : sous la ligne du retour", async () => {
+    const message = "Article 01 : on ne rend pas plus que le livré.";
+    await ouvrir([
+      () =>
+        json(422, {
+          detail: message,
+          lignes: [{ rang: 1, article: 101, site_id: 1, message }],
+        }),
+    ]);
+
+    ecrireLeMotif();
+    enregistrer();
+
+    const sousLaLigne = await screen.findByText(message);
+    expect(sousLaLigne.id).toBe(`${quantite("Article 01").id}-erreur`);
+    expect(actif()).toBe(quantite("Article 01"));
+    expect(
+      within(screen.getByRole("alert")).getByRole("link", {
+        name: `Ligne 1, Article 01 : ${message}`,
+      }),
+    ).toBeDefined();
+  });
+
+  test("403 : le refus du serveur se dit en mots", async () => {
+    const { envois } = await ouvrir(
+      [
+        () =>
+          json(403, {
+            detail: "Ce geste est réservé au superutilisateur.",
+            droit: "superutilisateur",
+          }),
+      ],
+      false,
+    );
+
+    ecrireLeMotif();
+    enregistrer();
+
+    const alerte = await screen.findByRole("alert");
+    expect(alerte.textContent).toBe(
+      "Rien n'est enregistréCe geste est réservé au superutilisateur.",
+    );
+    expect(envois).toHaveLength(1);
+  });
+
+  test("un retour que sa commande ne rend pas n'a pas de saisie : l'écran le dit", async () => {
+    fauxServeur({ 93: RETOUR }, [], { livraisons: LIVRAISONS });
+    afficher("/operations/93/modifier");
+
+    await screen.findByText("Le retour n'a pas pu être lu.");
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+});
+
+describe("modifier une annulation du non-livré (E-35)", () => {
+  const annulee = (numero: string, id: number, operation: number) => ({
+    ...ANNULEE,
+    id,
+    numero,
+    operation_id: operation,
+  });
+  const ouvrir = async (reponses: (() => Response)[] = []) => {
+    const corrige: Operation = {
+      ...ANNULATION,
+      id: 66,
+      numero: "ANN-66",
+      document_id: 6,
+      remplace_id: 60,
+      remplace_numero: "ANN-60",
+    };
+    const envois = fauxServeur({ 60: ANNULATION, 66: corrige }, reponses);
+    const routeur = afficher("/operations/60/modifier");
+    await ouvrirLeFormulaire("Modifier l'annulation ANN-60");
+    await screen.findByText("Entrepôt Sogoniko");
+    return { envois, routeur };
+  };
+  const remplacee = () =>
+    json(201, {
+      original: {
+        ...annulee("ANN-60", 5, 60),
+        remplacee_par_id: 66,
+        remplacee_par_numero: "ANN-66",
+      },
+      contre_passation: {
+        ...CONTRE_PASSATION,
+        id: 65,
+        numero: "CTR-65",
+        lignes: [],
+      },
+      corrige: {
+        ...annulee("ANN-66", 6, 66),
+        remplace_id: 60,
+        remplace_numero: "ANN-60",
+      },
+    });
+
+  test("elle est pré-remplie depuis les annulations de sa commande ; un seul envoi, annoncé avec les deux numéros", async () => {
+    const { envois, routeur } = await ouvrir([remplacee]);
+
+    expect(champ("Date de l'annulation").value).toBe("2026-11-27");
+    expect(champ("Rupture de stock").checked).toBe(true);
+    expect(champ("Motif de l'annulation").value).toBe(
+      "Plus de stock avant la saison",
+    );
+    // Le nom et l'unité viennent de la commande : l'opération n'a pas de mouvement.
+    expect(quantite("Article 01", ", Médine").value).toBe("3");
+    expect(quantite("Article 02", ", Entrepôt Sogoniko").value).toBe("6");
+
+    fireEvent.change(quantite("Article 02", ", Entrepôt Sogoniko"), {
+      target: { value: "4,5" },
+    });
+    fireEvent.click(champ("Demande du client"));
+    ecrireLeMotif("Le client n'en voulait plus que quatre et demi");
+    enregistrer();
+
+    const annonce = await screen.findByText("Modification enregistrée");
+    expect(annonce.closest('[role="status"]')!.textContent).toBe(
+      "Modification enregistréeANN-60 remplacée par ANN-66.",
+    );
+    expect(routeur.state.location.pathname).toBe("/operations/66");
+    expect(envois).toHaveLength(1);
+    expect(envois[0].chemin).toBe("/api/annulations/5/remplacement");
+    expect(envois[0].cle).toMatch(/^[0-9a-f-]{36}$/);
+    expect(envois[0].corps).toEqual({
+      motif: "Le client n'en voulait plus que quatre et demi",
+      motif_du_corrige: "Plus de stock avant la saison",
+      date_reelle: "2026-11-27T09:50:00Z",
+      cause: "client",
+      lignes: [
+        { article: 101, quantite: "3", site: 1 },
+        { article: 102, quantite: "4.5", site: 2 },
+      ],
+    } satisfies CorpsAnnulation);
+  });
+
+  test("refus 422 d'une ligne : sous la ligne et son site", async () => {
+    const message = "Article 02 : il ne reste que 5 à livrer sur cette ligne.";
+    await ouvrir([
+      () =>
+        json(422, {
+          detail: message,
+          lignes: [{ rang: 2, article: 102, site_id: 2, message }],
+        }),
+    ]);
+
+    ecrireLeMotif();
+    enregistrer();
+
+    const sousLaLigne = await screen.findByText(message);
+    const refusee = quantite("Article 02", ", Entrepôt Sogoniko");
+    expect(sousLaLigne.id).toBe(`${refusee.id}-erreur`);
+    expect(actif()).toBe(refusee);
+    expect(
+      within(screen.getByRole("alert")).getByRole("link", {
+        name: `Ligne 2, Article 02, Entrepôt Sogoniko : ${message}`,
+      }),
+    ).toBeDefined();
+  });
+
+  test("409 : la clé déjà prise se dit en mots, et le renvoi part sous une clé neuve", async () => {
+    const { envois } = await ouvrir([
+      () =>
+        json(409, {
+          detail:
+            "Cette clé d'idempotence a déjà servi à un autre utilisateur.",
+        }),
+      remplacee,
+    ]);
+
+    ecrireLeMotif();
+    enregistrer();
+
+    const alerte = await screen.findByRole("alert");
+    expect(alerte.textContent).toBe(
+      "Rien n'est enregistréCette clé d'idempotence a déjà servi à un autre utilisateur. Rien n'est enregistré à votre nom : vous pouvez renvoyer la saisie.",
+    );
+    enregistrer();
+
+    await screen.findByText("Modification enregistrée");
+    expect(envois).toHaveLength(2);
+    expect(envois[1].cle).not.toBe(envois[0].cle);
+  });
+});
+
+describe("la fiche d'une commande mène à ses annulations (E-35)", () => {
+  test("le superutilisateur y trouve chaque annulation, avec le lien de sa fiche", async () => {
+    fauxServeur({}, [], {
+      annulations: [
+        { ...ANNULEE, remplacee_par_id: 66, remplacee_par_numero: "ANN-66" },
+        {
+          ...ANNULEE,
+          id: 6,
+          numero: "ANN-66",
+          operation_id: 66,
+          cause: "client",
+          remplace_id: 60,
+          remplace_numero: "ANN-60",
+        },
+      ],
+    });
+    afficher("/commandes/18350");
+
+    const carte = await screen.findByRole("region", {
+      name: "Annulations du non-livré",
+    });
+    const liens = within(carte).getAllByRole("link");
+    expect(liens.map((lien) => lien.getAttribute("href"))).toEqual([
+      "/operations/60",
+      "/operations/66",
+    ]);
+    const [remplacee, vivante] = within(carte).getAllByRole("listitem");
+    expect(remplacee.textContent).toBe(
+      "ANN-6027/11/2026 09 h 50, Rupture de stockremplacée par ANN-66",
+    );
+    expect(vivante.textContent).toBe(
+      "ANN-6627/11/2026 09 h 50, Demande du client",
+    );
+    expect(carte.querySelector("svg")).toBeNull();
+  });
+
+  test("sans superutilisateur, la liste n'est ni lue ni montrée", async () => {
+    const demandees: string[] = [];
+    fauxServeur({});
+    const faux = globalThis.fetch;
+    vi.stubGlobal("fetch", (requete: Request) => {
+      demandees.push(new URL(requete.url).pathname);
+      return faux(requete);
+    });
+    afficher("/commandes/18350", false);
+
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Commande CMD-18350",
+    });
+    await screen.findByText("Articles commandés");
+    expect(screen.queryByText("Annulations du non-livré")).toBeNull();
+    expect(demandees).toContain("/api/commandes/18350");
+    expect(demandees).not.toContain("/api/commandes/18350/annulations");
+  });
+
+  test("une commande sans annulation n'a pas la carte", async () => {
+    const demandees: string[] = [];
+    fauxServeur({}, [], { annulations: [] });
+    const faux = globalThis.fetch;
+    vi.stubGlobal("fetch", (requete: Request) => {
+      demandees.push(new URL(requete.url).pathname);
+      return faux(requete);
+    });
+    afficher("/commandes/18350");
+
+    await screen.findByText("Articles commandés");
+    await waitFor(() =>
+      expect(demandees).toContain("/api/commandes/18350/annulations"),
+    );
+    expect(screen.queryByText("Annulations du non-livré")).toBeNull();
   });
 });
