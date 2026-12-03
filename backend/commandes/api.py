@@ -39,7 +39,8 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
   sous une clé ; stock manquant : tout refusé ; la réponse porte les `livraisons`.
 - Annuler et remplacer (A-18, ADR 0020) : routes dans `commandes/api_remplacement.py` ; les
   sorties d'une livraison, d'une annulation et d'un retour disent « remplace » et « remplacé
-  par » (id et numéro) ; une livraison remplacée a un retournable nul (T924).
+  par » (id et numéro) ; une livraison remplacée a un retournable nul (T924) ; la date réelle
+  du corrigé y est obligatoire (T923, porteur le 2026-12-03), contrairement aux autres routes.
 """
 
 from datetime import datetime

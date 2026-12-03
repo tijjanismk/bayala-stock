@@ -35,9 +35,12 @@ def _avant(minutes: int):
     return timezone.now() - timedelta(minutes=minutes)
 
 
-def _corps(m: balayage.Monde, quantite: str = "1", **autres) -> dict:
+def _corps(m: balayage.Monde, document, quantite: str = "1", **autres) -> dict:
+    """Un corps valide ; la date réelle, obligatoire (T923), est celle du document remplacé."""
+    operation = getattr(document, "operation", document)
     return {
         "motif": "Balayage",
+        "date_reelle": operation.date_reelle.isoformat(),
         "lignes": [{"article": m.article.pk, "quantite": quantite}],
         **autres,
     }
@@ -52,7 +55,7 @@ def entree(m: balayage.Monde) -> balayage.Appel:
         lignes=[(m.article.pk, "1")],
     )
     chemin = f"/stock/entrees/{faite.operation.pk}/remplacement"
-    return balayage.Appel(chemin, _corps(m, "2"), _cle())
+    return balayage.Appel(chemin, _corps(m, faite.operation, "2"), _cle())
 
 
 def correction(m: balayage.Monde) -> balayage.Appel:
@@ -65,7 +68,7 @@ def correction(m: balayage.Monde) -> balayage.Appel:
         motif="Balayage",
     )
     chemin = f"/stock/corrections/{faite.operation.pk}/remplacement"
-    return balayage.Appel(chemin, _corps(m, "2"), _cle())
+    return balayage.Appel(chemin, _corps(m, faite.operation, "2"), _cle())
 
 
 def stock_initial(m: balayage.Monde) -> balayage.Appel:
@@ -81,7 +84,7 @@ def stock_initial(m: balayage.Monde) -> balayage.Appel:
         nom_fichier="balayage.xlsx",
         empreinte=empreinte,
     )
-    corps = _corps(m, "6", nom_fichier="balayage.xlsx", empreinte=empreinte)
+    corps = _corps(m, fait.operation, "6", nom_fichier="balayage.xlsx", empreinte=empreinte)
     return balayage.Appel(f"/stock/stock-initial/{fait.operation.pk}/remplacement", corps, _cle())
 
 
@@ -115,7 +118,7 @@ def _livraison(m: balayage.Monde):
 
 def livraison(m: balayage.Monde) -> balayage.Appel:
     _, _, livree = _livraison(m)
-    return balayage.Appel(f"/livraisons/{livree.pk}/remplacement", _corps(m, "2"), _cle())
+    return balayage.Appel(f"/livraisons/{livree.pk}/remplacement", _corps(m, livree, "2"), _cle())
 
 
 def annulation(m: balayage.Monde) -> balayage.Appel:
@@ -130,7 +133,7 @@ def annulation(m: balayage.Monde) -> balayage.Appel:
         toute_la_commande=True,
     )
     chemin = f"/annulations/{faite.annulation.pk}/remplacement"
-    return balayage.Appel(chemin, _corps(m, "1"), _cle())
+    return balayage.Appel(chemin, _corps(m, faite.annulation, "1"), _cle())
 
 
 def retour(m: balayage.Monde) -> balayage.Appel:
@@ -145,7 +148,9 @@ def retour(m: balayage.Monde) -> balayage.Appel:
         motif="Balayage",
         lignes=[(m.article.pk, "1")],
     )
-    return balayage.Appel(f"/retours/{fait.retour.pk}/remplacement", _corps(m, "1"), _cle())
+    return balayage.Appel(
+        f"/retours/{fait.retour.pk}/remplacement", _corps(m, fait.retour, "1"), _cle()
+    )
 
 
 EXEMPLES = {

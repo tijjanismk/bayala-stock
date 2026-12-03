@@ -3,9 +3,10 @@ annulation du non-livré, retour (A-18, ADR 0020 ; service `commandes/remplaceme
 
 Mêmes règles que `stock/api_remplacement.py` : superutilisateur actif seulement, en-tête
 `Idempotency-Key` (la clé du document corrigé ; rejeu : 201 et le même corps ; autre auteur :
-409), `motif` obligatoire, `date_reelle` facultative (celle de l'original sinon, T923), document
-inconnu ou d'une autre sorte : 404 (T922). La route lit le corps, appelle le service et rend
-l'original, sa contre-passation et le corrigé, avec les liens « remplace » et « remplacé par ».
+409), `motif` obligatoire, `date_reelle` du corrigé obligatoire, jamais `null` (T923, porteur le
+2026-12-03), document inconnu ou d'une autre sorte : 404 (T922). La route lit le corps, appelle
+le service et rend l'original, sa contre-passation et le corrigé, avec les liens « remplace » et
+« remplacé par ».
 
 Une livraison qui a des retours se remplace avec eux (T620) : `retours` en donne un par retour
 vivant, désigné par son id. Une ligne refusée d'un de ces retours porte `retour` (l'id du
@@ -23,6 +24,7 @@ from comptes.portes import porte_superutilisateur
 from config.idempotence import lire_cle
 from stock.api import DateReelle, OperationSortie, detailler, operation_lisible
 from stock.api import LigneSaisie as LigneStricte
+from stock.api_remplacement import DateExigee
 from stock.remplacement import Remplacement
 
 from .api import (
@@ -64,12 +66,13 @@ class LigneDeCommandeStricte(Saisie):
 class RemplacementSaisie(Saisie):
     motif: StrictStr = Field(min_length=1, max_length=500)  # contre-passation et corrigé
     motif_du_corrige: StrictStr | None = Field(None, min_length=1, max_length=500)
-    date_reelle: DateReelle = None  # absente : celle de l'original (T923)
+    date_reelle: DateExigee  # du corrigé, toujours donnée (T923, porteur le 2026-12-03)
 
 
 class RetourRemplace(Saisie):
     """Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux
-    du retour remplacé par défaut, quantités toujours à donner (T624)."""
+    du retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste
+    facultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher)."""
 
     retour: StrictInt  # id du retour remplacé
     lignes: list[LigneStricte]
