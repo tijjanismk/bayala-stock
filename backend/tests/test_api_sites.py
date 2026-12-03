@@ -123,7 +123,7 @@ def test_un_depot_rattache_a_un_depot_est_refuse_avec_le_message_de_la_base():
 
     assert reponse.status_code == 422
     assert reponse.json()["champs"]["magasin"].startswith(
-        "Un dépôt se rattache à un magasin, pas à un dépôt"
+        "Un entrepôt se rattache à un magasin, pas à un entrepôt"
     )
     assert not Site.objects.filter(nom="Sous-dépôt").exists()
 

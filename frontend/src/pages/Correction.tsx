@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
+import { auSite } from "@/lib/sites";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
@@ -147,8 +148,8 @@ export function Correction() {
             <AlertDescription>
               Opération {geste.enregistree.numero},{" "}
               {geste.enregistree.lignes.length}{" "}
-              {geste.enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
-              {phraseDuSite(sites.data, geste.enregistree)}.
+              {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
+              {auSite(phraseDuSite(sites.data, geste.enregistree))}.
             </AlertDescription>
           </Alert>
         )}
@@ -232,7 +233,7 @@ export function Correction() {
               <strong>
                 {nombre} {nombre > 1 ? "articles" : "article"}
               </strong>{" "}
-              {nombre > 1 ? "corrigés" : "corrigé"} au {nomDuSite(site)}
+              {nombre > 1 ? "corrigés" : "corrigé"} {auSite(nomDuSite(site))}
             </>
           }
         >

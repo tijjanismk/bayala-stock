@@ -123,9 +123,9 @@ export function dateDuRetour({
 }
 
 /**
- * « Dépôt Kalaban » : le site d'où la livraison est sortie, où le retour
+ * « Entrepôt Kalaban » : le site d'où la livraison est sortie, où le retour
  * rentre (H32, ADR 0015, 0016). La livraison ne dit pas la nature de son site ;
- * il ne peut être que le magasin de la commande ou l'un de ses dépôts (T380).
+ * il ne peut être que le magasin de la commande ou l'un de ses entrepôts (T380).
  */
 export function siteDeLaLivraison(
   livraison: Pick<Livraison, "site_id" | "site_nom">,

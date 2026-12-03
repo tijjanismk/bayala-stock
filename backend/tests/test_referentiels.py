@@ -44,7 +44,7 @@ def test_un_magasin_avec_un_parent_est_refuse_par_la_base():
 
 def test_un_depot_rattache_a_un_depot_est_refuse_par_la_base():
     d = depot(magasin())
-    with pytest.raises(IntegrityError, match="pas à un dépôt"), transaction.atomic():
+    with pytest.raises(IntegrityError, match="pas à un entrepôt"), transaction.atomic():
         depot(d, code="D2", nom="Dépôt second")
 
 
@@ -52,7 +52,7 @@ def test_rattacher_un_depot_existant_a_un_depot_est_refuse_meme_en_sql_brut():
     m = magasin()
     d1 = depot(m)
     d2 = depot(m, code="D2", nom="Dépôt second")
-    with pytest.raises(IntegrityError, match="pas à un dépôt"), transaction.atomic():
+    with pytest.raises(IntegrityError, match="pas à un entrepôt"), transaction.atomic():
         sql("UPDATE referentiels_site SET magasin_id = %s WHERE id = %s", d1.id, d2.id)
 
 
@@ -338,7 +338,7 @@ def test_l_admin_ne_change_ni_la_nature_ni_le_code(admin_client):
     )
 
     assert reponse.status_code == 200  # formulaire renvoyé avec l'erreur, pas de 500
-    assert "Un dépôt doit être rattaché à un magasin." in reponse.content.decode()
+    assert "Un entrepôt doit être rattaché à un magasin." in reponse.content.decode()
     d.refresh_from_db()
     assert (d.code, d.nature, d.magasin) == ("D1", Site.Nature.DEPOT, m)
 

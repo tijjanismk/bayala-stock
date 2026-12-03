@@ -150,7 +150,7 @@ def test_la_creation_et_ses_premieres_lignes_ne_vont_pas_au_journal(
 
 
 def test_une_commande_sur_un_depot_est_refusee(chef, client_awa, depot, riz):
-    with pytest.raises(RefusMetier, match="dépôt"):
+    with pytest.raises(RefusMetier, match="est un entrepôt"):
         commander(chef, client_awa, depot, (riz, "1"))
     assert Commande.objects.count() == 0
 

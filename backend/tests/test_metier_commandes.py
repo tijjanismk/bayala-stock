@@ -169,7 +169,7 @@ def test_referentiel_avec_stock_ou_transit_non_archivable():
 
 def test_seul_un_magasin_recoit_une_commande():
     controler_magasin(True, "M1 — Magasin")
-    with pytest.raises(RefusMetier, match="dépôt"):
+    with pytest.raises(RefusMetier, match="est un entrepôt"):
         controler_magasin(False, "D1 — Dépôt")
 
 

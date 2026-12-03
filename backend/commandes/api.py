@@ -548,7 +548,7 @@ def envois_des_lignes(lignes: list[LigneALivrer]) -> tuple[list, list[int]]:
     auth=porte("commandes.livrer", site=OBJET),
     response={201: LivraisonsSortie, **ECRITURE},
     operation_id="livrer_depuis_sites",
-    summary="Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)",
+    summary="Livre une commande depuis le magasin et ses entrepôts en un geste (Idempotency-Key)",
 )
 def livrer_sites(request, commande_id: int, saisie: LivraisonSitesSaisie):
     """Une `Livraison` par site, dans une transaction (ADR 0015) ; un refus dit chaque
@@ -603,15 +603,16 @@ class FiltreEmplacements(Schema):
     operation_id="emplacements_des_articles",
     summary=(
         "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses "
-        "dépôts s'ils en ont, sinon le seul dépôt d'un magasin qui ne vend pas son stock"
+        "entrepôts s'ils en ont, sinon le seul entrepôt d'un magasin qui ne vend pas son stock"
     ),
 )
 def emplacements(request, magasin_id: int, filtre: Query[FiltreEmplacements]):
-    """Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
+    """Où se trouvent les articles demandés dans le magasin et ses entrepôts non archivés
     (ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son
-    propre stock, jamais sinon ; un dépôt s'il en a en stock présent ; et, pour un magasin
-    qui ne vend pas son stock, quand aucun dépôt n'a l'article, son site par défaut (son seul
-    dépôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la lecture : 403."""
+    propre stock, jamais sinon ; un entrepôt s'il en a en stock présent ; et, pour un magasin
+    qui ne vend pas son stock, quand aucun entrepôt n'a l'article, son site par défaut (son
+    seul entrepôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la
+    lecture : 403."""
     magasin = (
         sites_en_lecture(request.user).filter(pk=magasin_id, nature=Site.Nature.MAGASIN).first()
     )

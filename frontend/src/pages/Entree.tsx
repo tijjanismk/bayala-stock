@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
+import { auSite } from "@/lib/sites";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
@@ -96,7 +97,7 @@ export function Entree() {
     <Page
       titre="Entrée"
       fil={FIL}
-      sousTitre={`Marchandise qui arrive au ${nomDuSite(site)}`}
+      sousTitre={`Marchandise qui arrive ${auSite(nomDuSite(site))}`}
     >
       <form
         onSubmit={enregistrer}
@@ -111,8 +112,8 @@ export function Entree() {
             <AlertDescription>
               Opération {geste.enregistree.numero},{" "}
               {geste.enregistree.lignes.length}{" "}
-              {geste.enregistree.lignes.length > 1 ? "articles" : "article"} au{" "}
-              {phraseDuSite(sites.data, geste.enregistree)}.
+              {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
+              {auSite(phraseDuSite(sites.data, geste.enregistree))}.
             </AlertDescription>
           </Alert>
         )}
@@ -165,7 +166,7 @@ export function Entree() {
               <strong>
                 {nombre} {nombre > 1 ? "articles" : "article"}
               </strong>{" "}
-              {nombre > 1 ? "entrent" : "entre"} au {nomDuSite(site)}
+              {nombre > 1 ? "entrent" : "entre"} {auSite(nomDuSite(site))}
             </>
           }
         >

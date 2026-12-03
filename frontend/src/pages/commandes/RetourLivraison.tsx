@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
+import { deSite } from "@/lib/sites";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import { LivraisonsEnEchec } from "@/pages/commandes/LivraisonsARetourner";
 import {
@@ -337,8 +338,8 @@ function FormulaireRetour({
                 livrée le {dateHeureLongue(livraison.date_reelle)}
               </p>
               <p className="text-muted-foreground">
-                la marchandise rentre dans le stock de{" "}
-                {siteDeLaLivraison(livraison, commande.magasin_id)}
+                la marchandise rentre dans le stock{" "}
+                {deSite(siteDeLaLivraison(livraison, commande.magasin_id))}
               </p>
             </ValeurLue>
             <ChampDate

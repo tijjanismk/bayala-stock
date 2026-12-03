@@ -1566,10 +1566,10 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
         ligne(THE, "6.500"),
       ],
     });
-  const SOG = "Dépôt Sogoniko";
-  const KAL = "Dépôt Kalaban";
+  const SOG = "Entrepôt Sogoniko";
+  const KAL = "Entrepôt Kalaban";
   const LIVRER_DEPUIS =
-    /Livrer depuis : Riz brisé 50 kg, ligne de Dépôt Sogoniko/;
+    /Livrer depuis : Riz brisé 50 kg, ligne d'Entrepôt Sogoniko/;
 
   test("chaque ligne dit son site et son reste ; aucun choix de site, aucun motif", async () => {
     fauxServeur({ lue: LIGNES_DEPOTS, sites: TROIS_SITES });
@@ -1697,7 +1697,7 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
       within(choix)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Dépôt Sogoniko", "Magasin Médine (0 en stock)"]);
+    ).toEqual(["Entrepôt Sogoniko", "Magasin Médine (0 en stock)"]);
     expect(choix.value).toBe(String(DEPOT_SOG.id));
     // Sans motif tant que chaque ligne part de son site.
     expect(screen.queryByLabelText("Motif")).toBeNull();
@@ -1773,7 +1773,7 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
         }),
         json(403, {
           detail:
-            "Une ligne se livre depuis son site : un autre site du magasin ou de ses dépôts est réservé au superutilisateur (ADR 0022).",
+            "Une ligne se livre depuis son site : un autre site du magasin ou de ses entrepôts est réservé au superutilisateur (ADR 0022).",
           droit: "superutilisateur",
         }),
       ],

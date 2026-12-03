@@ -59,7 +59,7 @@ function lignes() {
     .getAllByRole("rowheader")
     .map((cellule) => {
       const ligne = cellule.closest("tr") as HTMLElement;
-      const depot = within(ligne).queryByText(/^Dépôt de /);
+      const depot = within(ligne).queryByText(/^Entrepôt de /);
       return `${depot ? "↳ " : ""}${cellule.textContent}`;
     });
 }
@@ -75,7 +75,7 @@ test("un dépôt se crée sous son magasin et apparaît sous lui dans la liste",
   });
   const routeur = afficher(routes, "/sites/nouveau");
 
-  fireEvent.click(screen.getByLabelText(/^Dépôt/));
+  fireEvent.click(screen.getByLabelText(/^Entrepôt/));
   const choix = await screen.findByLabelText("Magasin de rattachement");
   await waitFor(() =>
     expect(within(choix).getAllByRole("option")).toHaveLength(3),
@@ -104,7 +104,7 @@ test("un dépôt se crée sous son magasin et apparaît sous lui dans la liste",
       "↳ Dépôt Médine 1",
     ]),
   );
-  expect(screen.getByText("Dépôt de Magasin Kati")).toBeDefined();
+  expect(screen.getByText("Entrepôt de Magasin Kati")).toBeDefined();
   // Le code généré par le serveur s'affiche, en texte, dans la liste.
   const ligne = screen
     .getByRole("link", { name: "Dépôt Kati 1" })
@@ -317,7 +317,7 @@ test("E-28 : un dépôt n'a ni réglage ni nom de premier entrepôt", async () =
   afficher(routes, "/sites/nouveau");
 
   expect(screen.getByRole("radiogroup", { name: REGLAGE })).toBeDefined();
-  fireEvent.click(screen.getByLabelText(/^Dépôt/));
+  fireEvent.click(screen.getByLabelText(/^Entrepôt/));
   expect(screen.queryByRole("radiogroup", { name: REGLAGE })).toBeNull();
   expect(screen.queryByLabelText(NOM_ENTREPOT)).toBeNull();
 });
@@ -540,17 +540,17 @@ test("un dépôt sans magasin part tel quel ; le refus va sous la liste des maga
     "GET /api/sites": () => reponseJson(200, [MEDINE]),
     "POST /api/sites": () =>
       reponseJson(422, {
-        detail: "« magasin » : Un dépôt doit être rattaché à un magasin.",
-        champs: { magasin: "Un dépôt doit être rattaché à un magasin." },
+        detail: "« magasin » : Un entrepôt doit être rattaché à un magasin.",
+        champs: { magasin: "Un entrepôt doit être rattaché à un magasin." },
       }),
   });
   afficher(routes, "/sites/nouveau");
 
-  fireEvent.click(screen.getByLabelText(/^Dépôt/));
+  fireEvent.click(screen.getByLabelText(/^Entrepôt/));
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le site" }));
 
   const message = await screen.findByText(
-    "Un dépôt doit être rattaché à un magasin.",
+    "Un entrepôt doit être rattaché à un magasin.",
   );
   attendreSousLeChamp(message, "site-magasin", "Magasin de rattachement");
   expect((await reseau.pour("POST /api/sites")[0].json()).magasin).toBeNull();
@@ -681,5 +681,5 @@ test("un site archivé reste dans la liste, avec son état en mots", async () =>
     .getByRole("link", { name: "Dépôt Médine 1" })
     .closest("tr") as HTMLElement;
   expect(within(ligne).getByText("Archivé")).toBeDefined();
-  expect(screen.getByText("1 magasin et 1 dépôt")).toBeDefined();
+  expect(screen.getByText("1 magasin et 1 entrepôt")).toBeDefined();
 });

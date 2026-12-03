@@ -420,7 +420,7 @@ describe("nouvelle commande", () => {
     // Ce que le serveur rend, dans son ordre : l'écran ne trie rien (T777).
     expect([...site.options].map((option) => option.text)).toEqual([
       "Magasin Médine : 3 sacs",
-      "Dépôt Sogoniko : 10 sacs",
+      "Entrepôt Sogoniko : 10 sacs",
     ]);
     expect(site.value).toBe(String(MAGASIN.id));
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
@@ -679,7 +679,7 @@ describe("fiche de la commande", () => {
     ).toEqual(["Article", "Site", "Commandé", "Livré", "Reste à livrer"]);
     const lignes = within(table).getAllByRole("row").slice(1);
     expect(lignes).toHaveLength(2);
-    expect(within(lignes[0]).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(lignes[0]).getByText("Entrepôt Sogoniko")).toBeTruthy();
     expect(within(lignes[1]).getByText("Magasin Médine")).toBeTruthy();
     // Deux lignes, un seul article : « 1 article », pas « 2 articles ».
     expect(screen.getByText(/À livrer : 1 article/)).toBeTruthy();
@@ -1726,7 +1726,7 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
 
     const bandeau = await screen.findByRole("alert");
     within(bandeau).getByRole("link", {
-      name: "Ligne 2, Article 01, Dépôt Sogoniko : Stock insuffisant : disponible 10, manque 5.",
+      name: "Ligne 2, Article 01, Entrepôt Sogoniko : Stock insuffisant : disponible 10, manque 5.",
     });
     // Sous la ligne 2 (Sogoniko), pas sous la ligne 1 (le magasin).
     const champs = quantites("Article 01");
@@ -2054,7 +2054,7 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
     afficher("/commandes/42/modifier");
     const liste = await screen.findByLabelText("Stock de Article 01 par site");
     expect(liste.textContent).toBe(
-      "Magasin Médine,3 sacs en stockDépôt Sogoniko,10 sacs en stock",
+      "Magasin Médine,3 sacs en stockEntrepôt Sogoniko,10 sacs en stock",
     );
     expect(serveur.lectures.emplacements).toEqual([["101"]]);
   });
@@ -2107,7 +2107,7 @@ describe("E-27 : modifier une commande, site par ligne", () => {
     const lignes = lignesDeLaTable();
     expect(lignes).toHaveLength(3);
     expect(within(lignes[0]).getByText("Magasin Médine")).toBeTruthy();
-    expect(within(lignes[1]).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(lignes[1]).getByText("Entrepôt Sogoniko")).toBeTruthy();
     expect(within(lignes[2]).getByText("Magasin Médine")).toBeTruthy();
     // Le site se lit : aucune liste pour le changer (porteur, 2026-12-02).
     expect(within(table).queryAllByRole("combobox")).toHaveLength(1);
@@ -2198,7 +2198,7 @@ describe("E-27 : modifier une commande, site par ligne", () => {
     const bandeau = await screen.findByRole("alert");
     expect(
       within(bandeau).getByRole("link", {
-        name: `Ligne 2, Article 01, Dépôt Sogoniko : ${DETAIL}`,
+        name: `Ligne 2, Article 01, Entrepôt Sogoniko : ${DETAIL}`,
       }),
     ).toBeTruthy();
     expect(auDepot.getAttribute("aria-invalid")).toBe("true");
@@ -2237,7 +2237,7 @@ describe("E-27 : modifier une commande, site par ligne", () => {
     expect(revenue).toHaveProperty("value", "5");
     expect(revenue.getAttribute("aria-invalid")).toBe("true");
     const [ligne] = lignesDeLaTable();
-    expect(within(ligne).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(ligne).getByText("Entrepôt Sogoniko")).toBeTruthy();
     expect(envois(serveur).map(([, adresse]) => adresse)).toEqual([
       `/api/commandes/42/lignes/101/retrait?site=${MAGASIN.id}`,
       `/api/commandes/42/lignes/101/retrait?site=${DEPOT.id}`,
@@ -2349,8 +2349,8 @@ describe("E-28 : commande d'un magasin qui ne vend pas son propre stock", () => 
     await attendreSites(1);
     const site = listeDesSites("Article 01");
     expect([...site.options].map((option) => option.text)).toEqual([
-      "Dépôt Sogoniko : 10 sacs",
-      "Dépôt Kalaban : 4 sacs",
+      "Entrepôt Sogoniko : 10 sacs",
+      "Entrepôt Kalaban : 4 sacs",
     ]);
     expect(site.value).toBe(String(DEPOT.id));
     // « Autre site » prend l'autre entrepôt ; il n'en reste plus à proposer.
@@ -2364,8 +2364,8 @@ describe("E-28 : commande d'un magasin qui ne vend pas son propre stock", () => 
     fireEvent.change(deuxieme, { target: { value: "2" } });
     // Chaque ligne n'a plus qu'un site : écrit, sans liste ni « Autre site ».
     const table = screen.getByRole("table", { name: "Articles commandés" });
-    expect(within(table).getByText("Dépôt Sogoniko : 10 sacs")).toBeTruthy();
-    expect(within(table).getByText("Dépôt Kalaban : 4 sacs")).toBeTruthy();
+    expect(within(table).getByText("Entrepôt Sogoniko : 10 sacs")).toBeTruthy();
+    expect(within(table).getByText("Entrepôt Kalaban : 4 sacs")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Autre site/ })).toBeNull();
     expect(within(table).queryByText(/Magasin/)).toBeNull();
 
@@ -2459,7 +2459,7 @@ describe("E-28 : commande d'un magasin qui ne vend pas son propre stock", () => 
     const ligne = lignes.find((choix) =>
       within(choix).queryByText(/Article 03/),
     )!;
-    expect(within(ligne).getByText("Dépôt Sogoniko")).toBeTruthy();
+    expect(within(ligne).getByText("Entrepôt Sogoniko")).toBeTruthy();
   });
 
   test("modification : l'ajout enregistré, la ligne montre le site rendu par le serveur et ne repart pas", async () => {
@@ -2497,7 +2497,7 @@ describe("E-28 : commande d'un magasin qui ne vend pas son propre stock", () => 
     );
     await waitFor(() =>
       expect(
-        within(lignesDeLaTable()[1]).getByText("Dépôt Sogoniko"),
+        within(lignesDeLaTable()[1]).getByText("Entrepôt Sogoniko"),
       ).toBeTruthy(),
     );
     expect(screen.queryByText(SANS_SITE)).toBeNull();

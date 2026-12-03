@@ -1106,7 +1106,7 @@ def test_le_compte_de_m2_ne_livre_pas_la_commande_de_m1_ni_ne_lit_ses_emplacemen
 
 
 REFUS_AUTRE_MAGASIN = (
-    "Seuls le magasin de la commande, « M2 — Magasin de Lafiabougou », et ses dépôts "
+    "Seuls le magasin de la commande, « M2 — Magasin de Lafiabougou », et ses entrepôts "
     "la livrent (ADR 0015)."
 )
 

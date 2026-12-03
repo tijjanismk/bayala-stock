@@ -740,14 +740,14 @@ test("avec plusieurs sites, on choisit celui de l'entrée", async () => {
   const champ = await recherche();
   fireEvent.change(screen.getByLabelText("Site"), { target: { value: "2" } });
   expect(
-    screen.getByText("Marchandise qui arrive au dépôt Sogoniko"),
+    screen.getByText("Marchandise qui arrive à l'entrepôt Sogoniko"),
   ).toBeDefined();
   champ.focus();
   await saisirLigne("ART-01", "Article 01", "1");
   await valider();
   const titre = await screen.findByText("Entrée enregistrée");
   expect(titre.closest("[role=status]")?.textContent).toContain(
-    "au dépôt Sogoniko.",
+    "à l'entrepôt Sogoniko.",
   );
   expect(envois[0].corps.site).toBe(2);
 });

@@ -139,7 +139,7 @@ class Generateur:
                 depot, _ = Site.objects.get_or_create(
                     code=f"VD{i:02}{j}",
                     defaults={
-                        "nom": f"Dépôt volume {i}-{j}",
+                        "nom": f"Entrepôt volume {i}-{j}",
                         "nature": "depot",
                         "magasin": magasin,
                     },

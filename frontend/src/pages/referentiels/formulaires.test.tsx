@@ -149,7 +149,7 @@ describe("« (facultatif) » suit le schéma de l'API", () => {
   test("ni la nature ni le magasin de rattachement ne portent la mention", async () => {
     simulerReseau({ "GET /api/sites": () => reponseJson(200, [MEDINE]) });
     afficher(routes, "/sites/nouveau");
-    fireEvent.click(await screen.findByLabelText(/^Dépôt/));
+    fireEvent.click(await screen.findByLabelText(/^Entrepôt/));
     expect(libelle("site-magasin")).toBe("Magasin de rattachement");
     expect(screen.queryByText(/\(facultatif\)/)).toBeNull();
   });
