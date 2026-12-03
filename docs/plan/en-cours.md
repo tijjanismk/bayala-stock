@@ -14,7 +14,7 @@ Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`ra
 Laissé par la relecture d'A-16 : test de concurrence du geste (ADR 0008), rejeu à case inversée, ordre des verrous non écrit, doublon `regrouper_par_site`.
 À ouvrir : recherche sans accents, nom d'article unique sans casse (serveur) ; admin à notre style ; quantité vide à la création d'une commande (T298).
 Second poste : base de tests à part, port 5433 (`BAYALA_DB_PORT`), à relancer après un redémarrage (`pg_ctl … start`) ; une base par worktree ; base d'essai `bayala_stock_nuit`.
-À faire, pas commencé : ménage des worktrees et branches fusionnés (dix worktrees des 2 et 3) ; `claude/lucid-ellis-8f35a8` (E-5, arrêtée) à jeter, à confirmer.
+Ménage fait le 3 : sessions enfant, dix worktrees, treize branches locales. Restent sur origin trois branches fusionnées, plus `e3-saisie-commande` et `lucid-ellis` (E-5) non fusionnées : à décider.
 À ne pas refaire : deux pytest ensemble sur une même base ; `start_session` sur un tour venu d'un événement (refusé : sous-agent) ; `pg_ctl` suivi d'un tube (l'appel reste pendu).
 À ne pas refaire : laisser une session enfant commiter (identité du poste, approbation demandée) : la session parente commite ; un test à dates fixes sans période (T667).
 Décisions (porteur, les 2 et 3) : ADR 0023 à 0025 acceptés ; E-27 puis l'intégration fusionnées dans main ; journal des mouvements à peaufiner ; délégation de la nuit.
