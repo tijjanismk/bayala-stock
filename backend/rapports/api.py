@@ -1,4 +1,5 @@
-"""Routes des rapports des mouvements (A-5) : journal, corrections, ruptures.
+"""Routes des rapports des mouvements (A-5) : journal (enrichi par A-26 et A-27, avec la liste
+de ses auteurs), corrections, ruptures, bilan de période par article (A-25).
 
 Deux routes par rapport, une seule requête (`rapports/mouvements.py`) :
 `GET /rapports/<nom>` rend une page JSON pour l'écran, `GET /rapports/<nom>.xlsx`
@@ -13,12 +14,19 @@ Aides communes à tous les rapports : `rapports/commun.py`.
 from datetime import date, datetime
 from typing import Literal
 
-from ninja import Query, Router, Schema
+from ninja import Field, Query, Router, Schema
 
-from comptes.portes import porte
+from comptes.portes import PERIMETRE, porte
 from config.pagination import Pagination, paginer
 from stock.models import Nature
 
+from .bilan import (
+    COLONNES_BILAN,
+    NATURES,
+    NATURES_SANS_MOUVEMENT,
+    ORDRE_BILAN,
+    bilan_de_periode,
+)
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
 from .export import en_json, telecharger
 from .mouvements import (
@@ -28,17 +36,21 @@ from .mouvements import (
     ORDRE_CORRECTIONS,
     ORDRE_JOURNAL,
     ORDRE_RUPTURES,
+    auteurs_lisibles,
+    completer_documents,
     journal_des_mouvements,
     ruptures,
     sous_totaux_du_journal,
+    totaux_du_journal,
 )
 from .tri import Groupee, Ordre, PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
 
-NatureMouvement = Literal[
-    "stock_initial", "entree", "correction", "livraison", "retour", "envoi", "reception"
-]
+# Toute nature du modèle qui écrit des mouvements, dans son ordre : une nature ajoutée
+# (l'inventaire, ADR 0025) se filtre sans autre changement ; l'annulation du non-livré, qui
+# n'en écrit aucun, reste refusée (422).
+NatureMouvement = Literal[tuple(c for c in Nature.values if c not in NATURES_SANS_MOUVEMENT)]
 
 
 # Journal des mouvements et corrections
@@ -63,6 +75,12 @@ class FiltresCorrections(FiltresPeriode):
 
 class FiltresJournal(FiltresCorrections):
     nature: NatureMouvement | None = None
+    # A-26 : numéro de commande (« CMD-42 » ou « 42 »), référence en texte, saisis après coup.
+    commande: str | None = Field(None, max_length=30)
+    reference: str | None = Field(None, max_length=200)
+    apres_coup: bool | None = None
+    # A-27 : le magasin et ses entrepôts lisibles.
+    magasin: Id | None = None
 
 
 class ReglagesJournal(Schema):
@@ -103,25 +121,54 @@ class LigneJournal(Groupee):
     article_code: str
     article_nom: str
     quantite: str  # signée, chaîne décimale (H15)
+    # A-27 : entrée + sortie = quantité ; la sortie garde son signe ; vides en transit (T891).
+    entree: str | None
+    sortie: str | None
+    stock_apres: str | None  # seulement si le filtre porte un site et un article
     en_transit: bool
     nature: str
     nature_libelle: str
     operation_id: int
     numero: str  # de l'opération, « COR-5 » (ADR 0018)
+    # A-26 : document d'origine. Commande et client : vides hors du périmètre (T892).
+    commande_id: int | None
+    commande_numero: str | None
+    client_id: int | None
+    client_nom: str | None
+    deplacement_id: int | None
+    deplacement_numero: str | None
+    origine_code: str | None
+    origine_nom: str | None
+    destination_code: str | None
+    destination_nom: str | None
+    annule_operation_id: int | None  # l'original que défait une contre-passation
+    annule_numero: str | None
+    document_etat: Literal["remplacé", "contre-passé"] | None  # ADR 0020
+    remplacant_operation_id: int | None
+    remplacant_numero: str | None
     auteur: str
     date_saisie: datetime
+    saisi_apres_coup: bool  # jour de saisie après le jour du geste, à Bamako
     motif: str
     reference: str
+
+
+class TotauxJournal(Schema):
+    entrees: str
+    sorties: str  # négatif ou nul
 
 
 class PageJournal(PageReglee):
     depuis: date | None
     jusqua: date | None
+    # A-27 : de tout le jeu filtré, seulement quand le filtre porte un article (T893).
+    totaux: TotauxJournal | None = None
     elements: list[LigneJournal]
 
 
 def lignes_du_journal(request, filtres, nature: str | None, ordre: Ordre):
-    """Les lignes, la période, et les filtres que les sous-totaux relisent (A-20)."""
+    """Les lignes, la période, et les filtres que les sous-totaux relisent (A-20). Les
+    corrections n'ont pas les filtres d'A-26 et A-27."""
     depuis, jusqua = periode(filtres)
     selection = {
         "site": filtres.site,
@@ -131,6 +178,13 @@ def lignes_du_journal(request, filtres, nature: str | None, ordre: Ordre):
         "depuis": depuis,
         "jusqua": jusqua,
     }
+    if ordre is ORDRE_JOURNAL:
+        selection |= {
+            "magasin": filtres.magasin,
+            "commande": filtres.commande,
+            "reference": filtres.reference,
+            "apres_coup": filtres.apres_coup,
+        }
     requete = journal_des_mouvements(
         request.user,
         ordre=ordre,
@@ -142,23 +196,34 @@ def lignes_du_journal(request, filtres, nature: str | None, ordre: Ordre):
     return requete, depuis, jusqua, selection
 
 
-def totaux_du_journal(request, filtres, selection, ordre: Ordre) -> list[dict] | None:
+def groupes_du_journal(request, filtres, selection, ordre: Ordre) -> list[dict] | None:
     if filtres.groupe is None:
         return None
-    return sous_totaux_du_journal(request.user, groupe=filtres.groupe, ordre=ordre, **selection)
+    return sous_totaux_du_journal(
+        request.user,
+        groupe=filtres.groupe,
+        ordre=ordre,
+        enrichi=ordre is ORDRE_JOURNAL,
+        **selection,
+    )
+
+
+QUANTITES_DU_JOURNAL = ["quantite", "entree", "sortie", "stock_apres"]
 
 
 def page_du_journal(request, filtres, nature: str | None, ordre: Ordre) -> dict:
     requete, depuis, jusqua, selection = lignes_du_journal(request, filtres, nature, ordre)
     page = paginer(requete, filtres)
     page["elements"] = [
-        en_json(ligne, ["quantite"], ["date_reelle", "date_saisie"]) for ligne in page["elements"]
+        en_json(ligne, QUANTITES_DU_JOURNAL, ["date_reelle", "date_saisie"])
+        for ligne in completer_documents(request.user)(page["elements"])
     ]
     return {
         "depuis": depuis,
         "jusqua": jusqua,
         **reglage(ordre, filtres.tri, filtres.sens, filtres.groupe),
-        "sous_totaux": totaux_du_journal(request, filtres, selection, ordre),
+        "sous_totaux": groupes_du_journal(request, filtres, selection, ordre),
+        "totaux": totaux_du_journal(request.user, **selection) if ordre is ORDRE_JOURNAL else None,
         **page,
     }
 
@@ -170,7 +235,8 @@ def fichier_du_journal(request, filtres, nature: str | None, ordre: Ordre, nom, 
         titre,
         colonnes,
         requete,
-        totaux_du_journal(request, filtres, selection, ordre),
+        groupes_du_journal(request, filtres, selection, ordre),
+        completer_documents(request.user),
     )
 
 
@@ -179,10 +245,34 @@ def fichier_du_journal(request, filtres, nature: str | None, ordre: Ordre, nom, 
     auth=porte(site="site"),
     response={200: PageJournal, **ERREURS},
     operation_id="rapport_mouvements",
-    summary="Journal des mouvements : filtres site, article, nature, auteur, période",
+    summary=(
+        "Journal des mouvements : filtres site, magasin et ses entrepôts, article, nature, "
+        "auteur, période, commande, référence, saisis après coup"
+    ),
 )
 def journal(request, filtres: Query[PageJournalFiltres]):
     return page_du_journal(request, filtres, filtres.nature, ORDRE_JOURNAL)
+
+
+class Auteur(Schema):
+    id: int
+    identifiant: str
+
+
+class PageAuteurs(Schema):
+    elements: list[Auteur]
+    total: int
+
+
+@router.get(
+    "/rapports/mouvements/auteurs",
+    auth=porte(site=PERIMETRE),
+    response={200: PageAuteurs, **ERREURS},
+    operation_id="rapport_mouvements_auteurs",
+    summary="Auteurs des mouvements lisibles, identifiant seul (filtre par auteur du journal)",
+)
+def auteurs_du_journal(request, filtres: Query[Pagination]):
+    return paginer(auteurs_lisibles(request.user), filtres)
 
 
 @router.get(
@@ -314,4 +404,105 @@ def rapport_ruptures_xlsx(request, filtres: Query[ParametresRuptures]):
     requete, depuis, jusqua = lignes_des_ruptures(request, filtres)
     return telecharger(
         nom_de_fichier("ruptures", depuis, jusqua), "Ruptures", COLONNES_RUPTURES, requete
+    )
+
+
+# Bilan de période par article (A-25)
+
+TriBilan = Literal[tuple(ORDRE_BILAN.colonnes)]
+
+
+class ParametresBilan(Periode):
+    site: Id  # obligatoire : un bilan est celui d'un site
+    article: Id | None = None
+    tri: TriBilan | None = None
+    sens: Sens | None = None
+
+
+class PageBilanFiltres(ParametresBilan, Pagination):
+    pass
+
+
+class ColonneDeNature(Schema):
+    cle: str  # code de la nature, clé de `natures` dans chaque ligne
+    titre: str
+
+
+class LigneBilan(Schema):
+    article_id: int
+    article_code: str
+    article_nom: str
+    unite: str
+    stock_debut: str  # chaîne décimale (H15)
+    natures: dict[str, str]  # somme des mouvements de la période, par code de nature
+    stock_fin: str
+
+
+class PageBilan(PageReglee):
+    site_id: int
+    depuis: date | None
+    jusqua: date | None
+    colonnes: list[ColonneDeNature]  # les natures, dans l'ordre des colonnes
+    elements: list[LigneBilan]
+
+
+def lignes_du_bilan(request, filtres):
+    depuis, jusqua = periode(filtres)
+    requete = bilan_de_periode(
+        request.user,
+        site=filtres.site,
+        article=filtres.article,
+        depuis=depuis,
+        jusqua=jusqua,
+        tri=filtres.tri,
+        sens=filtres.sens,
+    )
+    return requete, depuis, jusqua
+
+
+def ligne_de_bilan(ligne: dict) -> dict:
+    return {
+        "article_id": ligne["article_id"],
+        "article_code": ligne["article_code"],
+        "article_nom": ligne["article_nom"],
+        "unite": ligne["unite"],
+        "stock_debut": str(ligne["stock_debut"]),
+        "natures": {code: str(ligne[code]) for code, _ in NATURES},
+        "stock_fin": str(ligne["stock_fin"]),
+    }
+
+
+@router.get(
+    "/rapports/bilan",
+    auth=porte(site="site"),
+    response={200: PageBilan, **ERREURS},
+    operation_id="rapport_bilan",
+    summary="Bilan de période par article : stock au début, une colonne par nature, à la fin",
+)
+def rapport_bilan(request, filtres: Query[PageBilanFiltres]):
+    requete, depuis, jusqua = lignes_du_bilan(request, filtres)
+    page = paginer(requete, filtres)
+    page["elements"] = [ligne_de_bilan(ligne) for ligne in page["elements"]]
+    return {
+        "site_id": filtres.site,
+        "depuis": depuis,
+        "jusqua": jusqua,
+        "colonnes": [{"cle": code, "titre": titre} for code, titre in NATURES],
+        **reglage(ORDRE_BILAN, filtres.tri, filtres.sens, None),
+        **page,
+    }
+
+
+@router.get(
+    "/rapports/bilan.xlsx",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_XLSX,
+    operation_id="rapport_bilan_xlsx",
+    summary="Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes)",
+)
+def rapport_bilan_xlsx(request, filtres: Query[ParametresBilan]):
+    requete, depuis, jusqua = lignes_du_bilan(request, filtres)
+    return telecharger(
+        nom_de_fichier("bilan", depuis, jusqua), "Bilan de période", COLONNES_BILAN, requete
     )

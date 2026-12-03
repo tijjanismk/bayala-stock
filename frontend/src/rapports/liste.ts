@@ -53,19 +53,15 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         chemin: "/rapports/mouvements",
       },
       {
-        titre: "Marchandise en transit",
-        detail: "Envois pas encore reçus",
-        chemin: "/rapports/transit",
-      },
-      {
-        titre: "Écarts des transferts",
-        detail: "Envoyé, reçu, écart et motif de la réception",
-        chemin: "/rapports/ecarts",
-      },
-      {
         titre: "Corrections",
         detail: "Chaque correction, son auteur et son motif",
         chemin: "/rapports/corrections",
+      },
+      {
+        titre: "Bilan de période par article",
+        detail:
+          "Pour un site : stock au début, chaque geste de la période, stock à la fin",
+        chemin: "/rapports/bilan",
       },
     ],
   },

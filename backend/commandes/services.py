@@ -1,8 +1,11 @@
 """Services qui créent et modifient une commande (M-6, M-21 ; H6, H36, H51 ; ADR 0007, 0008,
 0022).
 
-Chaque ligne porte son site : le magasin de la commande ou l'un de ses dépôts (ADR 0022).
-Un site omis vaut le magasin ; un article seul désigne sa ligne tant qu'il n'est que sur une
+Chaque ligne porte son site : le magasin de la commande ou l'un de ses dépôts (ADR 0022),
+jamais un magasin qui ne vend pas son propre stock (ADR 0023 ; la base le refuse aussi,
+`commandes/0010`). Un site omis vaut le site par défaut (`site_par_defaut`, ADR 0023) : le
+magasin s'il vend son stock, sinon son seul dépôt non archivé, sinon la ligne est refusée
+(« indiquez l'entrepôt ») ; un article seul désigne sa ligne tant qu'il n'est que sur une
 ligne, et sur plusieurs le site est exigé, jamais deviné (T580, T581).
 
 Création (`creer_commande`), dans cet ordre (comme les gestes de stock, T72, T77) :
@@ -64,7 +67,7 @@ from metier.commandes import (
 from metier.dates import controler_date_reelle, controler_date_saisie
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite
-from metier.referentiels import controler_utilisable
+from metier.referentiels import controler_site_de_vente, controler_utilisable, site_par_defaut
 from referentiels.models import Article, Client, Site
 from stock.gestes import exiger_droit
 from stock.models import QUANTITE
@@ -121,7 +124,7 @@ __all__ = [
 class LigneDemandee:
     """Une ligne saisie, telle quelle : l'id de l'article (entier), la quantité (chaîne,
     entier ou `Decimal`, lue par `lire_quantite`) et l'id du site de la ligne (entier ;
-    absent, le magasin de la commande, T580)."""
+    absent, le site par défaut, T580, ADR 0023)."""
 
     article: object
     quantite: object
@@ -225,7 +228,7 @@ def creer_commande(
         controler_date_saisie(date_saisie, date_reelle, instant)
     client_id = _identifiant(client.pk if isinstance(client, Client) else client, "Client inconnu.")
     texte = lire_reference(reference)
-    lues = _lire_lignes(list(lignes), site.pk)
+    lues = _lire_lignes(list(lignes), site)
 
     try:
         with transaction.atomic():
@@ -236,11 +239,14 @@ def creer_commande(
         return trouvee.creation
 
 
-def _lire_lignes(lignes: list, magasin_id: int) -> list[tuple[int, int, int, Decimal]]:
+def _lire_lignes(lignes: list, magasin: Site) -> list[tuple[int, int, int, Decimal]]:
     """Lit les lignes en (rang, id de l'article, id du site, quantité) ; réunit tous les
-    refus : ligne mal formée ou article inconnu, site mal formé, couple (article, site) en
-    double (H36, ADR 0022), quantité refusée. Un site omis est le magasin (T580)."""
+    refus : ligne mal formée ou article inconnu, site mal formé, site omis sans site par
+    défaut (ADR 0023), couple (article, site) en double (H36, ADR 0022), quantité refusée.
+    Un site omis est le site par défaut (T580, ADR 0023), lu avant les verrous : le site
+    retenu est jugé de nouveau sous verrou (`_creer`)."""
     controler_au_moins_une_ligne(len(lignes))
+    defaut = None
     articles = Article.objects.in_bulk(
         {
             ligne.article
@@ -253,14 +259,19 @@ def _lire_lignes(lignes: list, magasin_id: int) -> list[tuple[int, int, int, Dec
     vus: set[tuple[int, int]] = set()
     for rang, ligne in enumerate(lignes, start=1):
         article = None
-        site_id = magasin_id
+        site_id = None
         if isinstance(ligne, LigneDemandee) and _est_id(ligne.article):
             article = articles.get(ligne.article)
-            if ligne.site is not None:
-                site_id = ligne.site
+            site_id = ligne.site
+        if site_id is None:
+            if defaut is None:
+                defaut = _site_par_defaut(magasin)
+            site_id = None if isinstance(defaut, RefusMetier) else defaut
         try:
             if article is None:
                 raise RefusMetier("Article inconnu.")
+            if site_id is None:
+                raise defaut
             if not _est_id(site_id):
                 raise RefusMetier("Site inconnu.")
             controler_ligne_une_fois(article.pk, site_id, vus)
@@ -339,13 +350,25 @@ def _creer(
     return Creation(Commande.objects.get(pk=commande.pk), deja_enregistree=False)
 
 
+def _site_par_defaut(magasin: Site) -> int | RefusMetier:
+    """Le site d'une ligne envoyée sans site (ADR 0023, T640), ou le refus qui le dit ;
+    pour un site qui n'est pas un magasin, lui-même (refusé plus loin)."""
+    depots = list(magasin.depots.filter(archive=False).order_by("pk").values_list("pk", flat=True))
+    try:
+        return site_par_defaut(magasin.pk, magasin.vend_son_stock, depots)
+    except RefusMetier as refus:
+        return refus
+
+
 def _controler_site(site: Site | None, site_id: int, magasin: Site) -> None:
-    """Le site d'une ligne existe, n'est pas archivé, et est le magasin de la commande ou
-    l'un de ses dépôts (ADR 0022) ; la base le refuse aussi (`commandes/0008`)."""
+    """Le site d'une ligne existe, n'est pas archivé, est le magasin de la commande ou
+    l'un de ses dépôts (ADR 0022), et pas un magasin qui ne vend pas son propre stock
+    (ADR 0023) ; la base le refuse aussi (`commandes/0008`, `0010`)."""
     if site is None:
         raise RefusMetier("Site inconnu.")
     controler_utilisable(site.archive, str(site))
     controler_site_de_ligne(site.pk, site.magasin_id, magasin.pk, str(magasin))
+    controler_site_de_vente(str(site), site.nature, site.vend_son_stock)
 
 
 def _contrainte(erreur: IntegrityError) -> str | None:
@@ -451,8 +474,13 @@ def _ligne(commande: Commande, article: object, site: object = None) -> LigneCom
 
 def _site_de_la_ligne(commande: Commande, site: object) -> Site:
     """Le site d'une ligne ajoutée ou déplacée : verrou partagé (T70), puis mêmes
-    contrôles qu'à la création (`_controler_site`) ; omis, le magasin (T580)."""
-    site_id = _identifiant(commande.magasin_id if site is None else site, "Site inconnu.")
+    contrôles qu'à la création (`_controler_site`) ; omis, le site par défaut (T580,
+    ADR 0023)."""
+    if site is None:
+        site = _site_par_defaut(commande.magasin)
+        if isinstance(site, RefusMetier):
+            raise site
+    site_id = _identifiant(site, "Site inconnu.")
     obj = _verrouiller(Site, {site_id}).get(site_id)
     _controler_site(obj, site_id, commande.magasin)
     return obj
@@ -468,7 +496,7 @@ def ajouter_ligne(
 ) -> LigneCommande:
     """Ajoute un article, à un site, à une commande non figée ; le même article au même
     site est refusé : on change la quantité de sa ligne (H36, ADR 0022). Site omis : le
-    magasin de la commande."""
+    site par défaut (ADR 0023)."""
     exiger_droit(utilisateur, DROIT, GESTE)
     article_id = _identifiant(article, "Article inconnu.")
     quantite = lire_quantite(quantite)

@@ -74,10 +74,21 @@ function libelle(id: string) {
   return document.querySelector(`label[for="${id}"]`)?.textContent ?? "";
 }
 
+/** Le libellé du contrôle `id`, ou la légende de son groupe de boutons. */
+function libelleOuLegende(id: string) {
+  const legende = document
+    .getElementById(id)
+    ?.closest("fieldset")
+    ?.querySelector("legend");
+  return libelle(id) || (legende?.textContent ?? "");
+}
+
 describe("« (facultatif) » suit le schéma de l'API", () => {
   // Hors comparaison, chacun pour sa raison : l'unité est une liste toujours
   // remplie (« pièce » d'avance) ; le magasin est exigé pour un dépôt, ce que
-  // le serveur juge ; la nature est en boutons, l'un toujours coché.
+  // le serveur juge ; la nature est en boutons, l'un toujours coché ; le réglage
+  // du magasin (A-22, E-28) est exigé pour un magasin, ce que le serveur juge.
+  // Le nom du premier entrepôt, lui, se compare : il est facultatif (E-28).
   test.each<Cas>([
     {
       schema: "ArticleCreation",
@@ -97,7 +108,7 @@ describe("« (facultatif) » suit le schéma de l'API", () => {
       schema: "SiteCreation",
       adresse: "/sites/nouveau",
       prefixe: "site",
-      hors: ["nature", "magasin"],
+      hors: ["nature", "magasin", "vend_son_stock"],
       reseau: { "GET /api/sites": () => reponseJson(200, [MEDINE]) },
     },
   ])("$schema", async ({ schema, adresse, prefixe, hors, reseau }) => {
@@ -114,17 +125,31 @@ describe("« (facultatif) » suit le schéma de l'API", () => {
         required.includes(nom) ? /^[^(]+$/ : /\(facultatif\)$/,
       );
     }
+    // Hors comparaison, un champ ne porte pas la mention pour autant : ni son
+    // libellé, ni la légende de son groupe de boutons.
     for (const nom of hors) {
-      expect(document.body.textContent).not.toMatch(
-        new RegExp(`${libelle(`${prefixe}-${nom}`)} \\(facultatif\\)`),
+      expect(libelleOuLegende(`${prefixe}-${nom}`), nom).not.toMatch(
+        /\(facultatif\)/,
       );
     }
+  });
+
+  test("E-28 : le réglage du magasin ne porte pas la mention, le nom de son premier entrepôt la porte", async () => {
+    simulerReseau({ "GET /api/sites": () => reponseJson(200, [MEDINE]) });
+    afficher(routes, "/sites/nouveau");
+    await screen.findByRole("button", { name: "Enregistrer le site" });
+    expect(libelleOuLegende("site-vend_son_stock")).toBe(
+      "Ce magasin vend aussi son propre stock",
+    );
+    expect(libelle("site-nom_depot")).toBe(
+      "Nom de son premier entrepôt (facultatif)",
+    );
   });
 
   test("ni la nature ni le magasin de rattachement ne portent la mention", async () => {
     simulerReseau({ "GET /api/sites": () => reponseJson(200, [MEDINE]) });
     afficher(routes, "/sites/nouveau");
-    fireEvent.click(await screen.findByLabelText(/^Dépôt/));
+    fireEvent.click(await screen.findByLabelText(/^Entrepôt/));
     expect(libelle("site-magasin")).toBe("Magasin de rattachement");
     expect(screen.queryByText(/\(facultatif\)/)).toBeNull();
   });

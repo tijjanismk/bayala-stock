@@ -76,6 +76,7 @@ def resume(s, ecriture):
         "archive": s.archive,
         "ecriture": ecriture,
         "magasin": s.magasin_id,  # A-14, T401
+        "vend_son_stock": s.vend_son_stock,  # A-22, ADR 0023 ; nul pour un dépôt
     }
 
 

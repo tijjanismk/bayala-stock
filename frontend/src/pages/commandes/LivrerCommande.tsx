@@ -63,7 +63,7 @@ import {
 } from "@/pages/saisie";
 import { useGeste } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
-import { nomAvecNature } from "@/lib/sites";
+import { deSite, nomAvecNature } from "@/lib/sites";
 
 /**
  * « 3 articles livrés », « 1 article livré, depuis 2 sites » : compté dans ce
@@ -598,7 +598,7 @@ function FormulaireLivraison({
                             Livrer depuis
                             <span className="sr-only">
                               {" "}
-                              : {ligne.article_nom}, ligne de {site}
+                              : {ligne.article_nom}, ligne {deSite(site)}
                             </span>
                           </label>
                           <select
@@ -635,7 +635,7 @@ function FormulaireLivraison({
               <Champ
                 id={`${id}-motif`}
                 libelle="Motif"
-                aide="Obligatoire : une ligne part d'un autre site que le sien. Exemple : « Dépôt Sogoniko vide, le riz est à Kalaban. »"
+                aide="Obligatoire : une ligne part d'un autre site que le sien. Exemple : « Entrepôt Sogoniko vide, le riz est à Kalaban. »"
                 erreur={erreurMotif}
               >
                 {(attributs) => (

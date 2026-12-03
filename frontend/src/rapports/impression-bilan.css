@@ -1,0 +1,28 @@
+/* Impression du bilan de période (E-31, T914) : jusqu'à quatorze colonnes.
+   La feuille passe en largeur (règle `@page` posée par l'écran lui-même) ;
+   ici le texte est plus petit, les cases plus serrées, et les flèches de tri,
+   qui ne servent pas sur papier, ne prennent plus de place. */
+
+@media print {
+  .impression-stock.impression-bilan table {
+    font-size: 8pt;
+  }
+
+  .impression-stock.impression-bilan th,
+  .impression-stock.impression-bilan td {
+    padding: 1mm;
+  }
+
+  .impression-bilan th button {
+    min-height: 0;
+  }
+
+  .impression-bilan th svg {
+    display: none;
+  }
+
+  /* Le nom de l'article garde sa place sans largeur imposée. */
+  .impression-stock.impression-bilan td {
+    min-width: 0;
+  }
+}

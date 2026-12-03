@@ -89,6 +89,10 @@ erDiagram
   Operation ||--|| Transfert : "détail de l'envoi"
   Transfert ||--o| Reception : "clos par"
   Operation ||--|| Reception : "détail"
+  Deplacement ||--o{ LigneDeplacement : "contient"
+  Deplacement |o--o| Transfert : "validé en"
+  Inventaire ||--o{ LigneInventaire : "contient"
+  LigneInventaire }o--o| Operation : "écart écrit par"
 ```
 
 ## Du vocabulaire aux tables
@@ -106,7 +110,9 @@ avoir.
 | Livraison | `commandes.Livraison`, `LigneLivraison` + opération `livraison` | ADR 0003 |
 | Annulation du non-livré | `commandes.Annulation`, `LigneAnnulation` + opération `annulation` | H5 |
 | Retour | `commandes.Retour`, `LigneRetour` + opération `retour` | H13 |
-| Transfert | `stock.Transfert` (envoi) et `stock.Reception` | H11 |
+| Transfert | `stock.Transfert` (envoi) et `stock.Reception`, écrits ensemble par la validation d'un déplacement (ADR 0024) | H11 remplacée |
+| Déplacement | `stock.Deplacement`, `stock.LigneDeplacement` : brouillon, puis validé ou rejeté | ADR 0024, M-23 |
+| Inventaire | `stock.Inventaire`, `stock.LigneInventaire` : comptage hors stock, puis validation par ligne en une opération `inventaire` | ADR 0025, M-24 |
 | Entrée, Correction, Stock initial | `Operation.nature` et leurs mouvements, sans table de détail | aucun lien à garder (ADR 0003) |
 | Annuler et remplacer | opération `contre_passation` (lien `annule`) et document corrigé (lien `remplace`), liés à l'original ; un envoi reçu et sa réception se remplacent ensemble, la réception corrigée se rattache à l'envoi corrigé (`Reception.transfert` reste unique) | ADR 0020, M-18, M-20 |
 | Opération, Mouvement | `stock.Operation`, `stock.Mouvement` | ADR 0003 |
@@ -115,7 +121,7 @@ avoir.
 | Groupe, Droit | `auth.Group`, `auth.Permission` | ADR 0001 |
 | Site autorisé | `comptes.SiteAutorise` | ADR 0002 |
 | Journal d'audit | `audit.JournalAudit` | ADR 0005 |
-| Brouillon (après la V1) | `assistant.BrouillonCommande`, `LigneBrouillonCommande` | ADR 0006, T31 ; terme nouveau |
+| Brouillon de commande (après la V1) | `assistant.BrouillonCommande`, `LigneBrouillonCommande` | ADR 0006, T31 ; terme nouveau |
 | Jeton MCP (après la V1) | `assistant.JetonMCP` | ADR 0006, T32 ; terme nouveau |
 
 ## Périmètre : ce qui porte un site (ADR 0002, complété par l'ADR 0009)
@@ -128,6 +134,8 @@ avoir.
 | Transfert | origine (`operation.site`) ou `site_destination` | l'un des deux autorisé |
 | Livraison, Annulation, Retour | leur opération | comme l'opération |
 | Reception | son transfert | comme le transfert : origine ou destination (B5) |
+| Inventaire, LigneInventaire | `site` de l'inventaire | site autorisé en lecture ; ouvert, compté, validé et clos sur le site en écriture |
+| Deplacement, LigneDeplacement | `origine` ou `destination` | lu par l'un des deux ; préparé, modifié, rejeté et validé sur l'origine en écriture ; la validation écrit aussi sur la destination (T824) |
 | Lignes de commande, de livraison, d'annulation, de retour | leur parent | comme le parent |
 | SiteAutorise | `site` | gérée par les superutilisateurs (H38, ADR 0010) |
 | BrouillonCommande (après la V1) | `magasin` | site autorisé, à la création comme à la validation |
@@ -144,9 +152,11 @@ Article, Client (H26), Utilisateur, JournalAudit (droit
 
 ### 1. `referentiels.Site` — lieu qui détient du stock
 
-Un magasin ou un dépôt ; un dépôt dépend d'un seul magasin (H1). Seul un
-magasin livre (H2). Une vingtaine de lignes, créées par l'administrateur
-dans l'admin (H38).
+Un magasin ou un dépôt (« entrepôt » à l'écran, ADR 0023) ; un dépôt dépend d'un seul
+magasin (H1). Seul un magasin livre (H2). Une vingtaine de lignes, créées par
+l'administrateur dans l'admin (H38). Un magasin naît avec son premier dépôt, dans la même
+transaction (`referentiels/services.creer_magasin`, l'admin) et garde toujours un dépôt
+non archivé (ADR 0023, M-22).
 
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
@@ -154,11 +164,13 @@ dans l'admin (H38).
 | code | varchar(10) | unique, non vide, immuable (déclencheur) ; donné par le serveur : `MAG-001` pour un magasin, `DEP-001` pour un dépôt, une séquence par nature | identifiant court, imprimé dans les rapports ; ADR 0017 |
 | nom | varchar(100) | unique, non vide | H1 |
 | nature | varchar(10) | `magasin` ou `depot` (CHECK) ; immuable (déclencheur, B2) | H1, H2 |
-| magasin | → Site | nul pour un magasin, obligatoire pour un dépôt (CHECK) ; le parent est un magasin (déclencheur, B2) | H1 |
-| archive | boolean | défaut faux ; règle d'archivage (B3) | pas de suppression |
+| magasin | → Site | nul pour un magasin, obligatoire pour un dépôt (CHECK) ; le parent est un magasin (déclencheur, B2) ; le dernier dépôt non archivé d'un magasin non archivé n'en change pas (déclencheur) | H1, ADR 0023 |
+| vend_son_stock | boolean, nul | magasin : vrai ou faux (vrai par défaut, déclencheur, T800) ; dépôt : nul (CHECK) ; à faux, ni mouvement (service unique) ni ligne de commande (service et déclencheur) sur le magasin ; changé par le superutilisateur seul, vers faux avec un stock nul, aucune ligne ouverte et un dépôt (`clean()`) | ADR 0023 |
+| archive | boolean | défaut faux ; règle d'archivage (B3) ; le dernier dépôt non archivé d'un magasin non archivé ne s'archive pas (`clean()` et déclencheur) | pas de suppression ; ADR 0023 |
 
 CHECK : `(nature = 'magasin' AND magasin_id IS NULL) OR (nature = 'depot'
-AND magasin_id IS NOT NULL)`. Un CHECK ne lit pas une autre ligne : un
+AND magasin_id IS NOT NULL)` ; `(nature = 'magasin' AND vend_son_stock IS NOT NULL) OR
+(nature = 'depot' AND vend_son_stock IS NULL)` (M-22). Un CHECK ne lit pas une autre ligne : un
 déclencheur vérifie que le parent est bien un magasin, parce que les sites
 s'écrivent dans l'admin, hors de nos services (B2, H38).
 
@@ -251,7 +263,7 @@ pourquoi. Insertion seule. De l'ordre de 1 000 à 1 500 lignes par jour.
 | Colonne | Type | Contraintes | Pourquoi |
 |---|---|---|---|
 | id | bigint | clé primaire ; numéro affiché avec le préfixe de la nature | T24 |
-| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation` (CHECK) | ADR 0003, 0020 |
+| nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation`, `inventaire` (CHECK) | ADR 0003, 0020, 0025 |
 | site | → Site | | chaque opération porte son site |
 | auteur | → Utilisateur | | traçabilité |
 | date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée, H45 |
@@ -333,6 +345,67 @@ ne porte que des articles de l'envoi (B8). Insertion seule.
 | operation | → Operation (nature `reception`) | clé primaire, un-à-un | T25 |
 | transfert | → Transfert | unique : une seule réception par envoi | H11 |
 
+### 10 bis. `stock.Deplacement` — déplacement entre sites, en brouillon puis décidé (ADR 0024)
+
+Préparé par qui a `envoyer_transfert` sur l'origine ; n'écrit aucun stock tant qu'il est
+brouillon. Validé par qui a `valider_deplacement` : la validation écrit l'envoi et sa
+réception entière, à la même date réelle, et pose `envoi`. Rejeté avec un motif. Brouillon :
+modifiable ; validé ou rejeté : figé ; jamais effacé (déclencheurs). Journal d'audit.
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| origine, destination | → Site | différentes ; destination ouverte à la préparation | H12, ADR 0014 |
+| etat | texte | `brouillon`, `valide` ou `rejete` | ADR 0024 |
+| auteur | → Utilisateur | obligatoire | qui prépare |
+| validateur | → Utilisateur | posé à la validation ou au rejet | qui décide |
+| motif_rejet | texte | non vide si rejeté, vide sinon | ADR 0024 |
+| cree_le, modifie_le, decide_le | horodatage | `decide_le` posé à la décision | traçabilité |
+| cle | uuid | unique : clé de la préparation | ADR 0007, T821 |
+| envoi | → Transfert | un-à-un ; posé si validé, vide sinon | ADR 0024 |
+
+### 10 ter. `stock.LigneDeplacement` — article et quantité d'un déplacement
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| deplacement | → Deplacement | | |
+| article | → Article | une fois par déplacement | B8 |
+| quantite | numeric(12,3) | > 0, deux décimales au plus | H15 |
+
+### 10 quater. `stock.Inventaire` — inventaire d'un site (ADR 0025)
+
+Ouvert par qui a `saisir_inventaire` sur le site, jamais sur un magasin qui ne vend pas son
+stock (ADR 0023). N'écrit aucun stock : ses lignes se valident, en une ou plusieurs fois, par
+qui a `valider_inventaire`. Ouvert : modifiable ; clos : figé, lignes non validées gardées ;
+jamais effacé (déclencheurs). Journal d'audit. Numéro affiché `CPT-<id>` (T871).
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| site | → Site | | ADR 0025 |
+| etat | texte | `ouvert` ou `clos` ; `clos_par` et `clos_le` posés si et seulement si clos (CHECK) | T841 |
+| auteur | → Utilisateur | obligatoire | qui ouvre |
+| ouvert_le, clos_le | horodatage | `ouvert_le` posé par la base | traçabilité |
+| clos_par | → Utilisateur | posé à la clôture | qui clôt |
+| cle | uuid | unique : clé de l'ouverture | ADR 0007, T872 |
+
+### 10 quinquies. `stock.LigneInventaire` — un article compté
+
+Comptée ou recomptée tant qu'elle n'est pas validée et que l'inventaire est ouvert. « À
+recompter » (calculé, jamais stocké) dès qu'un mouvement de l'article sur le site est daté
+après `compte_le` ou saisi après `saisi_le`, ou que le solde n'est plus `stock_lu` (T870).
+Validée : l'écart (compté − lu) non nul est un mouvement de l'opération `inventaire` ; figée.
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| inventaire | → Inventaire | | |
+| article | → Article | une fois par inventaire | B8 |
+| quantite_comptee | numeric(12,3) | ≥ 0, deux décimales au plus | ADR 0025, H15 |
+| stock_lu | numeric(12,3) | ≥ 0 ; le solde lu par le serveur (`FOR SHARE`) | ADR 0025 |
+| compte_le | horodatage | heure du comptage ; `saisi_le` par défaut, jamais future, antidatée selon H35 | T841 |
+| saisi_le | horodatage | instant du relevé du stock lu, horloge de la base | T870 |
+| auteur | → Utilisateur | qui a compté en dernier | |
+| valide_par, valide_le, cle_validation | | posés ensemble à la validation (CHECK) ; la clé, celle de l'opération s'il y a un écart | ADR 0007, T872 |
+| operation | → Operation (nature `inventaire`) | posée si et seulement si validée avec un écart (CHECK) | ADR 0025 |
+
 ### 11. `commandes.Commande` — demande d'un client à un magasin
 
 Sans prix (H3). Modifiable tant que rien n'est livré ni annulé, puis figée
@@ -373,7 +446,7 @@ d'une ligne, donc d'un site (ADR 0022).
 | id | bigint | clé primaire | conventions |
 | commande | → Commande | | |
 | article | → Article | non archivé à l'ajout (service) | |
-| site | → Site | le magasin de la commande ou l'un de ses dépôts (service et déclencheur `commandes/0008`) ; obligatoire ; non archivé à l'ajout (service) | ADR 0022, M-21 |
+| site | → Site | le magasin de la commande ou l'un de ses dépôts (service et déclencheur `commandes/0008`), jamais un magasin à `vend_son_stock` faux (service et déclencheur `commandes/0010`) ; obligatoire ; non archivé à l'ajout (service) ; omis à la saisie : le magasin s'il vend son stock, sinon son seul dépôt non archivé, sinon refus | ADR 0022, 0023, M-21, M-22 |
 | quantite | numeric(12,3) | `> 0` | H15 |
 
 Unique (commande, article, site) (H36, ADR 0022) : un article sorti de deux sites
@@ -548,7 +621,7 @@ ceux de la base.
 | date de saisie = heure de l'insertion, sauf auteur superutilisateur | Operation | H58, T163 ; `stock/0005` (M-12) |
 | date réelle d'un mouvement = celle de son opération | Mouvement | ADR 0003 ; `stock/0005` (M-12) |
 | journal d'audit | Site, Article, Unite (M-16), Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
-| code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
+| code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions ; message « entrepôt » : `referentiels/0004` (E-30) |
 | code immuable | Client | ADR 0018 ; `referentiels/0002` (M-16) |
 | nom immuable | Unite | ADR 0017 ; `referentiels/0002` (M-16) |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client, Unite | T46, décision du porteur du 2026-11-23 ; Unite par M-16 |
@@ -557,12 +630,17 @@ ceux de la base.
 | archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; reste étendu à l'annulé par M-8 (T107), au repris par M-9 |
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
-| site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) |
+| site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) ; message « entrepôts » : `commandes/0011` (E-30) |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
-| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) |
+| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement ; jamais un magasin qui ne vend pas son stock | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) ; ADR 0023, `commandes/0010` (M-22) ; message « entrepôts » : `commandes/0011` (E-30) |
+| magasin inséré sans `vend_son_stock` : vrai ; dernier dépôt non archivé d'un magasin non archivé : ni archivé, ni rattaché ailleurs | Site | ADR 0023 ; `referentiels/0003` (M-22) |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |
 | référence non vide (`''` refusée, nulle permise) | Commande | ADR 0019 ; `commandes/0007` (M-17) |
+| refus de DELETE ; refus de UPDATE une fois validé ou rejeté ; lignes figées avec lui | Deplacement, LigneDeplacement | ADR 0024 ; `stock/0008` (M-23) |
+| journal d'audit | Deplacement, LigneDeplacement | ADR 0005, 0024 ; `stock/0008` (M-23) |
+| refus de DELETE ; inventaire clos figé ; ligne figée une fois validée ou l'inventaire clos | Inventaire, LigneInventaire | ADR 0025 ; `stock/0009` (M-24) |
+| journal d'audit | Inventaire, LigneInventaire | ADR 0005, 0025 ; `stock/0009` (M-24) |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |
@@ -588,8 +666,11 @@ groupes n'est ouverte qu'aux superutilisateurs (T128).
 | `commandes.annuler_non_livre` | annuler le non-livré (H5), au chef seul (H59) | | | oui |
 | `commandes.recevoir_retour` | enregistrer un retour (H13) | oui | | oui |
 | `stock.saisir_entree` | enregistrer une entrée (H8) | oui | oui | oui |
-| `stock.envoyer_transfert` | envoyer (H11) | oui | oui | oui |
+| `stock.envoyer_transfert` | préparer et modifier un déplacement depuis ses sites (ADR 0024) | oui | oui | oui |
+| `stock.valider_deplacement` | valider ou rejeter un déplacement, le sien compris (ADR 0024) | | | oui |
 | `stock.recevoir_transfert` | recevoir (H11) | oui | oui | oui |
+| `stock.saisir_inventaire` | ouvrir un inventaire, compter et recompter ses lignes (ADR 0025, T840) | | | oui |
+| `stock.valider_inventaire` | valider les lignes comptées, clore un inventaire (ADR 0025, T840) | | | oui |
 | `stock.corriger_stock` | corriger le stock (H9) | | | oui |
 | `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui |
 | `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée) | oui | oui | oui |
@@ -634,7 +715,7 @@ Une migration par tâche (`docs/plan/taches.md`) : S-2 Site, Article,
 Client ; S-3 SiteAutorise ; S-4 JournalAudit et ses déclencheurs ; M-2
 Operation, Mouvement, Solde ; M-6 Commande, LigneCommande ; M-7 Livraison,
 LigneLivraison ; M-8 Annulation, LigneAnnulation ; M-9 Retour, LigneRetour ;
-M-10 Transfert, Reception ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
+M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; M-24 Inventaire, LigneInventaire (`stock/0009`) ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
 existent avant S-4 sont posés par la migration de S-4 ; Commande et
 LigneCommande posent le leur en M-6. Après la V1 : A-8 JetonMCP ; A-10
 BrouillonCommande et LigneBrouillonCommande.

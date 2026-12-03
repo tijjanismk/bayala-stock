@@ -699,3 +699,80 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   porteur) : lot 1 « Oui, lot 2 », lot 2 « Oui, code E-21 » ; règles 2, 3 et 4 de
   `docs/interface.md` changées : « Oui, les trois » ; découpage : « Oui, ce découpage » ; Entrée
   tapée avant les propositions : « Oui, dans E-21 ». E-20 était pris (ADR 0021) : E-21 à E-23.
+
+## 2026-12-02 — magasin sans stock propre, « entrepôt », déplacement en brouillon (ADR 0023, 0024)
+
+- Second poste (clone du jour). Le porteur rapporte son client, mot pour mot : « le choix des
+  sites doit etre dans la commande on ne vend pas d'un magasin selon mon client mais je sais
+  dans des magasins eloigne on n'est oblige de faire ca ou lors de la creation du magasin decder
+  sil le fait ou non donc on peut creer un depot lors de la creation du magasin lu meme me parle
+  de entreprot je sais pas la difference et la livraison suivra la commande ainsi que des retours
+  deonc tout partir de la commande etudie ca d'abord ».
+- Étude rendue : le site à la commande, la livraison et le retour qui la suivent existent déjà
+  (ADR 0022, 0016). Manque : le magasin qui ne vend pas son propre stock. Cela ferme les deux
+  questions restées ouvertes le 2026-11-29 (d'où sortent les fers ; sens de « magasin »).
+- Réponses du porteur aux cinq questions : « un entrepot sert un magasin, magasin a toujours des
+  entrepots lies, un retour revient au site au depot au magasin tu comprend deplacement en
+  brouillon ainsi que la validateur du superutilisateur ou droit ». Plus tôt le même jour : « ce
+  qui est transit on ne gere pas ».
+- Décisions, mot pour mot : ADR 0023 : « Oui, mais afficher « Entrepôt » » (réglage par magasin,
+  dépôt créé d'office, superutilisateur pour changer ; le mot affiché change, pas le code) ;
+  ADR 0024 : « c'est une seule personne qui valider ca cas meme » (une validation, sans
+  réception) ; qui valide : « Un droit donné au chef (Recommandé) ».
+- Tâches nées : M-22, A-22, E-28 (ADR 0023) ; M-23, A-23, E-29 (ADR 0024) ; E-30 (le mot
+  affiché). À relire à cause de l'ADR 0024 : A-18 (branche non fusionnée), E-19, A-21.
+- Méthode demandée par le porteur : « on code avec des sessions enfant pour aller vite en opus
+  5.5 eleve et tu verie leur travail et session fable pour les nterface utlisareur ».
+- E-27 (modifier une commande, site par ligne) : écrite et poussée ce jour sur
+  `claude/e27-modifier-commande-site`, « Site en lecture seule » ; son choix T790 (article ajouté
+  au magasin) est repris par E-28.
+
+## 2026-12-02 — inventaire d'un site, dans le serveur, sans écran (ADR 0025)
+
+- Question du porteur : « ou est ce que on a defini comment le rapport c'est a dire le mouvement
+  soit detail de telle sorte qu'on aura pas de probleme de stock de non livre ou commande
+  d'inventaire », puis « dans la partie stock ». Réponse : ADR 0003 et 0004, fiche de l'article
+  (M-11), journal des mouvements (A-5, A-20) ; l'inventaire était hors périmètre (H30).
+- Demande, mot pour mot : « etudie l'inventaire complet d'un site mais ca ne modifie pas le
+  change manuel parce c ca quil se croit a l'aise et protege donc on le suit mais on peut etudie
+  et implementer les inventaire sans le mettre dans l'interface ».
+- Réponses aux quatre questions : « Nature « inventaire » (Recommended) » ; « Ligne à recompter
+  (Recommended) » ; « Partiel permis » (l'avis donné était « Complet obligatoire ») ; « Modèle,
+  services et API (Recommended) ». ADR 0025 accepté ; H30 remplacée.
+- Choisi seul, à valider : T840 (deux droits, au chef), T841 (heure du comptage, validation en
+  plusieurs fois, clôture).
+- Tâches nées : M-24 (après M-23 dans main : même application `stock`), A-24. Aucun écran.
+
+## 2026-12-02 — journal des mouvements à peaufiner (A-25 à A-27, E-31, E-32)
+
+- Demande, mot pour mot : « On doit peaufiner journal de mouvement quel fonctionnalite on peut
+  ajouter ». Relevé du journal d'aujourd'hui (A-5, A-20, E-10, E-26), puis neuf ajouts proposés,
+  dont trois conseillés : bilan de période par article ; document d'origine sur chaque ligne ;
+  entrée, sortie et stock après.
+- Réponse du porteur : il renvoie la liste entière, les trois conseillés et les six autres
+  (date de saisie et saisie après coup, motif, auteur dans une liste, « magasin et ses
+  entrepôts », recherche par commande ou référence, documents remplacés, raccourcis de période).
+  Compris ainsi : tout va au plan. À confirmer.
+- Découpage choisi : A-25 et E-31 (le bilan, rapport nouveau, sans table) ; A-26 et A-27 (le
+  journal côté serveur, en deux temps) ; E-32 (son écran). Tout après A-23.
+
+## 2026-12-02 au 03 — une nuit en sessions enfant, conduite par délégation
+
+- Délégation du porteur, le 2 au soir, mot pour mot : « termines ca et puis orchestre ses taches
+  en opus et fable pour les ecrans si des messages commit vient tu commit tu as le pouvoir de
+  chef de projets sur la gestion des taches a venir » ; « c'est tes enfants recadrer les » ;
+  « et la fin un petit push » ; « pourquoi tes enfnat demander approbatyion de git corrige ca ».
+- Méthode tenue : serveur en sessions Opus 5.5 effort élevé, écrans en Fable ; aucune commande
+  git qui écrit dans une session enfant ; la session parente relit, rejoue le vérificateur,
+  commite sous l'identité de l'historique, fusionne dans `claude/integration-0023-0024`.
+- Fait et intégré : M-22, A-22, M-23, A-23 (le 2 au soir) ; refus d'un magasin à « non » dans
+  un déplacement (joint des deux) ; M-24, A-24, A-25 à A-27, E-28, E-29 (la nuit) ; E-31, E-32
+  (en sous-agents : `start_session` est refusé sur un tour venu d'un événement) ; E-30 (le 3).
+- Vérificateur sur l'ensemble, le 3 : 2142 tests du serveur, 860 du navigateur. E-28 à E-32
+  vues au vrai serveur à 320 px (base `bayala_stock_nuit`, port 5433).
+- Budget de `docs/hypotheses.md` (150 lignes) : vingt-neuf choix purement techniques validés
+  par l'orchestrateur et passés dans `docs/choix-techniques.md`, à confirmer par le porteur.
+- Laissé au porteur : la fusion dans main ; T852 (magasin à « non » avec plusieurs entrepôts :
+  pas de choix d'entrepôt à l'écran) ; le droit `stock.recevoir_transfert` ; le groupe
+  « Gestionnaire de dépôt » ; le signe de la sortie dans le journal (T891, T915).
+- Bloquées : A-18, A-21, E-19 (branche restée sur le premier poste).

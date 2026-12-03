@@ -154,7 +154,7 @@ export interface paths {
         /** Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir */
         get: operations["lister_sites"];
         put?: never;
-        /** Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001) */
+        /** Crée un magasin (MAG-001) avec son premier entrepôt (DEP-001), rendus ensemble, ou un entrepôt rattaché à un magasin */
         post: operations["creer_site"];
         delete?: never;
         options?: never;
@@ -175,7 +175,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas */
+        /** Renomme un site, l'archive ou le désarchive, change ce que vend un magasin (superutilisateur) ; code, nature et magasin ne changent pas */
         patch: operations["modifier_site"];
         trace?: never;
     };
@@ -359,8 +359,7 @@ export interface paths {
         /** Transferts lus par l'origine (envois) ou la destination (arrivées), récents d'abord */
         get: operations["lister_transferts"];
         put?: never;
-        /** Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire */
-        post: operations["envoyer_transfert"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -401,7 +400,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/transferts/{transfert_id}/reception": {
+    "/api/deplacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Déplacements lus par l'origine ou la destination, filtrés par état, récents d'abord */
+        get: operations["lister_deplacements"];
+        put?: never;
+        /** Prépare un déplacement en brouillon, sans stock ; en-tête Idempotency-Key obligatoire */
+        post: operations["preparer_deplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un déplacement : sites, état, lignes, et l'envoi et la réception s'il est validé */
+        get: operations["lire_deplacement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie la destination et les lignes d'un brouillon */
+        patch: operations["modifier_deplacement"];
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}/rejet": {
         parameters: {
             query?: never;
             header?: never;
@@ -410,8 +445,111 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire */
-        post: operations["recevoir_transfert"];
+        /** Rejette un brouillon, avec son motif ; il est gardé */
+        post: operations["rejeter_deplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deplacements/{deplacement_id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Valide un brouillon : écrit l'envoi et sa réception entière ; Idempotency-Key */
+        post: operations["valider_deplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventaires des sites lus, filtrés par site et par état, récents d'abord */
+        get: operations["lister_inventaires"];
+        put?: never;
+        /** Ouvre un inventaire sur un site, sans stock ; en-tête Idempotency-Key obligatoire */
+        post: operations["ouvrir_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un inventaire et ses lignes : compté, stock lu, écart, état (dont « à recompter ») */
+        get: operations["lire_inventaire"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/lignes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compte un article de l'inventaire, ou le recompte tant que sa ligne n'est pas validée */
+        post: operations["compter_ligne_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Valide les lignes comptées : écrit leurs écarts ; les lignes à recompter sont refusées une à une ; Idempotency-Key */
+        post: operations["valider_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}/cloture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clôt un inventaire : il ne change plus ; ses lignes non validées sont gardées */
+        post: operations["clore_inventaire"];
         delete?: never;
         options?: never;
         head?: never;
@@ -555,7 +693,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)
+         * Livre une commande depuis le magasin et ses entrepôts en un geste (Idempotency-Key)
          * @description Une `Livraison` par site, dans une transaction (ADR 0015) ; un refus dit chaque
          *     ligne refusée avec son rang dans le geste et son site, tous sites réunis (T360).
          */
@@ -574,10 +712,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont
-         * @description Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés
-         *     (ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement
-         *     s'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la
+         * Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses entrepôts s'ils en ont, sinon le seul entrepôt d'un magasin qui ne vend pas son stock
+         * @description Où se trouvent les articles demandés dans le magasin et ses entrepôts non archivés
+         *     (ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son
+         *     propre stock, jamais sinon ; un entrepôt s'il en a en stock présent ; et, pour un magasin
+         *     qui ne vend pas son stock, quand aucun entrepôt n'a l'article, son site par défaut (son
+         *     seul entrepôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la
          *     lecture : 403.
          */
         get: operations["emplacements_des_articles"];
@@ -630,8 +770,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Journal des mouvements : filtres site, article, nature, auteur, période */
+        /** Journal des mouvements : filtres site, magasin et ses entrepôts, article, nature, auteur, période, commande, référence, saisis après coup */
         get: operations["rapport_mouvements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/mouvements/auteurs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auteurs des mouvements lisibles, identifiant seul (filtre par auteur du journal) */
+        get: operations["rapport_mouvements_auteurs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -717,6 +874,40 @@ export interface paths {
         };
         /** Ruptures en fichier Excel (mêmes filtres, toutes les lignes) */
         get: operations["rapport_ruptures_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bilan de période par article : stock au début, une colonne par nature, à la fin */
+        get: operations["rapport_bilan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes) */
+        get: operations["rapport_bilan_xlsx"];
         put?: never;
         post?: never;
         delete?: never;
@@ -823,74 +1014,6 @@ export interface paths {
         };
         /** Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes) */
         get: operations["rapport_clients_xlsx"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/transit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Marchandise en transit : envois sans réception, filtres site, article, période */
-        get: operations["rapport_transit"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/transit.xlsx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes) */
-        get: operations["rapport_transit_xlsx"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/ecarts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Écarts à la réception des transferts : filtres site, article, période */
-        get: operations["rapport_ecarts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rapports/ecarts.xlsx": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes) */
-        get: operations["rapport_ecarts_xlsx"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1130,6 +1253,8 @@ export interface components {
             ecriture: boolean;
             /** Magasin */
             magasin?: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
         };
         /**
          * Erreur
@@ -1269,6 +1394,30 @@ export interface components {
             /** Archive */
             archive?: boolean | null;
         };
+        /**
+         * SiteCree
+         * @description Le site créé ; pour un magasin, son premier entrepôt dans `depot` (ADR 0023).
+         */
+        SiteCree: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+            /** Magasin */
+            magasin: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
+            /** Archive */
+            archive: boolean;
+            depot?: components["schemas"]["SiteSortie"] | null;
+        };
         /** SiteSortie */
         SiteSortie: {
             /** Id */
@@ -1284,6 +1433,8 @@ export interface components {
             nature: "magasin" | "depot";
             /** Magasin */
             magasin: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
             /** Archive */
             archive: boolean;
         };
@@ -1298,6 +1449,10 @@ export interface components {
             nature: "magasin" | "depot";
             /** Magasin */
             magasin?: number | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
+            /** Nom Depot */
+            nom_depot?: string | null;
         };
         /** SiteModification */
         SiteModification: {
@@ -1305,6 +1460,8 @@ export interface components {
             nom?: string | null;
             /** Archive */
             archive?: boolean | null;
+            /** Vend Son Stock */
+            vend_son_stock?: boolean | null;
         };
         /** FiltresUnites */
         FiltresUnites: {
@@ -1661,6 +1818,23 @@ export interface components {
             /** Articles */
             articles: number;
         };
+        /**
+         * Destination
+         * @description Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).
+         */
+        Destination: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nature
+             * @enum {string}
+             */
+            nature: "magasin" | "depot";
+        };
         /** LigneTransfert */
         LigneTransfert: {
             /** Article Id */
@@ -1752,49 +1926,381 @@ export interface components {
             lignes: components["schemas"]["LigneTransfert"][];
             reception: components["schemas"]["ReceptionSortie"] | null;
         };
-        /** EnvoiSaisie */
-        EnvoiSaisie: {
-            /** Site */
-            site: number;
-            /** Site Destination */
-            site_destination: number;
-            /** Lignes */
-            lignes: components["schemas"]["LigneSaisie"][];
-            /** Date Reelle */
-            date_reelle?: string | null;
+        /** FiltresDeplacements */
+        FiltresDeplacements: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /**
+             * Etat
+             * @default tous
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete" | "tous";
         };
-        /**
-         * Destination
-         * @description Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).
-         */
-        Destination: {
+        /** DeplacementResume */
+        DeplacementResume: {
             /** Id */
             id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete";
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /** Validateur */
+            validateur: string | null;
+            /** Motif Rejet */
+            motif_rejet: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /**
+             * Modifie Le
+             * Format: date-time
+             */
+            modifie_le: string;
+            /** Decide Le */
+            decide_le: string | null;
+            /** Date Reelle */
+            date_reelle: string | null;
+            /** Envoi Id */
+            envoi_id: number | null;
+            /** Envoi Numero */
+            envoi_numero: string | null;
+            /** Reception Id */
+            reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
+            /** Articles */
+            articles: number;
+        };
+        /** PageDeplacements */
+        PageDeplacements: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["DeplacementResume"][];
+        };
+        /** DeplacementDetail */
+        DeplacementDetail: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "brouillon" | "valide" | "rejete";
+            /** Origine Id */
+            origine_id: number;
+            /** Origine Code */
+            origine_code: string;
+            /** Origine Nom */
+            origine_nom: string;
+            /** Destination Id */
+            destination_id: number;
+            /** Destination Code */
+            destination_code: string;
+            /** Destination Nom */
+            destination_nom: string;
+            /** Auteur */
+            auteur: string;
+            /** Validateur */
+            validateur: string | null;
+            /** Motif Rejet */
+            motif_rejet: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /**
+             * Modifie Le
+             * Format: date-time
+             */
+            modifie_le: string;
+            /** Decide Le */
+            decide_le: string | null;
+            /** Date Reelle */
+            date_reelle: string | null;
+            /** Envoi Id */
+            envoi_id: number | null;
+            /** Envoi Numero */
+            envoi_numero: string | null;
+            /** Reception Id */
+            reception_id: number | null;
+            /** Reception Numero */
+            reception_numero: string | null;
+            /** Articles */
+            articles: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDeplacementSortie"][];
+        };
+        /** LigneDeplacementSortie */
+        LigneDeplacementSortie: {
+            /** Article Id */
+            article_id: number;
             /** Code */
             code: string;
             /** Nom */
             nom: string;
-            /**
-             * Nature
-             * @enum {string}
-             */
-            nature: "magasin" | "depot";
+            /** Unite */
+            unite: string;
+            /** Quantite */
+            quantite: string;
         };
-        /** ReceptionSaisie */
-        ReceptionSaisie: {
-            /** Site */
-            site: number;
-            /** Retour Expediteur */
-            retour_expediteur: boolean;
+        /** DeplacementSaisi */
+        DeplacementSaisi: {
+            /** Origine */
+            origine: number;
+            /** Destination */
+            destination: number;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
-            /**
-             * Motif
-             * @default
-             */
+        };
+        /** DeplacementModifie */
+        DeplacementModifie: {
+            /** Destination */
+            destination: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+        };
+        /** Rejet */
+        Rejet: {
+            /** Motif */
             motif: string;
+        };
+        /** Validation */
+        Validation: {
             /** Date Reelle */
             date_reelle?: string | null;
+        };
+        /** FiltresInventaires */
+        FiltresInventaires: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Site */
+            site?: number | null;
+            /**
+             * Etat
+             * @default tous
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos" | "tous";
+        };
+        /** InventaireResume */
+        InventaireResume: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+        };
+        /** PageInventaires */
+        PageInventaires: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["InventaireResume"][];
+        };
+        /** InventaireDetail */
+        InventaireDetail: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneInventaireSortie"][];
+        };
+        /** LigneInventaireSortie */
+        LigneInventaireSortie: {
+            /** Id */
+            id: number;
+            /** Article Id */
+            article_id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Unite */
+            unite: string;
+            /** Quantite Comptee */
+            quantite_comptee: string;
+            /** Stock Lu */
+            stock_lu: string;
+            /** Ecart */
+            ecart: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "a_valider" | "a_recompter" | "validee";
+            /**
+             * Compte Le
+             * Format: date-time
+             */
+            compte_le: string;
+            /**
+             * Saisi Le
+             * Format: date-time
+             */
+            saisi_le: string;
+            /** Auteur */
+            auteur: string;
+            /** Valide Par */
+            valide_par: string | null;
+            /** Valide Le */
+            valide_le: string | null;
+            /** Operation Id */
+            operation_id: number | null;
+            /** Operation Numero */
+            operation_numero: string | null;
+        };
+        /** Ouverture */
+        Ouverture: {
+            /** Site */
+            site: number;
+        };
+        /** Comptage */
+        Comptage: {
+            /** Article */
+            article: number;
+            /** Quantite */
+            quantite: string;
+            /** Compte Le */
+            compte_le?: string | null;
+        };
+        /** InventaireValide */
+        InventaireValide: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "ouvert" | "clos";
+            /** Site Id */
+            site_id: number;
+            /** Site Code */
+            site_code: string;
+            /** Site Nom */
+            site_nom: string;
+            /** Auteur */
+            auteur: string;
+            /**
+             * Ouvert Le
+             * Format: date-time
+             */
+            ouvert_le: string;
+            /** Clos Par */
+            clos_par: string | null;
+            /** Clos Le */
+            clos_le: string | null;
+            /** Articles */
+            articles: number;
+            /** Articles Valides */
+            articles_valides: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneInventaireSortie"][];
+            /** Operation Id */
+            operation_id: number | null;
+            /** Operation Numero */
+            operation_numero: string | null;
+            /** Validees */
+            validees: number[];
+            /** Refusees */
+            refusees: {
+                [key: string]: unknown;
+            }[];
+            /** Deja Enregistree */
+            deja_enregistree: boolean;
         };
         /** FiltresCommandes */
         FiltresCommandes: {
@@ -2307,7 +2813,7 @@ export interface components {
              */
             par_page: number;
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -2323,7 +2829,15 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
+            /** Commande */
+            commande?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Apres Coup */
+            apres_coup?: boolean | null;
+            /** Magasin */
+            magasin?: number | null;
         };
         /** LigneJournal */
         LigneJournal: {
@@ -2352,6 +2866,12 @@ export interface components {
             article_nom: string;
             /** Quantite */
             quantite: string;
+            /** Entree */
+            entree: string | null;
+            /** Sortie */
+            sortie: string | null;
+            /** Stock Apres */
+            stock_apres: string | null;
             /** En Transit */
             en_transit: boolean;
             /** Nature */
@@ -2362,6 +2882,36 @@ export interface components {
             operation_id: number;
             /** Numero */
             numero: string;
+            /** Commande Id */
+            commande_id: number | null;
+            /** Commande Numero */
+            commande_numero: string | null;
+            /** Client Id */
+            client_id: number | null;
+            /** Client Nom */
+            client_nom: string | null;
+            /** Deplacement Id */
+            deplacement_id: number | null;
+            /** Deplacement Numero */
+            deplacement_numero: string | null;
+            /** Origine Code */
+            origine_code: string | null;
+            /** Origine Nom */
+            origine_nom: string | null;
+            /** Destination Code */
+            destination_code: string | null;
+            /** Destination Nom */
+            destination_nom: string | null;
+            /** Annule Operation Id */
+            annule_operation_id: number | null;
+            /** Annule Numero */
+            annule_numero: string | null;
+            /** Document Etat */
+            document_etat: ("remplacé" | "contre-passé") | null;
+            /** Remplacant Operation Id */
+            remplacant_operation_id: number | null;
+            /** Remplacant Numero */
+            remplacant_numero: string | null;
             /** Auteur */
             auteur: string;
             /**
@@ -2369,6 +2919,8 @@ export interface components {
              * Format: date-time
              */
             date_saisie: string;
+            /** Saisi Apres Coup */
+            saisi_apres_coup: boolean;
             /** Motif */
             motif: string;
             /** Reference */
@@ -2390,6 +2942,7 @@ export interface components {
             depuis: string | null;
             /** Jusqua */
             jusqua: string | null;
+            totaux?: components["schemas"]["TotauxJournal"] | null;
             /** Elements */
             elements: components["schemas"]["LigneJournal"][];
         };
@@ -2408,10 +2961,31 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** TotauxJournal */
+        TotauxJournal: {
+            /** Entrees */
+            entrees: string;
+            /** Sorties */
+            sorties: string;
+        };
+        /** Auteur */
+        Auteur: {
+            /** Id */
+            id: number;
+            /** Identifiant */
+            identifiant: string;
+        };
+        /** PageAuteurs */
+        PageAuteurs: {
+            /** Elements */
+            elements: components["schemas"]["Auteur"][];
+            /** Total */
+            total: number;
+        };
         /** ParametresJournal */
         ParametresJournal: {
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -2427,7 +3001,15 @@ export interface components {
             /** Auteur */
             auteur?: number | null;
             /** Nature */
-            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+            nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
+            /** Commande */
+            commande?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Apres Coup */
+            apres_coup?: boolean | null;
+            /** Magasin */
+            magasin?: number | null;
         };
         /** PageCorrectionsFiltres */
         PageCorrectionsFiltres: {
@@ -2554,6 +3136,95 @@ export interface components {
             site?: number | null;
             /** Article */
             article?: number | null;
+        };
+        /** PageBilanFiltres */
+        PageBilanFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site: number;
+            /** Article */
+            article?: number | null;
+            /** Tri */
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+        };
+        /** ColonneDeNature */
+        ColonneDeNature: {
+            /** Cle */
+            cle: string;
+            /** Titre */
+            titre: string;
+        };
+        /** LigneBilan */
+        LigneBilan: {
+            /** Article Id */
+            article_id: number;
+            /** Article Code */
+            article_code: string;
+            /** Article Nom */
+            article_nom: string;
+            /** Unite */
+            unite: string;
+            /** Stock Debut */
+            stock_debut: string;
+            /** Natures */
+            natures: {
+                [key: string]: string;
+            };
+            /** Stock Fin */
+            stock_fin: string;
+        };
+        /** PageBilan */
+        PageBilan: {
+            /** Total */
+            total: number;
+            /** Tri */
+            tri?: string | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
+            /** Groupe */
+            groupe?: string | null;
+            /** Sous Totaux */
+            sous_totaux?: components["schemas"]["SousTotal"][] | null;
+            /** Site Id */
+            site_id: number;
+            /** Depuis */
+            depuis: string | null;
+            /** Jusqua */
+            jusqua: string | null;
+            /** Colonnes */
+            colonnes: components["schemas"]["ColonneDeNature"][];
+            /** Elements */
+            elements: components["schemas"]["LigneBilan"][];
+        };
+        /** ParametresBilan */
+        ParametresBilan: {
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
+            /** Site */
+            site: number;
+            /** Article */
+            article?: number | null;
+            /** Tri */
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
         };
         /** PageRapportCommandesFiltres */
         PageRapportCommandesFiltres: {
@@ -2861,233 +3532,6 @@ export interface components {
             /** Site */
             site?: number | null;
         };
-        /** PageTransitFiltres */
-        PageTransitFiltres: {
-            /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Par Page
-             * @default 50
-             */
-            par_page: number;
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** LigneTransit */
-        LigneTransit: {
-            /** Groupe */
-            groupe?: string | null;
-            /** Groupe Libelle */
-            groupe_libelle?: string | null;
-            /** Transfert Id */
-            transfert_id: number;
-            /** Transfert Numero */
-            transfert_numero: string;
-            /**
-             * Date Envoi
-             * Format: date-time
-             */
-            date_envoi: string;
-            /** Origine Id */
-            origine_id: number;
-            /** Origine Code */
-            origine_code: string;
-            /** Origine Nom */
-            origine_nom: string;
-            /** Destination Id */
-            destination_id: number;
-            /** Destination Code */
-            destination_code: string;
-            /** Destination Nom */
-            destination_nom: string;
-            /** Article Id */
-            article_id: number;
-            /** Article Code */
-            article_code: string;
-            /** Article Nom */
-            article_nom: string;
-            /** Envoye */
-            envoye: string;
-            /** Auteur Envoi */
-            auteur_envoi: string;
-            /** Reference */
-            reference: string;
-        };
-        /** PageTransit */
-        PageTransit: {
-            /** Total */
-            total: number;
-            /** Tri */
-            tri?: string | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: string | null;
-            /** Sous Totaux */
-            sous_totaux?: components["schemas"]["SousTotal"][] | null;
-            /** Depuis */
-            depuis: string | null;
-            /** Jusqua */
-            jusqua: string | null;
-            /** Elements */
-            elements: components["schemas"]["LigneTransit"][];
-        };
-        /** ParametresTransit */
-        ParametresTransit: {
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** PageEcartsFiltres */
-        PageEcartsFiltres: {
-            /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Par Page
-             * @default 50
-             */
-            par_page: number;
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
-        /** LigneEcart */
-        LigneEcart: {
-            /** Groupe */
-            groupe?: string | null;
-            /** Groupe Libelle */
-            groupe_libelle?: string | null;
-            /** Transfert Id */
-            transfert_id: number;
-            /** Transfert Numero */
-            transfert_numero: string;
-            /**
-             * Date Envoi
-             * Format: date-time
-             */
-            date_envoi: string;
-            /** Origine Id */
-            origine_id: number;
-            /** Origine Code */
-            origine_code: string;
-            /** Origine Nom */
-            origine_nom: string;
-            /** Destination Id */
-            destination_id: number;
-            /** Destination Code */
-            destination_code: string;
-            /** Destination Nom */
-            destination_nom: string;
-            /** Article Id */
-            article_id: number;
-            /** Article Code */
-            article_code: string;
-            /** Article Nom */
-            article_nom: string;
-            /** Envoye */
-            envoye: string;
-            /** Auteur Envoi */
-            auteur_envoi: string;
-            /** Reference */
-            reference: string;
-            /** Recu */
-            recu: string;
-            /** Ecart */
-            ecart: string;
-            /** Reception Id */
-            reception_id: number;
-            /** Reception Numero */
-            reception_numero: string;
-            /**
-             * Date Reception
-             * Format: date-time
-             */
-            date_reception: string;
-            /** Site Reception Code */
-            site_reception_code: string;
-            /** Retour Expediteur */
-            retour_expediteur: boolean;
-            /** Auteur Reception */
-            auteur_reception: string;
-            /** Motif Reception */
-            motif_reception: string;
-        };
-        /** PageEcarts */
-        PageEcarts: {
-            /** Total */
-            total: number;
-            /** Tri */
-            tri?: string | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: string | null;
-            /** Sous Totaux */
-            sous_totaux?: components["schemas"]["SousTotal"][] | null;
-            /** Depuis */
-            depuis: string | null;
-            /** Jusqua */
-            jusqua: string | null;
-            /** Elements */
-            elements: components["schemas"]["LigneEcart"][];
-        };
-        /** ParametresEcarts */
-        ParametresEcarts: {
-            /** Tri */
-            tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-            /** Sens */
-            sens?: ("asc" | "desc") | null;
-            /** Groupe */
-            groupe?: ("jour" | "origine" | "destination" | "article") | null;
-            /** Depuis */
-            depuis?: string | null;
-            /** Jusqua */
-            jusqua?: string | null;
-            /** Site */
-            site?: number | null;
-            /** Article */
-            article?: number | null;
-        };
         /** PageAuditFiltres */
         PageAuditFiltres: {
             /**
@@ -3109,7 +3553,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -3177,7 +3621,7 @@ export interface components {
             /** Jusqua */
             jusqua?: string | null;
             /** Table */
-            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+            table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
             /** Objet */
             objet?: number | null;
             /** Auteur */
@@ -4005,7 +4449,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SiteSortie"];
+                    "application/json": components["schemas"]["SiteCree"];
                 };
             };
             /** @description Unauthorized */
@@ -4722,75 +5166,6 @@ export interface operations {
             };
         };
     };
-    envoyer_transfert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnvoiSaisie"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransfertDetail"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
     destinations_d_un_envoi: {
         parameters: {
             query?: never;
@@ -4887,18 +5262,67 @@ export interface operations {
             };
         };
     };
-    recevoir_transfert: {
+    lister_deplacements: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                etat?: "brouillon" | "valide" | "rejete" | "tous";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDeplacements"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    preparer_deplacement: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                transfert_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReceptionSaisie"];
+                "application/json": components["schemas"]["DeplacementSaisi"];
             };
         };
         responses: {
@@ -4908,7 +5332,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransfertDetail"];
+                    "application/json": components["schemas"]["DeplacementDetail"];
                 };
             };
             /** @description Bad Request */
@@ -4949,6 +5373,652 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    modifier_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeplacementModifie"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rejeter_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rejet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    valider_deplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Validation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeplacementDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_inventaires: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+                site?: number | null;
+                etat?: "ouvert" | "clos" | "tous";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInventaires"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    ouvrir_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ouverture"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lire_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    compter_ligne_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Comptage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    valider_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireValide"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    clore_inventaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventaireDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6000,7 +7070,7 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -6008,7 +7078,11 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
+                commande?: string | null;
+                reference?: string | null;
+                apres_coup?: boolean | null;
+                magasin?: number | null;
             };
             header?: never;
             path?: never;
@@ -6054,10 +7128,60 @@ export interface operations {
             };
         };
     };
+    rapport_mouvements_auteurs: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAuteurs"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_mouvements_xlsx: {
         parameters: {
             query?: {
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "en_transit" | "nature_libelle" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -6065,7 +7189,11 @@ export interface operations {
                 site?: number | null;
                 article?: number | null;
                 auteur?: number | null;
-                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception") | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
+                commande?: string | null;
+                reference?: string | null;
+                apres_coup?: boolean | null;
+                magasin?: number | null;
             };
             header?: never;
             path?: never;
@@ -6290,6 +7418,116 @@ export interface operations {
                 jusqua?: string | null;
                 site?: number | null;
                 article?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan: {
+        parameters: {
+            query: {
+                page?: number;
+                par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site: number;
+                article?: number | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+                sens?: ("asc" | "desc") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageBilan"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_xlsx: {
+        parameters: {
+            query: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site: number;
+                article?: number | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+                sens?: ("asc" | "desc") | null;
             };
             header?: never;
             path?: never;
@@ -6687,230 +7925,6 @@ export interface operations {
             };
         };
     };
-    rapport_transit: {
-        parameters: {
-            query?: {
-                page?: number;
-                par_page?: number;
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageTransit"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_transit_xlsx: {
-        parameters: {
-            query?: {
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "auteur_envoi" | "reference") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fichier Excel du rapport */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_ecarts: {
-        parameters: {
-            query?: {
-                page?: number;
-                par_page?: number;
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEcarts"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
-    rapport_ecarts_xlsx: {
-        parameters: {
-            query?: {
-                tri?: ("transfert_numero" | "date_envoi" | "origine_code" | "origine_nom" | "destination_code" | "destination_nom" | "article_code" | "article_nom" | "envoye" | "recu" | "ecart" | "reception_numero" | "date_reception" | "site_reception_code" | "retour_expediteur" | "auteur_reception" | "motif_reception") | null;
-                sens?: ("asc" | "desc") | null;
-                groupe?: ("jour" | "origine" | "destination" | "article") | null;
-                depuis?: string | null;
-                jusqua?: string | null;
-                site?: number | null;
-                article?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fichier Excel du rapport */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Erreur"];
-                };
-            };
-        };
-    };
     rapport_audit: {
         parameters: {
             query?: {
@@ -6920,7 +7934,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };
@@ -6975,7 +7989,7 @@ export interface operations {
                 sens?: ("asc" | "desc") | null;
                 depuis?: string | null;
                 jusqua?: string | null;
-                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande") | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
                 objet?: number | null;
                 auteur?: number | null;
             };

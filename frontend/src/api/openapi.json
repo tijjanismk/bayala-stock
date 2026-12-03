@@ -868,7 +868,7 @@
       },
       "post": {
         "operationId": "creer_site",
-        "summary": "Crée un magasin (code MAG-001) ou un dépôt rattaché à un magasin (DEP-001)",
+        "summary": "Crée un magasin (MAG-001) avec son premier entrepôt (DEP-001), rendus ensemble, ou un entrepôt rattaché à un magasin",
         "parameters": [],
         "responses": {
           "201": {
@@ -876,7 +876,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SiteSortie"
+                  "$ref": "#/components/schemas/SiteCree"
                 }
               }
             }
@@ -935,7 +935,7 @@
     "/api/sites/{site_id}": {
       "patch": {
         "operationId": "modifier_site",
-        "summary": "Renomme un site, l'archive ou le désarchive ; code, nature et magasin ne changent pas",
+        "summary": "Renomme un site, l'archive ou le désarchive, change ce que vend un magasin (superutilisateur) ; code, nature et magasin ne changent pas",
         "parameters": [
           {
             "in": "path",
@@ -2149,91 +2149,6 @@
             "Porte": []
           }
         ]
-      },
-      "post": {
-        "operationId": "envoyer_transfert",
-        "summary": "Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransfertDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "stock"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnvoiSaisie"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
       }
     },
     "/api/transferts/destinations": {
@@ -2364,38 +2279,113 @@
         ]
       }
     },
-    "/api/transferts/{transfert_id}/reception": {
-      "post": {
-        "operationId": "recevoir_transfert",
-        "summary": "Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire",
+    "/api/deplacements": {
+      "get": {
+        "operationId": "lister_deplacements",
+        "summary": "Déplacements lus par l'origine ou la destination, filtrés par état, récents d'abord",
         "parameters": [
           {
-            "in": "path",
-            "name": "transfert_id",
+            "in": "query",
+            "name": "page",
             "schema": {
-              "title": "Transfert Id",
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
               "type": "integer"
             },
-            "required": true
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "default": "tous",
+              "enum": [
+                "brouillon",
+                "valide",
+                "rejete",
+                "tous"
+              ],
+              "title": "Etat",
+              "type": "string"
+            },
+            "required": false
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDeplacements"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "preparer_deplacement",
+        "summary": "Prépare un déplacement en brouillon, sans stock ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
         "responses": {
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransfertDetail"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
+                  "$ref": "#/components/schemas/DeplacementDetail"
                 }
               }
             }
@@ -2412,6 +2402,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2452,18 +2452,919 @@
           }
         },
         "tags": [
-          "stock"
+          "déplacements"
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceptionSaisie"
+                "$ref": "#/components/schemas/DeplacementSaisi"
               }
             }
           },
           "required": true
         },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}": {
+      "get": {
+        "operationId": "lire_deplacement",
+        "summary": "Un déplacement : sites, état, lignes, et l'envoi et la réception s'il est validé",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "modifier_deplacement",
+        "summary": "Modifie la destination et les lignes d'un brouillon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeplacementModifie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}/rejet": {
+      "post": {
+        "operationId": "rejeter_deplacement",
+        "summary": "Rejette un brouillon, avec son motif ; il est gardé",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rejet"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/deplacements/{deplacement_id}/validation": {
+      "post": {
+        "operationId": "valider_deplacement",
+        "summary": "Valide un brouillon : écrit l'envoi et sa réception entière ; Idempotency-Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeplacementDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Validation"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires": {
+      "get": {
+        "operationId": "lister_inventaires",
+        "summary": "Inventaires des sites lus, filtrés par site et par état, récents d'abord",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "default": "tous",
+              "enum": [
+                "ouvert",
+                "clos",
+                "tous"
+              ],
+              "title": "Etat",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageInventaires"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "ouvrir_inventaire",
+        "summary": "Ouvre un inventaire sur un site, sans stock ; en-tête Idempotency-Key obligatoire",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ouverture"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}": {
+      "get": {
+        "operationId": "lire_inventaire",
+        "summary": "Un inventaire et ses lignes : compté, stock lu, écart, état (dont « à recompter »)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/lignes": {
+      "post": {
+        "operationId": "compter_ligne_inventaire",
+        "summary": "Compte un article de l'inventaire, ou le recompte tant que sa ligne n'est pas validée",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Comptage"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/validation": {
+      "post": {
+        "operationId": "valider_inventaire",
+        "summary": "Valide les lignes comptées : écrit leurs écarts ; les lignes à recompter sont refusées une à une ; Idempotency-Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireValide"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}/cloture": {
+      "post": {
+        "operationId": "clore_inventaire",
+        "summary": "Clôt un inventaire : il ne change plus ; ses lignes non validées sont gardées",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventaireDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
         "security": [
           {
             "Porte": []
@@ -3612,7 +4513,7 @@
     "/api/commandes/{commande_id}/livraisons/sites": {
       "post": {
         "operationId": "livrer_depuis_sites",
-        "summary": "Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)",
+        "summary": "Livre une commande depuis le magasin et ses entrepôts en un geste (Idempotency-Key)",
         "parameters": [
           {
             "in": "path",
@@ -3720,7 +4621,7 @@
     "/api/magasins/{magasin_id}/emplacements": {
       "get": {
         "operationId": "emplacements_des_articles",
-        "summary": "Sites qui ont du stock des articles : le magasin toujours, ses dépôts s'ils en ont",
+        "summary": "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses entrepôts s'ils en ont, sinon le seul entrepôt d'un magasin qui ne vend pas son stock",
         "parameters": [
           {
             "in": "path",
@@ -3792,7 +4693,7 @@
             }
           }
         },
-        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015, 0022) : par article, le magasin toujours (même à zéro), un dépôt seulement\ns'il en a en stock présent ; lecture seule, rien n'est réservé. Magasin hors de la\nlecture : 403.",
+        "description": "Où se trouvent les articles demandés dans le magasin et ses entrepôts non archivés\n(ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son\npropre stock, jamais sinon ; un entrepôt s'il en a en stock présent ; et, pour un magasin\nqui ne vend pas son stock, quand aucun entrepôt n'a l'article, son site par défaut (son\nseul entrepôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la\nlecture : 403.",
         "tags": [
           "commandes"
         ],
@@ -4020,7 +4921,7 @@
     "/api/rapports/mouvements": {
       "get": {
         "operationId": "rapport_mouvements",
-        "summary": "Journal des mouvements : filtres site, article, nature, auteur, période",
+        "summary": "Journal des mouvements : filtres site, magasin et ses entrepôts, article, nature, auteur, période, commande, référence, saisis après coup",
         "parameters": [
           {
             "in": "query",
@@ -4058,11 +4959,17 @@
                     "article_code",
                     "article_nom",
                     "quantite",
+                    "entree",
+                    "sortie",
                     "en_transit",
                     "nature_libelle",
                     "numero",
+                    "annule_numero",
+                    "document_etat",
+                    "remplacant_numero",
                     "auteur",
                     "date_saisie",
+                    "saisi_apres_coup",
                     "motif",
                     "reference"
                   ],
@@ -4219,7 +5126,9 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "contre_passation",
+                    "inventaire"
                   ],
                   "type": "string"
                 },
@@ -4228,6 +5137,74 @@
                 }
               ],
               "title": "Nature"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "apres_coup",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apres Coup"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
             },
             "required": false
           }
@@ -4239,6 +5216,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PageJournal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/mouvements/auteurs": {
+      "get": {
+        "operationId": "rapport_mouvements_auteurs",
+        "summary": "Auteurs des mouvements lisibles, identifiant seul (filtre par auteur du journal)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAuteurs"
                 }
               }
             }
@@ -4302,11 +5360,17 @@
                     "article_code",
                     "article_nom",
                     "quantite",
+                    "entree",
+                    "sortie",
                     "en_transit",
                     "nature_libelle",
                     "numero",
+                    "annule_numero",
+                    "document_etat",
+                    "remplacant_numero",
                     "auteur",
                     "date_saisie",
+                    "saisi_apres_coup",
                     "motif",
                     "reference"
                   ],
@@ -4463,7 +5527,9 @@
                     "livraison",
                     "retour",
                     "envoi",
-                    "reception"
+                    "reception",
+                    "contre_passation",
+                    "inventaire"
                   ],
                   "type": "string"
                 },
@@ -4472,6 +5538,74 @@
                 }
               ],
               "title": "Nature"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "apres_coup",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apres Coup"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
             },
             "required": false
           }
@@ -5296,6 +6430,376 @@
                 }
               ],
               "title": "Article"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan": {
+      "get": {
+        "operationId": "rapport_bilan",
+        "summary": "Bilan de période par article : stock au début, une colonne par nature, à la fin",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "stock_debut",
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "contre_passation",
+                    "inventaire",
+                    "stock_fin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageBilan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan.xlsx": {
+      "get": {
+        "operationId": "rapport_bilan_xlsx",
+        "summary": "Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "stock_debut",
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "contre_passation",
+                    "inventaire",
+                    "stock_fin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
             },
             "required": false
           }
@@ -6584,862 +8088,6 @@
         ]
       }
     },
-    "/api/rapports/transit": {
-      "get": {
-        "operationId": "rapport_transit",
-        "summary": "Marchandise en transit : envois sans réception, filtres site, article, période",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "par_page",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Par Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "auteur_envoi",
-                    "reference"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageTransit"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/transit.xlsx": {
-      "get": {
-        "operationId": "rapport_transit_xlsx",
-        "summary": "Marchandise en transit en fichier Excel (mêmes filtres, toutes les lignes)",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "auteur_envoi",
-                    "reference"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "Fichier Excel du rapport",
-            "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/ecarts": {
-      "get": {
-        "operationId": "rapport_ecarts",
-        "summary": "Écarts à la réception des transferts : filtres site, article, période",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "par_page",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Par Page",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "recu",
-                    "ecart",
-                    "reception_numero",
-                    "date_reception",
-                    "site_reception_code",
-                    "retour_expediteur",
-                    "auteur_reception",
-                    "motif_reception"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageEcarts"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
-    "/api/rapports/ecarts.xlsx": {
-      "get": {
-        "operationId": "rapport_ecarts_xlsx",
-        "summary": "Écarts des transferts en fichier Excel (mêmes filtres, toutes les lignes)",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tri",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "transfert_numero",
-                    "date_envoi",
-                    "origine_code",
-                    "origine_nom",
-                    "destination_code",
-                    "destination_nom",
-                    "article_code",
-                    "article_nom",
-                    "envoye",
-                    "recu",
-                    "ecart",
-                    "reception_numero",
-                    "date_reception",
-                    "site_reception_code",
-                    "retour_expediteur",
-                    "auteur_reception",
-                    "motif_reception"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tri"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "sens",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Sens"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "groupe",
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jour",
-                    "origine",
-                    "destination",
-                    "article"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Groupe"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "depuis",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Depuis"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "jusqua",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Jusqua"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "site",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "article",
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Article"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erreur"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "Fichier Excel du rapport",
-            "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "rapports"
-        ],
-        "security": [
-          {
-            "Porte": []
-          }
-        ]
-      }
-    },
     "/api/rapports/audit": {
       "get": {
         "operationId": "rapport_audit",
@@ -7564,7 +8212,11 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement",
+                    "stock_inventaire",
+                    "stock_ligneinventaire"
                   ],
                   "type": "string"
                 },
@@ -7766,7 +8418,11 @@
                     "auth_permission",
                     "comptes_siteautorise",
                     "commandes_commande",
-                    "commandes_lignecommande"
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement",
+                    "stock_inventaire",
+                    "stock_ligneinventaire"
                   ],
                   "type": "string"
                 },
@@ -8669,6 +9325,17 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           }
         },
         "required": [
@@ -9062,6 +9729,77 @@
         "title": "ClientModification",
         "type": "object"
       },
+      "SiteCree": {
+        "description": "Le site créé ; pour un magasin, son premier entrepôt dans `depot` (ADR 0023).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
+          },
+          "archive": {
+            "title": "Archive",
+            "type": "boolean"
+          },
+          "depot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteSortie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature",
+          "magasin",
+          "archive"
+        ],
+        "title": "SiteCree",
+        "type": "object"
+      },
       "SiteSortie": {
         "properties": {
           "id": {
@@ -9094,6 +9832,17 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           },
           "archive": {
             "title": "Archive",
@@ -9138,6 +9887,30 @@
               }
             ],
             "title": "Magasin"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
+          },
+          "nom_depot": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Depot"
           }
         },
         "required": [
@@ -9173,6 +9946,17 @@
               }
             ],
             "title": "Archive"
+          },
+          "vend_son_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vend Son Stock"
           }
         },
         "title": "SiteModification",
@@ -10164,6 +10948,39 @@
         "title": "TransfertResume",
         "type": "object"
       },
+      "Destination": {
+        "description": "Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "nature": {
+            "enum": [
+              "magasin",
+              "depot"
+            ],
+            "title": "Nature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "nature"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "LigneTransfert": {
         "properties": {
           "article_id": {
@@ -10410,23 +11227,119 @@
         "title": "TransfertDetail",
         "type": "object"
       },
-      "EnvoiSaisie": {
-        "additionalProperties": false,
+      "FiltresDeplacements": {
         "properties": {
-          "site": {
-            "title": "Site",
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
             "type": "integer"
           },
-          "site_destination": {
-            "title": "Site Destination",
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
             "type": "integer"
           },
-          "lignes": {
-            "items": {
-              "$ref": "#/components/schemas/LigneSaisie"
-            },
-            "title": "Lignes",
-            "type": "array"
+          "etat": {
+            "default": "tous",
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
+          }
+        },
+        "title": "FiltresDeplacements",
+        "type": "object"
+      },
+      "DeplacementResume": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "validateur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validateur"
+          },
+          "motif_rejet": {
+            "title": "Motif Rejet",
+            "type": "string"
+          },
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "decide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide Le"
           },
           "date_reelle": {
             "anyOf": [
@@ -10439,21 +11352,286 @@
               }
             ],
             "title": "Date Reelle"
+          },
+          "envoi_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Id"
+          },
+          "envoi_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Numero"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
           }
         },
         "required": [
-          "site",
-          "site_destination",
-          "lignes"
+          "id",
+          "numero",
+          "etat",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "validateur",
+          "motif_rejet",
+          "cree_le",
+          "modifie_le",
+          "decide_le",
+          "date_reelle",
+          "envoi_id",
+          "envoi_numero",
+          "reception_id",
+          "reception_numero",
+          "articles"
         ],
-        "title": "EnvoiSaisie",
+        "title": "DeplacementResume",
         "type": "object"
       },
-      "Destination": {
-        "description": "Un site vers lequel on peut envoyer ; rien d'autre d'un site non lu (ADR 0014).",
+      "PageDeplacements": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/DeplacementResume"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageDeplacements",
+        "type": "object"
+      },
+      "DeplacementDetail": {
         "properties": {
           "id": {
             "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "brouillon",
+              "valide",
+              "rejete"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "origine_id": {
+            "title": "Origine Id",
+            "type": "integer"
+          },
+          "origine_code": {
+            "title": "Origine Code",
+            "type": "string"
+          },
+          "origine_nom": {
+            "title": "Origine Nom",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "integer"
+          },
+          "destination_code": {
+            "title": "Destination Code",
+            "type": "string"
+          },
+          "destination_nom": {
+            "title": "Destination Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "validateur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validateur"
+          },
+          "motif_rejet": {
+            "title": "Motif Rejet",
+            "type": "string"
+          },
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "decide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide Le"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "envoi_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Id"
+          },
+          "envoi_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envoi Numero"
+          },
+          "reception_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Id"
+          },
+          "reception_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Numero"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeplacementSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "origine_id",
+          "origine_code",
+          "origine_nom",
+          "destination_id",
+          "destination_code",
+          "destination_nom",
+          "auteur",
+          "validateur",
+          "motif_rejet",
+          "cree_le",
+          "modifie_le",
+          "decide_le",
+          "date_reelle",
+          "envoi_id",
+          "envoi_numero",
+          "reception_id",
+          "reception_numero",
+          "articles",
+          "lignes"
+        ],
+        "title": "DeplacementDetail",
+        "type": "object"
+      },
+      "LigneDeplacementSortie": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
             "type": "integer"
           },
           "code": {
@@ -10464,34 +11642,35 @@
             "title": "Nom",
             "type": "string"
           },
-          "nature": {
-            "enum": [
-              "magasin",
-              "depot"
-            ],
-            "title": "Nature",
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
             "type": "string"
           }
         },
         "required": [
-          "id",
+          "article_id",
           "code",
           "nom",
-          "nature"
+          "unite",
+          "quantite"
         ],
-        "title": "Destination",
+        "title": "LigneDeplacementSortie",
         "type": "object"
       },
-      "ReceptionSaisie": {
+      "DeplacementSaisi": {
         "additionalProperties": false,
         "properties": {
-          "site": {
-            "title": "Site",
+          "origine": {
+            "title": "Origine",
             "type": "integer"
           },
-          "retour_expediteur": {
-            "title": "Retour Expediteur",
-            "type": "boolean"
+          "destination": {
+            "title": "Destination",
+            "type": "integer"
           },
           "lignes": {
             "items": {
@@ -10499,13 +11678,56 @@
             },
             "title": "Lignes",
             "type": "array"
+          }
+        },
+        "required": [
+          "origine",
+          "destination",
+          "lignes"
+        ],
+        "title": "DeplacementSaisi",
+        "type": "object"
+      },
+      "DeplacementModifie": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "title": "Destination",
+            "type": "integer"
           },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination",
+          "lignes"
+        ],
+        "title": "DeplacementModifie",
+        "type": "object"
+      },
+      "Rejet": {
+        "additionalProperties": false,
+        "properties": {
           "motif": {
-            "default": "",
             "maxLength": 500,
             "title": "Motif",
             "type": "string"
-          },
+          }
+        },
+        "required": [
+          "motif"
+        ],
+        "title": "Rejet",
+        "type": "object"
+      },
+      "Validation": {
+        "additionalProperties": false,
+        "properties": {
           "date_reelle": {
             "anyOf": [
               {
@@ -10519,12 +11741,563 @@
             "title": "Date Reelle"
           }
         },
+        "title": "Validation",
+        "type": "object"
+      },
+      "FiltresInventaires": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "etat": {
+            "default": "tous",
+            "enum": [
+              "ouvert",
+              "clos",
+              "tous"
+            ],
+            "title": "Etat",
+            "type": "string"
+          }
+        },
+        "title": "FiltresInventaires",
+        "type": "object"
+      },
+      "InventaireResume": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          }
+        },
         "required": [
-          "site",
-          "retour_expediteur",
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides"
+        ],
+        "title": "InventaireResume",
+        "type": "object"
+      },
+      "PageInventaires": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/InventaireResume"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "elements"
+        ],
+        "title": "PageInventaires",
+        "type": "object"
+      },
+      "InventaireDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneInventaireSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides",
           "lignes"
         ],
-        "title": "ReceptionSaisie",
+        "title": "InventaireDetail",
+        "type": "object"
+      },
+      "LigneInventaireSortie": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "quantite_comptee": {
+            "title": "Quantite Comptee",
+            "type": "string"
+          },
+          "stock_lu": {
+            "title": "Stock Lu",
+            "type": "string"
+          },
+          "ecart": {
+            "title": "Ecart",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "a_valider",
+              "a_recompter",
+              "validee"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "compte_le": {
+            "format": "date-time",
+            "title": "Compte Le",
+            "type": "string"
+          },
+          "saisi_le": {
+            "format": "date-time",
+            "title": "Saisi Le",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "valide_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valide Par"
+          },
+          "valide_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valide Le"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "operation_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Numero"
+          }
+        },
+        "required": [
+          "id",
+          "article_id",
+          "code",
+          "nom",
+          "unite",
+          "quantite_comptee",
+          "stock_lu",
+          "ecart",
+          "etat",
+          "compte_le",
+          "saisi_le",
+          "auteur",
+          "valide_par",
+          "valide_le",
+          "operation_id",
+          "operation_numero"
+        ],
+        "title": "LigneInventaireSortie",
+        "type": "object"
+      },
+      "Ouverture": {
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "Ouverture",
+        "type": "object"
+      },
+      "Comptage": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "compte_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compte Le"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "Comptage",
+        "type": "object"
+      },
+      "InventaireValide": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "etat": {
+            "enum": [
+              "ouvert",
+              "clos"
+            ],
+            "title": "Etat",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "ouvert_le": {
+            "format": "date-time",
+            "title": "Ouvert Le",
+            "type": "string"
+          },
+          "clos_par": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Par"
+          },
+          "clos_le": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clos Le"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "articles_valides": {
+            "title": "Articles Valides",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneInventaireSortie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "operation_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Numero"
+          },
+          "validees": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Validees",
+            "type": "array"
+          },
+          "refusees": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Refusees",
+            "type": "array"
+          },
+          "deja_enregistree": {
+            "title": "Deja Enregistree",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "etat",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "auteur",
+          "ouvert_le",
+          "clos_par",
+          "clos_le",
+          "articles",
+          "articles_valides",
+          "lignes",
+          "operation_id",
+          "operation_numero",
+          "validees",
+          "refusees",
+          "deja_enregistree"
+        ],
+        "title": "InventaireValide",
         "type": "object"
       },
       "FiltresCommandes": {
@@ -11906,11 +13679,17 @@
                   "article_code",
                   "article_nom",
                   "quantite",
+                  "entree",
+                  "sortie",
                   "en_transit",
                   "nature_libelle",
                   "numero",
+                  "annule_numero",
+                  "document_etat",
+                  "remplacant_numero",
                   "auteur",
                   "date_saisie",
+                  "saisi_apres_coup",
                   "motif",
                   "reference"
                 ],
@@ -12027,7 +13806,9 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "contre_passation",
+                  "inventaire"
                 ],
                 "type": "string"
               },
@@ -12036,6 +13817,54 @@
               }
             ],
             "title": "Nature"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "apres_coup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres Coup"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
           }
         },
         "title": "PageJournalFiltres",
@@ -12102,6 +13931,39 @@
             "title": "Quantite",
             "type": "string"
           },
+          "entree": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entree"
+          },
+          "sortie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortie"
+          },
+          "stock_apres": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Apres"
+          },
           "en_transit": {
             "title": "En Transit",
             "type": "boolean"
@@ -12122,6 +13984,175 @@
             "title": "Numero",
             "type": "string"
           },
+          "commande_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Id"
+          },
+          "commande_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande Numero"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "deplacement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement Id"
+          },
+          "deplacement_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement Numero"
+          },
+          "origine_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Code"
+          },
+          "origine_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Nom"
+          },
+          "destination_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Code"
+          },
+          "destination_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Nom"
+          },
+          "annule_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annule Operation Id"
+          },
+          "annule_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annule Numero"
+          },
+          "document_etat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remplacé",
+                  "contre-passé"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Etat"
+          },
+          "remplacant_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Operation Id"
+          },
+          "remplacant_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Numero"
+          },
           "auteur": {
             "title": "Auteur",
             "type": "string"
@@ -12130,6 +14161,10 @@
             "format": "date-time",
             "title": "Date Saisie",
             "type": "string"
+          },
+          "saisi_apres_coup": {
+            "title": "Saisi Apres Coup",
+            "type": "boolean"
           },
           "motif": {
             "title": "Motif",
@@ -12150,13 +14185,32 @@
           "article_code",
           "article_nom",
           "quantite",
+          "entree",
+          "sortie",
+          "stock_apres",
           "en_transit",
           "nature",
           "nature_libelle",
           "operation_id",
           "numero",
+          "commande_id",
+          "commande_numero",
+          "client_id",
+          "client_nom",
+          "deplacement_id",
+          "deplacement_numero",
+          "origine_code",
+          "origine_nom",
+          "destination_code",
+          "destination_nom",
+          "annule_operation_id",
+          "annule_numero",
+          "document_etat",
+          "remplacant_operation_id",
+          "remplacant_numero",
           "auteur",
           "date_saisie",
+          "saisi_apres_coup",
           "motif",
           "reference"
         ],
@@ -12244,6 +14298,16 @@
             ],
             "title": "Jusqua"
           },
+          "totaux": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TotauxJournal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/LigneJournal"
@@ -12309,6 +14373,63 @@
         "title": "SousTotal",
         "type": "object"
       },
+      "TotauxJournal": {
+        "properties": {
+          "entrees": {
+            "title": "Entrees",
+            "type": "string"
+          },
+          "sorties": {
+            "title": "Sorties",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entrees",
+          "sorties"
+        ],
+        "title": "TotauxJournal",
+        "type": "object"
+      },
+      "Auteur": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "identifiant": {
+            "title": "Identifiant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "identifiant"
+        ],
+        "title": "Auteur",
+        "type": "object"
+      },
+      "PageAuteurs": {
+        "properties": {
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/Auteur"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elements",
+          "total"
+        ],
+        "title": "PageAuteurs",
+        "type": "object"
+      },
       "ParametresJournal": {
         "properties": {
           "tri": {
@@ -12321,11 +14442,17 @@
                   "article_code",
                   "article_nom",
                   "quantite",
+                  "entree",
+                  "sortie",
                   "en_transit",
                   "nature_libelle",
                   "numero",
+                  "annule_numero",
+                  "document_etat",
+                  "remplacant_numero",
                   "auteur",
                   "date_saisie",
+                  "saisi_apres_coup",
                   "motif",
                   "reference"
                 ],
@@ -12442,7 +14569,9 @@
                   "livraison",
                   "retour",
                   "envoi",
-                  "reception"
+                  "reception",
+                  "contre_passation",
+                  "inventaire"
                 ],
                 "type": "string"
               },
@@ -12451,6 +14580,54 @@
               }
             ],
             "title": "Nature"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "apres_coup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres Coup"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
           }
         },
         "title": "ParametresJournal",
@@ -13054,6 +15231,382 @@
           }
         },
         "title": "ParametresRuptures",
+        "type": "object"
+      },
+      "PageBilanFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "stock_debut",
+                  "stock_initial",
+                  "entree",
+                  "correction",
+                  "livraison",
+                  "retour",
+                  "envoi",
+                  "reception",
+                  "contre_passation",
+                  "inventaire",
+                  "stock_fin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "PageBilanFiltres",
+        "type": "object"
+      },
+      "ColonneDeNature": {
+        "properties": {
+          "cle": {
+            "title": "Cle",
+            "type": "string"
+          },
+          "titre": {
+            "title": "Titre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cle",
+          "titre"
+        ],
+        "title": "ColonneDeNature",
+        "type": "object"
+      },
+      "LigneBilan": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_code": {
+            "title": "Article Code",
+            "type": "string"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "unite": {
+            "title": "Unite",
+            "type": "string"
+          },
+          "stock_debut": {
+            "title": "Stock Debut",
+            "type": "string"
+          },
+          "natures": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Natures",
+            "type": "object"
+          },
+          "stock_fin": {
+            "title": "Stock Fin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "article_code",
+          "article_nom",
+          "unite",
+          "stock_debut",
+          "natures",
+          "stock_fin"
+        ],
+        "title": "LigneBilan",
+        "type": "object"
+      },
+      "PageBilan": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "colonnes": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneDeNature"
+            },
+            "title": "Colonnes",
+            "type": "array"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneBilan"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "site_id",
+          "depuis",
+          "jusqua",
+          "colonnes",
+          "elements"
+        ],
+        "title": "PageBilan",
+        "type": "object"
+      },
+      "ParametresBilan": {
+        "properties": {
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "article_code",
+                  "article_nom",
+                  "unite",
+                  "stock_debut",
+                  "stock_initial",
+                  "entree",
+                  "correction",
+                  "livraison",
+                  "retour",
+                  "envoi",
+                  "reception",
+                  "contre_passation",
+                  "inventaire",
+                  "stock_fin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "title": "ParametresBilan",
         "type": "object"
       },
       "PageRapportCommandesFiltres": {
@@ -14333,946 +16886,6 @@
         "title": "ParametresClients",
         "type": "object"
       },
-      "PageTransitFiltres": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "minimum": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "par_page": {
-            "default": 50,
-            "maximum": 200,
-            "minimum": 1,
-            "title": "Par Page",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "auteur_envoi",
-                  "reference"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "PageTransitFiltres",
-        "type": "object"
-      },
-      "LigneTransit": {
-        "properties": {
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "groupe_libelle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe Libelle"
-          },
-          "transfert_id": {
-            "title": "Transfert Id",
-            "type": "integer"
-          },
-          "transfert_numero": {
-            "title": "Transfert Numero",
-            "type": "string"
-          },
-          "date_envoi": {
-            "format": "date-time",
-            "title": "Date Envoi",
-            "type": "string"
-          },
-          "origine_id": {
-            "title": "Origine Id",
-            "type": "integer"
-          },
-          "origine_code": {
-            "title": "Origine Code",
-            "type": "string"
-          },
-          "origine_nom": {
-            "title": "Origine Nom",
-            "type": "string"
-          },
-          "destination_id": {
-            "title": "Destination Id",
-            "type": "integer"
-          },
-          "destination_code": {
-            "title": "Destination Code",
-            "type": "string"
-          },
-          "destination_nom": {
-            "title": "Destination Nom",
-            "type": "string"
-          },
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "article_code": {
-            "title": "Article Code",
-            "type": "string"
-          },
-          "article_nom": {
-            "title": "Article Nom",
-            "type": "string"
-          },
-          "envoye": {
-            "title": "Envoye",
-            "type": "string"
-          },
-          "auteur_envoi": {
-            "title": "Auteur Envoi",
-            "type": "string"
-          },
-          "reference": {
-            "title": "Reference",
-            "type": "string"
-          }
-        },
-        "required": [
-          "transfert_id",
-          "transfert_numero",
-          "date_envoi",
-          "origine_id",
-          "origine_code",
-          "origine_nom",
-          "destination_id",
-          "destination_code",
-          "destination_nom",
-          "article_id",
-          "article_code",
-          "article_nom",
-          "envoye",
-          "auteur_envoi",
-          "reference"
-        ],
-        "title": "LigneTransit",
-        "type": "object"
-      },
-      "PageTransit": {
-        "properties": {
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "sous_totaux": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SousTotal"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sous Totaux"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "elements": {
-            "items": {
-              "$ref": "#/components/schemas/LigneTransit"
-            },
-            "title": "Elements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "total",
-          "depuis",
-          "jusqua",
-          "elements"
-        ],
-        "title": "PageTransit",
-        "type": "object"
-      },
-      "ParametresTransit": {
-        "properties": {
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "auteur_envoi",
-                  "reference"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "ParametresTransit",
-        "type": "object"
-      },
-      "PageEcartsFiltres": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "minimum": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "par_page": {
-            "default": 50,
-            "maximum": 200,
-            "minimum": 1,
-            "title": "Par Page",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "recu",
-                  "ecart",
-                  "reception_numero",
-                  "date_reception",
-                  "site_reception_code",
-                  "retour_expediteur",
-                  "auteur_reception",
-                  "motif_reception"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "PageEcartsFiltres",
-        "type": "object"
-      },
-      "LigneEcart": {
-        "properties": {
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "groupe_libelle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe Libelle"
-          },
-          "transfert_id": {
-            "title": "Transfert Id",
-            "type": "integer"
-          },
-          "transfert_numero": {
-            "title": "Transfert Numero",
-            "type": "string"
-          },
-          "date_envoi": {
-            "format": "date-time",
-            "title": "Date Envoi",
-            "type": "string"
-          },
-          "origine_id": {
-            "title": "Origine Id",
-            "type": "integer"
-          },
-          "origine_code": {
-            "title": "Origine Code",
-            "type": "string"
-          },
-          "origine_nom": {
-            "title": "Origine Nom",
-            "type": "string"
-          },
-          "destination_id": {
-            "title": "Destination Id",
-            "type": "integer"
-          },
-          "destination_code": {
-            "title": "Destination Code",
-            "type": "string"
-          },
-          "destination_nom": {
-            "title": "Destination Nom",
-            "type": "string"
-          },
-          "article_id": {
-            "title": "Article Id",
-            "type": "integer"
-          },
-          "article_code": {
-            "title": "Article Code",
-            "type": "string"
-          },
-          "article_nom": {
-            "title": "Article Nom",
-            "type": "string"
-          },
-          "envoye": {
-            "title": "Envoye",
-            "type": "string"
-          },
-          "auteur_envoi": {
-            "title": "Auteur Envoi",
-            "type": "string"
-          },
-          "reference": {
-            "title": "Reference",
-            "type": "string"
-          },
-          "recu": {
-            "title": "Recu",
-            "type": "string"
-          },
-          "ecart": {
-            "title": "Ecart",
-            "type": "string"
-          },
-          "reception_id": {
-            "title": "Reception Id",
-            "type": "integer"
-          },
-          "reception_numero": {
-            "title": "Reception Numero",
-            "type": "string"
-          },
-          "date_reception": {
-            "format": "date-time",
-            "title": "Date Reception",
-            "type": "string"
-          },
-          "site_reception_code": {
-            "title": "Site Reception Code",
-            "type": "string"
-          },
-          "retour_expediteur": {
-            "title": "Retour Expediteur",
-            "type": "boolean"
-          },
-          "auteur_reception": {
-            "title": "Auteur Reception",
-            "type": "string"
-          },
-          "motif_reception": {
-            "title": "Motif Reception",
-            "type": "string"
-          }
-        },
-        "required": [
-          "transfert_id",
-          "transfert_numero",
-          "date_envoi",
-          "origine_id",
-          "origine_code",
-          "origine_nom",
-          "destination_id",
-          "destination_code",
-          "destination_nom",
-          "article_id",
-          "article_code",
-          "article_nom",
-          "envoye",
-          "auteur_envoi",
-          "reference",
-          "recu",
-          "ecart",
-          "reception_id",
-          "reception_numero",
-          "date_reception",
-          "site_reception_code",
-          "retour_expediteur",
-          "auteur_reception",
-          "motif_reception"
-        ],
-        "title": "LigneEcart",
-        "type": "object"
-      },
-      "PageEcarts": {
-        "properties": {
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "sous_totaux": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SousTotal"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sous Totaux"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "elements": {
-            "items": {
-              "$ref": "#/components/schemas/LigneEcart"
-            },
-            "title": "Elements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "total",
-          "depuis",
-          "jusqua",
-          "elements"
-        ],
-        "title": "PageEcarts",
-        "type": "object"
-      },
-      "ParametresEcarts": {
-        "properties": {
-          "tri": {
-            "anyOf": [
-              {
-                "enum": [
-                  "transfert_numero",
-                  "date_envoi",
-                  "origine_code",
-                  "origine_nom",
-                  "destination_code",
-                  "destination_nom",
-                  "article_code",
-                  "article_nom",
-                  "envoye",
-                  "recu",
-                  "ecart",
-                  "reception_numero",
-                  "date_reception",
-                  "site_reception_code",
-                  "retour_expediteur",
-                  "auteur_reception",
-                  "motif_reception"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tri"
-          },
-          "sens": {
-            "anyOf": [
-              {
-                "enum": [
-                  "asc",
-                  "desc"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sens"
-          },
-          "groupe": {
-            "anyOf": [
-              {
-                "enum": [
-                  "jour",
-                  "origine",
-                  "destination",
-                  "article"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupe"
-          },
-          "depuis": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depuis"
-          },
-          "jusqua": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jusqua"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          },
-          "article": {
-            "anyOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article"
-          }
-        },
-        "title": "ParametresEcarts",
-        "type": "object"
-      },
       "PageAuditFiltres": {
         "properties": {
           "page": {
@@ -15361,7 +16974,11 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement",
+                  "stock_inventaire",
+                  "stock_ligneinventaire"
                 ],
                 "type": "string"
               },
@@ -15661,7 +17278,11 @@
                   "auth_permission",
                   "comptes_siteautorise",
                   "commandes_commande",
-                  "commandes_lignecommande"
+                  "commandes_lignecommande",
+                  "stock_deplacement",
+                  "stock_lignedeplacement",
+                  "stock_inventaire",
+                  "stock_ligneinventaire"
                 ],
                 "type": "string"
               },

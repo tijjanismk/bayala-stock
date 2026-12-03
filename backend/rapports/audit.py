@@ -48,6 +48,10 @@ TABLES = {
     "comptes_siteautorise": "sites autorisés",
     "commandes_commande": "commandes",
     "commandes_lignecommande": "lignes de commande",
+    "stock_deplacement": "déplacements",  # M-23 (ADR 0024)
+    "stock_lignedeplacement": "lignes de déplacement",
+    "stock_inventaire": "inventaires",  # M-24 (ADR 0025)
+    "stock_ligneinventaire": "lignes d'inventaire",
 }
 SANS_AUTEUR = "hors application (console, migration)"  # ADR 0005
 

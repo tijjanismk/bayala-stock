@@ -28,7 +28,7 @@ from comptes.models import SiteAutorise, Utilisateur
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
 from referentiels.models import Article, Client, Site
 from stock.models import Nature, Operation
-from tests import exemples_commandes, exemples_transferts
+from tests import exemples_commandes, exemples_inventaires, exemples_transferts
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,7 @@ MODIFIABLES = {("PATCH", "/articles/{article_id}"), ("PATCH", "/clients/{client_
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}/lignes/{article_id}"))  # A-3, non figée
 MODIFIABLES.add(("PATCH", "/commandes/{commande_id}"))  # A-17 : la référence (ADR 0019)
 MODIFIABLES.add(("PATCH", "/sites/{site_id}"))  # A-14 : nom et archivage
+MODIFIABLES.add(("PATCH", "/deplacements/{deplacement_id}"))  # A-23 : un brouillon (ADR 0024)
 
 EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/sante"): lambda m: Appel("/sante"),
@@ -91,7 +92,8 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ),
     ("GET", "/sites"): lambda m: Appel("/sites"),
     ("POST", "/sites"): lambda m: Appel(  # A-14 : un nom neuf à chaque appel (code donné, M-16)
-        "/sites", {"nom": f"Balayage {uuid.uuid4().hex}", "nature": "magasin"}
+        "/sites",
+        {"nom": f"Balayage {uuid.uuid4().hex}", "nature": "magasin", "vend_son_stock": True},
     ),
     ("GET", "/unites"): lambda m: Appel("/unites"),  # M-16
     ("PATCH", "/sites/{site_id}"): lambda m: Appel(
@@ -130,6 +132,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ),
     **exemples_commandes.EXEMPLES,  # A-3
     **exemples_transferts.EXEMPLES,  # A-4
+    **exemples_inventaires.EXEMPLES,  # A-24 (ADR 0025)
     # A-5 : rapports des mouvements
     ("GET", "/rapports/mouvements"): lambda m: Appel(
         f"/rapports/mouvements?site={m.site_interdit.pk}"
@@ -137,6 +140,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/mouvements.xlsx"): lambda m: Appel(
         f"/rapports/mouvements.xlsx?site={m.site_interdit.pk}"
     ),
+    ("GET", "/rapports/mouvements/auteurs"): lambda m: Appel("/rapports/mouvements/auteurs"),
     ("GET", "/rapports/corrections"): lambda m: Appel(
         f"/rapports/corrections?site={m.site_interdit.pk}"
     ),
@@ -146,6 +150,11 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/ruptures"): lambda m: Appel(f"/rapports/ruptures?site={m.site_interdit.pk}"),
     ("GET", "/rapports/ruptures.xlsx"): lambda m: Appel(
         f"/rapports/ruptures.xlsx?site={m.site_interdit.pk}"
+    ),
+    # A-25 : bilan de période par article
+    ("GET", "/rapports/bilan"): lambda m: Appel(f"/rapports/bilan?site={m.site_interdit.pk}"),
+    ("GET", "/rapports/bilan.xlsx"): lambda m: Appel(
+        f"/rapports/bilan.xlsx?site={m.site_interdit.pk}"
     ),
     # A-6 : rapports des commandes et des clients
     ("GET", "/rapports/commandes"): lambda m: Appel(
@@ -164,15 +173,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/clients.xlsx"): lambda m: Appel(
         f"/rapports/clients.xlsx?site={m.site_interdit.pk}"
     ),
-    # A-7 : rapports des transferts et journal d'audit
-    ("GET", "/rapports/transit"): lambda m: Appel(f"/rapports/transit?site={m.site_interdit.pk}"),
-    ("GET", "/rapports/transit.xlsx"): lambda m: Appel(
-        f"/rapports/transit.xlsx?site={m.site_interdit.pk}"
-    ),
-    ("GET", "/rapports/ecarts"): lambda m: Appel(f"/rapports/ecarts?site={m.site_interdit.pk}"),
-    ("GET", "/rapports/ecarts.xlsx"): lambda m: Appel(
-        f"/rapports/ecarts.xlsx?site={m.site_interdit.pk}"
-    ),
+    # A-7 : journal d'audit (transit et écarts retirés par A-23, ADR 0024)
     ("GET", "/rapports/audit"): lambda m: Appel("/rapports/audit"),
     ("GET", "/rapports/audit.xlsx"): lambda m: Appel("/rapports/audit.xlsx"),
     # I-1 : imports ; porte sans site, refusée avant la lecture du fichier (401, 403)

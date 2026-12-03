@@ -177,14 +177,17 @@ def sous_totaux(
     *,
     sommes: Mapping[str, Expression] | None = None,
     commandes: Expression | None = None,
+    additionne: bool = False,
 ) -> list[dict]:
     """Une ligne par groupe de la base filtrée, non ordonnée et non projetée : un ordre ou une
-    colonne de plus entrerait dans le regroupement de la base de données."""
+    colonne de plus entrerait dans le regroupement de la base de données. `additionne` : la
+    base n'a qu'un article (filtrée sur lui), les quantités de tout groupe s'additionnent."""
     g = _groupe_de(ordre, groupe)
+    additionne = additionne or g.additionne
     calculs: dict = {"lignes": Count("pk")}
     if commandes is not None:
         calculs["commandes"] = commandes
-    if g.additionne:
+    if additionne:
         calculs.update({f"somme_{cle}": expression for cle, expression in (sommes or {}).items()})
     resultat = (
         base.order_by()
@@ -195,7 +198,7 @@ def sous_totaux(
     sortie = []
     for ligne in resultat:
         quantites = None
-        if g.additionne and sommes:
+        if additionne and sommes:
             quantites = {cle: str(ligne[f"somme_{cle}"]) for cle in sommes}
         sortie.append(
             {

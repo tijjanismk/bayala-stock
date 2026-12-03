@@ -9,9 +9,10 @@ requête de `stock/` et laissent `config/erreurs.py` traduire les refus (T177).
   Réponse : 201 et le détail de l'opération, le même au rejeu (T186).
 - Quantités (stock d'un site, total) : périmètre de `stock/requetes.py` (ADR 0009,
   H46) ; fiche et détail d'une opération : sites en lecture seulement (T190).
-- Transferts (A-4) : envoi, réception (drapeau « retour à l'expéditeur » contrôlé
-  contre le site, T198), liste et détail lus par l'origine comme par la destination
-  (ADR 0009, T199) ; un envoi d'un autre site répond comme un inconnu (404, T183).
+- Transferts (A-4) : liste et détail lus par l'origine comme par la destination
+  (ADR 0009, T199) ; un envoi d'un autre site répond comme un inconnu (404, T183). Depuis
+  l'ADR 0024 (A-23), l'envoi et la réception ne s'écrivent plus que par la validation d'un
+  déplacement (`stock/api_deplacements.py`) : leurs routes sont retirées.
 """
 
 import re
@@ -24,10 +25,10 @@ from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.utils import timezone
 from ninja import Field, Query, Router, Schema, Status
-from pydantic import BeforeValidator, StrictBool, StrictInt, StrictStr
+from pydantic import BeforeValidator, StrictInt, StrictStr
 from pydantic_core import PydanticCustomError
 
-from comptes.perimetre import exiger_site, sites_en_lecture
+from comptes.perimetre import sites_en_lecture
 from comptes.portes import GLOBALE, OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
 from config.horloge import dater
@@ -35,7 +36,6 @@ from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from metier.dates import jour_a_bamako
 from metier.numeros import numero_commande, numero_operation
-from metier.transferts import controler_site_de_reception
 from rapports import export
 from rapports.commun import FICHIER_XLSX, nom_de_fichier
 from rapports.export import Colonne, telecharger
@@ -60,10 +60,7 @@ from .requetes import (
     transferts_lisibles,
     transit,
 )
-from .services import CleDejaUtilisee
-from .transferts import DROIT_ENVOI, DROIT_RECEPTION, ENVOI_INCONNU
-from .transferts import envoyer_transfert as envoyer_le_transfert
-from .transferts import recevoir_transfert as recevoir_le_transfert
+from .transferts import DROIT_ENVOI, ENVOI_INCONNU
 
 router = Router(tags=["stock"])
 
@@ -603,21 +600,6 @@ def fiche(request, article_id: int, filtres: Query[FiltresFiche]):
 # Transferts (A-4)
 
 
-class EnvoiSaisie(Saisie):
-    site: StrictInt
-    site_destination: StrictInt
-    lignes: list[LigneSaisie]
-    date_reelle: DateReelle = None  # absente : l'heure du serveur (T187)
-
-
-class ReceptionSaisie(Saisie):
-    site: StrictInt
-    retour_expediteur: StrictBool  # obligatoire, contrôlé contre le site (T198)
-    lignes: list[LigneSaisie]  # chaque article de l'envoi, zéro compris (T95)
-    motif: StrictStr = Field("", max_length=500)  # comme le motif d'un retour
-    date_reelle: DateReelle = None
-
-
 class TransfertResume(Schema):
     id: int  # celui de l'opération d'envoi
     numero: str  # « ENV-88 » (ADR 0018)
@@ -813,57 +795,3 @@ def destinations(request):
 )
 def lire_transfert(request, transfert_id: int):
     return detailler_transfert(transfert_lu(request.user, transfert_id))
-
-
-@router.post(
-    "/transferts",
-    auth=porte(DROIT_ENVOI, site="site"),
-    response={201: TransfertDetail, **ERREURS_ECRITURE},
-    operation_id="envoyer_transfert",
-    summary="Envoie des articles d'un site à un autre ; en-tête Idempotency-Key obligatoire",
-)
-def envoyer(request, saisie: EnvoiSaisie):
-    cle = lire_cle(request)
-    enregistrement = envoyer_le_transfert(
-        request.user,
-        site=saisie.site,
-        site_destination=saisie.site_destination,
-        **dater(saisie.date_reelle),
-        cle=cle,
-        lignes=paires(saisie.lignes),
-    )
-    transfert = avec_sites(Transfert.objects).get(pk=enregistrement.operation.pk)
-    return Status(201, detailler_transfert(transfert))
-
-
-@router.post(
-    "/transferts/{transfert_id}/reception",
-    auth=porte(DROIT_RECEPTION, site="site"),
-    response={201: TransfertDetail, 404: Erreur, **ERREURS_ECRITURE},
-    operation_id="recevoir_transfert",
-    summary="Reçoit un envoi, ou le retourne à l'expéditeur ; Idempotency-Key obligatoire",
-)
-def recevoir(request, transfert_id: int, saisie: ReceptionSaisie):
-    cle = lire_cle(request)
-    transfert = transfert_lu(request.user, transfert_id)
-    exiger_site(request.user, saisie.site)  # 403 avant tout jugement du drapeau
-    controler_site_de_reception(
-        saisie.site,
-        transfert.operation.site_id,
-        transfert.site_destination_id,
-        retour_expediteur=saisie.retour_expediteur,
-    )
-    enregistrement = recevoir_le_transfert(
-        request.user,
-        transfert=transfert.pk,
-        site=saisie.site,
-        **dater(saisie.date_reelle),
-        cle=cle,
-        lignes=paires(saisie.lignes),
-        motif=saisie.motif,
-    )
-    if enregistrement.deja_enregistree and (
-        enregistrement.operation.reception.transfert_id != transfert.pk
-    ):
-        raise CleDejaUtilisee()  # la clé d'une autre réception (T202)
-    return Status(201, detailler_transfert(transfert))

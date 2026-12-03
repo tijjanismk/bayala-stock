@@ -208,8 +208,9 @@ test("le journal s'ouvre du plus récent au plus ancien : le serveur rend l'ordr
       .filter((e) => e.hasAttribute("aria-sort")),
   ).toHaveLength(1);
   const lignes = screen.getAllByRole("row").slice(1);
+  // Le lien du geste ; son détail vient dessous dans la même case (E-32).
   expect(
-    lignes.map((l) => within(l).getAllByRole("cell")[0].textContent),
+    lignes.map((l) => within(l).getAllByRole("link")[0].textContent),
   ).toEqual(["Livraison LIV-902", "Livraison LIV-901"]);
   expect(
     lignes.map((l) => within(l).getAllByRole("cell")[1].textContent),
@@ -500,34 +501,6 @@ const RUPTURE = {
   quantite: "4.000",
   annulations: 2,
 };
-const ENVOI = {
-  transfert_id: 41,
-  transfert_numero: "ENV-41",
-  date_envoi: "2026-11-26T11:20:00Z",
-  origine_id: 3,
-  origine_code: "MED",
-  origine_nom: "Magasin Médine",
-  destination_id: 4,
-  destination_code: "DM1",
-  destination_nom: "Dépôt Médine 1",
-  article_id: 12,
-  article_code: "RIZ-50",
-  article_nom: "Riz brisé 50 kg",
-  envoye: "20.000",
-  auteur_envoi: "Awa Diarra",
-  reference: "BL-17",
-};
-const ECART = {
-  ...ENVOI,
-  recu: "18.000",
-  ecart: "-2.000",
-  reception_numero: "REC-7",
-  date_reception: "2026-11-27T08:00:00Z",
-  site_reception_code: "DM1",
-  retour_expediteur: false,
-  auteur_reception: "Moussa Keïta",
-  motif_reception: "Sacs abîmés",
-};
 const CHANGEMENT = {
   id: 501,
   quand: "2026-11-26T10:00:00Z",
@@ -608,26 +581,6 @@ const RAPPORTS = [
     groupes: [],
   },
   {
-    nom: "transit",
-    adresse: "/rapports/transit",
-    api: "/api/rapports/transit",
-    defaut: { tri: "date_envoi", sens: "desc" },
-    ligne: ENVOI,
-    entete: "Vers",
-    tri: "destination_nom",
-    groupes: ["Jour", "Site d'origine", "Site de destination", "Article"],
-  },
-  {
-    nom: "écarts",
-    adresse: "/rapports/ecarts",
-    api: "/api/rapports/ecarts",
-    defaut: { tri: "date_reception", sens: "desc" },
-    ligne: ECART,
-    entete: "Reçu par",
-    tri: "auteur_reception",
-    groupes: ["Jour", "Site d'origine", "Site de destination", "Article"],
-  },
-  {
     nom: "journal d'audit",
     adresse: "/rapports/audit",
     api: "/api/rapports/audit",
@@ -694,26 +647,6 @@ test.each(RAPPORTS)(
       ).toEqual([...rapport.groupes]);
   },
 );
-
-test("les écrans regroupés envoient `groupe` au serveur, jusqu'aux transferts", async () => {
-  const reseau = simuler({
-    "/api/sites": ok(SITES),
-    "/api/rapports/transit": faux({ tri: "date_envoi", sens: "desc" }, () => [
-      ENVOI,
-    ]),
-  });
-  const routeur = afficher("/rapports/transit?groupe=origine");
-  const titre = await screen.findByRole("rowheader", { name: /2026-11-26/ });
-  expect(titre.textContent).toContain("14 lignes en tout");
-  expect(parametres(reseau.vers("/api/rapports/transit")[0])).toMatchObject({
-    groupe: "origine",
-  });
-  expect(adresse(routeur)).toEqual({ groupe: "origine" });
-  expect(screen.getByLabelText("Regrouper par")).toHaveProperty(
-    "value",
-    "origine",
-  );
-});
 
 test("le sous-total d'un groupe dit les commandes et les quantités de l'article", async () => {
   simuler({

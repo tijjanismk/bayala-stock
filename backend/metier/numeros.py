@@ -12,6 +12,8 @@ from .erreurs import RefusMetier
 
 SEPARATEUR = "-"
 PREFIXE_COMMANDE = "CMD"
+PREFIXE_DEPLACEMENT = "DPL"  # ADR 0024, T822
+PREFIXE_INVENTAIRE = "CPT"  # le comptage d'un site (ADR 0025, T871) ; ses écarts : « INV »
 PREFIXES = {
     "stock_initial": "SIN",
     "entree": "ENT",
@@ -22,6 +24,7 @@ PREFIXES = {
     "envoi": "ENV",
     "reception": "REC",
     "contre_passation": "CTR",
+    "inventaire": "INV",  # écarts d'un inventaire validé (ADR 0025, T871)
 }
 
 MESSAGE_NUMERO_INVALIDE = "Numéro de commande invalide."
@@ -37,6 +40,18 @@ def numero_operation(nature: str, cle: int) -> str:
 def numero_commande(cle: int) -> str:
     """« CMD-42 »."""
     return f"{PREFIXE_COMMANDE}{SEPARATEUR}{cle}"
+
+
+def numero_deplacement(cle: int) -> str:
+    """« DPL-7 » : le déplacement n'est pas une opération (ADR 0024 ; « DEP » est le code
+    d'un dépôt, ADR 0017)."""
+    return f"{PREFIXE_DEPLACEMENT}{SEPARATEUR}{cle}"
+
+
+def numero_inventaire(cle: int) -> str:
+    """« CPT-3 » : l'inventaire n'est pas une opération ; l'opération de ses écarts porte
+    « INV-… » (ADR 0025, T871)."""
+    return f"{PREFIXE_INVENTAIRE}{SEPARATEUR}{cle}"
 
 
 def cle_de_commande(texte: str) -> int:

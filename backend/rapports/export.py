@@ -15,11 +15,12 @@ coupé à 32 767 caractères. Aides des routes : `rapports/commun.py`.
 """
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
+from itertools import batched
 from typing import Literal
 
 from django.db.models import QuerySet
@@ -140,14 +141,20 @@ def _feuille_des_sous_totaux(livre, colonnes: Sequence[Colonne], sous_totaux: Se
         feuille.append([cellule(feuille, colonne, valeurs.get(colonne.cle)) for colonne in entetes])
 
 
+PAQUET = 2000  # lignes lues d'un coup
+
+
 def classeur(
     titre: str,
     colonnes: Sequence[Colonne],
     lignes: Iterable[Mapping],
     sous_totaux: Sequence[Mapping] | None = None,
+    completer: Callable[[list[dict]], list[dict]] | None = None,
 ) -> bytes:
     """Le fichier `.xlsx` des lignes ; refuse au-delà de `MAX_LIGNES` (`RefusMetier`).
-    Regroupé, une seconde feuille « Sous-totaux » suit la première (A-20)."""
+    Regroupé, une seconde feuille « Sous-totaux » suit la première (A-20). `completer` : ce que
+    l'écran ajoute aux lignes lues (le document d'origine du journal, A-26), appliqué ici par
+    paquet, pour que le fichier et l'écran disent la même chose."""
     # Une requête se compte avant d'être lue : rien n'est chargé au-delà du plafond.
     if isinstance(lignes, QuerySet):
         nombre = lignes.count()
@@ -171,8 +178,13 @@ def classeur(
         c.font = gras
         en_tetes.append(c)
     feuille.append(en_tetes)
-    for ligne in lignes.iterator(chunk_size=2000) if isinstance(lignes, QuerySet) else lignes:
-        feuille.append([cellule(feuille, colonne, ligne.get(colonne.cle)) for colonne in colonnes])
+    lues = lignes.iterator(chunk_size=PAQUET) if isinstance(lignes, QuerySet) else lignes
+    for paquet in batched(lues, PAQUET, strict=False):
+        paquet = completer(list(paquet)) if completer else paquet
+        for ligne in paquet:
+            feuille.append(
+                [cellule(feuille, colonne, ligne.get(colonne.cle)) for colonne in colonnes]
+            )
     if sous_totaux is not None:
         _feuille_des_sous_totaux(livre, colonnes, sous_totaux)
     tampon = BytesIO()
@@ -186,8 +198,10 @@ def telecharger(
     colonnes: Sequence[Colonne],
     lignes: Iterable[Mapping],
     sous_totaux: Sequence[Mapping] | None = None,
+    completer: Callable[[list[dict]], list[dict]] | None = None,
 ) -> HttpResponse:
     """Réponse 200 qui porte le fichier `<nom>.xlsx` en pièce jointe."""
-    reponse = HttpResponse(classeur(titre, colonnes, lignes, sous_totaux), content_type=TYPE_XLSX)
+    contenu = classeur(titre, colonnes, lignes, sous_totaux, completer)
+    reponse = HttpResponse(contenu, content_type=TYPE_XLSX)
     reponse["Content-Disposition"] = f'attachment; filename="{nom}.xlsx"'
     return reponse

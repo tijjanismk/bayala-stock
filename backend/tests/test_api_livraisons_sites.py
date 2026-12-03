@@ -276,8 +276,8 @@ def test_le_compte_du_magasin_reste_refuse_sur_son_depot_pour_les_autres_gestes(
     )
     correction = {"site": depot.pk, "lignes": lignes, "motif": "Casse"}
     assert poster(navigateur, "/stock/corrections", correction).status_code == 403
-    transfert = {"site": depot.pk, "site_destination": magasin.pk, "lignes": lignes}
-    assert poster(navigateur, "/transferts", transfert).status_code == 403
+    deplacement = {"origine": depot.pk, "destination": magasin.pk, "lignes": lignes}  # A-23
+    assert poster(navigateur, "/deplacements", deplacement).status_code == 403
     assert solde(depot, riz) == D("10")
 
 

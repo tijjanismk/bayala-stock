@@ -17,6 +17,10 @@ articles et soldes (T98) ; un site qui n'est ni l'origine ni la destination lit
 d'un envoi ne devient jamais négatif : une seule réception par envoi (verrou,
 puis index unique en base), qui sort exactement l'envoyé de chaque article (H37,
 T96).
+
+Depuis l'ADR 0024, la validation d'un déplacement (`stock/deplacements.py`) est la seule à
+écrire un envoi et sa réception entière, par `ecrire_envoi` et `ecrire_reception` : les
+mêmes gestes, sans leur droit propre, jugé par `stock.valider_deplacement`.
 """
 
 from collections.abc import Iterable
@@ -64,6 +68,30 @@ def envoyer_transfert(
     if deja is not None:
         return deja
     exiger_droit(utilisateur, DROIT_ENVOI, "d'envoyer un transfert")
+    return ecrire_envoi(
+        utilisateur,
+        site=site,
+        site_destination=site_destination,
+        date_reelle=date_reelle,
+        cle=cle,
+        lignes=lignes,
+        maintenant=maintenant,
+    )
+
+
+def ecrire_envoi(
+    utilisateur,
+    *,
+    site: Site | int,
+    site_destination: Site | int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: Iterable[tuple[object, object]],
+    maintenant: datetime | None = None,
+) -> Enregistrement:
+    """L'envoi sans le jugement du droit du geste : `envoyer_transfert` après son droit, ou la
+    validation d'un déplacement après le sien (ADR 0024, T820). Périmètre, lignes et stock
+    restent jugés ici et par le service."""
     lues = lire_lignes(lignes, lire_quantite, "Un envoi porte au moins un article.", site)
     origine = exiger_site(utilisateur, site).pk  # résolu : « 3 » et 3 sont le même site
     destination = controler_destination(origine, site_destination)
@@ -107,6 +135,31 @@ def recevoir_transfert(
     if deja is not None:
         return deja
     exiger_droit(utilisateur, DROIT_RECEPTION, "de recevoir un transfert")
+    return ecrire_reception(
+        utilisateur,
+        transfert=transfert,
+        site=site,
+        date_reelle=date_reelle,
+        cle=cle,
+        lignes=lignes,
+        motif=motif,
+        maintenant=maintenant,
+    )
+
+
+def ecrire_reception(
+    utilisateur,
+    *,
+    transfert: Transfert | int,
+    site: Site | int,
+    date_reelle: datetime,
+    cle: UUID,
+    lignes: Iterable[tuple[object, object]],
+    motif: str = "",
+    maintenant: datetime | None = None,
+) -> Enregistrement:
+    """La réception sans le jugement du droit du geste : `recevoir_transfert` après son droit,
+    ou la validation d'un déplacement, qui reçoit tout l'envoyé (ADR 0024, T820)."""
     # Avant de lire l'envoi : rien n'en est dit à qui n'a pas ce site (T99).
     site_reception = exiger_site(utilisateur, site)
     lues = lire_lignes(

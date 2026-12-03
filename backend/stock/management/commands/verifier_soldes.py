@@ -27,6 +27,9 @@ M-19 : retour non remplacé d'une livraison remplacée, retour corrigé hors de 
 original et de la livraison corrigée, livraison ou annulation corrigée d'une autre commande,
 livré et annulé au-delà du commandé (documents vivants seulement), retourné au-delà du livré
 (retours vivants seulement).
+M-24 (ADR 0025) : opération `inventaire` dont les mouvements ne sont pas les écarts (compté −
+lu) des lignes qui la citent, ligne d'inventaire liée à une opération d'une autre nature ou
+d'un autre site que son inventaire.
 Un écart fait échouer la commande (code de sortie non nul) : la tâche de nuit
 (D-4) et les tests le voient.
 """
@@ -381,6 +384,49 @@ ECARTS_DES_REMPLACEMENTS = {
 }
 
 
+# Chaque requête rend des lignes (site, opération) ; le libellé dit l'écart (M-24, ADR 0025).
+ECARTS_DES_INVENTAIRES = {
+    "opération inventaire dont les mouvements ne sont pas les écarts de ses lignes": """
+        SELECT site.code, o.id
+        FROM stock_operation o
+        JOIN referentiels_site site ON site.id = o.site_id
+        WHERE o.nature = 'inventaire' AND o.annule_id IS NULL AND EXISTS (
+            (SELECT m.site_id, m.article_id, m.quantite, m.en_transit
+             FROM stock_mouvement m WHERE m.operation_id = o.id
+             EXCEPT
+             SELECT i.site_id, l.article_id, l.quantite_comptee - l.stock_lu, false
+             FROM stock_ligneinventaire l JOIN stock_inventaire i ON i.id = l.inventaire_id
+             WHERE l.operation_id = o.id)
+            UNION ALL
+            (SELECT i.site_id, l.article_id, l.quantite_comptee - l.stock_lu, false
+             FROM stock_ligneinventaire l JOIN stock_inventaire i ON i.id = l.inventaire_id
+             WHERE l.operation_id = o.id
+             EXCEPT
+             SELECT m.site_id, m.article_id, m.quantite, m.en_transit
+             FROM stock_mouvement m WHERE m.operation_id = o.id)
+        )
+    """,
+    "ligne d'inventaire liée à une opération d'une autre nature ou d'un autre site": """
+        SELECT site.code, o.id
+        FROM stock_ligneinventaire l
+        JOIN stock_inventaire i ON i.id = l.inventaire_id
+        JOIN stock_operation o ON o.id = l.operation_id
+        JOIN referentiels_site site ON site.id = i.site_id
+        WHERE o.nature <> 'inventaire' OR o.site_id <> i.site_id
+    """,
+}
+
+
+def ecarts_des_inventaires() -> list[tuple[str, str, int]]:
+    """(écart, site, opération) pour chaque écart des inventaires (M-24)."""
+    ecarts = []
+    with connection.cursor() as curseur:
+        for libelle, requete in ECARTS_DES_INVENTAIRES.items():
+            curseur.execute(requete + " ORDER BY 1, 2")
+            ecarts += [(libelle, *ligne) for ligne in curseur.fetchall()]
+    return ecarts
+
+
 def ecarts_des_remplacements() -> list[tuple[str, str, int]]:
     """(écart, site, opération) pour chaque écart des remplacements."""
     ecarts = []
@@ -442,14 +488,21 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"Écart des remplacements : {libelle} (opération n° {operation}) : site {site}"
             )
-        if ecarts or transit or commandes or remplacements:
+        inventaires = ecarts_des_inventaires()
+        for libelle, site, operation in inventaires:
+            self.stdout.write(
+                f"Écart des inventaires : {libelle} (opération n° {operation}) : site {site}"
+            )
+        if ecarts or transit or commandes or remplacements or inventaires:
             raise CommandError(
                 f"{len(ecarts)} écart(s) entre les soldes et les mouvements, "
                 f"{len(transit)} écart(s) de transit, "
                 f"{len(commandes)} écart(s) des livraisons, annulations et retours, "
-                f"{len(remplacements)} écart(s) des remplacements."
+                f"{len(remplacements)} écart(s) des remplacements, "
+                f"{len(inventaires)} écart(s) des inventaires."
             )
         self.stdout.write(
             "Aucun écart entre les soldes et les mouvements, ni dans le transit, "
-            "ni dans les livraisons, annulations et retours, ni dans les remplacements."
+            "ni dans les livraisons, annulations et retours, ni dans les remplacements, "
+            "ni dans les inventaires."
         )

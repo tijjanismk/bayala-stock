@@ -69,5 +69,6 @@ describe("dates à l'heure de Bamako", () => {
 test("natures avec les mots du vocabulaire", () => {
   expect(natureLisible("livraison")).toBe("Livraison");
   expect(natureLisible("reception")).toBe("Réception");
+  expect(natureLisible("inventaire")).toBe("Inventaire");
   expect(natureLisible("inconnue")).toBe("inconnue");
 });

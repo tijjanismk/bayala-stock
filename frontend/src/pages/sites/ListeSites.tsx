@@ -17,7 +17,7 @@ import { NATURES, ranger, useSites, type Site } from "@/pages/sites/donnees";
 import { LienDeLigne } from "@/components/LienDeLigne";
 
 /**
- * Liste des sites (E-13) : chaque magasin, puis ses dépôts en retrait,
+ * Liste des sites (E-13) : chaque magasin, puis ses entrepôts en retrait,
  * archivés compris, avec leur état en mots. Le nom mène à la fiche.
  */
 export function ListeSites() {
@@ -34,15 +34,15 @@ export function ListeSites() {
     const magasins = data.filter((s) => s.nature === "magasin").length;
     legende = `${compter(magasins, "magasin", "magasins")} et ${compter(
       data.length - magasins,
-      "dépôt",
-      "dépôts",
+      "entrepôt",
+      "entrepôts",
     )}`;
   }
 
   function ligne(site: Site, enRetrait: boolean) {
     const nature =
       site.nature === "depot" && site.magasin != null
-        ? `Dépôt de ${nomDuMagasin.get(site.magasin) ?? "magasin non lu"}`
+        ? `Entrepôt de ${nomDuMagasin.get(site.magasin) ?? "magasin non lu"}`
         : NATURES[site.nature];
     return (
       <TableRow key={site.id} className="relative">
@@ -66,7 +66,7 @@ export function ListeSites() {
   return (
     <Page
       titre="Sites"
-      sousTitre="Les magasins et leurs dépôts"
+      sousTitre="Les magasins et leurs entrepôts"
       fil={[{ texte: "Accueil", chemin: "/" }]}
     >
       <MessageDeRetour />

@@ -46,6 +46,9 @@ ATTENDU = {
         "stock.importer_stock_initial",
         "stock.recevoir_transfert",
         "stock.saisir_entree",
+        "stock.valider_deplacement",
+        "stock.saisir_inventaire",  # ADR 0025, T840
+        "stock.valider_inventaire",
     },
 }
 

@@ -40,6 +40,7 @@ const NATURES: Record<string, string> = {
   retour: "Retour",
   envoi: "Envoi",
   reception: "Réception",
+  inventaire: "Inventaire", // écarts d'un inventaire validé (ADR 0025)
 };
 
 /** Le nom d'une nature d'opération, avec les mots de CONTEXT.md. */

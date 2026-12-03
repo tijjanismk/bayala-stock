@@ -21,12 +21,25 @@ import { quantiteLisible } from "@/stock/formats";
 const COLONNES: Colonne[] = [{ entete: "Site", className: "w-[40%]" }];
 
 /**
+ * Le magasin de la commande, tel que `/api/sites` le rend : `vend_son_stock`
+ * à faux, il ne porte aucune ligne et n'est pas pris par défaut (ADR 0023).
+ */
+type MagasinDeLaCommande = {
+  id: number;
+  nom: string;
+  vend_son_stock?: boolean | null;
+};
+
+/**
  * Les lignes de la commande à saisir (E-17) : la recherche au-dessus de la
  * table, dans la section (T762, T776), puis N° | Article | Site | Quantité.
  * Le site se choisit sur la ligne parmi ceux que le serveur rend pour
  * l'article (T643 : le magasin toujours, un dépôt s'il en a, T777) ; « Autre
  * site » fait une deuxième ligne du même article. L'écran ne juge rien : une
  * quantité au-delà du stock part telle quelle, la commande est la source.
+ * Un magasin qui ne vend pas son propre stock (E-28, ADR 0023) n'est pas
+ * rendu par le serveur : aucune ligne ne le propose ; une ligne sans site lu
+ * part sans site, et le serveur lui donne son entrepôt ou le demande.
  */
 export function LignesParSite({
   saisie,
@@ -35,7 +48,7 @@ export function LignesParSite({
 }: {
   saisie: SaisieParSite;
   /** Le magasin de la commande : lui et ses dépôts servent les lignes. */
-  magasin: { id: number; nom: string };
+  magasin: MagasinDeLaCommande;
   /** La clé d'une ligne ajoutée par « Autre site ». */
   nouvelleCle: () => number;
 }) {
@@ -113,7 +126,7 @@ function CaseSite({
 }: {
   ligne: LigneParSite;
   saisie: SaisieParSite;
-  magasin: { id: number; nom: string };
+  magasin: MagasinDeLaCommande;
   lecture: UseQueryResult<Emplacement[]> | undefined;
   sites: Emplacement[];
   precision?: string;
@@ -121,12 +134,15 @@ function CaseSite({
 }) {
   const { article } = ligne;
   const plus = precision ? `, ${precision}` : "";
+  const sansStockPropre = magasin.vend_son_stock === false;
   if (!lecture?.data) {
     return (
       <p className="text-sm text-muted-foreground">
-        {lecture?.isError
-          ? `Le stock par site ne se lit pas : la ligne part du magasin ${magasin.nom}.`
-          : "Lecture du stock par site…"}
+        {!lecture?.isError
+          ? "Lecture du stock par site…"
+          : sansStockPropre
+            ? "Le stock par site ne se lit pas : la ligne part sans site, le serveur lui donne son entrepôt ou le demande."
+            : `Le stock par site ne se lit pas : la ligne part du magasin ${magasin.nom}.`}
       </p>
     );
   }
@@ -139,6 +155,8 @@ function CaseSite({
       .map((autre) => autre.site),
   );
   const prisPartout = new Set(memeArticle.map((autre) => autre.site));
+  // Seule ligne de son article, dans un magasin qui ne vend pas son stock.
+  const sansAutreLigne = sansStockPropre && memeArticle.length === 1;
   const libres = sites.filter((site) => !prisPartout.has(site.site_id));
   const quantite = (site: Emplacement) =>
     avecUnite(quantiteLisible(site.quantite), article.unite);
@@ -162,7 +180,13 @@ function CaseSite({
   const courante = options.find((option) => option.id === ligne.site);
   return (
     <div className="flex flex-col items-start gap-1">
-      {ligne.site === null ? (
+      {ligne.site === null && !options.length && sansAutreLigne ? (
+        // Aucun site rendu pour l'article d'un magasin qui ne vend pas son
+        // stock : la ligne part sans site, le serveur juge (ADR 0023, T807).
+        <p className="py-2.5 text-muted-foreground">
+          Aucun entrepôt de ce magasin n'a cet article en stock.
+        </p>
+      ) : ligne.site === null ? (
         // Un site libre est posé juste après ce rendu (T768) ; sinon, le dire.
         <p className={options.length ? "py-2.5" : "py-2.5 text-refus"}>
           {options.length
