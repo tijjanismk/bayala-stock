@@ -75,9 +75,10 @@ export function ClotureInventaire({
     <Dialog open={ouverte} onOpenChange={onOuverte}>
       <DialogContent
         onCloseAutoFocus={(evenement) => {
-          if (!retour.current) return;
+          // Clos, le bouton a disparu : la fiche pose le focus sur son annonce,
+          // et la fenêtre ne le reprend pas pour le rendre à la page.
           evenement.preventDefault();
-          retour.current.focus();
+          retour.current?.focus();
         }}
       >
         <DialogHeader>
