@@ -220,6 +220,13 @@ function fauxServeur({
       if (!lue) return json(404, { detail: "Commande inconnue." });
       return json(200, lue());
     }
+    // E-35 : la fiche d'une commande figée lit ses annulations pour le superutilisateur.
+    if (
+      requete.method === "GET" &&
+      /^\/api\/commandes\/\d+\/annulations$/.test(chemin)
+    ) {
+      return json(200, { elements: [], total: 0 });
+    }
     const appel: Appel = {
       methode: requete.method,
       chemin,

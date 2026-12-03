@@ -30,6 +30,7 @@ import {
 } from "@/pages/commandes/livraison";
 import { cheminRetours, peutRetourner } from "@/pages/commandes/retour";
 import { avecUnite } from "@/pages/saisie";
+import { AnnulationsDeLaCommande } from "@/stock/AnnulationsDeLaCommande";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 import { nomAvecNature } from "@/lib/sites";
 
@@ -164,6 +165,7 @@ export function FicheCommande() {
           </Table>
         </div>
       </Card>
+      <AnnulationsDeLaCommande commande={lue} />
       <BarreValidation
         fixe={false}
         resume={
