@@ -12,7 +12,7 @@ seul, toujours vrai (relecture d'A-18, « Non testé »).
 import hashlib
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal as D
 
 import pytest
@@ -146,6 +146,13 @@ def annulation(m, cmd, *lignes, cause="rupture", minutes=80):
 EMPREINTE = hashlib.sha256(b"stock initial").hexdigest()
 
 
+def date_de(document) -> str:
+    """La date réelle d'un document (opération, livraison, annulation, retour), en ISO 8601 :
+    la date du corrigé est obligatoire (T923) ; les scénarios redonnent celle de l'original."""
+    operation = getattr(document, "operation", document)
+    return operation.date_reelle.isoformat()
+
+
 # Un scénario par route : le document à remplacer, puis le chemin et un corps valide.
 
 
@@ -153,6 +160,7 @@ def scenario_entree(m):
     original = entree(m, (m.riz, "10"))
     return f"/stock/entrees/{original.pk}/remplacement", {
         "motif": "Erreur de saisie",
+        "date_reelle": date_de(original),
         "lignes": [ligne(m.riz, "8")],
     }
 
@@ -168,6 +176,7 @@ def scenario_correction(m):
     ).operation
     return f"/stock/corrections/{original.pk}/remplacement", {
         "motif": "Erreur de saisie",
+        "date_reelle": date_de(original),
         "lignes": [ligne(m.riz, "3")],
     }
 
@@ -188,6 +197,7 @@ def scenario_stock_initial(m):
     original = stock_initial(m, Site.objects.create(code="M2", nom="Magasin 2", nature="magasin"))
     return f"/stock/stock-initial/{original.pk}/remplacement", {
         "motif": "Fichier corrigé",
+        "date_reelle": date_de(original),
         "lignes": [ligne(m.riz, "120")],
         "nom_fichier": "ouverture.xlsx",
         "empreinte": EMPREINTE,
@@ -199,6 +209,7 @@ def scenario_livraison(m):
     livree = livraison(m, commande(m, (m.riz, "10")), (m.riz, "10"))
     return f"/livraisons/{livree.pk}/remplacement", {
         "motif": "Erreur de saisie",
+        "date_reelle": date_de(livree),
         "lignes": [ligne(m.riz, "9")],
     }
 
@@ -210,6 +221,7 @@ def scenario_annulation(m):
     annulee = annulation(m, cmd, (m.riz, "4"))
     return f"/annulations/{annulee.pk}/remplacement", {
         "motif": "Mauvaise cause",
+        "date_reelle": date_de(annulee),
         "cause": "client",
         "lignes": [ligne(m.riz, "3")],
     }
@@ -221,6 +233,7 @@ def scenario_retour(m):
     rendu = retour(m, livree, (m.riz, "2"))
     return f"/retours/{rendu.pk}/remplacement", {
         "motif": "Erreur de saisie",
+        "date_reelle": date_de(rendu),
         "lignes": [ligne(m.riz, "3")],
     }
 
@@ -346,7 +359,11 @@ def test_sans_cle_d_idempotence_400(monde, navigateur, nom):
     ],
 )
 def test_un_document_inconnu_rend_404(monde, navigateur, chemin):
-    corps = {"motif": "Erreur", "lignes": [ligne(monde.riz, "1")]}
+    corps = {
+        "motif": "Erreur",
+        "date_reelle": timezone.now().isoformat(),
+        "lignes": [ligne(monde.riz, "1")],
+    }
     if "stock-initial" in chemin:
         corps |= {"nom_fichier": "x.xlsx", "empreinte": EMPREINTE}
     reponse = poster(navigateur, chemin.format(999_999), corps)
@@ -371,16 +388,51 @@ def test_un_superutilisateur_desactive_n_entre_plus(monde, navigateur):
 # Entrée, correction, stock initial
 
 
-def test_une_entree_remplacee_garde_le_stock_juste_et_la_date_de_l_original(monde, navigateur):
-    chemin, corps = scenario_entree(monde)
+def test_une_entree_remplacee_a_sa_propre_date_garde_le_stock_juste(monde, navigateur):
+    chemin, corps = scenario_entree(monde)  # la date donnée est celle de l'original
     sortie = poster(navigateur, chemin, corps).json()
     assert solde(monde.magasin, monde.riz) == D("8")
     assert [x["quantite"] for x in sortie["contre_passation"]["lignes"]] == ["-10.000"]
-    assert sortie["corrige"]["date_reelle"] == sortie["original"]["date_reelle"]  # T923
+    assert sortie["corrige"]["date_reelle"] == sortie["original"]["date_reelle"]
     assert sortie["contre_passation"]["date_reelle"] == sortie["original"]["date_reelle"]
     assert sortie["corrige"]["motif"] == sortie["contre_passation"]["motif"] == "Erreur de saisie"
     lue = lire(navigateur, f"/operations/{sortie['original']['id']}").json()
     assert lue["remplacee_par_numero"] == sortie["corrige"]["numero"]
+
+
+@par_route
+def test_le_corrige_porte_la_date_donnee_l_original_et_la_contre_passation_la_leur(
+    monde, navigateur, nom
+):
+    chemin, corps = SCENARIOS[nom](monde)
+    originale = corps["date_reelle"]
+    # Une minute après l'original : ni avant sa commande ou sa livraison (B7), ni après un
+    # geste qui le suit d'une heure au moins dans chaque scénario.
+    donnee = (datetime.fromisoformat(originale) + timedelta(minutes=1)).isoformat()
+    corps["date_reelle"] = donnee
+    reponse = poster(navigateur, chemin, corps)
+    assert reponse.status_code == 201, reponse.json()
+    sortie = reponse.json()
+    lue = datetime.fromisoformat
+    assert lue(sortie["corrige"]["date_reelle"]) == lue(donnee)
+    assert lue(sortie["original"]["date_reelle"]) == lue(originale)
+    assert lue(sortie["contre_passation"]["date_reelle"]) == lue(originale)
+
+
+@par_route
+@pytest.mark.parametrize("absente", ["sans le champ", "null"])
+def test_sans_date_reelle_422_sous_le_champ_et_rien_d_ecrit(monde, navigateur, nom, absente):
+    """T923 (porteur, le 2026-12-03) : la date du corrigé se donne toujours."""
+    chemin, corps = SCENARIOS[nom](monde)
+    if absente == "null":
+        corps["date_reelle"] = None
+    else:
+        del corps["date_reelle"]
+    avant = operations()
+    reponse = poster(navigateur, chemin, corps)
+    assert reponse.status_code == 422, reponse.json()
+    assert reponse.json()["champs"] == {"date_reelle": "Ce champ est obligatoire."}
+    assert operations() == avant
 
 
 def test_le_detail_d_une_operation_ordinaire_a_des_liens_vides(monde, navigateur):
@@ -395,9 +447,10 @@ def test_le_detail_d_une_operation_ordinaire_a_des_liens_vides(monde, navigateur
 
 
 def test_une_entree_remplacee_dit_chaque_ligne_refusee_avec_son_rang_et_son_site(monde, navigateur):
-    chemin, _ = scenario_entree(monde)
+    chemin, base = scenario_entree(monde)
     corps = {
         "motif": "Erreur",
+        "date_reelle": base["date_reelle"],
         "lignes": [ligne(monde.riz, "8"), {"article": 999_999, "quantite": "1"}],
     }
     corps["lignes"].append(ligne(monde.mil, "abc"))
@@ -413,8 +466,13 @@ def test_une_entree_remplacee_dit_chaque_ligne_refusee_avec_son_rang_et_son_site
 
 
 def test_une_entree_remplacee_sur_un_autre_site_dit_ce_site_dans_ses_refus(monde, navigateur):
-    chemin, _ = scenario_entree(monde)
-    corps = {"motif": "Erreur", "site": monde.depot.pk, "lignes": [ligne(monde.riz, "-1")]}
+    chemin, base = scenario_entree(monde)
+    corps = {
+        "motif": "Erreur",
+        "date_reelle": base["date_reelle"],
+        "site": monde.depot.pk,
+        "lignes": [ligne(monde.riz, "-1")],
+    }
     reponse = poster(navigateur, chemin, corps)
     assert reponse.status_code == 422, reponse.json()
     assert [(x["rang"], x["site_id"]) for x in reponse.json()["lignes"]] == [(1, monde.depot.pk)]
@@ -432,7 +490,11 @@ def test_une_correction_remplacee_qui_vide_trop_le_stock_est_refusee_sur_sa_lign
         lignes=[(monde.riz.pk, "-2")],
         motif="Casse",
     ).operation
-    corps = {"motif": "Erreur", "lignes": [ligne(monde.mil, "-1"), ligne(monde.riz, "-50")]}
+    corps = {
+        "motif": "Erreur",
+        "date_reelle": date_de(original),
+        "lignes": [ligne(monde.mil, "-1"), ligne(monde.riz, "-50")],
+    }
     avant = operations()
     reponse = poster(navigateur, f"/stock/corrections/{original.pk}/remplacement", corps)
     assert reponse.status_code == 422, reponse.json()
@@ -454,10 +516,11 @@ def test_une_correction_remplacee_garde_son_propre_motif_si_on_le_donne(monde, n
 
 
 def test_un_stock_initial_remplace_dit_le_rang_recu_malgre_un_zero_ignore(monde, navigateur):
-    chemin, _ = scenario_stock_initial(monde)
+    chemin, base = scenario_stock_initial(monde)
     Article.objects.filter(pk=monde.mil.pk).update(archive=True)
     corps = {
         "motif": "Fichier corrigé",
+        "date_reelle": base["date_reelle"],
         "lignes": [ligne(monde.riz, "0"), ligne(monde.mil, "5")],
         "nom_fichier": "ouverture.xlsx",
         "empreinte": EMPREINTE,
@@ -493,9 +556,10 @@ def livree_avec_retour(monde):
     return livree, retour(monde, livree, (monde.riz, "2"))
 
 
-def corps_livraison(monde, *retours, lignes=None):
+def corps_livraison(monde, livree, *retours, lignes=None):
     return {
         "motif": "Erreur de saisie",
+        "date_reelle": date_de(livree),
         "lignes": lignes or [ligne(monde.riz, "9"), ligne(monde.mil, "4")],
         "retours": list(retours),
     }
@@ -506,7 +570,9 @@ def test_une_livraison_avec_un_retour_ne_se_remplace_pas_sans_lui(
 ):
     livree, rendu = livree_avec_retour
     avant = operations()
-    reponse = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps_livraison(monde))
+    reponse = poster(
+        navigateur, f"/livraisons/{livree.pk}/remplacement", corps_livraison(monde, livree)
+    )
     assert reponse.status_code == 422, reponse.json()
     assert f"RET-{rendu.pk}" in reponse.json()["detail"]
     assert operations() == avant
@@ -516,7 +582,7 @@ def test_une_livraison_remplacee_avec_son_retour_dit_tous_les_liens(
     monde, navigateur, livree_avec_retour
 ):
     livree, rendu = livree_avec_retour
-    corps = corps_livraison(monde, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
+    corps = corps_livraison(monde, livree, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
     reponse = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps)
     assert reponse.status_code == 201, reponse.json()
     sortie = reponse.json()
@@ -542,7 +608,9 @@ def test_une_ligne_refusee_d_un_retour_dit_son_retour(monde, navigateur, livree_
     }
     avant = operations()
     reponse = poster(
-        navigateur, f"/livraisons/{livree.pk}/remplacement", corps_livraison(monde, retour_corrige)
+        navigateur,
+        f"/livraisons/{livree.pk}/remplacement",
+        corps_livraison(monde, livree, retour_corrige),
     )
     assert reponse.status_code == 422, reponse.json()
     (refusee,) = reponse.json()["lignes"]
@@ -560,7 +628,9 @@ def test_un_retour_corrige_au_dela_du_livre_corrige_est_refuse_sur_sa_ligne(
     livree, rendu = livree_avec_retour
     retour_corrige = {"retour": rendu.pk, "lignes": [ligne(monde.mil, "1"), ligne(monde.riz, "10")]}
     reponse = poster(
-        navigateur, f"/livraisons/{livree.pk}/remplacement", corps_livraison(monde, retour_corrige)
+        navigateur,
+        f"/livraisons/{livree.pk}/remplacement",
+        corps_livraison(monde, livree, retour_corrige),
     )
     assert reponse.status_code == 422, reponse.json()
     (refusee,) = reponse.json()["lignes"]
@@ -579,6 +649,7 @@ def test_une_ligne_refusee_de_la_livraison_ne_porte_pas_de_retour(
     livree, rendu = livree_avec_retour
     corps = corps_livraison(
         monde,
+        livree,
         {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]},
         lignes=[ligne(monde.riz, "9"), ligne(monde.mil, "abc")],
     )
@@ -604,6 +675,7 @@ def test_une_livraison_corrigee_au_dela_du_stock_est_refusee_sur_sa_ligne(monde,
     entree(monde, (monde.riz, "1"), site=monde.depot)  # du riz à l'entrepôt, pas de mil
     corps = {
         "motif": "Parti de l'entrepôt",
+        "date_reelle": date_de(livree),
         "site": monde.depot.pk,
         "lignes": [ligne(monde.riz, "1"), ligne(monde.mil, "4")],
     }
@@ -621,7 +693,7 @@ def test_la_liste_des_livraisons_dit_les_liens_et_qu_une_remplacee_ne_se_retourn
     monde, navigateur, livree_avec_retour
 ):
     livree, rendu = livree_avec_retour
-    corps = corps_livraison(monde, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
+    corps = corps_livraison(monde, livree, {"retour": rendu.pk, "lignes": [ligne(monde.riz, "1")]})
     corrigee = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps).json()["corrige"]
     elements = lire(navigateur, f"/commandes/{livree.commande_id}/livraisons").json()["elements"]
     par_id = {e["id"]: e for e in elements}
@@ -640,6 +712,7 @@ def test_le_rapport_des_commandes_ne_dit_plus_le_site_d_une_livraison_remplacee(
     livree = livraison(monde, commande(monde, (monde.riz, "10")), (monde.riz, "10"))
     corps = {
         "motif": "Parti de l'entrepôt",
+        "date_reelle": date_de(livree),
         "site": monde.depot.pk,
         "lignes": [ligne(monde.riz, "10")],
     }
@@ -669,8 +742,12 @@ def test_une_annulation_remplacee_rouvre_le_reste_et_sort_des_ruptures(monde, na
 
 
 def test_une_annulation_remplacee_dit_ses_lignes_refusees(monde, navigateur):
-    chemin, _ = scenario_annulation(monde)
-    corps = {"motif": "Erreur", "lignes": [ligne(monde.riz, "3"), ligne(monde.mil, "abc")]}
+    chemin, base = scenario_annulation(monde)
+    corps = {
+        "motif": "Erreur",
+        "date_reelle": base["date_reelle"],
+        "lignes": [ligne(monde.riz, "3"), ligne(monde.mil, "abc")],
+    }
     reponse = poster(navigateur, chemin, corps)
     assert reponse.status_code == 422, reponse.json()
     lignes = reponse.json()["lignes"]
@@ -703,8 +780,12 @@ def test_un_retour_remplace_dit_ses_liens_et_change_de_cause(monde, navigateur):
 
 
 def test_un_retour_remplace_dit_ses_lignes_refusees_avec_le_site(monde, navigateur):
-    chemin, _ = scenario_retour(monde)
-    corps = {"motif": "Erreur", "lignes": [ligne(monde.riz, "11")]}
+    chemin, base = scenario_retour(monde)
+    corps = {
+        "motif": "Erreur",
+        "date_reelle": base["date_reelle"],
+        "lignes": [ligne(monde.riz, "11")],
+    }
     reponse = poster(navigateur, chemin, corps)
     assert reponse.status_code == 422, reponse.json()
     (refusee,) = reponse.json()["lignes"]

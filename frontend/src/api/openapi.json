@@ -18759,16 +18759,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "lignes": {
             "items": {
@@ -18802,6 +18795,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes"
         ],
         "title": "RemplacementEntreeSaisie",
@@ -18830,16 +18824,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "lignes": {
             "items": {
@@ -18862,6 +18849,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes"
         ],
         "title": "RemplacementCorrectionSaisie",
@@ -18891,16 +18879,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "lignes": {
             "items": {
@@ -18920,6 +18901,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes",
           "nom_fichier",
           "empreinte"
@@ -19031,16 +19013,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "site": {
             "anyOf": [
@@ -19071,6 +19046,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes"
         ],
         "title": "RemplacementLivraisonSaisie",
@@ -19078,7 +19054,7 @@
       },
       "RetourRemplace": {
         "additionalProperties": false,
-        "description": "Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux\ndu retour remplacé par défaut, quantités toujours à donner (T624).",
+        "description": "Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux\ndu retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste\nfacultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher).",
         "properties": {
           "retour": {
             "title": "Retour",
@@ -19182,16 +19158,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "cause": {
             "anyOf": [
@@ -19219,6 +19188,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes"
         ],
         "title": "RemplacementAnnulationSaisie",
@@ -19247,16 +19217,9 @@
             "title": "Motif Du Corrige"
           },
           "date_reelle": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date Reelle"
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
           },
           "cause": {
             "anyOf": [
@@ -19283,6 +19246,7 @@
         },
         "required": [
           "motif",
+          "date_reelle",
           "lignes"
         ],
         "title": "RemplacementRetourSaisie",

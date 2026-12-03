@@ -3959,8 +3959,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
             /** Site */
@@ -3974,8 +3977,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
             /** Site */
@@ -3990,8 +3996,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Lignes */
             lignes: components["schemas"]["LigneSaisie"][];
             /** Nom Fichier */
@@ -4032,8 +4041,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Site */
             site?: number | null;
             /** Lignes */
@@ -4047,7 +4059,8 @@ export interface components {
         /**
          * RetourRemplace
          * @description Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux
-         *     du retour remplacé par défaut, quantités toujours à donner (T624).
+         *     du retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste
+         *     facultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher).
          */
         RetourRemplace: {
             /** Retour */
@@ -4073,8 +4086,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Cause */
             cause?: ("rupture" | "client" | "erreur") | null;
             /** Lignes */
@@ -4086,8 +4102,11 @@ export interface components {
             motif: string;
             /** Motif Du Corrige */
             motif_du_corrige?: string | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Cause */
             cause?: ("client" | "erreur_saisie") | null;
             /** Lignes */

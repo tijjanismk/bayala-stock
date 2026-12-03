@@ -5,17 +5,22 @@
   donné tous les droits reçoit 403.
 - En-tête `Idempotency-Key` obligatoire (ADR 0007) : c'est la clé du document corrigé ; le
   même envoi rejoué rend 201 et le même corps, la clé d'un autre auteur 409.
-- Corps : `motif` obligatoire (pourquoi on remplace) ; `date_reelle` facultative, celle de
-  l'original sinon (T923) ; les lignes du corrigé, toutes à donner.
+- Corps : `motif` obligatoire (pourquoi on remplace) ; `date_reelle` du corrigé obligatoire,
+  jamais `null` (T923, porteur le 2026-12-03) : absente, 422 sous le champ ; les lignes du
+  corrigé, toutes à donner.
 - Un document inconnu, ou d'une autre sorte que celle du chemin, répond 404 (T922).
 - Les routes ne jugent rien : elles lisent le corps, appellent le service, et rendent
   l'original, sa contre-passation et le corrigé, chacun avec ses liens « remplace » et
   « remplacé par » (ADR 0018). Les refus du service sont traduits par `config/erreurs.py`.
 """
 
+from datetime import datetime
+from typing import Annotated
+
 from django.http import Http404
 from ninja import Field, Router, Schema, Status
-from pydantic import StrictInt, StrictStr
+from pydantic import BeforeValidator, StrictInt, StrictStr
+from pydantic_core import PydanticCustomError
 
 from comptes.perimetre import sites_en_lecture
 from comptes.portes import porte_superutilisateur
@@ -24,10 +29,10 @@ from config.idempotence import lire_cle
 
 from .api import (
     ERREURS_ECRITURE,
-    DateReelle,
     LigneSaisie,
     OperationSortie,
     Saisie,
+    date_iso,
     detailler,
     operation_lisible,
     paires,
@@ -38,12 +43,23 @@ from .remplacement import Remplacement, remplacer_document
 router = Router(tags=["stock"])
 
 
+def date_exigee(valeur: object) -> object:
+    """Une date réelle obligatoire (T923) : `null` est refusé comme un champ absent, « Ce champ
+    est obligatoire. » ; sinon un texte ISO 8601 avec son fuseau (`date_iso`, T201)."""
+    if valeur is None:
+        raise PydanticCustomError("missing", "Ce champ est obligatoire.")
+    return date_iso(valeur)
+
+
+DateExigee = Annotated[datetime, BeforeValidator(date_exigee)]
+
+
 class RemplacementSaisie(Saisie):
     """Le commun des trois corps : motif du remplacement, lignes du corrigé, date réelle."""
 
     motif: StrictStr = Field(min_length=1, max_length=500)  # contre-passation et corrigé
     motif_du_corrige: StrictStr | None = Field(None, min_length=1, max_length=500)
-    date_reelle: DateReelle = None  # absente : celle de l'original (T923)
+    date_reelle: DateExigee  # du corrigé, toujours donnée (T923, porteur le 2026-12-03)
     lignes: list[LigneSaisie]
 
 
