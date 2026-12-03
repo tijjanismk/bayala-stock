@@ -6,7 +6,7 @@ Décidé par le porteur le 3 : finir E-33, A-29, E-34, E-35, puis pousser main. 
 E-19 ne modifie que l'entrée, la correction et la livraison sans retour ; A-28 a donné les lectures ; E-35 fait le retour, l'annulation, la livraison avec retours ; stock initial : jamais à l'écran.
 À décider (porteur) : T852, magasin à « non » avec plusieurs entrepôts : aucun moyen à l'écran de choisir l'entrepôt d'un article ajouté ou sans stock (tâche d'écran à ouvrir).
 À décider (porteur) : droit `stock.recevoir_transfert` encore déclaré (ADR 0024) ; signe de la sortie du journal (T891, T915) ; natures « envoi » et « réception » du journal pour un déplacement.
-À décider (porteur) : branches d'origin à jeter ou non. À ouvrir : remplacer un déplacement validé, sorti d'A-18 (porteur, le 3).
+Mis de côté (porteur, le 3) : stock négatif accepté, ADR 0027 proposé, plan écrit (M-25, A-30, E-36), rien à coder avant son accord. À décider : branches d'origin ; remplacer un déplacement validé.
 À confirmer : T validés par l'orchestrateur dans `choix-techniques.md` (« à confirmer par le porteur ») : vingt-neuf lignes des 2 et 3, plus T930 à T957 (sept lignes, délégation du 3).
 À valider : les T de `hypotheses.md` (145 lignes sur 150), dont T824 à T828, T840, T841, T850 à T852, T960 à T964 (A-28), T970 à T972 (S-13). T922 à T929 validés par le porteur le 3.
 Non vérifié : impression du bilan, Excel ouverts ; compte sans droits sur E-28 à E-32 ; rejet et modification d'un déplacement à l'écran ; lecteur d'écran, zoom 200 % ; E-9, E-10.
