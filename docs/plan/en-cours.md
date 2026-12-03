@@ -1,20 +1,20 @@
-# En cours — 2026-12-02
-Tâche : aucune dans main. ADR 0023 et 0024 acceptés le 2, sur `claude/adr-0023-0024-magasin-deplacement` (pas dans main) : M-22, A-22, M-23, A-23 en cours, deux worktrees.
+# En cours — 2026-12-03
+Tâche : aucune en cours. Le travail des 2 et 3 est sur `claude/integration-0023-0024`, verte (2142 tests du serveur, 860 du navigateur) ; pas dans main : la fusion revient au porteur.
 Fait, dans main : S-0 à S-5, S-7 à S-11, M-1 à M-21, A-1 à A-7, A-11 à A-17, A-19, A-20, E-0 à E-10, E-12 à E-18, E-20 à E-27, I-1 à I-3.
-Reste (`taches.md`) : A-18 (relue, B1 à corriger) puis E-19 ; A-21 (sur la branche d'A-18) ; I-4 (porteur) ; D-1 à D-9 ; S-6 pas avant 2027-05-15.
-A-18 : `claude/a18-annuler-remplacer-ee0ae4` (e76b4a6, ce20287), absente de GitHub, à pousser du premier poste ; relue (`docs/revues/`) ; à trancher : corrections en plus de B1.
+Fait, dans l'intégration : ADR 0023 à 0025 ; M-22 à M-24, A-22 à A-27, E-28 à E-32. Vues au vrai serveur à 320 px : E-28 à E-32.
+Reste (`taches.md`) : A-18 (relue, B1 à corriger), E-19, A-21, à relire contre l'ADR 0024 ; I-4 (porteur) ; D-1 à D-9 ; S-6 pas avant 2027-05-15.
+A-18 : `claude/a18-annuler-remplacer-ee0ae4` (e76b4a6, ce20287), absente de GitHub, à pousser du premier poste ; ses migrations de `stock` et `commandes` seront à renuméroter.
+À décider (porteur) : T852, magasin à « non » avec plusieurs entrepôts : aucun moyen à l'écran de choisir l'entrepôt d'un article ajouté ou sans stock (tâche d'écran à ouvrir).
+À décider (porteur) : droit `stock.recevoir_transfert` encore déclaré (ADR 0024) ; groupe « Gestionnaire de dépôt » à renommer ou non (E-30) ; signe de la sortie du journal (T891, T915).
+À décider (porteur) : natures « envoi » et « réception » dans le journal pour un déplacement ; remplacer un déplacement validé (ADR 0020) n'est pas fait ; écran de l'inventaire (ADR 0025).
+À confirmer : T validés par l'orchestrateur, passés dans `choix-techniques.md` (état « à confirmer par le porteur ») : vingt-neuf lignes, liste au journal du 2 au 03 et dans les commits.
+À valider : les T « à valider » de `hypotheses.md` (148 lignes sur 150 : en valider avant toute nouvelle tâche), dont T790, T801 à T804, T807, T824 à T828, T840, T841, T850 à T852.
+Non vérifié : impression du bilan, Excel ouverts ; compte sans droits sur E-28 à E-32 ; rejet et modification d'un déplacement à l'écran ; lecteur d'écran, zoom 200 % ; E-9, E-10.
+Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`rapports/tri.py`, `str(somme)`) ; deux validations simultanées d'un déplacement non éprouvées sur deux connexions.
 Laissé par la relecture d'A-16 : test de concurrence du geste (ADR 0008), rejeu à case inversée, ordre des verrous non écrit, doublon `regrouper_par_site`.
-Non vérifié : E-9 et E-10 (chronométrage, Excel ouvert, impression, A4) ; lecteur d'écran, zoom 200 % ; import réellement lancé depuis E-22.
-À ouvrir : recherche sans accents (« tole » ≠ « Tôle »), nom d'article unique sans casse (tâche serveur) ; admin à notre style, sans celui de Django.
-À ouvrir : quantité vide à la création d'une commande, côté serveur (T298, seul commit de `claude/e3-saisie-commande-cee69c`).
-À harmoniser : deux exports Excel (E-8, E-9) ; aides en double ; `useGeste`. Compte d'essai `essai-e17` actif en base de développement.
-À faire, pas commencé : ménage des worktrees et branches fusionnés ; `claude/lucid-ellis-8f35a8` (E-5, arrêtée) à jeter, à confirmer.
-Second poste (clone du 2) : git, uv, Node 26 posés ; base de tests à part, port 5433 (`BAYALA_DB_PORT`), à relancer après un redémarrage. Premier poste : données d'essai du 29.
-Bloqué : rien. `test_transferts.py` reste sensible à l'heure de 0 h 00 à 0 h 10.
-À ne pas refaire : deux pytest ensemble sur une même base ; relancer `gen.py` des maquettes (scratchpad, périmé).
-À ne pas refaire : `start_session` sur un tour venu d'une session (refusé : carte) ; heredoc long avec apostrophes dans Bash (refusé) : passer par un fichier.
-À ne pas refaire : un test à dates fixes qui lit la fiche tous sites sans période (fenêtre de 90 jours, T189) : il tombe avec le temps (T667).
-À valider : T665 à T667, T764 à T777 (E-17), T781 à T785 (A-18 ; T783 change M-18), T790 à T793 (E-27) ; en attente : T470 à T479, T608, T626, T680 à T744.
-Décisions à prendre : données personnelles dans le journal d'audit.
-Décisions (porteur, le 1er et le 2) : T660 à T664 (A-16) ; A-16 et E-17 relues, fusionnées ; main poussé ; E-27 : « Site en lecture seule », fusionnée le 2.
-Décisions (porteur, le 2, relecture d'E-17) : « Modifier » masqué si un article a deux lignes, tâche E-27 ; clé neuve après un refus ; remarques corrigées.
+À ouvrir : recherche sans accents, nom d'article unique sans casse (serveur) ; admin à notre style ; quantité vide à la création d'une commande (T298).
+Second poste : base de tests à part, port 5433 (`BAYALA_DB_PORT`), à relancer après un redémarrage (`pg_ctl … start`) ; une base par worktree ; base d'essai `bayala_stock_nuit`.
+À faire, pas commencé : ménage des worktrees et branches fusionnés (dix worktrees des 2 et 3) ; `claude/lucid-ellis-8f35a8` (E-5, arrêtée) à jeter, à confirmer.
+À ne pas refaire : deux pytest ensemble sur une même base ; `start_session` sur un tour venu d'un événement (refusé : sous-agent) ; `pg_ctl` suivi d'un tube (l'appel reste pendu).
+À ne pas refaire : laisser une session enfant commiter (identité du poste, approbation demandée) : la session parente commite ; un test à dates fixes sans période (T667).
+Décisions (porteur, le 2) : ADR 0023, 0024, 0025 acceptés ; E-27 fusionnée dans main ; journal des mouvements à peaufiner (neuf ajouts) ; délégation de la nuit ; push à la fin.

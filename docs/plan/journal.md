@@ -755,3 +755,24 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   Compris ainsi : tout va au plan. À confirmer.
 - Découpage choisi : A-25 et E-31 (le bilan, rapport nouveau, sans table) ; A-26 et A-27 (le
   journal côté serveur, en deux temps) ; E-32 (son écran). Tout après A-23.
+
+## 2026-12-02 au 03 — une nuit en sessions enfant, conduite par délégation
+
+- Délégation du porteur, le 2 au soir, mot pour mot : « termines ca et puis orchestre ses taches
+  en opus et fable pour les ecrans si des messages commit vient tu commit tu as le pouvoir de
+  chef de projets sur la gestion des taches a venir » ; « c'est tes enfants recadrer les » ;
+  « et la fin un petit push » ; « pourquoi tes enfnat demander approbatyion de git corrige ca ».
+- Méthode tenue : serveur en sessions Opus 5.5 effort élevé, écrans en Fable ; aucune commande
+  git qui écrit dans une session enfant ; la session parente relit, rejoue le vérificateur,
+  commite sous l'identité de l'historique, fusionne dans `claude/integration-0023-0024`.
+- Fait et intégré : M-22, A-22, M-23, A-23 (le 2 au soir) ; refus d'un magasin à « non » dans
+  un déplacement (joint des deux) ; M-24, A-24, A-25 à A-27, E-28, E-29 (la nuit) ; E-31, E-32
+  (en sous-agents : `start_session` est refusé sur un tour venu d'un événement) ; E-30 (le 3).
+- Vérificateur sur l'ensemble, le 3 : 2142 tests du serveur, 860 du navigateur. E-28 à E-32
+  vues au vrai serveur à 320 px (base `bayala_stock_nuit`, port 5433).
+- Budget de `docs/hypotheses.md` (150 lignes) : vingt-neuf choix purement techniques validés
+  par l'orchestrateur et passés dans `docs/choix-techniques.md`, à confirmer par le porteur.
+- Laissé au porteur : la fusion dans main ; T852 (magasin à « non » avec plusieurs entrepôts :
+  pas de choix d'entrepôt à l'écran) ; le droit `stock.recevoir_transfert` ; le groupe
+  « Gestionnaire de dépôt » ; le signe de la sortie dans le journal (T891, T915).
+- Bloquées : A-18, A-21, E-19 (branche restée sur le premier poste).
