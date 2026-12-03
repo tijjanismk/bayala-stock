@@ -40,6 +40,7 @@ const NATURES: Record<string, string> = {
   retour: "Retour",
   envoi: "Envoi",
   reception: "Réception",
+  contre_passation: "Contre-passation", // défait un document remplacé (ADR 0020)
   inventaire: "Inventaire", // écarts d'un inventaire validé (ADR 0025)
 };
 

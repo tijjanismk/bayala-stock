@@ -11,14 +11,15 @@ filtres : `GET /rapports/<nom>` (page JSON, `en_json`) et `GET /rapports/<nom>.x
 - `numero_d_operation`, `numero_de_commande` : le numéro affiché
   (ADR 0018) en SQL, construit depuis `metier/numeros.py`, seul endroit de la règle ; JSON et
   Excel lisent la même colonne.
-- `sites_du_magasin` : le magasin et ses entrepôts lisibles (A-27).
+- `sites_du_magasin` : le magasin et ses entrepôts lisibles (A-27) ;
+- `vivants` : des mouvements sans les documents remplacés ni leurs contre-passations (A-21).
 """
 
 import re
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
-from django.db.models import Case, CharField, F, Q, Value, When
+from django.db.models import Case, CharField, F, Q, QuerySet, Value, When
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from ninja import Field, Schema
@@ -30,6 +31,7 @@ from metier.dates import debut_du_jour_a_bamako, jour_a_bamako
 from metier.erreurs import RefusMetier
 from metier.numeros import PREFIXE_COMMANDE, PREFIXES, SEPARATEUR
 from referentiels.models import Site
+from stock.models import Nature
 
 from .export import TYPE_XLSX
 
@@ -147,3 +149,12 @@ def sites_du_magasin(utilisateur, magasin) -> list[int]:
         raise RefusMetier(MESSAGE_PAS_UN_MAGASIN, champs={"magasin": MESSAGE_PAS_UN_MAGASIN})
     entrepots = Q(magasin_id=magasin_id, nature=Site.Nature.DEPOT)
     return list(lisibles.filter(Q(pk=magasin_id) | entrepots).values_list("pk", flat=True))
+
+
+def vivants(mouvements: QuerySet) -> QuerySet:
+    """Les mouvements des seuls documents vivants (ADR 0020, A-21) : sans ceux d'un original
+    remplacé ni ceux de sa contre-passation, qui s'annulent à la même date réelle ; le corrigé
+    compte à leur place. Pour les cumuls (bilan, corrections) ; le journal montre tout."""
+    return mouvements.filter(operation__remplacee_par__isnull=True).exclude(
+        operation__nature=Nature.CONTRE_PASSATION
+    )

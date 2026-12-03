@@ -506,6 +506,8 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
         "Motif",
         "Référence",
         "Date de saisie",
+        "Remplacé par",  # A-21 (T944), comme le journal
+        "Remplace",
     )
     geste = {"envoi": "envoi", "livraison": "livraison", "entree": "entrée"}
     assert lignes[1:] == [
@@ -522,6 +524,8 @@ def test_le_fichier_de_la_fiche_rend_les_lignes_du_json(chef, magasin, depot, ri
             e["motif"] or None,
             e["reference"] or None,
             a_la_seconde(e["date_saisie"]),
+            e["remplacee_par_numero"],
+            e["remplace_numero"],
         )
         for e in json_["elements"]
     ]

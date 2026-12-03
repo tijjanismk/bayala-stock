@@ -56,6 +56,23 @@ export function useSites() {
   });
 }
 
+/**
+ * Le détail d'une opération (`/api/operations/{id}`), partagé par sa fiche et
+ * par « Modifier » (E-19) ; `id` nul : l'adresse ne désigne rien, rien n'est lu.
+ */
+export function useOperation(id: number | null) {
+  return useQuery({
+    queryKey: ["operation", id],
+    queryFn: () =>
+      appelerApi(() =>
+        api.GET("/api/operations/{operation_id}", {
+          params: { path: { operation_id: id! } },
+        }),
+      ),
+    enabled: id !== null,
+  });
+}
+
 /** Le nom d'un site lu ; un site hors de la liste se dit par son numéro. */
 export function nomDuSite(sites: Site[] | undefined, id: number): string {
   const site = sites?.find((s) => s.id === id);

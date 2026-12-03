@@ -14,6 +14,12 @@ jamais de mouvement (l'annulation du non-livré, H5) ; une nature ajoutée au mo
 ADR 0025) y prend sa colonne seule. L'envoi et la réception s'affichent « Déplacements envoyés »
 et « Déplacements reçus » (ADR 0024).
 
+Documents remplacés (ADR 0020, A-21, T940) : un original remplacé et sa contre-passation sortent
+du bilan, le corrigé compte à sa place ; chaque colonne est la somme des seuls documents vivants.
+La paire a la même date réelle et des quantités opposées : début + colonnes = fin tient toujours,
+et la fin reste le stock à la date de fin. La colonne des contre-passations, toujours nulle, est
+retirée comme celle de l'annulation (T941) ; le journal des mouvements les montre.
+
 Périmètre : le site est obligatoire et lu par `sites_lus` (403 hors lecture, T49), comme les
 autres rapports des mouvements (ADR 0009, T206). Rien ici n'écrit.
 """
@@ -26,7 +32,7 @@ from django.db.models.fields import DecimalField
 
 from stock.models import Mouvement, Nature
 
-from .commun import debut, fin, sites_lus
+from .commun import debut, fin, sites_lus, vivants
 from .export import Colonne
 from .tri import Ordre, Sens, ordonner
 
@@ -34,6 +40,8 @@ ZERO = Decimal("0.000")
 
 # Natures qui n'écrivent aucun mouvement (ADR 0003) : pas de colonne toujours vide.
 NATURES_SANS_MOUVEMENT = frozenset({Nature.ANNULATION.value})
+# Natures sans colonne au bilan : la contre-passation y est toujours nulle (A-21, T941).
+NATURES_HORS_BILAN = NATURES_SANS_MOUVEMENT | {Nature.CONTRE_PASSATION.value}
 # Titres qui ne sont pas le libellé de la nature : le mot de l'écran (ADR 0024).
 TITRES = {
     Nature.ENVOI.value: "Déplacements envoyés",
@@ -50,7 +58,7 @@ def natures_du_bilan() -> list[tuple[str, str]]:
     return [
         (code, _titre(code, str(libelle)))
         for code, libelle in Nature.choices
-        if code not in NATURES_SANS_MOUVEMENT
+        if code not in NATURES_HORS_BILAN
     ]
 
 
@@ -89,7 +97,7 @@ def bilan_de_periode(
     Sans `depuis`, le début est l'ouverture du site (stock nul) ; sans `jusqua`, la fin est le
     stock présent. Une seule requête, groupée par article, sur les mouvements du site."""
     (site_id,) = sites_lus(utilisateur, site)
-    mouvements = Mouvement.objects.filter(site_id=site_id, en_transit=False)
+    mouvements = vivants(Mouvement.objects.filter(site_id=site_id, en_transit=False))
     if article is not None:
         mouvements = mouvements.filter(article_id=article)
     if jusqua is not None:

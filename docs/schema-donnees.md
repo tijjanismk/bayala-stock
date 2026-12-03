@@ -266,7 +266,7 @@ pourquoi. Insertion seule. De l'ordre de 1 000 à 1 500 lignes par jour.
 | nature | varchar(20) | `stock_initial`, `entree`, `correction`, `livraison`, `annulation`, `retour`, `envoi`, `reception`, `contre_passation`, `inventaire` (CHECK) | ADR 0003, 0020, 0025 |
 | site | → Site | | chaque opération porte son site |
 | auteur | → Utilisateur | | traçabilité |
-| date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée, H45 |
+| date_reelle | timestamptz | pas dans le futur ; plus tôt le même jour : libre ; veille et avant-veille : droit `antidater` ; jusqu'à sept jours : droit `antidater_long` (deux droits d'aucun groupe proposé, donnés à une personne par le superutilisateur) ; ordre des dates des gestes liés (B7) ; contrôlé par le service | H21, H35 révisée le 2026-12-03, H45 |
 | date_saisie | timestamptz | posée par la base (heure de l'insertion), sauf pour un auteur superutilisateur, dont le service la borne (déclencheur, T163, T164) | H21, H58 |
 | motif | text | défaut vide ; non vide pour `correction`, `annulation`, `retour`, `contre_passation` (CHECK) ; exigé par le service pour une réception avec écart et pour tout retour à l'expéditeur (H60) | H5, H9, H13, H37 |
 | reference | varchar(200) | défaut vide ; référence libre d'une entrée ; nom et empreinte SHA-256 du fichier d'un stock initial | H8, H10 |
@@ -673,8 +673,8 @@ groupes n'est ouverte qu'aux superutilisateurs (T128).
 | `stock.valider_inventaire` | valider les lignes comptées, clore un inventaire (ADR 0025, T840) | | | oui |
 | `stock.corriger_stock` | corriger le stock (H9) | | | oui |
 | `stock.importer_stock_initial` | importer le stock initial (H10) | | | oui |
-| `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée) | oui | oui | oui |
-| `stock.antidater_long` | saisir jusqu'à sept jours en arrière (H35 révisée, T34) | | | oui |
+| `stock.antidater` | saisir à la date de la veille ou de l'avant-veille, sur ses sites (H35 révisée le 2026-12-03) | | | superutilisateurs seuls, qui le donnent à une personne |
+| `stock.antidater_long` | saisir jusqu'à sept jours en arrière (H35 révisée le 2026-12-03, T34) | | | superutilisateurs seuls, qui le donnent à une personne |
 | `comptes.voir_stock_tous_sites` | lire le stock de tous les sites (H18) | | | compris dans « tous les sites » |
 | `audit.voir_journal_audit` | lire le journal d'audit | | | oui |
 | `assistant.utiliser_mcp` (après la V1) | avoir un jeton et passer par le MCP (ADR 0006) | | | |
@@ -683,8 +683,13 @@ groupes n'est ouverte qu'aux superutilisateurs (T128).
 `utiliser_mcp` n'est donné à personne par défaut ; un superutilisateur
 l'attribue quand le MCP est allumé.
 
-Décidé par le porteur le 2026-11-22 : les gestionnaires antidatent sur leurs
-sites, pour la veille et l'avant-veille ; le chef garde sept jours.
+Décidé par le porteur le 2026-12-03 (H35 révisée) : la saisie prend la date du
+jour, plus tôt le même jour compris ; aucun groupe proposé ne reçoit `antidater`
+ni `antidater_long`, et `initialiser_groupes` les retire des trois groupes
+proposés. Le superutilisateur peut les donner à une personne, ou à un groupe
+hors des trois, dans l'admin ; il change une date par « annuler et remplacer »
+(ADR 0020). Avant, depuis le 2026-11-22 : les gestionnaires antidataient sur
+leurs sites, pour la veille et l'avant-veille ; le chef gardait sept jours.
 
 ## Ce qui n'est pas une table
 

@@ -93,7 +93,8 @@ def awa(django_user_model, magasin):
 
 @pytest.fixture
 def kadi(django_user_model):
-    """Chef : tous les sites, compte, valide et antidate (groupe du chef, T840)."""
+    """Chef : tous les sites, compte, valide (groupe du chef, T840) ; antidate par un droit
+    donné à la main, qu'aucun groupe proposé ne porte plus (H35 du 2026-12-03)."""
     return utilisateur_avec(
         django_user_model,
         "kadi",

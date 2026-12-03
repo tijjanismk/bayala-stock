@@ -1,8 +1,9 @@
 """A-25 : bilan de période par article, en JSON et en Excel.
 
 Scénario qui joue toutes les natures qui écrivent du stock (stock initial, entrée, correction,
-livraison, retour, déplacement envoyé et reçu, contre-passation) ; chaque colonne est comparée
-au calcul fait à la main ; début + colonnes = fin ; la fin égale le stock à la date de fin.
+livraison, retour, déplacement envoyé et reçu, une entrée remplacée) ; chaque colonne est comparée
+au calcul fait à la main sur les seuls documents vivants (A-21 : ni l'original remplacé ni sa
+contre-passation, T940) ; début + colonnes = fin ; la fin égale le stock à la date de fin.
 """
 
 import uuid
@@ -83,7 +84,7 @@ def scenario(chef, magasin, depot, articles):
     deplacement(chef, depot, magasin, a(14), (riz, "15"))
     deplacement(chef, magasin, depot, a(15), (suc, "4"))
     original = entree(chef, magasin, a(16), (suc, "6"))
-    remplacer(chef, original, (suc, "8"))  # contre-passation -6 et entrée +8, au 16
+    remplacer(chef, original, (suc, "8"))  # au 16 : seul le corrigé compte (A-21, T940)
     # Après la période : hors du bilan.
     entree(chef, magasin, a(25), (riz, "1000"))
 
@@ -114,7 +115,7 @@ def test_chaque_colonne_egale_le_calcul_fait_a_la_main(chef, scenario, magasin):
     assert lu(lignes["RIZ"]) == attendu(
         "110", "133", entree="30", livraison="-25", retour="5", correction="-2", reception="15"
     )
-    assert lu(lignes["SUC"]) == attendu("20", "24", entree="14", envoi="-4", contre_passation="-6")
+    assert lu(lignes["SUC"]) == attendu("20", "24", entree="8", envoi="-4")
     assert lu(lignes["SEL"]) == attendu("7", "7")
 
 
@@ -131,9 +132,7 @@ def test_sans_stock_au_debut_le_stock_initial_a_sa_colonne(chef, scenario, magas
         correction="-2",
         reception="15",
     )
-    assert lu(lignes["SUC"]) == attendu(
-        "0", "24", stock_initial="20", entree="14", envoi="-4", contre_passation="-6"
-    )
+    assert lu(lignes["SUC"]) == attendu("0", "24", stock_initial="20", entree="8", envoi="-4")
     assert lu(lignes["MIL"]) == attendu("0", "0", entree="5", correction="-5")
 
 
@@ -188,7 +187,9 @@ def test_un_article_sans_stock_ni_mouvement_est_absent(chef, scenario, magasin):
 
 def test_une_colonne_par_nature_qui_ecrit_du_stock_dans_l_ordre_du_modele(chef, scenario, magasin):
     corps = json_de(chef, f"/rapports/bilan?site={magasin.pk}&{PERIODE}")
-    attendues = [code for code, _ in Nature.choices if code != Nature.ANNULATION]
+    # Sans l'annulation (aucun mouvement) ni la contre-passation (toujours nulle, A-21, T941).
+    hors_bilan = (Nature.ANNULATION, Nature.CONTRE_PASSATION)
+    attendues = [code for code, _ in Nature.choices if code not in hors_bilan]
     assert [c["cle"] for c in corps["colonnes"]] == attendues
     titres = {c["cle"]: c["titre"] for c in corps["colonnes"]}
     assert titres["envoi"] == "Déplacements envoyés"

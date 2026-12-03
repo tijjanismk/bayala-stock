@@ -188,6 +188,11 @@ def lignes_du_journal(request, filtres, nature: str | None, ordre: Ordre):
             "reference": filtres.reference,
             "apres_coup": filtres.apres_coup,
         }
+    else:
+        # Corrections (A-21, T942) : une correction remplacée n'est plus courante ; son corrigé
+        # compte à sa place et dit ce qu'il remplace (`remplace_numero`). Sinon −1 remplacé par
+        # −2 donnait −3 au sous-total (N1 de la relecture d'A-18).
+        selection["sans_remplaces"] = True
     requete = journal_des_mouvements(
         request.user,
         ordre=ordre,

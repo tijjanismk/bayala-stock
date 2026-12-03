@@ -322,7 +322,6 @@ def test_moi_donne_les_droits_venus_d_un_groupe(navigateur):
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
         "referentiels.gerer_clients",
-        "stock.antidater",
         "stock.envoyer_transfert",
         "stock.recevoir_transfert",
         "stock.saisir_entree",

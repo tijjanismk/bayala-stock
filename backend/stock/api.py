@@ -13,6 +13,8 @@ requête de `stock/` et laissent `config/erreurs.py` traduire les refus (T177).
   (ADR 0009, T199) ; un envoi d'un autre site répond comme un inconnu (404, T183). Depuis
   l'ADR 0024 (A-23), l'envoi et la réception ne s'écrivent plus que par la validation d'un
   déplacement (`stock/api_deplacements.py`) : leurs routes sont retirées.
+- Documents remplacés (ADR 0020, A-21) : la fiche article et les transferts disent
+  « remplace » et « remplacé par » (T943, T944) ; un envoi remplacé n'est plus « en cours ».
 """
 
 import re
@@ -488,7 +490,7 @@ def total(request, filtres: Query[FiltresStock]):
 # Fiche article
 
 
-class LigneDeFiche(Schema):
+class LigneDeFiche(LiensDeRemplacement):  # A-21 : « remplace », « remplacé par » (T944)
     mouvement_id: int
     site_id: int
     site_code: str
@@ -548,7 +550,18 @@ COLONNES_FICHE = [
     Colonne("motif", "Motif", "texte", 30),
     Colonne("reference", "Référence", "texte", 20),
     Colonne("date_saisie", "Date de saisie", "date_heure"),
+    Colonne("remplacee_par_numero", "Remplacé par", "texte", 14),  # A-21, comme le journal
+    Colonne("remplace_numero", "Remplace", "texte", 12),
 ]
+
+
+def liens_des_operations(ids) -> dict[int, dict]:
+    """« remplace » et « remplacé par » de chaque opération d'`ids` (ADR 0020), en une
+    requête : la fiche montre tout, originaux et contre-passations, comme le journal (A-21)."""
+    operations = Operation.objects.filter(pk__in=set(ids)).select_related(
+        "remplace", "remplacee_par"
+    )
+    return {operation.pk: liens_de_remplacement(operation) for operation in operations}
 
 
 def fiche_demandee(
@@ -566,9 +579,11 @@ def fiche_demandee(
     lignes = fiche_article(
         utilisateur, article, filtres.site, depuis=depuis, jusqua=jusqua, limite=limite
     )
+    liens = liens_des_operations(ligne.operation_id for ligne in lignes)
     elements = [
         {
             **ligne.__dict__,
+            **liens[ligne.operation_id],
             "numero": numero_operation(ligne.nature, ligne.operation_id),
             "quantite": quantite(ligne.quantite),
             "stock_apres": quantite(ligne.stock_apres),
@@ -634,7 +649,7 @@ def fiche(request, article_id: int, filtres: Query[FiltresFiche]):
 # Transferts (A-4)
 
 
-class TransfertResume(Schema):
+class TransfertResume(LiensDeRemplacement):  # A-21 : liens de l'envoi (T943)
     id: int  # celui de l'opération d'envoi
     numero: str  # « ENV-88 » (ADR 0018)
     origine_id: int
@@ -713,6 +728,7 @@ def resumer(transfert: Transfert, reception: Reception | None) -> dict:
         if reception is None
         else reception.operation.site_id == envoi.site_id,
         "articles": transfert.articles,  # annoté par `avec_sites`
+        **liens_de_remplacement(envoi),  # A-21 (T943)
     }
 
 
@@ -758,7 +774,11 @@ def avec_sites(requete):
         .values("nombre")
     )
     return requete.select_related(
-        "operation__site", "operation__auteur", "site_destination"
+        "operation__site",
+        "operation__auteur",
+        "operation__remplace",  # liens de remplacement (A-21)
+        "operation__remplacee_par",
+        "site_destination",
     ).annotate(articles=Coalesce(Subquery(articles), 0))
 
 
@@ -781,7 +801,9 @@ def transfert_lu(utilisateur, transfert_id: int) -> Transfert:
 def lister_transferts(request, filtres: Query[FiltresTransferts]):
     requete = transferts_lisibles(request.user, sens=filtres.sens, site=filtres.site)
     if filtres.etat == "en_cours":
-        requete = requete.filter(reception__isnull=True)
+        # Un envoi remplacé n'est plus en route : sa contre-passation a défait son transit ;
+        # son corrigé est l'envoi en cours (ADR 0020, A-21, T943 ; T608).
+        requete = requete.filter(reception__isnull=True, operation__remplacee_par__isnull=True)
     elif filtres.etat == "recus":
         requete = requete.filter(reception__isnull=False)
     requete = avec_sites(requete).order_by("-operation__date_reelle", "-pk")

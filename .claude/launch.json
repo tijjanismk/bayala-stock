@@ -8,6 +8,12 @@
       "port": 8000
     },
     {
+      "name": "serveur-essai",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'); $env:BAYALA_DB_PORT = '5433'; $env:BAYALA_DB_NAME = 'bayala_stock_nuit'; uv run --directory backend --frozen python manage.py runserver 127.0.0.1:8000"],
+      "port": 8000
+    },
+    {
       "name": "navigateur",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],

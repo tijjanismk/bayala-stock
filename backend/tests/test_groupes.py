@@ -1,4 +1,4 @@
-"""S-5, S-7 : commande `initialiser_groupes` (T65, T66, T131, ADR 0010)."""
+"""S-5, S-7 : commande `initialiser_groupes` (T65, T66, T131, ADR 0010, H35 du 2026-12-03)."""
 
 from io import StringIO
 
@@ -7,6 +7,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
+from audit.models import JournalAudit
 from comptes.management.commands import initialiser_groupes as commande
 
 pytestmark = pytest.mark.django_db
@@ -17,13 +18,11 @@ ATTENDU = {
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
         "referentiels.gerer_clients",
-        "stock.antidater",
         "stock.envoyer_transfert",
         "stock.recevoir_transfert",
         "stock.saisir_entree",
     },
     "Gestionnaire de dépôt": {
-        "stock.antidater",
         "stock.envoyer_transfert",
         "stock.recevoir_transfert",
         "stock.saisir_entree",
@@ -39,8 +38,6 @@ ATTENDU = {
         "referentiels.gerer_articles",
         "referentiels.gerer_clients",
         "referentiels.importer_referentiels",
-        "stock.antidater",
-        "stock.antidater_long",
         "stock.corriger_stock",
         "stock.envoyer_transfert",
         "stock.importer_stock_initial",
@@ -150,6 +147,54 @@ def test_un_groupe_administrateur_deja_cree_n_est_ni_retire_ni_modifie():
 
     assert etat()["Administrateur"] == {"referentiels.gerer_sites"}
     assert {nom: d for nom, d in etat().items() if nom != "Administrateur"} == ATTENDU
+
+
+ANTIDATAGE = {"stock.antidater", "stock.antidater_long"}
+
+
+def test_aucun_groupe_propose_ne_recoit_un_droit_d_antidatage():
+    lancer()
+
+    assert all(not droits & ANTIDATAGE for droits in etat().values())
+    assert set(commande.RETIRES) == ANTIDATAGE
+    assert set(commande.RETIRES) <= set(commande.HORS_GROUPES)
+
+
+def test_relancee_sur_des_groupes_qui_antidataient_la_commande_leur_retire_ces_droits_seuls(
+    django_user_model,
+):
+    # Groupes créés avant la révision de H35 du 2026-12-03 : les deux droits y sont.
+    lancer()
+    for nom, droits in {
+        "Gestionnaire de magasin": ["stock.antidater"],
+        "Gestionnaire de dépôt": ["stock.antidater"],
+        "Chef": ["stock.antidater", "stock.antidater_long"],
+    }.items():
+        Group.objects.get(name=nom).permissions.add(*(droit(d) for d in droits))
+    Group.objects.get(name="Chef").permissions.add(droit("referentiels.gerer_sites"))
+    # Donnés ailleurs que dans un groupe proposé : la commande n'y touche pas.
+    autre = Group.objects.create(name="Saisie en retard")
+    autre.permissions.add(droit("stock.antidater"))
+    awa = django_user_model.objects.create_user("awa", password="essai-local")
+    awa.user_permissions.add(droit("stock.antidater_long"))
+    avant = JournalAudit.objects.filter(table_suivie="auth_group_permissions").count()
+
+    sortie = lancer()
+
+    proposes = {nom: d for nom, d in etat().items() if nom in ATTENDU}
+    assert proposes == ATTENDU | {"Chef": ATTENDU["Chef"] | {"referentiels.gerer_sites"}}
+    assert "retiré : stock.antidater" in sortie
+    assert "retiré : stock.antidater_long" in sortie
+    assert "en plus de la proposition, gardé : referentiels.gerer_sites" in sortie
+    assert "gardé : stock.antidater" not in sortie
+    assert etat()["Saisie en retard"] == {"stock.antidater"}
+    assert django_user_model.objects.get(pk=awa.pk).has_perm("stock.antidater_long")
+    retraits = JournalAudit.objects.filter(table_suivie="auth_group_permissions").order_by("id")[
+        avant:
+    ]
+    assert [ligne.action for ligne in retraits] == [JournalAudit.Action.SUPPRESSION] * 4
+
+    assert "retiré" not in lancer()  # le second passage n'a plus rien à retirer
 
 
 def test_un_droit_introuvable_fait_echouer_la_commande_sans_rien_ecrire(monkeypatch):
