@@ -1,10 +1,13 @@
 """Porte de chaque route de l'API : qui entre, avec quel droit, et d'où vient le site (ADR 0002).
 
 Chaque route déclare la sienne par `auth=` ; le test de balayage
-(`tests/balayage.py`) refuse une route qui n'en déclare pas. Trois formes :
+(`tests/balayage.py`) refuse une route qui n'en déclare pas. Quatre formes :
 - `porte_publique()` : sans session ; réservée à `sante`, `moi` et `connexion` (T67) ;
 - `porte(site=...)` : session et jeton CSRF, sans droit ;
-- `porte("app.droit", site=...)` : session, jeton CSRF et ce droit.
+- `porte("app.droit", site=...)` : session, jeton CSRF et ce droit ;
+- `porte_superutilisateur()` : session, jeton CSRF et superutilisateur actif, quels que soient
+  les droits du compte ; « annuler et remplacer » (ADR 0020, A-18). Le superutilisateur lit
+  tous les sites (ADR 0002) : son site est `GLOBALE`.
 
 La porte refuse avant toute lecture du corps : 401 sans session, 403 sans le
 droit (`RefusMetier` avec `details["droit"]`, T177). Le site, lui, se lit dans
@@ -29,6 +32,8 @@ PERIMETRE = "perimetre"
 OBJET = "objet"
 
 MESSAGE_CSRF = "Jeton CSRF absent ou invalide."
+DROIT_SUPERUTILISATEUR = "superutilisateur"  # pas une permission : le drapeau `is_superuser`
+MESSAGE_SUPERUTILISATEUR = "Ce geste est réservé au superutilisateur."
 
 
 def exiger_csrf(request) -> None:
@@ -74,6 +79,23 @@ class Porte(SessionRequise):
         return utilisateur
 
 
+class PorteSuperutilisateur(SessionRequise):
+    """Session, jeton CSRF et superutilisateur actif : un compte à qui l'on a donné tous les
+    droits n'entre pas pour autant (ADR 0020 : « Superutilisateur seul »)."""
+
+    publique = False
+    droit = DROIT_SUPERUTILISATEUR  # rendu dans `droit` du refus 403, comme un droit manquant
+    site = GLOBALE
+
+    def authenticate(self, request, key):
+        utilisateur = super().authenticate(request, key)
+        if utilisateur is None:
+            return None  # 401 « Vous n'êtes pas connecté. »
+        if not (utilisateur.is_active and utilisateur.is_superuser):
+            raise RefusMetier(MESSAGE_SUPERUTILISATEUR, droit=DROIT_SUPERUTILISATEUR)
+        return utilisateur
+
+
 class PortePublique:
     """Route ouverte sans session ; la vue fait elle-même ses contrôles (CSRF de `connexion`)."""
 
@@ -92,6 +114,11 @@ def porte(droit: str | None = None, *, site: str) -> Porte:
 
 def porte_publique() -> PortePublique:
     return PortePublique()
+
+
+def porte_superutilisateur() -> PorteSuperutilisateur:
+    """Porte d'une route réservée au superutilisateur actif (ADR 0020, A-18)."""
+    return PorteSuperutilisateur()
 
 
 def message_sans_le_droit(droit: str) -> str:

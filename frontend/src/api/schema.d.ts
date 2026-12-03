@@ -1209,6 +1209,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock/entrees/{operation_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace une entrée (superutilisateur ; Idempotency-Key obligatoire) */
+        post: operations["remplacer_entree"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/corrections/{operation_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace une correction (superutilisateur ; Idempotency-Key obligatoire) */
+        post: operations["remplacer_correction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/stock-initial/{operation_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace un stock initial (superutilisateur ; Idempotency-Key obligatoire) */
+        post: operations["remplacer_stock_initial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/livraisons/{livraison_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace une livraison et ses retours (superutilisateur ; Idempotency-Key) */
+        post: operations["remplacer_livraison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annulations/{annulation_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace une annulation du non-livré (superutilisateur ; Idempotency-Key) */
+        post: operations["remplacer_annulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/retours/{retour_id}/remplacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule et remplace un retour (superutilisateur ; Idempotency-Key) */
+        post: operations["remplacer_retour"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1500,6 +1602,14 @@ export interface components {
         };
         /** OperationSortie */
         OperationSortie: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -2451,6 +2561,14 @@ export interface components {
         };
         /** LivraisonSortie */
         LivraisonSortie: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -2617,6 +2735,14 @@ export interface components {
         };
         /** LivraisonDetail */
         LivraisonDetail: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -2713,6 +2839,14 @@ export interface components {
         };
         /** AnnulationSortie */
         AnnulationSortie: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -2756,6 +2890,14 @@ export interface components {
         };
         /** RetourSortie */
         RetourSortie: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -2813,7 +2955,7 @@ export interface components {
              */
             par_page: number;
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "remplace_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -2912,6 +3054,10 @@ export interface components {
             remplacant_operation_id: number | null;
             /** Remplacant Numero */
             remplacant_numero: string | null;
+            /** Remplace Operation Id */
+            remplace_operation_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
             /** Auteur */
             auteur: string;
             /**
@@ -2985,7 +3131,7 @@ export interface components {
         /** ParametresJournal */
         ParametresJournal: {
             /** Tri */
-            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
+            tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "remplace_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
             /** Groupe */
@@ -3800,6 +3946,152 @@ export interface components {
             enregistre: components["schemas"]["EnregistreStockInitial"];
             /** Fichier Conserve */
             fichier_conserve: boolean;
+        };
+        /** RemplacementSortie */
+        RemplacementSortie: {
+            original: components["schemas"]["OperationSortie"];
+            contre_passation: components["schemas"]["OperationSortie"];
+            corrige: components["schemas"]["OperationSortie"];
+        };
+        /** RemplacementEntreeSaisie */
+        RemplacementEntreeSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /** Site */
+            site?: number | null;
+            /** Reference */
+            reference?: string | null;
+        };
+        /** RemplacementCorrectionSaisie */
+        RemplacementCorrectionSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /** Site */
+            site?: number | null;
+        };
+        /**
+         * RemplacementStockInitialSaisie
+         * @description Le site d'un stock initial ne change pas (H34) ; son fichier se donne comme à l'import.
+         */
+        RemplacementStockInitialSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /** Nom Fichier */
+            nom_fichier: string;
+            /** Empreinte */
+            empreinte: string;
+        };
+        /** RemplacementLivraisonSortie */
+        RemplacementLivraisonSortie: {
+            original: components["schemas"]["LivraisonSortie"];
+            contre_passation: components["schemas"]["OperationSortie"];
+            corrige: components["schemas"]["LivraisonSortie"];
+            /** Retours */
+            retours: components["schemas"]["RemplacementRetourSortie"][];
+        };
+        /** RemplacementRetourSortie */
+        RemplacementRetourSortie: {
+            original: components["schemas"]["RetourSortie"];
+            contre_passation: components["schemas"]["OperationSortie"];
+            corrige: components["schemas"]["RetourSortie"];
+        };
+        /**
+         * LigneDeCommandeStricte
+         * @description Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de
+         *     commande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).
+         */
+        LigneDeCommandeStricte: {
+            /** Article */
+            article: number;
+            /** Quantite */
+            quantite: string;
+            /** Site */
+            site?: number | null;
+        };
+        /** RemplacementLivraisonSaisie */
+        RemplacementLivraisonSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Site */
+            site?: number | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDeCommandeStricte"][];
+            /**
+             * Retours
+             * @default []
+             */
+            retours: components["schemas"]["RetourRemplace"][];
+        };
+        /**
+         * RetourRemplace
+         * @description Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux
+         *     du retour remplacé par défaut, quantités toujours à donner (T624).
+         */
+        RetourRemplace: {
+            /** Retour */
+            retour: number;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
+            /** Cause */
+            cause?: ("client" | "erreur_saisie") | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Motif */
+            motif?: string | null;
+        };
+        /** RemplacementAnnulationSortie */
+        RemplacementAnnulationSortie: {
+            original: components["schemas"]["AnnulationSortie"];
+            contre_passation: components["schemas"]["OperationSortie"];
+            corrige: components["schemas"]["AnnulationSortie"];
+        };
+        /** RemplacementAnnulationSaisie */
+        RemplacementAnnulationSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Cause */
+            cause?: ("rupture" | "client" | "erreur") | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDeCommandeStricte"][];
+        };
+        /** RemplacementRetourSaisie */
+        RemplacementRetourSaisie: {
+            /** Motif */
+            motif: string;
+            /** Motif Du Corrige */
+            motif_du_corrige?: string | null;
+            /** Date Reelle */
+            date_reelle?: string | null;
+            /** Cause */
+            cause?: ("client" | "erreur_saisie") | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneSaisie"][];
         };
     };
     responses: never;
@@ -7070,7 +7362,7 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "remplace_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -7181,7 +7473,7 @@ export interface operations {
     rapport_mouvements_xlsx: {
         parameters: {
             query?: {
-                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "remplace_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
                 sens?: ("asc" | "desc") | null;
                 groupe?: ("jour" | "site" | "article" | "nature") | null;
                 depuis?: string | null;
@@ -8533,6 +8825,486 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_entree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementEntreeSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_correction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementCorrectionSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_stock_initial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementStockInitialSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_livraison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                livraison_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementLivraisonSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementLivraisonSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_annulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annulation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementAnnulationSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementAnnulationSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    remplacer_retour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                retour_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemplacementRetourSaisie"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemplacementRetourSortie"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

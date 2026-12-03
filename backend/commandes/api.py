@@ -37,6 +37,9 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
 - Commande livrée dans le même geste (A-16, T660 à T664) : `POST /commandes` avec
   `livrer_maintenant` crée puis livre depuis les sites des lignes, dans une transaction et
   sous une clé ; stock manquant : tout refusé ; la réponse porte les `livraisons`.
+- Annuler et remplacer (A-18, ADR 0020) : routes dans `commandes/api_remplacement.py` ; les
+  sorties d'une livraison, d'une annulation et d'un retour disent « remplace » et « remplacé
+  par » (id et numéro) ; une livraison remplacée a un retournable nul (T924).
 """
 
 from datetime import datetime
@@ -59,7 +62,7 @@ from metier.erreurs import RefusMetier
 from metier.numeros import cle_de_commande, numero_commande, numero_operation
 from metier.referentiels import site_par_defaut
 from referentiels.models import Article, Site
-from stock.api import DateReelle
+from stock.api import DateReelle, LiensDeRemplacement, liens_de_remplacement
 from stock.api import LigneSaisie as LigneStricte
 from stock.models import Solde
 from stock.services import CleDejaUtilisee
@@ -166,7 +169,7 @@ class LigneDuGeste(Schema):
     quantite: Decimal
 
 
-class LivraisonSortie(Schema):
+class LivraisonSortie(LiensDeRemplacement):  # A-18 : « remplace », « remplacé par »
     id: int
     numero: str  # « LIV-1234 » (ADR 0018)
     commande_id: int
@@ -183,7 +186,7 @@ class LivraisonsSortie(Schema):
     livraisons: list[LivraisonSortie]  # une par site, par id de site croissant (T340)
 
 
-class AnnulationSortie(Schema):
+class AnnulationSortie(LiensDeRemplacement):
     id: int
     numero: str  # « ANN-17 »
     commande_id: int
@@ -503,6 +506,7 @@ def sortie_de_livraison(livraison: Livraison) -> dict:
         "site_nom": operation.site.nom,
         "date_reelle": operation.date_reelle,
         "lignes": lignes_du_geste(livraison),
+        **liens_de_remplacement(operation),
     }
 
 
@@ -683,22 +687,23 @@ def annuler(request, commande_id: int, saisie: AnnulationSaisie):
         else [(ligne.article, ligne.quantite, ligne.site) for ligne in saisie.lignes],
         toute_la_commande=saisie.toute_la_commande,
     )
-    annulation: Annulation = faite.annulation
+    return Status(201, sortie_d_annulation(faite.annulation))
+
+
+def sortie_d_annulation(annulation: Annulation) -> dict:
     operation = annulation.operation
-    return Status(
-        201,
-        {
-            "id": annulation.pk,
-            "numero": numero_operation(operation.nature, operation.pk),
-            "commande_id": annulation.commande_id,
-            "commande_numero": numero_commande(annulation.commande_id),
-            "operation_id": operation.pk,
-            "date_reelle": operation.date_reelle,
-            "cause": annulation.cause,
-            "motif": operation.motif,
-            "lignes": lignes_du_geste(annulation),
-        },
-    )
+    return {
+        "id": annulation.pk,
+        "numero": numero_operation(operation.nature, operation.pk),
+        "commande_id": annulation.commande_id,
+        "commande_numero": numero_commande(annulation.commande_id),
+        "operation_id": operation.pk,
+        "date_reelle": operation.date_reelle,
+        "cause": annulation.cause,
+        "motif": operation.motif,
+        "lignes": lignes_du_geste(annulation),
+        **liens_de_remplacement(operation),
+    }
 
 
 # Retours (A-4)
@@ -715,7 +720,7 @@ class LigneLivree(Schema):
     retournable: Decimal  # livré − retourné
 
 
-class LivraisonDetail(Schema):
+class LivraisonDetail(LiensDeRemplacement):
     id: int
     numero: str  # « LIV-1234 »
     commande_id: int
@@ -741,7 +746,7 @@ class RetourSaisie(Saisie):
     lignes: list[LigneStricte]
 
 
-class RetourSortie(Schema):
+class RetourSortie(LiensDeRemplacement):
     id: int
     numero: str  # « RET-9 »
     livraison_id: int
@@ -757,10 +762,16 @@ class RetourSortie(Schema):
 
 
 def detailler_livraison(livraison: Livraison) -> dict:
+    """Une livraison et, par ligne, livré, retourné (retours vivants) et retournable ; une
+    livraison remplacée garde ses lignes mais ne reçoit plus de retour (T623) : son
+    retournable est nul (A-18, T924)."""
     retourne = sommes_retournees(livraison)
+    liens = liens_de_remplacement(livraison.operation)
+    remplacee = liens["remplacee_par_id"] is not None
     lignes = livraison.lignes.select_related("ligne_commande__article", "ligne_commande__site")
     lignes = lignes.order_by("pk")
     return {
+        **liens,
         "id": livraison.pk,
         "numero": numero_operation(livraison.operation.nature, livraison.operation_id),
         "commande_id": livraison.commande_id,
@@ -780,7 +791,9 @@ def detailler_livraison(livraison: Livraison) -> dict:
                 "article_nom": ligne.ligne_commande.article.nom,
                 "livre": ligne.quantite,
                 "retourne": retourne[ligne.pk],
-                "retournable": ligne.quantite - retourne[ligne.pk],
+                "retournable": Decimal("0.000")
+                if remplacee
+                else ligne.quantite - retourne[ligne.pk],
             }
             for ligne in lignes
         ],
@@ -809,7 +822,12 @@ def lister_livraisons(request, commande_id: int, pagination: Query[Pagination]):
     commande = commande_lue(request, commande_id)
     requete = (
         Livraison.objects.filter(commande=commande)
-        .select_related("operation__auteur", "operation__site")
+        .select_related(
+            "operation__auteur",
+            "operation__site",
+            "operation__remplace",  # liens de remplacement (A-18)
+            "operation__remplacee_par",
+        )
         .order_by("operation__date_reelle", "pk")
     )
     page = paginer(requete, pagination)
@@ -840,31 +858,34 @@ def retourner(request, livraison_id: int, saisie: RetourSaisie):
     retour: Retour = fait.retour
     if retour.livraison_id != livraison.pk:
         raise CleDejaUtilisee()  # la clé du retour d'une autre livraison (T202)
+    return Status(201, sortie_de_retour(retour))
+
+
+def sortie_de_retour(retour: Retour) -> dict:
     operation = retour.operation
-    return Status(
-        201,
-        {
-            "id": retour.pk,
-            "numero": numero_operation(operation.nature, operation.pk),
-            "livraison_id": retour.livraison_id,
-            "livraison_numero": numero_operation(livraison.operation.nature, livraison.pk),
-            "commande_id": livraison.commande_id,
-            "commande_numero": numero_commande(livraison.commande_id),
-            "operation_id": operation.pk,
-            "site_id": operation.site_id,
-            "date_reelle": operation.date_reelle,
-            "cause": retour.cause,
-            "motif": operation.motif,
-            "lignes": [
-                {
-                    "article_id": ligne.ligne_livraison.ligne_commande.article_id,
-                    "site_id": ligne.ligne_livraison.ligne_commande.site_id,
-                    "site_code": ligne.ligne_livraison.ligne_commande.site.code,
-                    "quantite": ligne.quantite,
-                }
-                for ligne in retour.lignes.select_related(
-                    "ligne_livraison__ligne_commande__site"
-                ).order_by("pk")
-            ],
-        },
-    )
+    livraison = retour.livraison
+    return {
+        "id": retour.pk,
+        "numero": numero_operation(operation.nature, operation.pk),
+        "livraison_id": retour.livraison_id,
+        "livraison_numero": numero_operation(livraison.operation.nature, livraison.pk),
+        "commande_id": livraison.commande_id,
+        "commande_numero": numero_commande(livraison.commande_id),
+        "operation_id": operation.pk,
+        "site_id": operation.site_id,
+        "date_reelle": operation.date_reelle,
+        "cause": retour.cause,
+        "motif": operation.motif,
+        "lignes": [
+            {
+                "article_id": ligne.ligne_livraison.ligne_commande.article_id,
+                "site_id": ligne.ligne_livraison.ligne_commande.site_id,
+                "site_code": ligne.ligne_livraison.ligne_commande.site.code,
+                "quantite": ligne.quantite,
+            }
+            for ligne in retour.lignes.select_related(
+                "ligne_livraison__ligne_commande__site"
+            ).order_by("pk")
+        ],
+        **liens_de_remplacement(operation),
+    }

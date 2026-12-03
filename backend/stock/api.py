@@ -96,7 +96,18 @@ class LigneOperation(Schema):
     en_transit: bool
 
 
-class OperationSortie(Schema):
+class LiensDeRemplacement(Schema):
+    """Annuler et remplacer (ADR 0020, A-18) : le document que celui-ci remplace et celui qui
+    le remplace, id de l'opération et numéro (ADR 0018) ; vides sinon. Facultatifs dans le
+    schéma : rien d'avant ne casse (T922). Repris par les sorties des commandes."""
+
+    remplace_id: int | None = None
+    remplace_numero: str | None = None
+    remplacee_par_id: int | None = None
+    remplacee_par_numero: str | None = None
+
+
+class OperationSortie(LiensDeRemplacement):
     id: int
     numero: str  # « ENT-301 », préfixe de la nature (ADR 0018)
     nature: str
@@ -116,6 +127,26 @@ class OperationSortie(Schema):
     client_nom: str | None
     client_quartier: str | None
     lignes: list[LigneOperation]
+
+
+def liens_de_remplacement(operation: Operation) -> dict:
+    """« remplace » et « remplacé par » d'une opération (ADR 0020), avec les numéros (ADR
+    0018) : une requête au plus par lien, aucune si `select_related` les a déjà lus."""
+    remplace = operation.remplace if operation.remplace_id is not None else None
+    try:
+        remplacant = operation.remplacee_par
+    except Operation.remplacee_par.RelatedObjectDoesNotExist:
+        remplacant = None
+    return {
+        "remplace_id": None if remplace is None else remplace.pk,
+        "remplace_numero": None
+        if remplace is None
+        else numero_operation(remplace.nature, remplace.pk),
+        "remplacee_par_id": None if remplacant is None else remplacant.pk,
+        "remplacee_par_numero": None
+        if remplacant is None
+        else numero_operation(remplacant.nature, remplacant.pk),
+    }
 
 
 def commande_de(operation: Operation):
@@ -161,6 +192,7 @@ def detailler(operation: Operation) -> dict:
             }
             for m in mouvements.order_by("id")
         ],
+        **liens_de_remplacement(operation),
     }
 
 
@@ -187,6 +219,8 @@ def operation_lisible(utilisateur, operation_id: int) -> Operation:
             "auteur",
             "livraison__commande__client",
             "retour__livraison__commande__client",
+            "remplace",  # liens de remplacement (A-18)
+            "remplacee_par",
         )
         .first()
     )

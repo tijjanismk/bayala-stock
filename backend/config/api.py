@@ -17,6 +17,7 @@ from ninja import NinjaAPI, Schema, Status
 from ninja.errors import AuthenticationError
 
 from commandes.api import router as router_commandes
+from commandes.api_remplacement import router as router_remplacement_commandes
 from comptes.api import MESSAGE_NON_CONNECTE
 from comptes.api import router as router_comptes
 from comptes.portes import porte_publique, session_requise
@@ -30,6 +31,7 @@ from referentiels.api import router as router_referentiels
 from stock.api import router as router_stock
 from stock.api_deplacements import router as router_deplacements
 from stock.api_inventaires import router as router_inventaires
+from stock.api_remplacement import router as router_remplacement_stock
 
 # Défaut sûr (T67) : ninja exempte ses vues du CSRF de Django ; une route sans
 # porte exige quand même la session et le jeton CSRF, et le balayage la refuse.
@@ -60,6 +62,8 @@ api.add_router("", router_rapports)
 api.add_router("", router_rapports_commandes)
 api.add_router("", router_rapports_transferts_audit)
 api.add_router("", router_imports)
+api.add_router("", router_remplacement_stock)  # A-18 (ADR 0020), superutilisateur seul
+api.add_router("", router_remplacement_commandes)  # A-18
 
 
 class Sante(Schema):

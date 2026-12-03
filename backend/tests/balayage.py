@@ -12,7 +12,9 @@ toute route DELETE ; un PUT ou un PATCH hors de `MODIFIABLES` (les tables à
 insertion seule n'ont ni l'un ni l'autre) ; une route fermée qui ne répond pas 401
 sans session, 403 sans le droit, 403 sur un site non autorisé (403 ou 404 pour
 `OBJET`, T183), puis passe pour un utilisateur rattaché à ce site (contrôle positif :
-un exemple faux ne prouve rien).
+un exemple faux ne prouve rien). Une porte superutilisateur (A-18) : 401 sans session, 403
+pour un compte à tous les droits qui n'est pas superutilisateur, puis passe pour un
+superutilisateur.
 """
 
 import uuid
@@ -25,10 +27,22 @@ from django.utils import timezone
 from ninja.testing import TestClient
 
 from comptes.models import SiteAutorise, Utilisateur
-from comptes.portes import GLOBALE, OBJET, PERIMETRE, Porte, PortePublique
+from comptes.portes import (
+    GLOBALE,
+    OBJET,
+    PERIMETRE,
+    Porte,
+    PortePublique,
+    PorteSuperutilisateur,
+)
 from referentiels.models import Article, Client, Site
 from stock.models import Nature, Operation
-from tests import exemples_commandes, exemples_inventaires, exemples_transferts
+from tests import (
+    exemples_commandes,
+    exemples_inventaires,
+    exemples_remplacement,
+    exemples_transferts,
+)
 
 
 @dataclass(frozen=True)
@@ -133,6 +147,7 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     **exemples_commandes.EXEMPLES,  # A-3
     **exemples_transferts.EXEMPLES,  # A-4
     **exemples_inventaires.EXEMPLES,  # A-24 (ADR 0025)
+    **exemples_remplacement.EXEMPLES,  # A-18 (ADR 0020)
     # A-5 : rapports des mouvements
     ("GET", "/rapports/mouvements"): lambda m: Appel(
         f"/rapports/mouvements?site={m.site_interdit.pk}"
@@ -289,7 +304,7 @@ class Balayage:
             return ["route DELETE : rien ne s'efface (CONTEXT.md, critère « Intégrité »)"]
         if route.methode in ("PUT", "PATCH") and cle not in self.modifiables:
             return ["PUT ou PATCH hors de MODIFIABLES (table à insertion seule ?)"]
-        if not isinstance(route.porte, Porte | PortePublique):
+        if not isinstance(route.porte, Porte | PortePublique | PorteSuperutilisateur):
             return ["aucune porte déclarée (auth=porte(...), comptes/portes.py)"]
         if route.porte.publique:
             return [] if cle in self.publiques else ["porte publique hors de PUBLIQUES"]
@@ -300,6 +315,8 @@ class Balayage:
         statut, _ = self.appeler(route, appel, None)
         if statut != 401:
             return [f"sans session : {statut} au lieu de 401"]
+        if isinstance(route.porte, PorteSuperutilisateur):
+            return self.defauts_superutilisateur(route, appel)
         defauts = []
         if route.porte.droit:
             sans_droit = self.compte(None, (m.site_permis, m.site_interdit))
@@ -319,3 +336,30 @@ class Balayage:
             if statut in (401, 403, 404):
                 defauts.append(f"exemple refusé même sur un site autorisé : {statut} {corps}")
         return defauts
+
+    def defauts_superutilisateur(self, route: Route, appel: Appel) -> list[str]:
+        """Porte superutilisateur (A-18, ADR 0020) : un compte à tous les droits et tous les
+        sites, mais pas superutilisateur, reçoit 403 (`droit: superutilisateur`) ; un
+        superutilisateur passe (contrôle positif). Le site n'est pas essayé : le
+        superutilisateur les lit tous (ADR 0002)."""
+        defauts = []
+        statut, corps = self.appeler(route, appel, self.compte_a_tous_les_droits())
+        if statut != 403 or corps.get("droit") != route.porte.droit:
+            defauts.append(f"compte à tous les droits : {statut} {corps} au lieu de 403")
+        superutilisateur = Utilisateur.objects.create_superuser(
+            username=f"balayage_super{uuid.uuid4().hex[:8]}"
+        )
+        statut, corps = self.appeler(route, appel, superutilisateur)
+        if statut in (401, 403, 404):
+            defauts.append(f"exemple refusé au superutilisateur : {statut} {corps}")
+        return defauts
+
+    def compte_a_tous_les_droits(self) -> Utilisateur:
+        """Chaque droit de la base et les deux sites du monde, sans `is_superuser`."""
+        if "tous" not in self._comptes:
+            u = Utilisateur.objects.create_user(username="balayage_tous_les_droits")
+            for site in (self.monde.site_permis, self.monde.site_interdit):
+                SiteAutorise.objects.create(utilisateur=u, site=site)
+            u.user_permissions.set(Permission.objects.all())
+            self._comptes["tous"] = Utilisateur.objects.get(pk=u.pk)
+        return self._comptes["tous"]

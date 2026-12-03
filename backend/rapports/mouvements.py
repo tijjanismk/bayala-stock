@@ -16,7 +16,7 @@ Journal enrichi (A-26, A-27 ; porteur, 2026-12-02 : « peaufiner journal de mouv
   si l'utilisateur lit le magasin de la commande (comme `GET /commandes`), sinon vides (T892) ;
   le déplacement (numéro, origine, destination) d'un envoi ou d'une réception ; l'original
   qu'une contre-passation défait ; un document remplacé ou contre-passé (ADR 0020) dit son
-  état et son remplaçant ;
+  état et son remplaçant ; un document corrigé, l'original qu'il remplace (A-18) ;
 - « saisi après coup » : jour de saisie après le jour du geste, à Bamako (`metier.dates`) ;
 - entrée et sortie : la quantité coupée en deux, la sortie gardant son signe, si bien que
   entrée + sortie = quantité ; vides pour une ligne en transit, qui ne change pas le stock du
@@ -316,6 +316,9 @@ def journal_des_mouvements(
         remplacant_numero=numero_d_operation(
             "operation__remplacee_par__nature", "operation__remplacee_par__id"
         ),
+        # A-18 : le document corrigé dit l'original qu'il remplace (ADR 0020).
+        remplace_operation_id=F("operation__remplace_id"),
+        remplace_numero=numero_d_operation("operation__remplace__nature", "operation__remplace_id"),
         auteur=F("operation__auteur__username"),
         date_saisie=F("operation__date_saisie"),
         saisi_apres_coup=SAISI_APRES_COUP,
@@ -379,9 +382,11 @@ def ruptures(
     sens: Sens | None = None,
 ) -> QuerySet:
     """Quantités annulées pour rupture (H43, B11), par magasin et par article ; les
-    annulations de cause `client` ou `erreur` n'y entrent pas."""
+    annulations de cause `client` ou `erreur` n'y entrent pas, ni une annulation remplacée
+    (ADR 0020, T626) : son corrigé compte à sa place, avec sa propre cause."""
     lignes = LigneAnnulation.objects.filter(
         annulation__cause=Annulation.Cause.RUPTURE,
+        annulation__operation__remplacee_par__isnull=True,
         annulation__operation__site_id__in=sites_lus(utilisateur, site),
     )
     if article is not None:
@@ -422,6 +427,7 @@ COLONNES_JOURNAL = [
     Colonne("annule_numero", "Annule", "texte", 12),
     Colonne("document_etat", "État du document", "texte", 16),
     Colonne("remplacant_numero", "Remplacé par", "texte", 14),
+    Colonne("remplace_numero", "Remplace", "texte", 12),  # A-18
     Colonne("auteur", "Auteur", "texte", 16),
     Colonne("date_saisie", "Date de saisie", "date_heure"),
     Colonne("saisi_apres_coup", "Saisi après coup", "oui_non", 10),
@@ -471,6 +477,7 @@ _NUMEROS_DU_JOURNAL = {
     **_NUMERO,
     "annule_numero": ("annule_operation_id",),
     "remplacant_numero": ("remplacant_operation_id",),
+    "remplace_numero": ("remplace_operation_id",),
 }
 
 ORDRE_JOURNAL = ordre_de(
@@ -492,6 +499,7 @@ ORDRE_JOURNAL = ordre_de(
         "annule_numero",
         "document_etat",
         "remplacant_numero",
+        "remplace_numero",
     ),
 )
 ORDRE_CORRECTIONS = ordre_de(
