@@ -46,7 +46,7 @@ export function NouveauSite() {
   return (
     <Page
       titre="Nouveau site"
-      sousTitre="Un magasin, ou un dépôt rattaché à un magasin"
+      sousTitre="Un magasin, ou un entrepôt rattaché à un magasin"
       fil={FIL}
     >
       {error && <ErreurDeLecture message={error.message} />}

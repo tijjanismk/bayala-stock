@@ -56,8 +56,8 @@ export function useMagasinSansStockPropre(magasin: number): boolean {
 
 /**
  * Le site d'une ligne en mots (ADR 0022) : « Magasin Médine » si c'est celui de
- * la commande, sinon « Dépôt Kalaban » ; le serveur ne met sur une ligne que
- * le magasin de la commande ou l'un de ses dépôts. L'écran ne fait qu'écrire.
+ * la commande, sinon « Entrepôt Kalaban » ; le serveur ne met sur une ligne que
+ * le magasin de la commande ou l'un de ses entrepôts. L'écran ne fait qu'écrire.
  */
 export function nomDuSiteDeLaLigne(
   commande: Pick<Commande, "magasin_id">,
@@ -318,8 +318,8 @@ export function requeteEmplacements(
 }
 
 /**
- * « Magasin Médine », « Dépôt Kalaban » : la nature dite par le serveur, sauf
- * si le nom la porte déjà (« Dépôt BAC1 », jamais « Dépôt Dépôt BAC1 », E-21).
+ * « Magasin Médine », « Entrepôt Kalaban » : la nature dite par le serveur,
+ * sauf si le nom la porte déjà (`nomAvecNature`, E-21, E-30).
  */
 export function nomDuSite(site: Pick<Emplacement, "nature" | "site_nom">) {
   return nomAvecNature(site.site_nom, site.nature);

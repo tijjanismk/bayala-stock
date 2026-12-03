@@ -4513,7 +4513,7 @@
     "/api/commandes/{commande_id}/livraisons/sites": {
       "post": {
         "operationId": "livrer_depuis_sites",
-        "summary": "Livre une commande depuis le magasin et ses dépôts en un geste (Idempotency-Key)",
+        "summary": "Livre une commande depuis le magasin et ses entrepôts en un geste (Idempotency-Key)",
         "parameters": [
           {
             "in": "path",
@@ -4621,7 +4621,7 @@
     "/api/magasins/{magasin_id}/emplacements": {
       "get": {
         "operationId": "emplacements_des_articles",
-        "summary": "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses dépôts s'ils en ont, sinon le seul dépôt d'un magasin qui ne vend pas son stock",
+        "summary": "Sites qui ont du stock des articles : le magasin s'il vend son stock (toujours), ses entrepôts s'ils en ont, sinon le seul entrepôt d'un magasin qui ne vend pas son stock",
         "parameters": [
           {
             "in": "path",
@@ -4693,7 +4693,7 @@
             }
           }
         },
-        "description": "Où se trouvent les articles demandés dans le magasin et ses dépôts non archivés\n(ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son\npropre stock, jamais sinon ; un dépôt s'il en a en stock présent ; et, pour un magasin\nqui ne vend pas son stock, quand aucun dépôt n'a l'article, son site par défaut (son seul\ndépôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la lecture : 403.",
+        "description": "Où se trouvent les articles demandés dans le magasin et ses entrepôts non archivés\n(ADR 0015, 0022, 0023) : par article, le magasin toujours (même à zéro) s'il vend son\npropre stock, jamais sinon ; un entrepôt s'il en a en stock présent ; et, pour un magasin\nqui ne vend pas son stock, quand aucun entrepôt n'a l'article, son site par défaut (son\nseul entrepôt) à zéro (T807). Lecture seule, rien n'est réservé. Magasin hors de la\nlecture : 403.",
         "tags": [
           "commandes"
         ],

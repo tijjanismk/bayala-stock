@@ -14,7 +14,7 @@ export type SiteCree = components["schemas"]["SiteCree"];
 /** Un magasin et ses dépôts, par code. */
 export type Groupe = { magasin: Site | null; depots: Site[] };
 
-export const NATURES = { magasin: "Magasin", depot: "Dépôt" } as const;
+export const NATURES = { magasin: "Magasin", depot: "Entrepôt" } as const;
 
 /**
  * Le réglage d'un magasin (ADR 0023, E-28) : son libellé, ses deux choix, et

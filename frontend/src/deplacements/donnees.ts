@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useSession } from "@/coque/moi";
+import { nomAvecNature } from "@/lib/sites";
 import { RefusLu, lireRefus } from "@/pages/saisie";
 
 /**
@@ -103,26 +104,13 @@ export function useDestinations() {
   });
 }
 
-/** Sans accent ni majuscule, pour comparer deux mots. */
-function simplifie(texte: string): string {
-  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
-}
-
 /**
  * Le nom d'un site précédé de sa nature, avec le mot des écrans (ADR 0023) :
- * « Entrepôt Médine 1 », « Magasin Sogoniko » ; tel quel s'il commence déjà
- * par un mot de nature. La nature vient du serveur.
+ * « Entrepôt Médine 1 », « Magasin Sogoniko » ; tel quel s'il dit déjà sa
+ * nature. Une seule règle pour tous les écrans : `nomAvecNature` (E-30).
  */
 export function nomDuLieu(nom: string, nature: string): string {
-  const debut = simplifie(nom);
-  if (
-    ["entrepot", "depot", "magasin"].some(
-      (mot) => debut === mot || debut.startsWith(`${mot} `),
-    )
-  ) {
-    return nom;
-  }
-  return `${nature === "depot" ? "Entrepôt" : "Magasin"} ${nom}`;
+  return nomAvecNature(nom, nature);
 }
 
 /** L'adresse d'un entier positif (`:deplacementId`), ou `null`. */

@@ -86,15 +86,14 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 ## Vocabulaire
 
 Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
-« boutique » ou « point de vente » (magasin), ni « entrepôt » (dépôt, mot des écrans, ADR 0023), ni
-« produit » (article), ni « revendeur » (client), ni « sortie »
-(livraison). Tables : `docs/schema-donnees.md`.
+« boutique » ou « point de vente » (magasin), ni « produit » (article), ni « revendeur » (client), ni « sortie »
+(livraison). Deux mots pour le dépôt (ADR 0023, E-30) : le code écrit `depot` (champs, fichiers, nature, `DEP-001`) ; tout texte montré ou produit dit « entrepôt », jamais « dépôt » (`test_mot_entrepot.py`, `mot-entrepot.test.ts`). Tables : `docs/schema-donnees.md`.
 
 | Terme | Sens | Modèle |
 |---|---|---|
 | Site | lieu qui détient du stock : magasin ou dépôt (H1) | `referentiels.Site` |
 | Magasin | site qui livre les clients depuis ses dépôts, et depuis son propre stock s'il le vend (`vend_son_stock`, choisi à la création, superutilisateur seul ensuite) ; garde toujours un dépôt (H2, ADR 0015, 0023) | `Site`, nature `magasin` |
-| Dépôt | « entrepôt » à l'écran ; site rattaché à un magasin, le premier créé avec lui ; reçoit, transfère, livré par le magasin, ne livre pas lui-même (H1, H2, ADR 0015, 0023) | `Site`, nature `depot` |
+| Dépôt | mot du code (`depot`) ; affiché « entrepôt », le nom d'un site saisi n'est jamais renommé ; site rattaché à un magasin, le premier créé avec lui ; reçoit, transfère, livré par le magasin, ne livre pas lui-même (H1, H2, ADR 0015, 0023) | `Site`, nature `depot` |
 | Article | marchandise suivie : code donné par le serveur (ADR 0017), nom, une seule unité choisie dans `Unite` (H14) | `referentiels.Article` |
 | Client | revendeur commun à tous les magasins : nom, téléphone, quartier (H26, H27) | `referentiels.Client` |
 | Commande | demande d'un client à un magasin, en quantités, sans prix (H3, H6) | `commandes.Commande` |

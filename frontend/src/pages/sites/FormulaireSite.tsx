@@ -186,7 +186,7 @@ export function NouveauSiteFormulaire({
                 />
                 {choix === "magasin"
                   ? "Magasin : livre les clients"
-                  : "Dépôt : rattaché à un magasin"}
+                  : "Entrepôt : rattaché à un magasin"}
               </label>
             ))}
           </div>

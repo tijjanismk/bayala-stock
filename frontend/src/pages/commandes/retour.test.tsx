@@ -393,7 +393,7 @@ describe("enregistrer un retour", () => {
     afficher(FORMULAIRE, MAGASINIER);
     await ouvrirFormulaire();
     // Le site d'origine est dit avant la saisie, et dans l'en-tête (E-23).
-    screen.getByText("la marchandise rentre dans le stock de Dépôt Kalaban");
+    screen.getByText("la marchandise rentre dans le stock d'Entrepôt Kalaban");
     fireEvent.change(champ(RIZ), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Motif"), {
       target: { value: "Deux sacs humides" },
@@ -422,7 +422,7 @@ describe("enregistrer un retour", () => {
       name: "Livraisons de la commande",
     });
     expect(liste.textContent).toContain("Livrée depuis : Magasin Médine");
-    expect(liste.textContent).toContain("Livrée depuis : Dépôt Kalaban");
+    expect(liste.textContent).toContain("Livrée depuis : Entrepôt Kalaban");
   });
 
   test("quantité au-delà du livré : le refus du serveur s'affiche sous sa ligne, la première étant vide", async () => {

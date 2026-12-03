@@ -88,8 +88,8 @@ export function retenirEntree(evenement: KeyboardEvent<HTMLFormElement>) {
 }
 
 /**
- * Nom d'un site dans une phrase : « magasin Médine », « dépôt Sogoniko » ;
- * tel quel s'il dit déjà sa nature (« Dépôt BAC1 », E-21).
+ * Nom d'un site dans une phrase : « magasin Médine », « entrepôt Sogoniko » ;
+ * tel quel s'il dit déjà sa nature (`nomAvecNature`, E-21, E-30).
  */
 export function nomDuSite(site: Site): string {
   return nomAvecNature(site.nom, site.nature, false);

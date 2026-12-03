@@ -129,7 +129,7 @@ def controler_magasin(est_magasin: bool, libelle: str) -> None:
     """Seul un magasin reçoit une commande ; un dépôt ne livre pas (H2)."""
     if not est_magasin:
         raise RefusMetier(
-            f"« {libelle} » est un dépôt : seul un magasin reçoit une commande (H2).",
+            f"« {libelle} » est un entrepôt : seul un magasin reçoit une commande (H2).",
             libelle=libelle,
         )
 
@@ -164,7 +164,7 @@ def controler_site_de_ligne(
     if site_id is None or (site_id != magasin_id and rattachement_id != magasin_id):
         raise RefusMetier(
             f"Une ligne se prend au magasin de la commande, « {libelle_magasin} », "
-            "ou dans l'un de ses dépôts (ADR 0022).",
+            "ou dans l'un de ses entrepôts (ADR 0022).",
             magasin_id=magasin_id,
         )
 
@@ -217,7 +217,7 @@ def exiger_motif_hors_site(superutilisateur_actif: bool, motif: str | None) -> N
     (`details["droit"]` : 403), avec un motif (422) ; la commande ne change pas (ADR 0022)."""
     if not superutilisateur_actif:
         raise RefusMetier(
-            "Une ligne se livre depuis son site : un autre site du magasin ou de ses dépôts "
+            "Une ligne se livre depuis son site : un autre site du magasin ou de ses entrepôts "
             "est réservé au superutilisateur (ADR 0022).",
             droit="superutilisateur",
         )
@@ -252,7 +252,7 @@ def controler_site_de_livraison(
         site_id = None
     if site_id is None or (site_id != magasin_id and rattachement_id != magasin_id):
         raise RefusMetier(
-            f"Seuls le magasin de la commande, « {libelle_magasin} », et ses dépôts "
+            f"Seuls le magasin de la commande, « {libelle_magasin} », et ses entrepôts "
             "la livrent (ADR 0015).",
             magasin_id=magasin_id,
         )

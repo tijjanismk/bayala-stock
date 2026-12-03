@@ -147,7 +147,7 @@ def test_un_depot_d_un_autre_magasin_est_refuse_par_la_base(
     for site in (depot_ailleurs, autre_magasin):
         # L'opération est défaite avec le refus : aucune ne reste sans son détail.
         with (
-            pytest.raises(IntegrityError, match="se livre depuis son magasin ou ses dépôts"),
+            pytest.raises(IntegrityError, match="se livre depuis son magasin ou ses entrepôts"),
             transaction.atomic(),
             connection.cursor() as curseur,
         ):

@@ -621,7 +621,7 @@ ceux de la base.
 | date de saisie = heure de l'insertion, sauf auteur superutilisateur | Operation | H58, T163 ; `stock/0005` (M-12) |
 | date réelle d'un mouvement = celle de son opération | Mouvement | ADR 0003 ; `stock/0005` (M-12) |
 | journal d'audit | Site, Article, Unite (M-16), Client, Utilisateur (et ses groupes et droits ; mot de passe changé noté sans hachage, T135, T136), Group (et ses droits), Permission (S-8, T138), SiteAutorise, Commande, LigneCommande (sans la création ni ses premières lignes, T80) | ADR 0005, S-8 |
-| code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions |
+| code immuable ; nature d'un site immuable ; parent d'un dépôt de nature magasin (B2) | Site, Article | conventions ; message « entrepôt » : `referentiels/0004` (E-30) |
 | code immuable | Client | ADR 0018 ; `referentiels/0002` (M-16) |
 | nom immuable | Unite | ADR 0017 ; `referentiels/0002` (M-16) |
 | refus de DELETE et du changement d'identifiant (TRUNCATE permis) | Site, Article, Client, Unite | T46, décision du porteur du 2026-11-23 ; Unite par M-16 |
@@ -630,9 +630,9 @@ ceux de la base.
 | archivage refusé tant qu'il reste un reste à livrer (article) ou une commande non soldée (magasin) (B3) | Article, Site | H44, H55 ; posé par la migration de `commandes` (M-7, T104) ; reste étendu à l'annulé par M-8 (T107), au repris par M-9 |
 | archivage refusé tant qu'il reste une commande non soldée (B3) | Client | H44 ; posé par la migration de `commandes` (T83) |
 | verrou partagé de l'article et du site, refus d'un mouvement sur un archivé | Mouvement | T56 |
-| site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) |
+| site de la livraison : magasin de la commande ou l'un de ses dépôts, à l'insertion | Livraison | ADR 0015 ; `commandes/0006` (M-15) ; message « entrepôts » : `commandes/0011` (E-30) |
 | commande figée dès que `figee_le` est posée (B10) | Commande, LigneCommande | H6, ADR 0008 |
-| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement ; jamais un magasin qui ne vend pas son stock | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) ; ADR 0023, `commandes/0010` (M-22) |
+| site d'une ligne : magasin de la commande ou l'un de ses dépôts, à l'insertion et au changement ; jamais un magasin qui ne vend pas son stock | LigneCommande | ADR 0022 ; `commandes/0008` (M-21) ; ADR 0023, `commandes/0010` (M-22) ; message « entrepôts » : `commandes/0011` (E-30) |
 | magasin inséré sans `vend_son_stock` : vrai ; dernier dépôt non archivé d'un magasin non archivé : ni archivé, ni rattaché ailleurs | Site | ADR 0023 ; `referentiels/0003` (M-22) |
 | date de saisie imposée (heure de l'insertion), sauf auteur superutilisateur | Commande | H58, T170 ; M-13 (M-12 pour Operation) |
 | refus de DELETE, figée ou non | Commande | M-13, H51 |

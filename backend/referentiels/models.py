@@ -241,7 +241,7 @@ class Site(CodeGenere):
 
     class Nature(models.TextChoices):
         MAGASIN = "magasin", "magasin"
-        DEPOT = "depot", "dépôt"
+        DEPOT = "depot", "entrepôt"  # le mot affiché (ADR 0023, D2) ; la valeur reste `depot`
 
     code = models.CharField("code", max_length=10, unique=True)
     nom = models.CharField("nom", max_length=100, unique=True)
@@ -253,7 +253,7 @@ class Site(CodeGenere):
         null=True,
         blank=True,
         related_name="depots",
-        help_text="Obligatoire pour un dépôt, vide pour un magasin.",
+        help_text="Obligatoire pour un entrepôt, vide pour un magasin.",
     )
     vend_son_stock = models.BooleanField(
         "vend aussi son propre stock",
@@ -283,7 +283,7 @@ class Site(CodeGenere):
                 | models.Q(nature="depot", magasin__isnull=False),
                 name="referentiels_site_magasin_selon_nature",
                 violation_error_message=(
-                    "Un dépôt est rattaché à un magasin ; un magasin n'a pas de rattachement."
+                    "Un entrepôt est rattaché à un magasin ; un magasin n'a pas de rattachement."
                 ),
             ),
             models.CheckConstraint(
@@ -311,7 +311,7 @@ class Site(CodeGenere):
         # Le même contrôle que le CHECK, pour que l'admin affiche l'erreur
         # même quand `nature` est en lecture seule (T37).
         if self.nature == self.Nature.DEPOT and self.magasin_id is None:
-            raise ValidationError({"magasin": "Un dépôt doit être rattaché à un magasin."})
+            raise ValidationError({"magasin": "Un entrepôt doit être rattaché à un magasin."})
         if self.nature == self.Nature.MAGASIN and self.magasin_id is not None:
             raise ValidationError({"magasin": "Un magasin n'est rattaché à aucun site."})
         if self.nature == self.Nature.DEPOT and self.vend_son_stock is not None:
