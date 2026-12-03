@@ -6598,7 +6598,6 @@
                     "retour",
                     "envoi",
                     "reception",
-                    "contre_passation",
                     "inventaire",
                     "stock_fin"
                   ],
@@ -6771,7 +6770,6 @@
                     "retour",
                     "envoi",
                     "reception",
-                    "contre_passation",
                     "inventaire",
                     "stock_fin"
                   ],
@@ -11209,6 +11207,50 @@
       },
       "LigneDeFiche": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "mouvement_id": {
             "title": "Mouvement Id",
             "type": "integer"
@@ -11523,6 +11565,50 @@
       },
       "TransfertResume": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -11783,6 +11869,50 @@
       },
       "TransfertDetail": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -16194,7 +16324,6 @@
                   "retour",
                   "envoi",
                   "reception",
-                  "contre_passation",
                   "inventaire",
                   "stock_fin"
                 ],
@@ -16463,7 +16592,6 @@
                   "retour",
                   "envoi",
                   "reception",
-                  "contre_passation",
                   "inventaire",
                   "stock_fin"
                 ],

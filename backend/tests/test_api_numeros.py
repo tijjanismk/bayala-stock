@@ -440,6 +440,9 @@ FACULTATIFS_A18 = {
     "LivraisonDetail": LIENS_A18,
     "RetourSortie": LIENS_A18,
     "LigneJournal": {"remplace_operation_id", "remplace_numero"},
+    # A-21 : la fiche article et les transferts disent aussi leurs liens (T943, T944).
+    "LigneDeFiche": LIENS_A18,
+    "TransfertResume": LIENS_A18,
 }
 
 

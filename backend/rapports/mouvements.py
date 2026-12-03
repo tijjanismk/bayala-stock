@@ -59,6 +59,7 @@ from .commun import (
     numero_d_operation,
     sites_du_magasin,
     sites_lus,
+    vivants,
 )
 from .export import Colonne
 from .tri import Groupe, Ordre, Sens, ordonner, ordre_de, par_code_et_nom, par_jour, sous_totaux
@@ -239,9 +240,14 @@ def mouvements_filtres(
     commande: str | None = None,
     reference: str | None = None,
     apres_coup: bool | None = None,
+    sans_remplaces: bool = False,
 ) -> QuerySet:
-    """Les mouvements lisibles, filtrés : la base du journal et de ses sous-totaux."""
+    """Les mouvements lisibles, filtrés : la base du journal et de ses sous-totaux.
+    `sans_remplaces` : les seuls documents vivants (`commun.vivants`), pour le rapport des
+    corrections (A-21, T942) ; le journal montre tout, originaux et contre-passations."""
     mouvements = _mouvements_lisibles(utilisateur, site)
+    if sans_remplaces:
+        mouvements = vivants(mouvements)
     if magasin is not None:
         mouvements = mouvements.filter(site_id__in=sites_du_magasin(utilisateur, magasin))
     if article is not None:

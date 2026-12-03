@@ -1780,6 +1780,14 @@ export interface components {
         };
         /** LigneDeFiche */
         LigneDeFiche: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Mouvement Id */
             mouvement_id: number;
             /** Site Id */
@@ -1886,6 +1894,14 @@ export interface components {
         };
         /** TransfertResume */
         TransfertResume: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -1991,6 +2007,14 @@ export interface components {
         };
         /** TransfertDetail */
         TransfertDetail: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
             /** Id */
             id: number;
             /** Numero */
@@ -3304,7 +3328,7 @@ export interface components {
             /** Article */
             article?: number | null;
             /** Tri */
-            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
         };
@@ -3368,7 +3392,7 @@ export interface components {
             /** Article */
             article?: number | null;
             /** Tri */
-            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+            tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
         };
@@ -7783,7 +7807,7 @@ export interface operations {
                 jusqua?: string | null;
                 site: number;
                 article?: number | null;
-                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
                 sens?: ("asc" | "desc") | null;
             };
             header?: never;
@@ -7837,7 +7861,7 @@ export interface operations {
                 jusqua?: string | null;
                 site: number;
                 article?: number | null;
-                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire" | "stock_fin") | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
                 sens?: ("asc" | "desc") | null;
             };
             header?: never;
