@@ -1,4 +1,4 @@
-"""Routes de l'inventaire d'un site, sans écran (ADR 0025, A-24).
+"""Routes de l'inventaire d'un site (ADR 0025, A-24 ; écrans : ADR 0026, E-33).
 
 Ouvrir, lire, lister (par site, par état), compter ou recompter une ligne, valider, clore. Les
 routes ne jugent rien : les services de `stock/inventaires.py` jugent, `config/erreurs.py`
@@ -9,7 +9,7 @@ traduit leurs refus (T177).
   ont pas (recompter remplace ; une seconde clôture est refusée).
 - Valider : 200 et le détail, avec les lignes validées et les lignes à recompter refusées une
   à une (T873) ; toutes à recompter : 422, lignes dites.
-Aucun écran, aucun lien de menu, aucun rapport d'inventaire (ADR 0025).
+Aucun rapport d'inventaire (ADR 0025) ; les écrans sont venus avec l'ADR 0026 (E-33).
 """
 
 from datetime import datetime

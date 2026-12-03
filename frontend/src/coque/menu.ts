@@ -6,8 +6,11 @@ export type EntreeMenu = {
   texte: string;
   chemin: string;
   icone: NomIcone;
-  /** Droit (`app.codename`) sans lequel l'entrée est masquée ; absent : pour tous. */
-  droit?: string;
+  /**
+   * Droit (`app.codename`) sans lequel l'entrée est masquée ; absent : pour
+   * tous. Plusieurs droits : l'un d'eux suffit (l'inventaire, E-33).
+   */
+  droit?: string | readonly string[];
 };
 
 /** Un groupe du menu, avec son titre (sauf l'accueil). */
@@ -83,6 +86,15 @@ export const MENU: GroupeMenu[] = [
         icone: "correction",
         droit: "stock.corriger_stock",
       },
+      // ADR 0025 (E-33) : l'écran sert à qui compte ou à qui valide ; l'un des
+      // deux droits suffit (T840). La liste elle-même se lit sans droit.
+      {
+        id: "inventaires",
+        texte: "Inventaires",
+        chemin: "/inventaires",
+        icone: "inventaire",
+        droit: ["stock.saisir_inventaire", "stock.valider_inventaire"],
+      },
     ],
   },
   {
@@ -156,7 +168,10 @@ export function estPermise(id: string, droits: readonly string[]): boolean {
     (e) => e.id === id,
   );
   if (!entree) return false;
-  return !entree.droit || droits.includes(entree.droit);
+  if (!entree.droit) return true;
+  const exiges =
+    typeof entree.droit === "string" ? [entree.droit] : entree.droit;
+  return exiges.some((droit) => droits.includes(droit));
 }
 
 /** Le menu sans les entrées non permises, ni les groupes vidés. */

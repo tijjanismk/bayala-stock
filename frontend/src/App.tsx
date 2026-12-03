@@ -6,6 +6,8 @@ import { FicheDeplacement } from "@/deplacements/FicheDeplacement";
 import { ListeDeplacements } from "@/deplacements/ListeDeplacements";
 import { ModifierDeplacement } from "@/deplacements/ModifierDeplacement";
 import { NouveauDeplacement } from "@/deplacements/NouveauDeplacement";
+import { FicheInventaire } from "@/inventaires/FicheInventaire";
+import { ListeInventaires } from "@/inventaires/ListeInventaires";
 import { Accueil } from "@/pages/Accueil";
 import { FicheArticle } from "@/pages/articles/FicheArticle";
 import { ListeArticles } from "@/pages/articles/ListeArticles";
@@ -66,6 +68,8 @@ const ECRANS: RouteObject[] = [
     path: "/deplacements/:deplacementId/modifier",
     element: <ModifierDeplacement />,
   }, // E-29
+  { path: "/inventaires", element: <ListeInventaires /> }, // E-33
+  { path: "/inventaires/:inventaireId", element: <FicheInventaire /> }, // E-33
   { path: "/stock", element: <PageStock /> }, // E-8
   { path: "/commandes/nouvelle", element: <NouvelleCommande /> }, // E-3
   { path: "/commandes/:commandeId", element: <FicheCommande /> }, // E-3

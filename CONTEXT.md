@@ -105,7 +105,7 @@ Un terme = un sens = un modèle. Pas de synonyme dans le code : ni
 | Entrée | arrivée de marchandise sur un site, référence libre, sans fournisseur (H8) | `Operation`, nature `entree` |
 | Déplacement | d'un site à un autre : brouillon sans stock, puis validé par `stock.valider_deplacement` (envoi et réception entière écrits ensemble, `Transfert` et `Reception`, sans transit) ou rejeté avec motif (ADR 0024, remplace H11) | `stock.Deplacement` |
 | Correction | ajustement de stock, droit dédié et motif obligatoire (H9) | `Operation`, nature `correction` |
-| Inventaire | comptage d'un site, article par article, hors stock ; une ligne dont l'article a bougé depuis se recompte ; validé par `stock.valider_inventaire`, ses écarts s'écrivent sous la nature `inventaire`, jamais en correction ; partiel permis ; serveur et API seulement (ADR 0025) | `stock.Inventaire`, `LigneInventaire` |
+| Inventaire | comptage d'un site, article par article, hors stock ; une ligne dont l'article a bougé depuis se recompte ; validé par `stock.valider_inventaire`, ses écarts s'écrivent sous la nature `inventaire`, jamais en correction ; partiel permis ; écrans montrés selon ces droits (ADR 0025, 0026) | `stock.Inventaire`, `LigneInventaire` |
 | Stock initial | stock d'un site à l'ouverture, importé une fois (H10) | `Operation`, nature `stock_initial` |
 | Opération | geste validé et tracé : site, auteur, date réelle, date de saisie | `stock.Operation` |
 | Mouvement | variation de stock écrite par une opération : site, article, quantité signée | `stock.Mouvement` |
