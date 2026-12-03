@@ -183,9 +183,12 @@ def sous_totaux_des_commandes(utilisateur, *, groupe: str, **filtres) -> list[di
 
 def _sites_de_livraison() -> Subquery:
     """Codes des sites d'où la ligne a été livrée, « MAG1, DEP1 » (ADR 0015, A-13) : une
-    sous-requête corrélée, pour ne pas multiplier les lignes des cumuls."""
+    sous-requête corrélée, pour ne pas multiplier les lignes des cumuls. Livraisons vivantes
+    seulement : une livraison remplacée n'a plus rien livré (ADR 0020, T626)."""
     codes = (
-        LigneLivraison.objects.filter(ligne_commande=OuterRef("pk"))
+        LigneLivraison.objects.filter(
+            ligne_commande=OuterRef("pk"), livraison__operation__remplacee_par__isnull=True
+        )
         .values("ligne_commande")
         .annotate(
             codes=StringAgg(

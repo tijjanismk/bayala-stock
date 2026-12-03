@@ -80,6 +80,7 @@ from .models import (
     Retour,
 )
 from .services import (
+    _refus_de_ligne,
     cumuls_par_ligne,
     designer_lignes_a_livrer,
     figer_et_solder,
@@ -355,7 +356,7 @@ def remplacer_livraison(
         # Les retours corrigés se jugent contre la livraison corrigée avant son reste : un
         # retour « erreur de saisie » rend au reste ce qu'il reprend (B12, T627).
         demandees = [(ligne, q) for _, ligne, q in designees[site_id]]
-        rendus = _retours_corriges(vivants, corriges, demandees, date_corrigee)
+        rendus = _retours_corriges(vivants, corriges, demandees, date_corrigee, site_id)
         reprises = [
             (_ligne_de(demandees, article).pk, q)
             for retour in rendus
@@ -493,7 +494,9 @@ class _Ecriture:
 
 
 def _lire_retours(retours: Iterable[RetourCorrige]) -> dict[int, tuple[RetourCorrige, list]]:
-    """Les retours corrigés par id du retour remplacé, lignes lues (refus de saisie d'abord)."""
+    """Les retours corrigés par id du retour remplacé, lignes lues (refus de saisie d'abord).
+    Une ligne refusée porte `retour`, l'id du retour remplacé, en plus de son rang dans les
+    lignes de ce retour : sans lui, rien ne la distinguerait d'une ligne de la livraison (T925)."""
     lus: dict[int, tuple[RetourCorrige, list]] = {}
     for corrige in retours:
         pk = getattr(corrige.original, "pk", corrige.original)
@@ -503,7 +506,14 @@ def _lire_retours(retours: Iterable[RetourCorrige]) -> dict[int, tuple[RetourCor
             raise RefusMetier("Un retour ne se remplace qu'une fois par geste.")
         if corrige.cause is not None:
             controler_cause_retour(corrige.cause)
-        lues = lire_lignes(corrige.lignes, lire_quantite, "Un retour porte au moins un article.")
+        try:
+            lues = lire_lignes(
+                corrige.lignes, lire_quantite, "Un retour porte au moins un article."
+            )
+        except RefusMetier as refus:
+            for ligne in refus.details.get("lignes", []):
+                ligne["retour"] = pk
+            raise
         lus[pk] = (corrige, lues)
     return lus
 
@@ -533,11 +543,17 @@ def _ligne_de(servies: list, article_id: int):
 
 
 def _retours_corriges(
-    vivants: dict[int, Retour], corriges: dict, servies: list, date_livraison: datetime
+    vivants: dict[int, Retour],
+    corriges: dict,
+    servies: list,
+    date_livraison: datetime,
+    site_id: int,
 ) -> list[_RetourRendu]:
     """Chaque retour corrigé jugé contre la livraison corrigée : article livré, rendu au plus
     le livré moins ce que les autres retours corrigés rendent (causes confondues, H13), date
-    pas avant la livraison (B7), article non archivé."""
+    pas avant la livraison (B7), article non archivé. Les lignes refusées d'un retour sont
+    dites ensemble, à la forme de T74, avec `retour` (T925) ; `site_id` : celui de la
+    livraison corrigée, où le retour revient."""
     livre = {ligne.article_id: q for ligne, q in servies}
     deja: dict[int, Decimal] = {}
     articles = Article.objects.in_bulk(
@@ -549,7 +565,8 @@ def _retours_corriges(
         retour = vivants[pk]
         numero = numero_operation(Nature.RETOUR, pk)
         quantites: dict[int, Decimal] = {}
-        for demandee in lues:
+        refus: list[dict] = []
+        for rang, demandee in enumerate(lues, start=1):
             article = articles[demandee.article]
             try:
                 if demandee.article not in livre:
@@ -562,9 +579,14 @@ def _retours_corriges(
                     demandee.quantite,
                 )
             except RefusMetier as erreur:
-                raise RefusMetier(f"{numero} corrigé : {article} : {erreur.message}") from None
+                message = RefusMetier(f"{numero} corrigé : {article} : {erreur.message}")
+                refus.append({**_refus_de_ligne(rang, article, site_id, message), "retour": pk})
+                continue
             deja[demandee.article] = deja.get(demandee.article, Decimal(0)) + demandee.quantite
             quantites[demandee.article] = demandee.quantite
+        if refus:
+            message = refus[0]["message"] if len(refus) == 1 else f"{len(refus)} lignes refusées."
+            raise RefusMetier(message, lignes=refus)
         date = retour.operation.date_reelle if corrige.date_reelle is None else corrige.date_reelle
         if not isinstance(date, datetime):
             raise RefusMetier("La date réelle d'un retour est une date et une heure.")

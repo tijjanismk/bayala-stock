@@ -4967,6 +4967,7 @@
                     "annule_numero",
                     "document_etat",
                     "remplacant_numero",
+                    "remplace_numero",
                     "auteur",
                     "date_saisie",
                     "saisi_apres_coup",
@@ -5368,6 +5369,7 @@
                     "annule_numero",
                     "document_etat",
                     "remplacant_numero",
+                    "remplace_numero",
                     "auteur",
                     "date_saisie",
                     "saisi_apres_coup",
@@ -9225,6 +9227,648 @@
           }
         ]
       }
+    },
+    "/api/stock/entrees/{operation_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_entree",
+        "summary": "Annule et remplace une entrée (superutilisateur ; Idempotency-Key obligatoire)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementEntreeSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
+    },
+    "/api/stock/corrections/{operation_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_correction",
+        "summary": "Annule et remplace une correction (superutilisateur ; Idempotency-Key obligatoire)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementCorrectionSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
+    },
+    "/api/stock/stock-initial/{operation_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_stock_initial",
+        "summary": "Annule et remplace un stock initial (superutilisateur ; Idempotency-Key obligatoire)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementSortie"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementStockInitialSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
+    },
+    "/api/livraisons/{livraison_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_livraison",
+        "summary": "Annule et remplace une livraison et ses retours (superutilisateur ; Idempotency-Key)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "livraison_id",
+            "schema": {
+              "title": "Livraison Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementLivraisonSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementLivraisonSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
+    },
+    "/api/annulations/{annulation_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_annulation",
+        "summary": "Annule et remplace une annulation du non-livré (superutilisateur ; Idempotency-Key)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "annulation_id",
+            "schema": {
+              "title": "Annulation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementAnnulationSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementAnnulationSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
+    },
+    "/api/retours/{retour_id}/remplacement": {
+      "post": {
+        "operationId": "remplacer_retour",
+        "summary": "Annule et remplace un retour (superutilisateur ; Idempotency-Key)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "retour_id",
+            "schema": {
+              "title": "Retour Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemplacementRetourSortie"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemplacementRetourSaisie"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "PorteSuperutilisateur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10045,6 +10689,50 @@
       },
       "OperationSortie": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -12702,6 +13390,50 @@
       },
       "LivraisonSortie": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -13140,6 +13872,50 @@
       },
       "LivraisonDetail": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -13420,6 +14196,50 @@
       },
       "AnnulationSortie": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -13534,6 +14354,50 @@
       },
       "RetourSortie": {
         "properties": {
+          "remplace_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
+          "remplacee_par_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Id"
+          },
+          "remplacee_par_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacee Par Numero"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -13687,6 +14551,7 @@
                   "annule_numero",
                   "document_etat",
                   "remplacant_numero",
+                  "remplace_numero",
                   "auteur",
                   "date_saisie",
                   "saisi_apres_coup",
@@ -14153,6 +15018,28 @@
             ],
             "title": "Remplacant Numero"
           },
+          "remplace_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Operation Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          },
           "auteur": {
             "title": "Auteur",
             "type": "string"
@@ -14450,6 +15337,7 @@
                   "annule_numero",
                   "document_etat",
                   "remplacant_numero",
+                  "remplace_numero",
                   "auteur",
                   "date_saisie",
                   "saisi_apres_coup",
@@ -17827,10 +18715,587 @@
         ],
         "title": "ResultatImportStockInitial",
         "type": "object"
+      },
+      "RemplacementSortie": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/OperationSortie"
+          },
+          "contre_passation": {
+            "$ref": "#/components/schemas/OperationSortie"
+          },
+          "corrige": {
+            "$ref": "#/components/schemas/OperationSortie"
+          }
+        },
+        "required": [
+          "original",
+          "contre_passation",
+          "corrige"
+        ],
+        "title": "RemplacementSortie",
+        "type": "object"
+      },
+      "RemplacementEntreeSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes"
+        ],
+        "title": "RemplacementEntreeSaisie",
+        "type": "object"
+      },
+      "RemplacementCorrectionSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes"
+        ],
+        "title": "RemplacementCorrectionSaisie",
+        "type": "object"
+      },
+      "RemplacementStockInitialSaisie": {
+        "additionalProperties": false,
+        "description": "Le site d'un stock initial ne change pas (H34) ; son fichier se donne comme à l'import.",
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "nom_fichier": {
+            "title": "Nom Fichier",
+            "type": "string"
+          },
+          "empreinte": {
+            "title": "Empreinte",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes",
+          "nom_fichier",
+          "empreinte"
+        ],
+        "title": "RemplacementStockInitialSaisie",
+        "type": "object"
+      },
+      "RemplacementLivraisonSortie": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/LivraisonSortie"
+          },
+          "contre_passation": {
+            "$ref": "#/components/schemas/OperationSortie"
+          },
+          "corrige": {
+            "$ref": "#/components/schemas/LivraisonSortie"
+          },
+          "retours": {
+            "items": {
+              "$ref": "#/components/schemas/RemplacementRetourSortie"
+            },
+            "title": "Retours",
+            "type": "array"
+          }
+        },
+        "required": [
+          "original",
+          "contre_passation",
+          "corrige",
+          "retours"
+        ],
+        "title": "RemplacementLivraisonSortie",
+        "type": "object"
+      },
+      "RemplacementRetourSortie": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/RetourSortie"
+          },
+          "contre_passation": {
+            "$ref": "#/components/schemas/OperationSortie"
+          },
+          "corrige": {
+            "$ref": "#/components/schemas/RetourSortie"
+          }
+        },
+        "required": [
+          "original",
+          "contre_passation",
+          "corrige"
+        ],
+        "title": "RemplacementRetourSortie",
+        "type": "object"
+      },
+      "LigneDeCommandeStricte": {
+        "additionalProperties": false,
+        "description": "Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de\ncommande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).",
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "quantite": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Quantite",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "article",
+          "quantite"
+        ],
+        "title": "LigneDeCommandeStricte",
+        "type": "object"
+      },
+      "RemplacementLivraisonSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeCommandeStricte"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "retours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RetourRemplace"
+            },
+            "title": "Retours",
+            "type": "array"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes"
+        ],
+        "title": "RemplacementLivraisonSaisie",
+        "type": "object"
+      },
+      "RetourRemplace": {
+        "additionalProperties": false,
+        "description": "Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux\ndu retour remplacé par défaut, quantités toujours à donner (T624).",
+        "properties": {
+          "retour": {
+            "title": "Retour",
+            "type": "integer"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client",
+                  "erreur_saisie"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
+          }
+        },
+        "required": [
+          "retour",
+          "lignes"
+        ],
+        "title": "RetourRemplace",
+        "type": "object"
+      },
+      "RemplacementAnnulationSortie": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/AnnulationSortie"
+          },
+          "contre_passation": {
+            "$ref": "#/components/schemas/OperationSortie"
+          },
+          "corrige": {
+            "$ref": "#/components/schemas/AnnulationSortie"
+          }
+        },
+        "required": [
+          "original",
+          "contre_passation",
+          "corrige"
+        ],
+        "title": "RemplacementAnnulationSortie",
+        "type": "object"
+      },
+      "RemplacementAnnulationSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rupture",
+                  "client",
+                  "erreur"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneDeCommandeStricte"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes"
+        ],
+        "title": "RemplacementAnnulationSaisie",
+        "type": "object"
+      },
+      "RemplacementRetourSaisie": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "motif_du_corrige": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Du Corrige"
+          },
+          "date_reelle": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reelle"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client",
+                  "erreur_saisie"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneSaisie"
+            },
+            "title": "Lignes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "motif",
+          "lignes"
+        ],
+        "title": "RemplacementRetourSaisie",
+        "type": "object"
       }
     },
     "securitySchemes": {
       "Porte": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      },
+      "PorteSuperutilisateur": {
         "type": "apiKey",
         "in": "cookie",
         "name": "sessionid"

@@ -21,9 +21,10 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   L'écran masque ce qui n'est pas permis mais ne protège rien ; aucune règle métier.
 - Contrat d'API : types du navigateur générés par `npm run api` depuis le
   schéma OpenAPI, jamais à la main ; `verifier` échoue s'ils sont périmés.
-- Routes (A-1) : chaque route déclare `auth=porte("app.droit", site=...)` ou
-  `porte_publique()` (`comptes/portes.py`) et un exemple dans `tests/balayage.py`, que le
-  balayage essaie : 401 sans session, 403 sans le droit ou hors du site. Ni DELETE, ni
+- Routes (A-1) : chaque route déclare `auth=porte("app.droit", site=...)`, `porte_publique()`
+  ou `porte_superutilisateur()` (superutilisateur actif seul, ADR 0020, A-18 ; `comptes/portes.py`)
+  et un exemple dans `tests/balayage.py`, que le balayage essaie : 401 sans session, 403 sans le
+  droit (un compte à tous les droits, pour la porte superutilisateur) ou hors du site. Ni DELETE, ni
   PUT ou PATCH sur une table à insertion seule. Listes : `?page=&par_page=` (200 au plus),
   `{"elements", "total"}` ; archivés exclus sauf `archives=inclus` (T178, T180).
 - Erreurs (T177, `config/erreurs.py`) : la route lève, la réponse se construit seule :

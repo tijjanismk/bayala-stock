@@ -146,6 +146,9 @@ class LigneJournal(Groupee):
     document_etat: Literal["remplacé", "contre-passé"] | None  # ADR 0020
     remplacant_operation_id: int | None
     remplacant_numero: str | None
+    # A-18 : l'original que remplace un document corrigé ; facultatifs, rien d'avant ne casse.
+    remplace_operation_id: int | None = None
+    remplace_numero: str | None = None
     auteur: str
     date_saisie: datetime
     saisi_apres_coup: bool  # jour de saisie après le jour du geste, à Bamako
