@@ -8187,6 +8187,578 @@
         ]
       }
     },
+    "/api/rapports/retours": {
+      "get": {
+        "operationId": "rapport_retours",
+        "summary": "Retours, un par ligne : filtres période, site, magasin et ses entrepôts, client, commande, article, cause, auteur ; tri par colonne",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "numero",
+                    "client_nom",
+                    "client_quartier",
+                    "commande_numero",
+                    "livraison_numero",
+                    "site_code",
+                    "site_nom",
+                    "articles",
+                    "quantite",
+                    "cause_libelle",
+                    "motif",
+                    "auteur",
+                    "date_saisie",
+                    "document_etat",
+                    "remplacant_numero",
+                    "remplace_numero"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cause",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "erreur_saisie"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cause"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRapportRetours"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/retours.xlsx": {
+      "get": {
+        "operationId": "rapport_retours_xlsx",
+        "summary": "Retours en fichier Excel (mêmes filtres et même tri, toutes les lignes)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "numero",
+                    "client_nom",
+                    "client_quartier",
+                    "commande_numero",
+                    "livraison_numero",
+                    "site_code",
+                    "site_nom",
+                    "articles",
+                    "quantite",
+                    "cause_libelle",
+                    "motif",
+                    "auteur",
+                    "date_saisie",
+                    "document_etat",
+                    "remplacant_numero",
+                    "remplace_numero"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cause",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "erreur_saisie"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cause"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/audit": {
       "get": {
         "operationId": "rapport_audit",
@@ -18045,6 +18617,626 @@
           }
         },
         "title": "ParametresClients",
+        "type": "object"
+      },
+      "PageRetoursFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "numero",
+                  "client_nom",
+                  "client_quartier",
+                  "commande_numero",
+                  "livraison_numero",
+                  "site_code",
+                  "site_nom",
+                  "articles",
+                  "quantite",
+                  "cause_libelle",
+                  "motif",
+                  "auteur",
+                  "date_saisie",
+                  "document_etat",
+                  "remplacant_numero",
+                  "remplace_numero"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client",
+                  "erreur_saisie"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "title": "PageRetoursFiltres",
+        "type": "object"
+      },
+      "LigneRetourRapport": {
+        "properties": {
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "date_reelle": {
+            "format": "date-time",
+            "title": "Date Reelle",
+            "type": "string"
+          },
+          "date_saisie": {
+            "format": "date-time",
+            "title": "Date Saisie",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "client_nom": {
+            "title": "Client Nom",
+            "type": "string"
+          },
+          "client_quartier": {
+            "title": "Client Quartier",
+            "type": "string"
+          },
+          "commande_id": {
+            "title": "Commande Id",
+            "type": "integer"
+          },
+          "commande_numero": {
+            "title": "Commande Numero",
+            "type": "string"
+          },
+          "livraison_id": {
+            "title": "Livraison Id",
+            "type": "integer"
+          },
+          "livraison_numero": {
+            "title": "Livraison Numero",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_code": {
+            "title": "Site Code",
+            "type": "string"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          },
+          "cause": {
+            "enum": [
+              "client",
+              "erreur_saisie"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "cause_libelle": {
+            "title": "Cause Libelle",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "auteur": {
+            "title": "Auteur",
+            "type": "string"
+          },
+          "document_etat": {
+            "anyOf": [
+              {
+                "const": "remplacé",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Etat"
+          },
+          "remplacant_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Operation Id"
+          },
+          "remplacant_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplacant Numero"
+          },
+          "remplace_operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Operation Id"
+          },
+          "remplace_numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remplace Numero"
+          }
+        },
+        "required": [
+          "operation_id",
+          "numero",
+          "date_reelle",
+          "date_saisie",
+          "client_id",
+          "client_nom",
+          "client_quartier",
+          "commande_id",
+          "commande_numero",
+          "livraison_id",
+          "livraison_numero",
+          "site_id",
+          "site_code",
+          "site_nom",
+          "articles",
+          "quantite",
+          "cause",
+          "cause_libelle",
+          "motif",
+          "auteur",
+          "document_etat",
+          "remplacant_operation_id",
+          "remplacant_numero",
+          "remplace_operation_id",
+          "remplace_numero"
+        ],
+        "title": "LigneRetourRapport",
+        "type": "object"
+      },
+      "PageRapportRetours": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "sous_totaux": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SousTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Totaux"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneRetourRapport"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "depuis",
+          "jusqua",
+          "elements"
+        ],
+        "title": "PageRapportRetours",
+        "type": "object"
+      },
+      "ParametresRetours": {
+        "properties": {
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "numero",
+                  "client_nom",
+                  "client_quartier",
+                  "commande_numero",
+                  "livraison_numero",
+                  "site_code",
+                  "site_nom",
+                  "articles",
+                  "quantite",
+                  "cause_libelle",
+                  "motif",
+                  "auteur",
+                  "date_saisie",
+                  "document_etat",
+                  "remplacant_numero",
+                  "remplace_numero"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "magasin": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "commande": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commande"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client",
+                  "erreur_saisie"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "title": "ParametresRetours",
         "type": "object"
       },
       "PageAuditFiltres": {
