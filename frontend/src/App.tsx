@@ -30,6 +30,7 @@ import { FicheSite, NouveauSite } from "@/pages/sites/PagesSite";
 import { ImportArticles } from "@/pages/imports/ImportArticles";
 import { ImportClients } from "@/pages/imports/ImportClients";
 import { ImportStockInitial } from "@/pages/imports/ImportStockInitial";
+import { BilanPeriode } from "@/rapports/BilanPeriode";
 import { JournalAudit } from "@/rapports/JournalAudit";
 import { JournalMouvements } from "@/rapports/JournalMouvements";
 import { PageRapports } from "@/rapports/PageRapports";
@@ -91,6 +92,7 @@ const ECRANS: RouteObject[] = [
   }, // E-10
   { path: "/rapports/ruptures", element: <RapportRuptures /> }, // E-10
   { path: "/rapports/audit", element: <JournalAudit /> }, // E-10
+  { path: "/rapports/bilan", element: <BilanPeriode /> }, // E-31
   { path: "/imports/articles", element: <ImportArticles /> }, // I-1
   { path: "/imports/clients", element: <ImportClients /> }, // I-2
   { path: "/imports/stock-initial", element: <ImportStockInitial /> }, // I-3
