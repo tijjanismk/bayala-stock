@@ -141,6 +141,7 @@ test("la page Rapports montre les rapports d'E-10, sans le journal d'audit pour 
     "/stock",
     "/rapports/mouvements",
     "/rapports/corrections",
+    "/rapports/bilan", // E-31
   ]);
   expect(liensDeLaSection("Commandes et clients")).toContain(
     "/rapports/ruptures",

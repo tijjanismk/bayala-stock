@@ -57,6 +57,12 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
         detail: "Chaque correction, son auteur et son motif",
         chemin: "/rapports/corrections",
       },
+      {
+        titre: "Bilan de période par article",
+        detail:
+          "Pour un site : stock au début, chaque geste de la période, stock à la fin",
+        chemin: "/rapports/bilan",
+      },
     ],
   },
   {
