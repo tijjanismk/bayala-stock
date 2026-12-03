@@ -7,12 +7,16 @@ import { Label } from "@/components/ui/label";
 import { Page } from "@/coque/Page";
 import { cheminRetours } from "@/pages/commandes/retour";
 
-const FIL = [{ texte: "Accueil", chemin: "/" }];
+const FIL = [
+  { texte: "Accueil", chemin: "/" },
+  { texte: "Retours", chemin: "/retours" },
+];
 
 /**
- * Entrée « Retours » du menu (E-5, T337) : l'API ne liste pas les
- * livraisons toutes commandes confondues (maquette `retours.html`) ; en
- * attendant, on part du numéro de la commande, puis de sa livraison.
+ * « Enregistrer un retour » (E-5, T337 ; à `/retours/nouveau` depuis E-34,
+ * `/retours` étant la liste des retours) : l'API ne liste pas les livraisons
+ * toutes commandes confondues (maquette `retours.html`) ; on part du numéro
+ * de la commande, puis de sa livraison.
  */
 export function RetourParCommande() {
   const id = useId();
@@ -33,7 +37,7 @@ export function RetourParCommande() {
 
   return (
     <Page
-      titre="Retours"
+      titre="Enregistrer un retour"
       fil={FIL}
       sousTitre="Un retour part de la livraison d'où vient la marchandise rendue : ouvrez d'abord sa commande."
     >

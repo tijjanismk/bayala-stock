@@ -44,12 +44,13 @@ export const MENU: GroupeMenu[] = [
         icone: "livrer",
         droit: "commandes.livrer",
       },
+      // E-34 : la liste des retours se lit sans droit, comme sa route ; la
+      // saisie (« Enregistrer un retour », sur la liste) garde le sien.
       {
         id: "retours",
         texte: "Retours",
         chemin: "/retours",
         icone: "retour",
-        droit: "commandes.recevoir_retour",
       },
     ],
   },
