@@ -444,6 +444,8 @@ FACULTATIFS_A18 = {
     "LigneDeFiche": LIENS_A18,
     "TransfertResume": LIENS_A18,
 }
+# A-28 : les retours vivants d'une livraison, l'id du document d'une opération ; facultatifs.
+FACULTATIFS_A28 = {"LivraisonDetail": {"retours"}, "OperationSortie": {"document_id"}}
 
 
 @pytest.mark.parametrize("nom", sorted(AVANT_A15))
@@ -451,7 +453,7 @@ def test_le_schema_n_a_fait_qu_ajouter(nom):
     schemas = api.get_openapi_schema()["components"]["schemas"]
     avant = set(AVANT_A15[nom].split())
     facultatifs = FACULTATIFS_A20 if nom in AVEC_GROUPE else set()
-    facultatifs = facultatifs | FACULTATIFS_A18.get(nom, set())
+    facultatifs = facultatifs | FACULTATIFS_A18.get(nom, set()) | FACULTATIFS_A28.get(nom, set())
     assert set(schemas[nom]["properties"]) == avant | AJOUTS[nom] | facultatifs
     assert not facultatifs & set(schemas[nom].get("required", []))
     # Les champs de toujours gardent leur obligation ; les numéros sont toujours écrits.

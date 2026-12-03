@@ -32,8 +32,9 @@ HORS_LECTURE = ("tests/", ".venv/")
 # Chaînes gardées, par fichier, chacune avec sa raison. La liste ne grossit pas en douce :
 # une exception devenue inutile fait échouer `test_chaque_exception_est_encore_dans_son_fichier`.
 PERMIS: dict[str, list[str]] = {
-    # Le nom d'un groupe est une donnée : `initialiser_groupes` repère les groupes par leur
-    # nom, le changer ici en créerait un second à côté de l'ancien (T920, au porteur).
+    # L'ancien nom du groupe, gardé pour retrouver le groupe déjà créé et le renommer
+    # « Gestionnaire d'entrepôt » (`ANCIENS_NOMS`, S-13) : une clé de recherche, que la
+    # commande ne montre qu'en écrivant ce qu'elle a renommé.
     "comptes/management/commands/initialiser_groupes.py": ["Gestionnaire de dépôt"],
 }
 

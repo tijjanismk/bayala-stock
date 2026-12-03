@@ -6,7 +6,7 @@ sites par les routes d'import, comme l'écran, avec des `.xlsx` faits en mémoir
 utilisateurs mis dans les groupes par `initialiser_groupes`, avec leurs sites autorisés :
 - le chef (groupe Chef, pas superutilisateur : tous les sites par le droit) ;
 - awa (Gestionnaire de magasin, M1), binta (Gestionnaire de magasin, M2) ;
-- dia (Gestionnaire de dépôt, D1).
+- dia (Gestionnaire d'entrepôt, D1).
 
 Enchaînement (jours de novembre 2026, heures de Bamako ; chaque geste est daté
 `moment` et jugé avec `maintenant=moment`, comme saisi le jour même : aucun droit
@@ -116,7 +116,7 @@ def construire_monde():
         chef=membre(django_user_model, "chef", "Chef"),
         awa=membre(django_user_model, "awa", "Gestionnaire de magasin", m1),
         binta=membre(django_user_model, "binta", "Gestionnaire de magasin", m2),
-        dia=membre(django_user_model, "dia", "Gestionnaire de dépôt", d1),
+        dia=membre(django_user_model, "dia", "Gestionnaire d'entrepôt", d1),
     )
 
 
@@ -907,7 +907,7 @@ def test_le_depot_ne_lit_ni_la_fiche_ni_les_quantites_d_un_magasin(scenario):
 
 
 def test_avec_voir_stock_tous_sites_le_depot_lit_les_quantites_pas_la_fiche(scenario):
-    """T115 : droit donné à part à dia ; le groupe Gestionnaire de dépôt ne l'a pas."""
+    """T115 : droit donné à part à dia ; le groupe Gestionnaire d'entrepôt ne l'a pas."""
     w = scenario
     w.dia.user_permissions.add(
         Permission.objects.get(content_type__app_label="comptes", codename="voir_stock_tous_sites")

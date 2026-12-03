@@ -20,7 +20,7 @@ from stock.models import Operation
 
 pytestmark = pytest.mark.django_db
 
-GROUPES = ["Gestionnaire de magasin", "Gestionnaire de dépôt", "Chef"]
+GROUPES = ["Gestionnaire de magasin", "Gestionnaire d'entrepôt", "Chef"]
 
 
 @pytest.fixture

@@ -1,14 +1,14 @@
 # En cours — 2026-12-03
-Tâche : aucune en cours. Dans main le 3 : A-18 (T923, date obligatoire), S-12 (date du jour), A-21, E-19, réunies : verifier vert sur l'ensemble, 2270 tests du serveur, 887 du navigateur.
-Fait, dans main : S-0 à S-5, S-7 à S-12, M-1 à M-24, A-1 à A-7, A-11 à A-27, E-0 à E-10, E-12 à E-32, I-1 à I-3 ; ADR 0023 à 0025.
+Tâches en cours le 3 au soir : E-33 (écrans de l'inventaire, session enfant), A-29 puis E-34 (liste des retours), E-35 (suite d'E-19). Main : verifier vert, 2296 tests du serveur, 887 du navigateur.
+Fait, dans main : S-0 à S-5, S-7 à S-13, M-1 à M-24, A-1 à A-7, A-11 à A-28, E-0 à E-10, E-12 à E-32, I-1 à I-3 ; ADR 0023 à 0026 (0026 : écrans de l'inventaire, accepté le 3).
 Vues au vrai serveur à 320 px, les 2 et 3 : E-27 à E-32 (base d'essai `bayala_stock_nuit`, port 5433). E-19 : pas encore vue au vrai serveur ni au clavier, à faire par le parent.
-Prochaines tâches (porteur, le 3) : S-13 (groupe « Gestionnaire d'entrepôt »), A-28 (lectures pour E-19, date du retour corrigé obligatoire), E-33 (écrans de l'inventaire). Puis I-4, D-1 à D-9, S-6.
-E-19 ne modifie que l'entrée, la correction et la livraison sans retour (T951) : retour, annulation et livraison avec retours attendent A-28 puis une suite d'écran ; stock initial : pas à l'écran.
+Décidé par le porteur le 3 : finir E-33, A-29, E-34, E-35, puis pousser main. Ensuite : I-4 (porteur), D-1 à D-9, S-6. Numéros T réservés : A-29 T990 à T999, E-34 T1000 à T1009, E-35 T1010 à T1019.
+E-19 ne modifie que l'entrée, la correction et la livraison sans retour ; A-28 a donné les lectures ; E-35 fait le retour, l'annulation, la livraison avec retours ; stock initial : jamais à l'écran.
 À décider (porteur) : T852, magasin à « non » avec plusieurs entrepôts : aucun moyen à l'écran de choisir l'entrepôt d'un article ajouté ou sans stock (tâche d'écran à ouvrir).
 À décider (porteur) : droit `stock.recevoir_transfert` encore déclaré (ADR 0024) ; signe de la sortie du journal (T891, T915) ; natures « envoi » et « réception » du journal pour un déplacement.
-À décider (porteur) : pousser main (rien n'est poussé depuis `f547d45`) ; branches d'origin à jeter ou non. À ouvrir : remplacer un déplacement validé, sorti d'A-18 (porteur, le 3).
+À décider (porteur) : branches d'origin à jeter ou non. À ouvrir : remplacer un déplacement validé, sorti d'A-18 (porteur, le 3).
 À confirmer : T validés par l'orchestrateur dans `choix-techniques.md` (« à confirmer par le porteur ») : vingt-neuf lignes des 2 et 3, plus T930 à T957 (sept lignes, délégation du 3).
-À valider : les T de `hypotheses.md` (143 lignes sur 150), dont T824 à T828, T840, T841, T850 à T852. T922 à T929 (A-18) validés par le porteur le 3 ; T923 décidé autrement : date obligatoire.
+À valider : les T de `hypotheses.md` (145 lignes sur 150), dont T824 à T828, T840, T841, T850 à T852, T960 à T964 (A-28), T970 à T972 (S-13). T922 à T929 validés par le porteur le 3.
 Non vérifié : impression du bilan, Excel ouverts ; compte sans droits sur E-28 à E-32 ; rejet et modification d'un déplacement à l'écran ; lecteur d'écran, zoom 200 % ; E-9, E-10.
 Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`rapports/tri.py`, `str(somme)`) ; deux validations simultanées d'un déplacement non éprouvées sur deux connexions.
 Laissé par A-18, A-21, S-12 : colonne Excel « Remplace » sans test ; lien vers un corrigé d'un autre site (S2) ; la ligne A-25 dit encore « Contre-passations » ; `essais.tsx` antidate encore.

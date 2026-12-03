@@ -672,7 +672,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne */
+        /** Livraisons d'une commande, avec le livré, le retourné et le retournable par ligne, et leurs retours vivants */
         get: operations["lister_livraisons"];
         put?: never;
         /** Livre des lignes d'une commande (en-tête Idempotency-Key) */
@@ -736,7 +736,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Annulations du non-livré d'une commande, avec leurs lignes et leurs liens
+         * @description Toutes les annulations de la commande, remplacées comprises, comme les livraisons : une
+         *     remplacée dit son remplaçant (`remplacee_par_id`), une corrigée ce qu'elle remplace (A-28).
+         *     Même porte et même périmètre que la lecture des livraisons (404 hors du périmètre, T183).
+         */
+        get: operations["lister_annulations"];
         put?: never;
         /** Annule le non-livré de lignes ou de toute la commande (en-tête Idempotency-Key) */
         post: operations["annuler_non_livre"];
@@ -1650,6 +1656,8 @@ export interface components {
             client_quartier: string | null;
             /** Lignes */
             lignes: components["schemas"]["LigneOperation"][];
+            /** Document Id */
+            document_id?: number | null;
         };
         /** EntreeSaisie */
         EntreeSaisie: {
@@ -2792,6 +2800,8 @@ export interface components {
             date_reelle: string;
             /** Lignes */
             lignes: components["schemas"]["LigneLivree"][];
+            /** Retours */
+            retours?: components["schemas"]["RetourSortie"][] | null;
         };
         /** PageLivraisons */
         PageLivraisons: {
@@ -2799,6 +2809,44 @@ export interface components {
             total: number;
             /** Elements */
             elements: components["schemas"]["LivraisonDetail"][];
+        };
+        /** RetourSortie */
+        RetourSortie: {
+            /** Remplace Id */
+            remplace_id?: number | null;
+            /** Remplace Numero */
+            remplace_numero?: string | null;
+            /** Remplacee Par Id */
+            remplacee_par_id?: number | null;
+            /** Remplacee Par Numero */
+            remplacee_par_numero?: string | null;
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: string;
+            /** Livraison Id */
+            livraison_id: number;
+            /** Livraison Numero */
+            livraison_numero: string;
+            /** Commande Id */
+            commande_id: number;
+            /** Commande Numero */
+            commande_numero: string;
+            /** Operation Id */
+            operation_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
+            /** Cause */
+            cause: string;
+            /** Motif */
+            motif: string;
+            /** Lignes */
+            lignes: components["schemas"]["LigneDuGeste"][];
         };
         /** LivraisonsSortie */
         LivraisonsSortie: {
@@ -2912,43 +2960,12 @@ export interface components {
              */
             toute_la_commande: boolean;
         };
-        /** RetourSortie */
-        RetourSortie: {
-            /** Remplace Id */
-            remplace_id?: number | null;
-            /** Remplace Numero */
-            remplace_numero?: string | null;
-            /** Remplacee Par Id */
-            remplacee_par_id?: number | null;
-            /** Remplacee Par Numero */
-            remplacee_par_numero?: string | null;
-            /** Id */
-            id: number;
-            /** Numero */
-            numero: string;
-            /** Livraison Id */
-            livraison_id: number;
-            /** Livraison Numero */
-            livraison_numero: string;
-            /** Commande Id */
-            commande_id: number;
-            /** Commande Numero */
-            commande_numero: string;
-            /** Operation Id */
-            operation_id: number;
-            /** Site Id */
-            site_id: number;
-            /**
-             * Date Reelle
-             * Format: date-time
-             */
-            date_reelle: string;
-            /** Cause */
-            cause: string;
-            /** Motif */
-            motif: string;
-            /** Lignes */
-            lignes: components["schemas"]["LigneDuGeste"][];
+        /** PageAnnulations */
+        PageAnnulations: {
+            /** Total */
+            total: number;
+            /** Elements */
+            elements: components["schemas"]["AnnulationSortie"][];
         };
         /** RetourSaisie */
         RetourSaisie: {
@@ -4047,11 +4064,11 @@ export interface components {
             corrige: components["schemas"]["RetourSortie"];
         };
         /**
-         * LigneDeCommandeStricte
-         * @description Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de
-         *     commande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).
+         * LigneDeLivraisonCorrigee
+         * @description Une ligne de la livraison corrigée : une quantité vide n'est pas refusée par la saisie,
+         *     sans rang (`champs.quantite`), mais par le service, sous sa ligne (`lignes`, rang, A-28).
          */
-        LigneDeCommandeStricte: {
+        LigneDeLivraisonCorrigee: {
             /** Article */
             article: number;
             /** Quantite */
@@ -4073,7 +4090,7 @@ export interface components {
             /** Site */
             site?: number | null;
             /** Lignes */
-            lignes: components["schemas"]["LigneDeCommandeStricte"][];
+            lignes: components["schemas"]["LigneDeLivraisonCorrigee"][];
             /**
              * Retours
              * @default []
@@ -4082,9 +4099,10 @@ export interface components {
         };
         /**
          * RetourRemplace
-         * @description Le retour corrigé d'un retour de la livraison remplacée ; cause, date et motif : ceux
-         *     du retour remplacé par défaut, quantités toujours à donner (T624). Sa date reste
-         *     facultative : T923 ne vise que le document corrigé du chemin (au porteur de trancher).
+         * @description Le retour corrigé d'un retour de la livraison remplacée ; cause et motif : ceux du
+         *     retour remplacé par défaut, quantités toujours à donner (T624). Sa date est obligatoire,
+         *     jamais `null`, comme celle du document corrigé (T923 ; décision par délégation du
+         *     2026-12-03, A-28) ; le refus est `champs.date_reelle`, sans le rang du retour.
          */
         RetourRemplace: {
             /** Retour */
@@ -4093,8 +4111,11 @@ export interface components {
             lignes: components["schemas"]["LigneSaisie"][];
             /** Cause */
             cause?: ("client" | "erreur_saisie") | null;
-            /** Date Reelle */
-            date_reelle?: string | null;
+            /**
+             * Date Reelle
+             * Format: date-time
+             */
+            date_reelle: string;
             /** Motif */
             motif?: string | null;
         };
@@ -4103,6 +4124,19 @@ export interface components {
             original: components["schemas"]["AnnulationSortie"];
             contre_passation: components["schemas"]["OperationSortie"];
             corrige: components["schemas"]["AnnulationSortie"];
+        };
+        /**
+         * LigneDeCommandeStricte
+         * @description Une ligne corrigée : l'article, la quantité, et au choix le site de la ligne de
+         *     commande servie ou annulée (ADR 0022) ; absent, la ligne unique de l'article (T640).
+         */
+        LigneDeCommandeStricte: {
+            /** Article */
+            article: number;
+            /** Quantite */
+            quantite: string;
+            /** Site */
+            site?: number | null;
         };
         /** RemplacementAnnulationSaisie */
         RemplacementAnnulationSaisie: {
@@ -7222,6 +7256,67 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    lister_annulations: {
+        parameters: {
+            query?: {
+                page?: number;
+                par_page?: number;
+            };
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAnnulations"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
