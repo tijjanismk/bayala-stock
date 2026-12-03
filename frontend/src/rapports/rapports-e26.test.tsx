@@ -208,8 +208,9 @@ test("le journal s'ouvre du plus récent au plus ancien : le serveur rend l'ordr
       .filter((e) => e.hasAttribute("aria-sort")),
   ).toHaveLength(1);
   const lignes = screen.getAllByRole("row").slice(1);
+  // Le lien du geste ; son détail vient dessous dans la même case (E-32).
   expect(
-    lignes.map((l) => within(l).getAllByRole("cell")[0].textContent),
+    lignes.map((l) => within(l).getAllByRole("link")[0].textContent),
   ).toEqual(["Livraison LIV-902", "Livraison LIV-901"]);
   expect(
     lignes.map((l) => within(l).getAllByRole("cell")[1].textContent),
