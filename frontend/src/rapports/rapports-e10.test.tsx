@@ -168,6 +168,10 @@ function mouvement(i: number, site = SITES[0]) {
     article_code: "RIZ-50",
     article_nom: "Riz brisé 50 kg",
     quantite: "-12.000",
+    // A-27 : la sortie garde son signe, l'autre colonne vaut zéro (T891).
+    entree: "0.000",
+    sortie: "-12.000",
+    stock_apres: null,
     en_transit: false,
     nature: "livraison",
     nature_libelle: "Livraison",
@@ -175,6 +179,7 @@ function mouvement(i: number, site = SITES[0]) {
     numero: `LIV-${900 + i}`,
     auteur: "Awa Diarra",
     date_saisie: "2026-11-26T09:51:00Z",
+    saisi_apres_coup: false,
     motif: i === 1 ? "Sac déchiré" : "",
     reference: "",
   };
@@ -220,12 +225,14 @@ test("journal : les filtres de l'adresse partent au serveur, et ses lignes s'aff
   });
   const lignes = lignesDuTableau();
   expect(lignes).toHaveLength(2);
+  // E-32 : entrée et sortie telles que le serveur les rend, le détail sous le geste.
   expect(cellules(lignes[0])).toEqual([
-    "Livraison LIV-901",
+    "Livraison LIV-901Motif : Sac déchiréSaisi le 26/11/2026 09 h 51",
     "26/11/2026 09 h 50",
     "Magasin Médine",
     "Riz brisé 50 kgRIZ-50",
-    "sort 12",
+    "0",
+    "-12",
     "Awa Diarra",
   ]);
   expect(cellules(lignes[1])[2]).toBe("Dépôt Médine 1");
@@ -776,11 +783,24 @@ test("journal : choisir un article, puis le retirer, laisse le focus sur « Affi
   tous.focus();
   fireEvent.click(tous);
   expect(document.activeElement).toBe(afficherBouton);
+  // E-32 : l'auteur du journal se choisit dans une liste, sans bouton à retirer.
+  expect(screen.queryByRole("button", { name: "Tout le monde" })).toBeNull();
+});
 
-  const toutLeMonde = screen.getByRole("button", { name: "Tout le monde" });
+test("corrections : retirer l'auteur laisse le focus sur « Afficher »", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/corrections": ok(pageJournal(0, [])),
+  });
+  afficher("/rapports/corrections?auteur=5");
+  const toutLeMonde = await screen.findByRole("button", {
+    name: "Tout le monde",
+  });
   toutLeMonde.focus();
   fireEvent.click(toutLeMonde);
-  expect(document.activeElement).toBe(afficherBouton);
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Afficher" }),
+  );
   expect(screen.queryByRole("button", { name: "Tout le monde" })).toBeNull();
 });
 
