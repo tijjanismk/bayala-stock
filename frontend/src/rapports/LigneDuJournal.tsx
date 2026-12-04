@@ -15,8 +15,8 @@ import {
 export type LigneJournal = components["schemas"]["LigneJournal"];
 
 // Une mention d'état : des mots, que le cadre coloré et le gras redoublent,
-// sans signe dessiné (ADR 0021).
-const MENTION =
+// sans signe dessiné (ADR 0021). La liste des retours la reprend (E-34).
+export const MENTION =
   "rounded-full border border-attention bg-attention-fond px-2 py-0.5 font-semibold text-attention";
 
 /** Une quantité du serveur, ou rien quand il n'en rend pas (ligne en transit, T891). */

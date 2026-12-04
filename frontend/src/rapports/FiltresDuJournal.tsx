@@ -6,19 +6,15 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  CLASSES_CHOIX,
-  nomDuSite,
-  type Requete,
-  type Site,
-} from "@/stock/donnees";
+import { CLASSES_CHOIX, type Requete, type Site } from "@/stock/donnees";
 import { natureLisible } from "@/stock/formats";
 import { ChampArticle } from "./ChampsMouvements";
-import { magasins, useChoix } from "./commun";
+import { useChoix } from "./commun";
 import {
   ChampGroupe,
   ChampJour,
   ChampMagasin,
+  ChampMagasinEtEntrepots,
   FormulaireRapport,
 } from "./Filtres";
 import {
@@ -67,12 +63,8 @@ export function FiltresDuJournal({
 }) {
   const [choix, changer] = useChoix(valeurs);
   const attendu = useArticleAttendu();
-  const lesMagasins = magasins(sites);
   // Un choix de l'adresse absent de la liste lue garde son option : la liste
   // dit ce que l'écran demande, le serveur juge (comme `OptionsSites`).
-  const magasinAbsent =
-    choix.magasin !== "" &&
-    !lesMagasins?.some((site) => String(site.id) === choix.magasin);
   const auteurAbsent =
     choix.auteur !== "" &&
     !auteurs?.some((auteur) => String(auteur.id) === choix.auteur);
@@ -103,28 +95,12 @@ export function FiltresDuJournal({
         valeur={choix.site}
         onChange={(site) => changer({ site })}
       />
-      <div className="space-y-1">
-        <Label htmlFor="journal-magasin">Magasin et ses entrepôts</Label>
-        <select
-          id="journal-magasin"
-          className={CLASSES_CHOIX}
-          value={choix.magasin}
-          onChange={(e) => changer({ magasin: e.target.value })}
-        >
-          <option value="">Tous les magasins</option>
-          {lesMagasins?.map((site) => (
-            <option key={site.id} value={site.id}>
-              {site.nom}
-              {site.archive ? " (archivé)" : ""}
-            </option>
-          ))}
-          {magasinAbsent && (
-            <option value={choix.magasin}>
-              {nomDuSite(sites, Number(choix.magasin))}
-            </option>
-          )}
-        </select>
-      </div>
+      <ChampMagasinEtEntrepots
+        id="journal-magasin"
+        sites={sites}
+        valeur={choix.magasin}
+        onChange={(magasin) => changer({ magasin })}
+      />
       <div className="space-y-1">
         <Label htmlFor="journal-nature">Geste</Label>
         <select

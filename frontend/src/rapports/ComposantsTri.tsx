@@ -51,6 +51,8 @@ export function EnteteTri<C extends string>({
   const ordre = actif ? tri.appliquee.sens : undefined;
   return (
     <TableHead
+      // Écrit : dans une table repliée, l'en-tête reste un en-tête (E-34).
+      role="columnheader"
       aria-sort={
         ordre === "asc"
           ? "ascending"

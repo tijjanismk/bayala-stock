@@ -320,9 +320,9 @@ describe("partir d'une livraison", () => {
     ).toBeNull();
   });
 
-  test("« Retours » du menu : le numéro de la commande mène à ses livraisons", async () => {
+  test("« Enregistrer un retour » (/retours/nouveau, E-34) : le numéro de la commande mène à ses livraisons", async () => {
     fauxServeur();
-    const routeur = afficher("/retours", MAGASINIER);
+    const routeur = afficher("/retours/nouveau", MAGASINIER);
     const numero = await screen.findByLabelText("Numéro de la commande");
     fireEvent.change(numero, { target: { value: "quarante" } });
     fireEvent.click(
