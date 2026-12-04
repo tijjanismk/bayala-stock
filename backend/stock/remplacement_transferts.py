@@ -198,7 +198,7 @@ def remplacer_transfert(
                 lignes_inverses(e1, avec_transit=True),
                 motif,
                 maintenant,
-            )
+            ).operation
             return contre_envoi["operation"]
 
         ecritures.append(_Ecriture(lignes_envoi, origine, ecrire_envoi))
@@ -238,7 +238,7 @@ def remplacer_transfert(
                     lignes_inverses(r1, avec_transit=True),
                     motif,
                     maintenant,
-                )
+                ).operation
                 return contre_reception["operation"]
 
             ecritures.append(_Ecriture(lignes_r, site_r, ecrire_reception))

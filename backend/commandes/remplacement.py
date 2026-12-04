@@ -68,7 +68,14 @@ from stock.remplacement import (
     lignes_inverses,
     lire_geste,
 )
-from stock.services import CleDejaUtilisee, Ligne, enregistrer_operation, verrouiller_ensemble
+from stock.services import (
+    CleDejaUtilisee,
+    Enregistrement,
+    Ligne,
+    StockApres,
+    enregistrer_operation,
+    verrouiller_ensemble,
+)
 
 from .livraisons import _id_du_site, _lire_groupes
 from .models import (
@@ -118,6 +125,8 @@ class RemplacementLivraison:
     livraison: Remplacement
     retours: tuple[Remplacement, ...]
     deja_enregistre: bool
+    # A-30 : les constats du service, dans l'ordre des écritures ; vides au rejeu (T1063).
+    stocks: tuple[StockApres, ...] = ()
 
 
 # Annulation du non-livré
@@ -173,7 +182,7 @@ def remplacer_annulation(
         cause_corrigee = detail.cause if cause is None else cause
         contre = ecrire_contre(
             utilisateur, lu, cle_de_la_contre_passation(cle), [], motif, maintenant
-        )
+        ).operation
         nouveau = enregistrer_operation(
             utilisateur,
             nature=Nature.ANNULATION,
@@ -275,7 +284,7 @@ def remplacer_retour(
             magasin_de_la_commande=commande.magasin_id,  # le dépôt de la livraison (ADR 0016)
             remplace=lu.pk,
             date_libre=True,
-        ).operation
+        )
         contre = ecrire_contre(
             utilisateur,
             lu,
@@ -284,12 +293,20 @@ def remplacer_retour(
             motif,
             maintenant,
         )
-        retour = Retour.objects.create(operation=nouveau, livraison=livraison, cause=cause_corrigee)
+        retour = Retour.objects.create(
+            operation=nouveau.operation, livraison=livraison, cause=cause_corrigee
+        )
         LigneRetour.objects.bulk_create(
             LigneRetour(retour=retour, ligne_livraison=ligne, quantite=q) for ligne, q in rendues
         )
         figer_et_solder(commande, maintenant=maintenant, recalculer_la_date=True)
-    return Remplacement(lu, contre, nouveau, deja_enregistre=False)
+    return Remplacement(
+        lu,
+        contre.operation,
+        nouveau.operation,
+        deja_enregistre=False,
+        stocks=nouveau.stocks + contre.stocks,
+    )
 
 
 # Livraison
@@ -426,9 +443,10 @@ def remplacer_livraison(
             },
         )
         _exiger_articles_utilisables(ouvertes)
-        ecrit: dict[str, Operation] = {}
+        faites: dict[str, Enregistrement] = {}
         for ecriture in sorted(ecritures, key=lambda e: e.retire_du_stock):  # stable
-            ecrit[ecriture.role] = ecriture.ecrire()
+            faites[ecriture.role] = ecriture.ecrire()
+        ecrit = {role: fait.operation for role, fait in faites.items()}
 
         livraison = Livraison.objects.create(operation=ecrit["livraison"], commande=commande)
         lignes_livraison = LigneLivraison.objects.bulk_create(
@@ -458,6 +476,7 @@ def remplacer_livraison(
         Remplacement(lu, ecrit["contre"], ecrit["livraison"], deja_enregistre=False),
         tuple(remplacements),
         deja_enregistre=False,
+        stocks=tuple(stock for fait in faites.values() for stock in fait.stocks),
     )
 
 
@@ -487,7 +506,7 @@ class _Ecriture:
     role: str
     site: int
     lignes: list[Ligne]
-    ecrire: Callable[[], Operation]
+    ecrire: Callable[[], Enregistrement]
 
     @property
     def retire_du_stock(self) -> bool:
@@ -652,7 +671,7 @@ def _ecritures_du_retour(
 
 def _ecrire_corrige(
     utilisateur, nature, original, cle, site_id, date, lignes, motif, maintenant, commande
-) -> Operation:
+) -> Enregistrement:
     return enregistrer_operation(
         utilisateur,
         nature=nature,
@@ -665,7 +684,7 @@ def _ecrire_corrige(
         magasin_de_la_commande=commande.magasin_id,  # le magasin ou ses dépôts (ADR 0015, 0016)
         remplace=original.pk,
         date_libre=True,
-    ).operation
+    )
 
 
 # Communs

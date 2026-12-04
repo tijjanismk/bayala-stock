@@ -46,6 +46,7 @@ from rapports.export import Colonne, telecharger
 from referentiels.api import MESSAGE_ARTICLE_INCONNU
 from referentiels.models import Article, Site
 
+from .avertissement import LigneAvertie, Negatifs, stock_negatif, stocks_negatifs
 from .corrections import DROIT as DROIT_CORRECTION
 from .corrections import corriger_stock
 from .entrees import DROIT as DROIT_ENTREE
@@ -90,7 +91,7 @@ def page_de(lignes: list, pagination: Pagination) -> dict:
 # Détail d'une opération
 
 
-class LigneOperation(Schema):
+class LigneOperation(LigneAvertie):  # A-30 : `stock_negatif`, à l'écriture seulement
     article_id: int
     code: str
     nom: str
@@ -179,7 +180,10 @@ def commande_de(operation: Operation):
     return None if document is None else document.commande
 
 
-def detailler(operation: Operation) -> dict:
+def detailler(operation: Operation, negatifs: Negatifs | None = None) -> dict:
+    """Le détail d'une opération ; `negatifs` (A-30) : les stocks négatifs laissés par le
+    geste qui vient de l'écrire, dits sur ses lignes hors transit."""
+    negatifs = negatifs or {}
     mouvements = Mouvement.objects.filter(operation=operation).select_related("article")
     commande = commande_de(operation)
     client = None if commande is None else commande.client
@@ -211,6 +215,9 @@ def detailler(operation: Operation) -> dict:
                 "site_id": m.site_id,
                 "quantite": quantite(m.quantite),
                 "en_transit": m.en_transit,
+                "stock_negatif": None
+                if m.en_transit
+                else stock_negatif(negatifs, m.site_id, m.article_id),
             }
             for m in mouvements.order_by("id")
         ],
@@ -327,7 +334,8 @@ def creer_entree(request, saisie: EntreeSaisie):
         lignes=paires(saisie.lignes),
         reference=saisie.reference,
     )
-    return Status(201, detailler(enregistrement.operation))  # même corps au rejeu (T186)
+    # Même corps au rejeu (T186), sans l'avertissement, que le rejeu ne constate pas (T1063).
+    return Status(201, detailler(enregistrement.operation, stocks_negatifs(enregistrement.stocks)))
 
 
 @router.post(
@@ -347,7 +355,8 @@ def creer_correction(request, saisie: CorrectionSaisie):
         lignes=paires(saisie.lignes),
         motif=saisie.motif,
     )
-    return Status(201, detailler(enregistrement.operation))  # même corps au rejeu (T186)
+    # Même corps au rejeu (T186), sans l'avertissement, que le rejeu ne constate pas (T1063).
+    return Status(201, detailler(enregistrement.operation, stocks_negatifs(enregistrement.stocks)))
 
 
 # Stock d'un site, stock total
@@ -376,6 +385,9 @@ class PageStock(Page):
 class FiltresStockXlsx(Schema):
     jour: date | None = None  # absent : stock présent (T188)
     recherche: str = Field("", max_length=100)  # dans le code ou le nom (T258)
+    # A-30 : les articles au disponible négatif seulement (ADR 0027, C2) ; sur le total, le
+    # disponible additionné des sites lus (T1065). Les compteurs ne changent pas.
+    negatifs: bool = False
 
 
 class FiltresStock(FiltresStockXlsx, Pagination):
@@ -418,7 +430,8 @@ def stock_demande(
     utilisateur, site_id: int | None, filtres: FiltresStockXlsx, *, compteurs: bool = True
 ) -> dict:
     """Le stock d'un site (le total si `site_id` est `None`), ses compteurs et ses lignes
-    filtrées par la recherche : une seule requête pour le JSON et le fichier (A-11)."""
+    filtrées par la recherche et, au choix, aux négatifs (A-30) : une seule requête pour le
+    JSON et le fichier (A-11)."""
     sites = None if site_id is None else [site_id]
     jour = filtres.jour or aujourdhui()
     if site_id is None:
@@ -434,6 +447,7 @@ def stock_demande(
             arrive = en_transit.get(article_id, ZERO)
             stocks.append(StockSite(site_id, article_id, disponible, arrive, disponible + arrive))
     mot = filtres.recherche.strip().casefold()
+    montres = [s for s in stocks if s.disponible < 0] if filtres.negatifs else stocks
     return {
         "jour": jour,
         "en_stock": sum(1 for s in stocks if s.disponible > 0),
@@ -443,7 +457,7 @@ def stock_demande(
         "a_zero": sum(1 for s in stocks if s.disponible == 0),
         "lignes": [
             ligne
-            for ligne in lignes_de_stock(stocks)
+            for ligne in lignes_de_stock(montres)
             if mot in ligne["code"].casefold() or mot in ligne["nom"].casefold()
         ],
     }

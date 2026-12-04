@@ -66,7 +66,13 @@ from metier.quantites import lire_quantite
 from referentiels.models import Site
 from stock.gestes import exiger_droit, lire_lignes, rejeu
 from stock.models import Nature
-from stock.services import CleDejaUtilisee, Enregistrement, Ligne, enregistrer_operation
+from stock.services import (
+    CleDejaUtilisee,
+    Enregistrement,
+    Ligne,
+    StockApres,
+    enregistrer_operation,
+)
 
 from .models import Commande, LigneLivraison, Livraison
 from .services import (
@@ -85,10 +91,12 @@ AUCUNE = "Une livraison porte au moins un article."
 @dataclass(frozen=True)
 class LivraisonFaite:
     """Ce que rend `livrer` : la livraison relue en base (son opération en
-    `livraison.operation`), et si elle existait déjà (rejeu de la clé, T103)."""
+    `livraison.operation`), si elle existait déjà (rejeu de la clé, T103), et le constat du
+    service (A-30), vide au rejeu."""
 
     livraison: Livraison
     deja_enregistree: bool
+    stocks: tuple[StockApres, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,8 @@ class LivraisonsFaites:
 
     livraisons: tuple[Livraison, ...]
     deja_enregistree: bool
+    # A-30 : les constats du service, site après site ; vides au rejeu (T1063).
+    stocks: tuple[StockApres, ...] = ()
 
 
 def cle_du_site(cle: UUID, site_id: int, premier: bool) -> UUID:
@@ -128,7 +138,7 @@ def livrer(
         motif=motif,
         maintenant=maintenant,
     )
-    return LivraisonFaite(faites.livraisons[0], faites.deja_enregistree)
+    return LivraisonFaite(faites.livraisons[0], faites.deja_enregistree, faites.stocks)
 
 
 def livrer_depuis_sites(
@@ -192,7 +202,7 @@ def livrer_depuis_sites(
         servies = retenir_dans_le_reste(commande, designees, controler_livraison)
         rangs = {g.site_id: g.rang_depart for g in groupes}
 
-        livraisons, refus = [], []
+        livraisons, refus, stocks = [], [], []
         for rang_du_site, site_id in enumerate(sorted(servies)):
             lignes = servies[site_id]
             try:
@@ -220,6 +230,7 @@ def livrer_depuis_sites(
                         for ligne, q in lignes
                     )
                     livraisons.append(livraison.pk)
+                    stocks.extend(enregistrement.stocks)
             except RefusMetier as erreur:
                 if not erreur.details.get("lignes"):
                     raise
@@ -228,7 +239,9 @@ def livrer_depuis_sites(
             raise _reunir(refus)  # rien n'est gardé : la transaction est défaite
         figer_et_solder(commande, maintenant=maintenant)
         relues = Livraison.objects.in_bulk(livraisons)
-        return LivraisonsFaites(tuple(relues[pk] for pk in livraisons), deja_enregistree=False)
+        return LivraisonsFaites(
+            tuple(relues[pk] for pk in livraisons), deja_enregistree=False, stocks=tuple(stocks)
+        )
 
 
 def _id_du_site(site: object) -> int | None:

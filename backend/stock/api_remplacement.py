@@ -37,6 +37,7 @@ from .api import (
     operation_lisible,
     paires,
 )
+from .avertissement import hors_des_corriges, stocks_negatifs
 from .models import Nature, Operation
 from .remplacement import Remplacement, remplacer_document
 
@@ -99,13 +100,17 @@ def document(request, operation_id: int, nature: str, message: str) -> Operation
 
 
 def sortie(request, remplacement: Remplacement) -> dict:
-    """Les trois documents relus après l'écriture : les liens sont ceux de la base."""
+    """Les trois documents relus après l'écriture : les liens sont ceux de la base ; les
+    stocks négatifs laissés, sur le corrigé, et sur la contre-passation pour un article que le
+    corrigé ne porte plus (A-30, T1062)."""
+    negatifs = stocks_negatifs(remplacement.stocks)  # vides au rejeu (T1063)
     return {
         "original": detailler(operation_lisible(request.user, remplacement.original.pk)),
         "contre_passation": detailler(
-            operation_lisible(request.user, remplacement.contre_passation.pk)
+            operation_lisible(request.user, remplacement.contre_passation.pk),
+            hors_des_corriges(negatifs, [remplacement.corrige]),
         ),
-        "corrige": detailler(operation_lisible(request.user, remplacement.corrige.pk)),
+        "corrige": detailler(operation_lisible(request.user, remplacement.corrige.pk), negatifs),
     }
 
 
@@ -130,7 +135,8 @@ def remplacer_entree(request, operation_id: int, saisie: RemplacementEntreeSaisi
         date_reelle=saisie.date_reelle,
         reference=saisie.reference,
     )
-    return Status(201, sortie(request, fait))  # même corps au rejeu (T186)
+    # Même corps au rejeu (T186), sans l'avertissement, que le rejeu ne constate pas (T1063).
+    return Status(201, sortie(request, fait))
 
 
 @router.post(

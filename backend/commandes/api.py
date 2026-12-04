@@ -68,6 +68,7 @@ from metier.referentiels import site_par_defaut
 from referentiels.models import Article, Site
 from stock.api import DateReelle, LiensDeRemplacement, liens_de_remplacement
 from stock.api import LigneSaisie as LigneStricte
+from stock.avertissement import LigneAvertie, Negatifs, stock_negatif, stocks_negatifs
 from stock.models import Solde
 from stock.services import CleDejaUtilisee
 
@@ -166,7 +167,12 @@ class PageCommandes(Page):
     elements: list[CommandeResume]
 
 
-class LigneDuGeste(Schema):
+class LigneDuGeste(LigneAvertie):
+    """`stock_negatif`, à l'écriture, est le stock écrit sur le site de l'opération (d'où part
+    la livraison, où revient le retour), pas sur `site_id`."""
+
+    # A-30, T1060 : la clé est (site de l'opération, article).
+
     article_id: int
     site_id: int  # le site de la ligne de commande servie, pas celui d'où part la livraison
     site_code: str
@@ -345,8 +351,9 @@ class QuantiteModification(Saisie):
 )
 def creer(request, saisie: CommandeCreation):
     """Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la
-    même transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien
-    (A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock."""
+    même transaction et sous la même clé : un refus de ligne n'écrit rien (A-16, T660 à
+    T663) ; un stock qui ne suffit pas ne refuse plus rien, il est dit sur les lignes des
+    livraisons (ADR 0027, A-30). Sans lui, la commande s'enregistre seule."""
     cle = lire_cle(request)
     faite = creer_et_livrer(
         request.user,
@@ -362,7 +369,8 @@ def creer(request, saisie: CommandeCreation):
         livrer_maintenant=saisie.livrer_maintenant,
     )
     sortie = detail(faite.commande.pk)
-    sortie["livraisons"] = [sortie_de_livraison(x) for x in faite.livraisons]
+    negatifs = stocks_negatifs(faite.stocks)  # A-30, vides au rejeu (T1063)
+    sortie["livraisons"] = [sortie_de_livraison(x, negatifs) for x in faite.livraisons]
     return Status(201, sortie)
 
 
@@ -464,13 +472,18 @@ class AnnulationSaisie(Saisie):
     toute_la_commande: bool = False
 
 
-def lignes_du_geste(geste) -> list[dict]:
+def lignes_du_geste(geste, negatifs: Negatifs | None = None) -> list[dict]:
+    """Les lignes d'une livraison ou d'une annulation ; `negatifs` (A-30) : les stocks
+    négatifs que la livraison vient d'écrire, lus sur le site de son opération."""
+    negatifs = negatifs or {}
+    site_id = geste.operation.site_id if negatifs else None  # sans requête de plus sinon
     return [
         {
             "article_id": ligne.ligne_commande.article_id,
             "site_id": ligne.ligne_commande.site_id,
             "site_code": ligne.ligne_commande.site.code,
             "quantite": ligne.quantite,
+            "stock_negatif": stock_negatif(negatifs, site_id, ligne.ligne_commande.article_id),
         }
         for ligne in geste.lignes.select_related("ligne_commande__site").order_by("pk")
     ]
@@ -494,10 +507,10 @@ def livrer_commande(request, commande_id: int, saisie: LivraisonSaisie):
         cle=cle,
         lignes=paires(saisie.lignes),
     )
-    return Status(201, sortie_de_livraison(faite.livraison))
+    return Status(201, sortie_de_livraison(faite.livraison, stocks_negatifs(faite.stocks)))
 
 
-def sortie_de_livraison(livraison: Livraison) -> dict:
+def sortie_de_livraison(livraison: Livraison, negatifs: Negatifs | None = None) -> dict:
     operation = livraison.operation
     return {
         "id": livraison.pk,
@@ -509,7 +522,7 @@ def sortie_de_livraison(livraison: Livraison) -> dict:
         "site_code": operation.site.code,
         "site_nom": operation.site.nom,
         "date_reelle": operation.date_reelle,
-        "lignes": lignes_du_geste(livraison),
+        "lignes": lignes_du_geste(livraison, negatifs),
         **liens_de_remplacement(operation),
     }
 
@@ -585,7 +598,10 @@ def livrer_sites(request, commande_id: int, saisie: LivraisonSitesSaisie):
         raise remettre_les_rangs(refus, rangs) from None
     if any(x.commande_id != commande.pk for x in faites.livraisons):
         raise CleDejaUtilisee()  # la clé du geste d'une autre commande (T202, T362)
-    return Status(201, {"livraisons": [sortie_de_livraison(x) for x in faites.livraisons]})
+    negatifs = stocks_negatifs(faites.stocks)  # A-30, vides au rejeu (T1063)
+    return Status(
+        201, {"livraisons": [sortie_de_livraison(x, negatifs) for x in faites.livraisons]}
+    )
 
 
 # Emplacements d'un article (A-13)
@@ -911,10 +927,13 @@ def retourner(request, livraison_id: int, saisie: RetourSaisie):
     retour: Retour = fait.retour
     if retour.livraison_id != livraison.pk:
         raise CleDejaUtilisee()  # la clé du retour d'une autre livraison (T202)
-    return Status(201, sortie_de_retour(retour))
+    return Status(201, sortie_de_retour(retour, stocks_negatifs(fait.stocks)))
 
 
-def sortie_de_retour(retour: Retour) -> dict:
+def sortie_de_retour(retour: Retour, negatifs: Negatifs | None = None) -> dict:
+    """Un retour ; `negatifs` (A-30) : les stocks négatifs qu'il vient d'écrire (il rend du
+    stock, mais un stock très négatif peut le rester), lus sur le site de son opération."""
+    negatifs = negatifs or {}
     operation = retour.operation
     livraison = retour.livraison
     return {
@@ -935,6 +954,9 @@ def sortie_de_retour(retour: Retour) -> dict:
                 "site_id": ligne.ligne_livraison.ligne_commande.site_id,
                 "site_code": ligne.ligne_livraison.ligne_commande.site.code,
                 "quantite": ligne.quantite,
+                "stock_negatif": stock_negatif(
+                    negatifs, operation.site_id, ligne.ligne_livraison.ligne_commande.article_id
+                ),
             }
             for ligne in retour.lignes.select_related(
                 "ligne_livraison__ligne_commande__site"

@@ -13,7 +13,7 @@ transit et des écarts sont retirés (ADR 0024) : la validation est le seul chem
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from django.db.models import Count
 from django.http import Http404
@@ -28,6 +28,7 @@ from config.pagination import Page, Pagination
 from metier.numeros import numero_operation
 
 from .api import DateReelle, LigneSaisie, Saisie, paires, quantite
+from .avertissement import AvecAvertissements, Negatifs, stock_negatif, stocks_negatifs
 from .deplacements import (
     DEPLACEMENT_INCONNU,
     DROIT_PREPARER,
@@ -90,12 +91,24 @@ class DeplacementResume(Schema):
     articles: int
 
 
-class LigneDeplacementSortie(Schema):
+class LigneDeplacementSortie(AvecAvertissements):
+    """À la validation, le stock écrit à l'origine et à la destination, s'il est négatif ;
+    absents sinon."""
+
+    # A-30, T1061 : deux sites, deux champs.
+
+    AVERTISSEMENTS: ClassVar[tuple[str, ...]] = (
+        "stock_negatif_origine",
+        "stock_negatif_destination",
+    )
+
     article_id: int
     code: str
     nom: str
     unite: str
     quantite: str
+    stock_negatif_origine: str | None = None
+    stock_negatif_destination: str | None = None
 
 
 class DeplacementDetail(DeplacementResume):
@@ -163,7 +176,10 @@ def resumer(deplacement: Deplacement) -> dict:
     }
 
 
-def detailler(utilisateur, deplacement_id: int) -> dict:
+def detailler(utilisateur, deplacement_id: int, negatifs: Negatifs | None = None) -> dict:
+    """Le détail d'un déplacement ; `negatifs` (A-30) : les stocks négatifs que sa
+    validation vient d'écrire, à l'origine et à la destination de chaque ligne."""
+    negatifs = negatifs or {}
     deplacement = deplacement_lu(utilisateur, deplacement_id)
     sortie = resumer(deplacement)
     sortie["lignes"] = [
@@ -173,6 +189,12 @@ def detailler(utilisateur, deplacement_id: int) -> dict:
             "nom": ligne.article.nom,
             "unite": ligne.article.unite_id,  # le nom de l'unité (`to_field="nom"`)
             "quantite": quantite(ligne.quantite),
+            "stock_negatif_origine": stock_negatif(
+                negatifs, deplacement.origine_id, ligne.article_id
+            ),
+            "stock_negatif_destination": stock_negatif(
+                negatifs, deplacement.destination_id, ligne.article_id
+            ),
         }
         for ligne in deplacement.lignes.select_related("article").order_by("id")
     ]
@@ -270,4 +292,5 @@ def valider(request, deplacement_id: int, saisie: Validation):
     resultat = valider_deplacement(
         request.user, deplacement_id, cle=cle, **dater(saisie.date_reelle)
     )
-    return Status(201, detailler(request.user, resultat.deplacement.pk))
+    negatifs = stocks_negatifs(resultat.stocks)  # vides au rejeu (T1063)
+    return Status(201, detailler(request.user, resultat.deplacement.pk, negatifs))

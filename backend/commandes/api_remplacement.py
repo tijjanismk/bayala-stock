@@ -26,6 +26,7 @@ from config.idempotence import lire_cle
 from stock.api import LigneSaisie as LigneStricte
 from stock.api import OperationSortie, detailler, operation_lisible
 from stock.api_remplacement import DateExigee
+from stock.avertissement import Negatifs, hors_des_corriges, stocks_negatifs
 from stock.remplacement import Remplacement
 
 from .api import (
@@ -133,15 +134,27 @@ def _triplets(lignes: list[LigneDeCommandeStricte]) -> list[tuple]:
     return [(ligne.article, ligne.quantite, ligne.site) for ligne in lignes]
 
 
-def _contre_passation(request, remplacement: Remplacement) -> dict:
-    return detailler(operation_lisible(request.user, remplacement.contre_passation.pk))
+def _contre_passation(request, remplacement: Remplacement, negatifs: Negatifs | None = None):
+    """La contre-passation ; `negatifs` : les stocks négatifs qu'elle seule dit (T1062)."""
+    return detailler(operation_lisible(request.user, remplacement.contre_passation.pk), negatifs)
 
 
-def _sortie_de_retours(request, remplacement: Remplacement) -> dict:
+def _sortie_de_retours(
+    request,
+    remplacement: Remplacement,
+    negatifs: Negatifs | None = None,
+    pour_la_contre: Negatifs | None = None,
+) -> dict:
+    """Un retour remplacé ; `negatifs` (A-30) : les stocks négatifs du geste, dits sur le
+    corrigé ; `pour_la_contre` : ceux qu'aucun corrigé du geste ne porte, dits sur la
+    contre-passation (T1062), calculés ici pour un retour remplacé seul."""
+    negatifs = negatifs or {}
+    if pour_la_contre is None:
+        pour_la_contre = hors_des_corriges(negatifs, [remplacement.corrige])
     return {
         "original": sortie_de_retour(Retour.objects.get(pk=remplacement.original.pk)),
-        "contre_passation": _contre_passation(request, remplacement),
-        "corrige": sortie_de_retour(Retour.objects.get(pk=remplacement.corrige.pk)),
+        "contre_passation": _contre_passation(request, remplacement, pour_la_contre),
+        "corrige": sortie_de_retour(Retour.objects.get(pk=remplacement.corrige.pk), negatifs),
     }
 
 
@@ -176,13 +189,20 @@ def remplacer_une_livraison(request, livraison_id: int, saisie: RemplacementLivr
         ],
     )
     remplacement = fait.livraison
+    # A-30 : le stock laissé par tout le geste, livraison et retours ; vide au rejeu (T1063).
+    negatifs = stocks_negatifs(fait.stocks)
+    corriges = [remplacement.corrige, *(retour.corrige for retour in fait.retours)]
+    pour_la_contre = hors_des_corriges(negatifs, corriges)
     sortie = {
         "original": sortie_de_livraison(Livraison.objects.get(pk=remplacement.original.pk)),
-        "contre_passation": _contre_passation(request, remplacement),
-        "corrige": sortie_de_livraison(Livraison.objects.get(pk=remplacement.corrige.pk)),
-        "retours": [_sortie_de_retours(request, retour) for retour in fait.retours],
+        "contre_passation": _contre_passation(request, remplacement, pour_la_contre),
+        "corrige": sortie_de_livraison(Livraison.objects.get(pk=remplacement.corrige.pk), negatifs),
+        "retours": [
+            _sortie_de_retours(request, retour, negatifs, pour_la_contre) for retour in fait.retours
+        ],
     }
-    return Status(201, sortie)  # même corps au rejeu (T186)
+    # Même corps au rejeu (T186), sans l'avertissement, que le rejeu ne constate pas (T1063).
+    return Status(201, sortie)
 
 
 @router.post(
@@ -241,4 +261,4 @@ def remplacer_un_retour(request, retour_id: int, saisie: RemplacementRetourSaisi
         cause=saisie.cause,
         date_reelle=saisie.date_reelle,
     )
-    return Status(201, _sortie_de_retours(request, fait))
+    return Status(201, _sortie_de_retours(request, fait, stocks_negatifs(fait.stocks)))

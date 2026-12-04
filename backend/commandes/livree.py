@@ -28,7 +28,7 @@ from django.db import transaction
 from metier.erreurs import RefusMetier
 from referentiels.models import Client, Site
 from stock.gestes import exiger_droit
-from stock.services import CleDejaUtilisee
+from stock.services import CleDejaUtilisee, StockApres
 
 from .livraisons import DROIT as DROIT_LIVRER
 from .livraisons import GESTE as GESTE_LIVRER
@@ -45,6 +45,7 @@ class CommandeLivree:
     commande: Commande
     livraisons: tuple[Livraison, ...]
     deja_enregistree: bool
+    stocks: tuple[StockApres, ...] = ()  # A-30 : constats des livraisons, vides au rejeu
 
 
 def cle_de_la_livraison(cle: UUID) -> UUID:
@@ -135,7 +136,9 @@ def creer_et_livrer(
         if faites.deja_enregistree:  # la commande est neuve : la clé dérivée est à un autre geste
             raise CleDejaUtilisee()  # rien n'est gardé, commande comprise (T362, T666)
         commande = Commande.objects.get(pk=creation.commande.pk)  # figée par la livraison
-        return CommandeLivree(commande, faites.livraisons, deja_enregistree=False)
+        return CommandeLivree(
+            commande, faites.livraisons, deja_enregistree=False, stocks=faites.stocks
+        )
 
 
 def _rendue(utilisateur, commande: Commande, cle: UUID) -> CommandeLivree:
