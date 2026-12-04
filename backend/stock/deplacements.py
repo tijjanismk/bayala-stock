@@ -48,7 +48,7 @@ from referentiels.models import Article, Site
 
 from .gestes import _refus, exiger_droit, lire_lignes
 from .models import Deplacement, LigneDeplacement, Nature, Operation
-from .services import CleDejaUtilisee, Ligne, verrouiller_ensemble
+from .services import CleDejaUtilisee, Ligne, StockApres, verrouiller_ensemble
 from .transferts import DROIT_ENVOI, ecrire_envoi, ecrire_reception, id_de_site
 
 DROIT_PREPARER = DROIT_ENVOI  # stock.envoyer_transfert sur l'origine (ADR 0024)
@@ -60,10 +60,13 @@ CONTRAINTE_CLE = "stock_deplacement_cle_unique"
 
 @dataclass(frozen=True)
 class Resultat:
-    """Le déplacement relu en base, et si le geste était déjà fait sous cette clé."""
+    """Le déplacement relu en base, si le geste était déjà fait sous cette clé, et les
+    constats de la validation (A-30) : ceux de l'envoi, puis ceux de la réception ; vides au
+    rejeu (T1063)."""
 
     deplacement: Deplacement
     deja_enregistre: bool
+    stocks: tuple[StockApres, ...] = ()
 
 
 def preparer_deplacement(
@@ -206,7 +209,7 @@ def valider_deplacement(
             lignes=lignes,
             maintenant=maintenant,
         )
-        ecrire_reception(
+        reception = ecrire_reception(
             utilisateur,
             transfert=envoi.operation.pk,
             site=lu.destination_id,
@@ -220,7 +223,11 @@ def valider_deplacement(
         lu.decide_le = timezone.now()
         lu.envoi_id = envoi.operation.pk
         lu.save(update_fields=["etat", "validateur", "decide_le", "envoi"])
-    return Resultat(Deplacement.objects.get(pk=lu.pk), deja_enregistre=False)
+    return Resultat(
+        Deplacement.objects.get(pk=lu.pk),
+        deja_enregistre=False,
+        stocks=envoi.stocks + reception.stocks,
+    )
 
 
 def deplacements_lisibles(utilisateur):

@@ -1377,6 +1377,16 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "negatifs",
+            "schema": {
+              "default": false,
+              "title": "Negatifs",
+              "type": "boolean"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1496,6 +1506,16 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "negatifs",
+            "schema": {
+              "default": false,
+              "title": "Negatifs",
+              "type": "boolean"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1580,6 +1600,16 @@
               "maxLength": 100,
               "title": "Recherche",
               "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "negatifs",
+            "schema": {
+              "default": false,
+              "title": "Negatifs",
+              "type": "boolean"
             },
             "required": false
           }
@@ -1690,6 +1720,16 @@
               "maxLength": 100,
               "title": "Recherche",
               "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "negatifs",
+            "schema": {
+              "default": false,
+              "title": "Negatifs",
+              "type": "boolean"
             },
             "required": false
           }
@@ -3609,7 +3649,7 @@
             }
           }
         },
-        "description": "Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la\nmême transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien\n(A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock.",
+        "description": "Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la\nmême transaction et sous la même clé : un refus de ligne n'écrit rien (A-16, T660 à\nT663) ; un stock qui ne suffit pas ne refuse plus rien, il est dit sur les lignes des\nlivraisons (ADR 0027, A-30). Sans lui, la commande s'enregistre seule.",
         "tags": [
           "commandes"
         ],
@@ -11315,6 +11355,17 @@
       },
       "LigneOperation": {
         "properties": {
+          "stock_negatif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Negatif"
+          },
           "article_id": {
             "title": "Article Id",
             "type": "integer"
@@ -11660,6 +11711,11 @@
             "maxLength": 100,
             "title": "Recherche",
             "type": "string"
+          },
+          "negatifs": {
+            "default": false,
+            "title": "Negatifs",
+            "type": "boolean"
           }
         },
         "title": "FiltresStockXlsx",
@@ -11697,6 +11753,11 @@
             "maxLength": 100,
             "title": "Recherche",
             "type": "string"
+          },
+          "negatifs": {
+            "default": false,
+            "title": "Negatifs",
+            "type": "boolean"
           }
         },
         "title": "FiltresStock",
@@ -13129,6 +13190,7 @@
         "type": "object"
       },
       "LigneDeplacementSortie": {
+        "description": "À la validation, le stock écrit à l'origine et à la destination, s'il est négatif ;\nabsents sinon.",
         "properties": {
           "article_id": {
             "title": "Article Id",
@@ -13149,6 +13211,28 @@
           "quantite": {
             "title": "Quantite",
             "type": "string"
+          },
+          "stock_negatif_origine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Negatif Origine"
+          },
+          "stock_negatif_destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Negatif Destination"
           }
         },
         "required": [
@@ -14173,7 +14257,19 @@
         "type": "object"
       },
       "LigneDuGeste": {
+        "description": "`stock_negatif`, à l'écriture, est le stock écrit sur le site de l'opération (d'où part\nla livraison, où revient le retour), pas sur `site_id`.",
         "properties": {
+          "stock_negatif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Negatif"
+          },
           "article_id": {
             "title": "Article Id",
             "type": "integer"

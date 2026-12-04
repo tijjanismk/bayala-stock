@@ -569,8 +569,9 @@ export interface paths {
         /**
          * Crée une commande, livrée dans le même geste si demandé (Idempotency-Key)
          * @description Avec `livrer_maintenant`, la commande se livre depuis les sites de ses lignes dans la
-         *     même transaction et sous la même clé : un refus, de stock par exemple, n'écrit rien
-         *     (A-16, T660 à T663). Sans lui, la commande s'enregistre seule, au-delà du stock.
+         *     même transaction et sous la même clé : un refus de ligne n'écrit rien (A-16, T660 à
+         *     T663) ; un stock qui ne suffit pas ne refuse plus rien, il est dit sur les lignes des
+         *     livraisons (ADR 0027, A-30). Sans lui, la commande s'enregistre seule.
          */
         post: operations["creer_commande"];
         delete?: never;
@@ -1625,6 +1626,8 @@ export interface components {
         };
         /** LigneOperation */
         LigneOperation: {
+            /** Stock Negatif */
+            stock_negatif?: string | null;
             /** Article Id */
             article_id: number;
             /** Code */
@@ -1734,6 +1737,11 @@ export interface components {
              * @default
              */
             recherche: string;
+            /**
+             * Negatifs
+             * @default false
+             */
+            negatifs: boolean;
         };
         /** FiltresStock */
         FiltresStock: {
@@ -1754,6 +1762,11 @@ export interface components {
              * @default
              */
             recherche: string;
+            /**
+             * Negatifs
+             * @default false
+             */
+            negatifs: boolean;
         };
         /** LigneStock */
         LigneStock: {
@@ -2238,7 +2251,11 @@ export interface components {
             /** Lignes */
             lignes: components["schemas"]["LigneDeplacementSortie"][];
         };
-        /** LigneDeplacementSortie */
+        /**
+         * LigneDeplacementSortie
+         * @description À la validation, le stock écrit à l'origine et à la destination, s'il est négatif ;
+         *     absents sinon.
+         */
         LigneDeplacementSortie: {
             /** Article Id */
             article_id: number;
@@ -2250,6 +2267,10 @@ export interface components {
             unite: string;
             /** Quantite */
             quantite: string;
+            /** Stock Negatif Origine */
+            stock_negatif_origine?: string | null;
+            /** Stock Negatif Destination */
+            stock_negatif_destination?: string | null;
         };
         /** DeplacementSaisi */
         DeplacementSaisi: {
@@ -2614,8 +2635,14 @@ export interface components {
             /** Reste */
             reste: string;
         };
-        /** LigneDuGeste */
+        /**
+         * LigneDuGeste
+         * @description `stock_negatif`, à l'écriture, est le stock écrit sur le site de l'opération (d'où part
+         *     la livraison, où revient le retour), pas sur `site_id`.
+         */
         LigneDuGeste: {
+            /** Stock Negatif */
+            stock_negatif?: string | null;
             /** Article Id */
             article_id: number;
             /** Site Id */
@@ -5328,6 +5355,7 @@ export interface operations {
             query?: {
                 jour?: string | null;
                 recherche?: string;
+                negatifs?: boolean;
             };
             header?: never;
             path: {
@@ -5382,6 +5410,7 @@ export interface operations {
                 par_page?: number;
                 jour?: string | null;
                 recherche?: string;
+                negatifs?: boolean;
             };
             header?: never;
             path: {
@@ -5434,6 +5463,7 @@ export interface operations {
             query?: {
                 jour?: string | null;
                 recherche?: string;
+                negatifs?: boolean;
             };
             header?: never;
             path?: never;
@@ -5486,6 +5516,7 @@ export interface operations {
                 par_page?: number;
                 jour?: string | null;
                 recherche?: string;
+                negatifs?: boolean;
             };
             header?: never;
             path?: never;

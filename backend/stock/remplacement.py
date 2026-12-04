@@ -45,7 +45,9 @@ from .gestes import lire_lignes, rejeu
 from .models import Mouvement, Nature, Operation
 from .services import (
     CleDejaUtilisee,
+    Enregistrement,
     Ligne,
+    StockApres,
     enregistrer_operation,
     verrouiller_ensemble,
 )
@@ -60,12 +62,14 @@ ESPACE_DES_CLES = uuid.UUID("2d7a5a53-9c1c-4f0e-9d0e-6b3b1d9e6a11")  # clé de l
 
 @dataclass(frozen=True)
 class Remplacement:
-    """Ce que rend le geste : les trois opérations relues en base, et si le geste existait."""
+    """Ce que rend le geste : les trois opérations relues en base, si le geste existait, et
+    les constats du service dans l'ordre des écritures (A-30) ; vides au rejeu (T1063)."""
 
     original: Operation
     contre_passation: Operation
     corrige: Operation
     deja_enregistre: bool
+    stocks: tuple[StockApres, ...] = ()
 
 
 def cle_de_la_contre_passation(cle: UUID) -> UUID:
@@ -158,7 +162,7 @@ def remplacer_document(
             ligne.quantite > 0 for ligne in corrige.lignes
         )
 
-        def ecrire_corrige() -> Operation:
+        def ecrire_corrige() -> Enregistrement:
             return _ecrire_corrige(
                 utilisateur,
                 lu,
@@ -171,7 +175,7 @@ def remplacer_document(
                 maintenant,
             )
 
-        def ecrire_la_contre_passation() -> Operation:
+        def ecrire_la_contre_passation() -> Enregistrement:
             return ecrire_contre(
                 utilisateur, lu, cle_de_la_contre_passation(cle), contre, motif, maintenant
             )
@@ -179,10 +183,18 @@ def remplacer_document(
         if contre_d_abord:
             contre_passation = ecrire_la_contre_passation()
             nouveau = ecrire_corrige()
+            ecritures = (contre_passation, nouveau)  # constats dans l'ordre des écritures
         else:
             nouveau = ecrire_corrige()
             contre_passation = ecrire_la_contre_passation()
-    return Remplacement(lu, contre_passation, nouveau, deja_enregistre=False)
+            ecritures = (nouveau, contre_passation)
+    return Remplacement(
+        lu,
+        contre_passation.operation,
+        nouveau.operation,
+        deja_enregistre=False,
+        stocks=tuple(stock for ecriture in ecritures for stock in ecriture.stocks),
+    )
 
 
 @dataclass(frozen=True)
@@ -282,7 +294,7 @@ def lignes_inverses(original: Operation, *, avec_transit: bool = False) -> list[
 
 def _ecrire_corrige(
     utilisateur, original, cle, corrige, rangs, site_id, date_reelle, motif, maintenant
-):
+) -> Enregistrement:
     try:
         return enregistrer_operation(
             utilisateur,
@@ -296,15 +308,16 @@ def _ecrire_corrige(
             maintenant=maintenant,
             remplace=original.pk,
             date_libre=True,
-        ).operation
+        )
     except RefusMetier as refus:  # les rangs du service : ceux des lignes gardées
         for ligne in refus.details.get("lignes", []):
             ligne["rang"] = rangs[ligne["rang"] - 1]
         raise
 
 
-def ecrire_contre(utilisateur, original, cle_contre, contre, motif, maintenant):
-    """La contre-passation de `original` sous la clé `cle_contre` ; un refus se dit en mots."""
+def ecrire_contre(utilisateur, original, cle_contre, contre, motif, maintenant) -> Enregistrement:
+    """La contre-passation de `original` sous la clé `cle_contre`, avec le constat du service
+    (A-30) ; un refus se dit en mots."""
     try:
         return enregistrer_operation(
             utilisateur,
@@ -317,7 +330,7 @@ def ecrire_contre(utilisateur, original, cle_contre, contre, motif, maintenant):
             maintenant=maintenant,
             annule=original.pk,
             date_libre=True,
-        ).operation
+        )
     except RefusMetier as refus:
         lignes = refus.details.get("lignes")
         if not lignes:

@@ -49,7 +49,7 @@ from metier.quantites import lire_quantite
 from referentiels.models import Client, Site
 from stock.gestes import exiger_droit, lire_lignes, rejeu
 from stock.models import Nature, Operation
-from stock.services import Enregistrement, Ligne, enregistrer_operation
+from stock.services import Enregistrement, Ligne, StockApres, enregistrer_operation
 
 from .models import Commande, LigneRetour, Livraison, Retour
 from .services import figer_et_solder, lignes_dans_la_livraison, verrouiller_commande
@@ -65,6 +65,7 @@ class RetourFait:
 
     retour: Retour
     deja_enregistree: bool
+    stocks: tuple[StockApres, ...] = ()  # A-30 : constat du service, vide au rejeu
 
 
 def recevoir_retour(
@@ -140,7 +141,9 @@ def recevoir_retour(
             LigneRetour(retour=retour, ligne_livraison=ligne, quantite=q) for ligne, q in rendues
         )
         figer_et_solder(commande, maintenant=maintenant)
-        return RetourFait(Retour.objects.get(pk=retour.pk), deja_enregistree=False)
+        return RetourFait(
+            Retour.objects.get(pk=retour.pk), deja_enregistree=False, stocks=enregistrement.stocks
+        )
 
 
 def _livraison(livraison: Livraison | int) -> Livraison:
