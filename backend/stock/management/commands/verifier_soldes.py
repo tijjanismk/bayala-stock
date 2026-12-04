@@ -3,6 +3,8 @@
 Les deux sens sont lus : un solde sans mouvement qui le justifie, et des
 mouvements sans solde. Un solde à zéro sans mouvement n'est pas un écart (le
 service de M-3 crée les soldes manquants à zéro avant de les verrouiller).
+Un solde négatif n'est pas un écart non plus (ADR 0027, M-25) : il est compté, et la
+dernière ligne dit combien il y en a, pour que la tâche de nuit (D-4) les montre.
 Le transit est contrôlé aussi (M-10, T96) : transit négatif d'un (site,
 article), envoi reçu dont le transit ne s'annule pas, transit posé ailleurs que
 sur la destination de son envoi, mouvement en transit hors envoi, réception ou leur
@@ -457,6 +459,14 @@ def ecarts_de_transit() -> list[tuple[str, str, str, object, object]]:
     return ecarts
 
 
+def soldes_negatifs() -> int:
+    """Le nombre de (site, article) dont le stock présent est négatif (ADR 0027) : un
+    constat, pas un écart ; `GET /stock` les montrera (A-30)."""
+    with connection.cursor() as curseur:
+        curseur.execute("SELECT COUNT(*) FROM stock_solde WHERE quantite < 0")
+        return curseur.fetchone()[0]
+
+
 def ecarts_de_solde() -> list[tuple[str, str, object, object]]:
     """(site, article, solde, somme des mouvements) pour chaque écart."""
     with connection.cursor() as curseur:
@@ -468,6 +478,8 @@ class Command(BaseCommand):
     help = "Compare chaque solde à la somme de ses mouvements hors transit ; contrôle le transit."
 
     def handle(self, *args, **options) -> None:
+        negatifs = soldes_negatifs()
+        constat = f"Stocks négatifs : {negatifs} (ADR 0027 : un constat, pas un écart)."
         ecarts = ecarts_de_solde()
         for site, article, solde, somme in ecarts:
             self.stdout.write(
@@ -494,6 +506,7 @@ class Command(BaseCommand):
                 f"Écart des inventaires : {libelle} (opération n° {operation}) : site {site}"
             )
         if ecarts or transit or commandes or remplacements or inventaires:
+            self.stdout.write(constat)
             raise CommandError(
                 f"{len(ecarts)} écart(s) entre les soldes et les mouvements, "
                 f"{len(transit)} écart(s) de transit, "
@@ -506,3 +519,4 @@ class Command(BaseCommand):
             "ni dans les livraisons, annulations et retours, ni dans les remplacements, "
             "ni dans les inventaires."
         )
+        self.stdout.write(constat)

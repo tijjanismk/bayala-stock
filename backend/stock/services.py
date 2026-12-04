@@ -17,12 +17,15 @@ Tout geste qui écrit du stock passe par `enregistrer_operation`, dans cet ordre
 4. soldes manquants créés à zéro, puis verrouillés (`FOR UPDATE`), triés par
    site puis article (ADR 0004) ; Python n'écrit jamais leur quantité ; puis
    nouvelle lecture de la clé ;
-5. chaque retrait hors transit contrôlé à sa date et après (`controler_retrait`,
-   T71), chaque entrée sous le plafond du solde ; tous les refus de ligne réunis
-   en un seul `RefusMetier` (T74) ;
+5. le stock que chaque ligne hors transit laissera est constaté, négatif ou non : aucune
+   écriture n'est refusée faute de stock, ni à une date passée (ADR 0027, M-25) ; seul
+   un solde hors des bornes de sa colonne est refusé (`stock_apres_mouvement`, T1040) ;
+   tous les refus de ligne réunis en un seul `RefusMetier` (T74) ;
 6. insertion de l'opération (la base pose `date_saisie`, sauf d'un
    superutilisateur, H58), puis des mouvements,
-   qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde.
+   qui recopient sa date réelle (ADR 0003) ; le déclencheur tient le solde ;
+7. le constat est rendu avec l'opération (`Enregistrement.stocks`) : par ligne hors
+   transit, le stock présent écrit après le geste (T1042) ; vide au rejeu d'une clé (T1043).
 
 Règles pour les gestes (M-4 et après) :
 - ordre global des verrous : la commande (ADR 0008) ou le transfert (réception,
@@ -54,9 +57,9 @@ from comptes.perimetre import (
     exiger_site_de_livraison,
 )
 from metier.dates import controler_date_reelle, controler_date_saisie, controler_ordre
-from metier.disponibilite import controler_retrait
+from metier.disponibilite import stock_apres_mouvement
 from metier.erreurs import RefusMetier
-from metier.quantites import PLAFOND, afficher_quantite, exiger_signee
+from metier.quantites import exiger_signee
 from metier.referentiels import controler_stock_propre, controler_utilisable
 from referentiels.models import Article, Site
 
@@ -83,11 +86,32 @@ class Ligne:
 
 
 @dataclass(frozen=True)
+class StockApres:
+    """Le constat d'une ligne hors transit (ADR 0027) : le stock présent du (site, article)
+    écrit après cet appel du service, négatif ou non ; `rang` : celui de la ligne dans les
+    lignes reçues par l'appel, à partir de 1, lignes en transit comptées.
+
+    Un geste qui appelle le service plusieurs fois dans sa transaction (remplacement,
+    déplacement, livraison depuis plusieurs sites) reçoit un constat par appel : celui d'un
+    appel suivi d'un autre sur le même (site, article) est un état intermédiaire, et le rang
+    est celui de l'appel, pas celui de la saisie. Le geste qui voudra le montrer (A-30) prend
+    le dernier constat de chaque (site, article) et le recale, comme il recale ses refus."""
+
+    rang: int
+    site: int
+    article: int
+    quantite: Decimal
+
+
+@dataclass(frozen=True)
 class Enregistrement:
-    """Ce que rend le service : l'opération relue en base, et si elle existait déjà."""
+    """Ce que rend le service : l'opération relue en base, si elle existait déjà, et le
+    constat de ses lignes hors transit, dans l'ordre reçu (`stocks`, ADR 0027). Au rejeu
+    d'une clé, rien n'est écrit : le constat est vide (T1043)."""
 
     operation: Operation
     deja_enregistree: bool
+    stocks: tuple[StockApres, ...] = ()
 
 
 class CleDejaUtilisee(Exception):
@@ -146,7 +170,9 @@ def enregistrer_operation(
     nature est `contre_passation`, sinon `RuntimeError` : erreur de programme.
 
     Erreurs : `SiteNonAutorise` (403), `CleDejaUtilisee` (409), `RefusMetier`
-    (saisie refusée ; `details["lignes"]` liste les lignes refusées).
+    (saisie refusée ; `details["lignes"]` liste les lignes refusées). Un stock qui ne
+    suffit pas n'est pas une erreur : le stock écrit après le geste est rendu, négatif ou
+    non, dans `stocks` (ADR 0027).
     """
     if magasin_de_la_commande is not None and nature not in PAR_SITE_DE_LIVRAISON:
         raise RuntimeError("Seules la livraison et le retour se jugent par le magasin.")
@@ -317,18 +343,15 @@ def _enregistrer(
     deja = operation_deja_enregistree(utilisateur, cle, nature)
     if deja is not None:
         raise _DejaEnregistree(deja)
+    stocks: list[StockApres] = []
     for rang, ligne in hors_transit:
         solde = soldes[(ligne.site, ligne.article)]
         try:
-            if ligne.quantite < 0:
-                _controler_retrait(ligne, solde, date_reelle)
-            elif solde + ligne.quantite > PLAFOND:
-                raise RefusMetier(
-                    f"Le stock ne dépasse pas {afficher_quantite(PLAFOND)} : "
-                    f"il est de {afficher_quantite(solde)}."
-                )
+            apres = stock_apres_mouvement(solde, ligne.quantite)
         except RefusMetier as erreur:
             refus.append(_refus_de_ligne(rang, ligne, articles[ligne.article], erreur, True))
+        else:
+            stocks.append(StockApres(rang, ligne.site, ligne.article, apres))
 
     if refus:
         refus.sort(key=lambda ligne: ligne["rang"])
@@ -379,7 +402,9 @@ def _enregistrer(
         for ligne in lignes
     )
     # Relue en base : le premier envoi et un rejeu rendent la même chose (dates en UTC).
-    return Enregistrement(Operation.objects.get(pk=operation.pk), deja_enregistree=False)
+    return Enregistrement(
+        Operation.objects.get(pk=operation.pk), deja_enregistree=False, stocks=tuple(stocks)
+    )
 
 
 def verrouiller_ensemble(sites: set[int], articles: set[int], soldes: set[tuple[int, int]]) -> None:
@@ -461,26 +486,14 @@ def _verrouiller_soldes(couples: set[tuple[int, int]]) -> dict[tuple[int, int], 
         return {(site, article): quantite for site, article, quantite in curseur.fetchall()}
 
 
-def _controler_retrait(ligne: Ligne, solde: Decimal, date_reelle: datetime) -> None:
-    """Stock à l'instant du retrait = solde verrouillé − mouvements postérieurs (T71)."""
-    posterieurs = list(
-        Mouvement.objects.filter(
-            site_id=ligne.site,
-            article_id=ligne.article,
-            en_transit=False,
-            date_reelle__gt=date_reelle,
-        )
-        .order_by("date_reelle", "id")
-        .values_list("quantite", flat=True)
-    )
-    stock_a_la_date = solde - sum(posterieurs, Decimal(0))
-    controler_retrait(stock_a_la_date, posterieurs, -ligne.quantite)
-
-
 def _refus_de_ligne(
     rang: int, ligne: Ligne, article: Article, erreur: RefusMetier, nommer: bool
 ) -> dict:
-    """Une ligne refusée : son rang (à partir de 1), son article, son site, le pourquoi."""
+    """Une ligne refusée : son rang (à partir de 1), son article, son site, le pourquoi.
+
+    `disponible`, `manque` et `present_suffit` disaient le stock manquant ; plus aucun refus
+    ne les remplit depuis l'ADR 0027. Les clés restent, vides : la forme des erreurs de l'API
+    ne change pas ici (T1044, A-30)."""
     return {
         "rang": rang,
         "article_id": article.pk,
@@ -489,7 +502,7 @@ def _refus_de_ligne(
         "site_id": ligne.site,
         "en_transit": ligne.en_transit,
         "message": f"{article} : {erreur.message}" if nommer else erreur.message,
-        "disponible": erreur.details.get("disponible"),
-        "manque": erreur.details.get("manque"),
-        "present_suffit": erreur.details.get("present_suffit"),  # M-7 (H43, T104)
+        "disponible": None,
+        "manque": None,
+        "present_suffit": None,
     }

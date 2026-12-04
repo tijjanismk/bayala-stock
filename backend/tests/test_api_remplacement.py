@@ -478,9 +478,8 @@ def test_une_entree_remplacee_sur_un_autre_site_dit_ce_site_dans_ses_refus(monde
     assert [(x["rang"], x["site_id"]) for x in reponse.json()["lignes"]] == [(1, monde.depot.pk)]
 
 
-def test_une_correction_remplacee_qui_vide_trop_le_stock_est_refusee_sur_sa_ligne(
-    monde, navigateur
-):
+def test_une_correction_remplacee_qui_vide_trop_le_stock_passe(monde, navigateur):
+    """Avant M-25 : 422 sur la ligne du riz. Le corrigé passe et laisse −40 (ADR 0027)."""
     entree(monde, (monde.riz, "10"), (monde.mil, "5"))
     original = corriger_stock(
         monde.chef,
@@ -495,16 +494,10 @@ def test_une_correction_remplacee_qui_vide_trop_le_stock_est_refusee_sur_sa_lign
         "date_reelle": date_de(original),
         "lignes": [ligne(monde.mil, "-1"), ligne(monde.riz, "-50")],
     }
-    avant = operations()
     reponse = poster(navigateur, f"/stock/corrections/{original.pk}/remplacement", corps)
-    assert reponse.status_code == 422, reponse.json()
-    (refusee,) = reponse.json()["lignes"]
-    assert (refusee["rang"], refusee["article_id"], refusee["site_id"]) == (
-        2,
-        monde.riz.pk,
-        monde.magasin.pk,
-    )
-    assert operations() == avant
+    assert reponse.status_code == 201, reponse.json()
+    assert solde(monde.magasin, monde.riz) == D("-40")  # 10 − 2 + 2 − 50
+    assert solde(monde.magasin, monde.mil) == D("4")
 
 
 def test_une_correction_remplacee_garde_son_propre_motif_si_on_le_donne(monde, navigateur):
@@ -666,7 +659,9 @@ def test_une_ligne_refusee_de_la_livraison_ne_porte_pas_de_retour(
     assert "retour" not in refusee
 
 
-def test_une_livraison_corrigee_au_dela_du_stock_est_refusee_sur_sa_ligne(monde, navigateur):
+def test_une_livraison_corrigee_au_dela_du_stock_passe(monde, navigateur):
+    """Avant M-25 : 422 sur la ligne du mil, que l'entrepôt n'a pas. Le corrigé part de
+    l'entrepôt, qui reste à −4 de mil (ADR 0027)."""
     entree(monde, (monde.riz, "10"), (monde.mil, "4"))
     livree = livraison(
         monde,
@@ -682,13 +677,9 @@ def test_une_livraison_corrigee_au_dela_du_stock_est_refusee_sur_sa_ligne(monde,
         "lignes": [ligne(monde.riz, "1"), ligne(monde.mil, "4")],
     }
     reponse = poster(navigateur, f"/livraisons/{livree.pk}/remplacement", corps)
-    assert reponse.status_code == 422, reponse.json()
-    (refusee,) = reponse.json()["lignes"]
-    assert (refusee["rang"], refusee["article_id"], refusee["site_id"]) == (
-        2,
-        monde.mil.pk,
-        monde.depot.pk,
-    )
+    assert reponse.status_code == 201, reponse.json()
+    assert solde(monde.depot, monde.mil) == D("-4") and solde(monde.depot, monde.riz) == D("0")
+    assert solde(monde.magasin, monde.mil) == D("4") and solde(monde.magasin, monde.riz) == D("10")
 
 
 def test_la_liste_des_livraisons_dit_les_liens_et_qu_une_remplacee_ne_se_retourne_plus(

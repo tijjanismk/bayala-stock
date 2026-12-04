@@ -13,6 +13,7 @@ from io import BytesIO
 import pytest
 from django.utils import timezone
 from openpyxl import load_workbook
+from plancher import CREUX, creuser
 
 from commandes.models import Livraison
 from commandes.services import LigneDemandee, creer_commande
@@ -313,14 +314,17 @@ def test_une_livraison_porte_soit_des_lignes_soit_des_envois(vendeur, commande, 
     assert not Livraison.objects.exists()
 
 
-# Critère : refus de stock dit par ligne et par site
+# Critère : refus de ligne dit par ligne et par site (le stock ne refuse plus, ADR 0027 :
+# le refus vient du plancher du stock)
 
 
-def test_un_refus_de_stock_dit_la_ligne_et_son_site_dans_l_ordre_saisi(
+def test_un_refus_de_ligne_dit_la_ligne_et_son_site_dans_l_ordre_saisi(
     chef, vendeur, commande, magasin, depot, riz, mil
 ):
     entree(chef, magasin, (riz, "1"), (mil, "4"))
     entree(chef, depot, (riz, "2"))
+    creuser(chef, magasin, riz)
+    creuser(chef, depot, riz)
 
     # Magasin, dépôt, magasin : les envois regroupés par site de départ changeraient le rang.
     reponse = livrer(
@@ -337,15 +341,52 @@ def test_un_refus_de_stock_dit_la_ligne_et_son_site_dans_l_ordre_saisi(
     assert [
         (x["rang"], x["site_id"], x["article_id"], x["disponible"], x["manque"])
         for x in corps["lignes"]
-    ] == [(1, magasin.pk, riz.pk, "1.000", "3.000"), (2, depot.pk, riz.pk, "2.000", "4.000")]
+    ] == [(1, magasin.pk, riz.pk, None, None), (2, depot.pk, riz.pk, None, None)]
     assert not Livraison.objects.exists()
-    assert (solde(magasin, riz), solde(magasin, mil), solde(depot, riz)) == (1, 4, 2)
+    assert (solde(magasin, riz), solde(magasin, mil), solde(depot, riz)) == (
+        1 - CREUX,
+        4,
+        2 - CREUX,
+    )
 
 
-def test_un_refus_d_un_autre_site_dit_le_site_ou_manque_le_stock(
+def test_une_livraison_au_dela_du_stock_de_chaque_site_passe(
+    chef, vendeur, commande, magasin, depot, riz, mil
+):
+    """Avant M-25 : 422, le disponible et le manque de chaque ligne (ADR 0027)."""
+    entree(chef, magasin, (riz, "1"), (mil, "4"))
+    entree(chef, depot, (riz, "2"))
+
+    reponse = livrer(
+        connecte(vendeur),
+        commande,
+        ligne_a_livrer(riz, magasin, "4"),
+        ligne_a_livrer(riz, depot, "6"),
+        ligne_a_livrer(mil, magasin, "4"),
+    )
+
+    assert reponse.status_code == 201, reponse.json()
+    assert (solde(magasin, riz), solde(magasin, mil), solde(depot, riz)) == (-3, 0, -4)
+
+
+def test_une_ligne_livree_d_un_autre_site_sans_stock_le_laisse_negatif(
     chef, commande, magasin, depot, riz
 ):
+    """Avant M-25 : 422, le refus disait le site où le stock manquait."""
     entree(chef, depot, (riz, "6"))  # le dépôt a le stock, le magasin non
+
+    reponse = livrer(
+        connecte(chef), commande, ligne_a_livrer(riz, depot, "6", depuis=magasin), motif="Essai"
+    )
+
+    assert reponse.status_code == 201, reponse.json()
+    assert solde(magasin, riz) == D("-6") and solde(depot, riz) == D("6")
+
+
+def test_un_refus_d_un_autre_site_dit_le_site_de_depart(chef, commande, magasin, depot, riz):
+    """Le refus d'une ligne livrée d'un autre site que le sien dit le site d'où elle part."""
+    entree(chef, depot, (riz, "6"))
+    creuser(chef, magasin, riz)
 
     reponse = livrer(
         connecte(chef), commande, ligne_a_livrer(riz, depot, "6", depuis=magasin), motif="Essai"
@@ -354,7 +395,7 @@ def test_un_refus_d_un_autre_site_dit_le_site_ou_manque_le_stock(
     assert reponse.status_code == 422, reponse.json()
     (refus,) = reponse.json()["lignes"]
     assert (refus["rang"], refus["site_id"], refus["article_id"]) == (1, magasin.pk, riz.pk)
-    assert solde(depot, riz) == D("6")
+    assert solde(depot, riz) == D("6") and solde(magasin, riz) == -CREUX
 
 
 def test_un_refus_de_quantite_garde_son_rang_et_dit_le_site_de_la_ligne(

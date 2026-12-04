@@ -10,6 +10,7 @@ from uuid import uuid5
 
 import pytest
 from django.utils import timezone
+from plancher import CREUX, creuser
 
 from commandes.models import Commande, Livraison
 from referentiels.models import Article, Client, Site
@@ -169,12 +170,30 @@ def test_une_ligne_sur_deux_sites_est_livree_de_chacun_sans_choix_a_part(
     assert [(x["site_code"], x["quantite"]) for x in par_site["DEP1"]] == [("DEP1", "5.000")]
 
 
-# Critère : stock d'un site insuffisant : rien n'est écrit, et le refus dit la ligne et son site
+# Critère (M-25, ADR 0027) : le stock d'un site ne suffit pas : la commande est livrée quand
+# même, le stock écrit devient négatif. Tout ou rien (T662) reste vrai des autres refus de
+# ligne : ils sont éprouvés ici par le plancher du stock (`plancher.creuser`).
 
 
-def test_un_stock_insuffisant_refuse_tout_et_dit_la_ligne_et_son_site(
+def test_un_stock_insuffisant_ne_refuse_plus_la_commande_livree(
     vendeur, client_, magasin, depot, riz, mil, stock
 ):
+    """Avant M-25 : 422, la ligne et son site, rien d'écrit."""
+    reponse = poster(
+        connecte(vendeur),
+        "/commandes",
+        corps(client_, magasin, (mil, magasin, "2"), (riz, depot, "7")),
+    )
+
+    assert reponse.status_code == 201, reponse.json()
+    assert len(reponse.json()["livraisons"]) == 2
+    assert (solde(magasin, mil), solde(depot, riz)) == (2, -1)
+
+
+def test_une_ligne_refusee_refuse_tout_et_dit_la_ligne_et_son_site(
+    vendeur, chef, client_, magasin, depot, riz, mil, stock
+):
+    creuser(chef, depot, riz)
     avant = tout_ecrit()
 
     reponse = poster(
@@ -186,13 +205,18 @@ def test_un_stock_insuffisant_refuse_tout_et_dit_la_ligne_et_son_site(
     assert reponse.status_code == 422
     lignes = reponse.json()["lignes"]
     assert [(x["rang"], x["site_id"], x["article_id"]) for x in lignes] == [(2, depot.pk, riz.pk)]
+    assert "ne descend pas sous" in lignes[0]["message"] and lignes[0]["manque"] is None
     assert tout_ecrit() == avant  # ni commande, ni opération, ni livraison
-    assert (solde(magasin, mil), solde(depot, riz)) == (4, 6)
+    assert (solde(magasin, mil), solde(depot, riz)) == (4, 6 - CREUX)
 
 
-def test_deux_sites_qui_manquent_sont_dits_chacun_au_rang_saisi(
-    vendeur, client_, magasin, depot, riz, mil, stock
+def test_deux_sites_refuses_sont_dits_chacun_au_rang_saisi(
+    vendeur, chef, client_, magasin, depot, riz, mil, stock
 ):
+    """Avant M-25 : deux sites qui manquaient de stock."""
+    creuser(chef, depot, riz)
+    creuser(chef, magasin, riz)
+
     reponse = poster(
         connecte(vendeur),
         "/commandes",
@@ -205,9 +229,11 @@ def test_deux_sites_qui_manquent_sont_dits_chacun_au_rang_saisi(
     assert Commande.objects.count() == 0
 
 
-def test_la_meme_cle_reussit_apres_un_refus_de_stock_car_rien_n_a_ete_ecrit(
+def test_la_meme_cle_reussit_apres_un_refus_de_ligne_car_rien_n_a_ete_ecrit(
     vendeur, chef, client_, magasin, depot, riz, stock
 ):
+    """Avant M-25 : le refus était un manque de stock."""
+    creuser(chef, depot, riz)
     cle = str(uuid.uuid4())
     navigateur = connecte(vendeur)
     donnees = corps(client_, magasin, (riz, depot, "8"))
@@ -367,8 +393,9 @@ def test_la_cle_est_exigee(vendeur, client_, magasin, riz, stock):
 
 
 def test_le_refus_rend_le_rang_saisi_quand_les_sites_s_entremelent(
-    vendeur, client_, magasin, depot, riz, mil, stock
+    vendeur, chef, client_, magasin, depot, riz, mil, stock
 ):
+    creuser(chef, magasin, mil)  # le mil du magasin : seul refus (le stock ne refuse plus)
     reponse = poster(
         connecte(vendeur),
         "/commandes",
@@ -384,6 +411,8 @@ def test_le_refus_rend_le_rang_saisi_quand_les_sites_s_entremelent(
 def test_le_refus_ne_propose_pas_d_annuler_une_commande_qui_n_existe_pas(
     chef, client_, magasin, depot, riz, stock
 ):
+    """Plus aucun refus ne propose l'annulation du non-livré (ADR 0027, T1044)."""
+    creuser(chef, depot, riz)
     avant = tout_ecrit()
 
     reponse = poster(connecte(chef), "/commandes", corps(client_, magasin, (riz, depot, "7")))

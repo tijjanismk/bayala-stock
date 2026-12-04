@@ -36,12 +36,11 @@ Ordre (T100, M-15) :
      ligne lu sous le verrou (`restes_a_livrer`) ;
    - un appel à `enregistrer_operation` par site, par id de site croissant : les
      soldes sont verrouillés triés (site, article) sur tout le geste (T70) ; il juge
-     périmètre (le magasin et ses dépôts, `exiger_site_de_livraison`), date, archivage
-     et stock, chaque site dans son point de reprise : les refus de tous les sites sont
-     réunis en un seul (A-13, T360) ; stock insuffisant : son refus est relevé
-     avec le manque de chaque ligne et, pour un manque réel, dit à qui a
-     `commandes.annuler_non_livre` (le chef, H59) que l'annulation du non-livré est
-     possible, sans rien annuler ni figer (H5, H43, T104, T171) ;
+     périmètre (le magasin et ses dépôts, `exiger_site_de_livraison`), date et
+     archivage, chaque site dans son point de reprise : les refus de tous les sites sont
+     réunis en un seul (A-13, T360) ; un stock qui ne suffit pas ne refuse plus rien :
+     la livraison passe et laisse un stock négatif (ADR 0027, M-25) ; plus aucun refus
+     ne propose donc l'annulation du non-livré (T1044) ;
    - détail `Livraison` et `LigneLivraison` par site, puis un seul UPDATE de la
      commande par `figer_et_solder` (T101 ; T28).
 """
@@ -79,13 +78,8 @@ from .services import (
 )
 
 DROIT = "commandes.livrer"
-DROIT_ANNULER = "commandes.annuler_non_livre"
 GESTE = "de livrer une commande"
 AUCUNE = "Une livraison porte au moins un article."
-ANNULATION_POSSIBLE = (
-    "Stock insuffisant : l'annulation du non-livré de ces lignes est possible (H5) ; "
-    "rien n'a été livré ni annulé."
-)
 
 
 @dataclass(frozen=True)
@@ -146,7 +140,6 @@ def livrer_depuis_sites(
     envois: Iterable[tuple[Site | int, Iterable[tuple[object, object]]]],
     motif: object = None,
     maintenant: datetime | None = None,
-    proposer_annulation: bool = True,
 ) -> LivraisonsFaites:
     """Livre une commande depuis un ou plusieurs sites (le magasin, ses dépôts) en un
     seul geste : une `Livraison` par site, dans une seule transaction (ADR 0015).
@@ -157,13 +150,10 @@ def livrer_depuis_sites(
     l'article soit sur une ou plusieurs lignes (T587). `motif` : texte libre,
     gardé sur chaque opération du geste s'il est donné ; exigé, avec le superutilisateur
     actif, dès qu'une ligne part d'un autre site que le sien (ADR 0022).
-    `proposer_annulation` : faux quand la commande naît dans le même geste (A-16, T665) :
-    elle n'existe pas encore, aucun refus ne propose de l'annuler.
     Erreurs : `RefusMetier` (droit absent : `details["droit"]` — `commandes.livrer`, ou
     `superutilisateur` pour un autre site que celui de la ligne ; lignes refusées :
-    `details["lignes"]`, rang dans le geste et site de la ligne, avec disponible et
-    manque pour le stock, et `details["annulation_possible"]` pour qui peut annuler),
-    `SiteNonAutorise` (403), `CleDejaUtilisee` (409).
+    `details["lignes"]`, rang dans le geste et site de la ligne), `SiteNonAutorise` (403),
+    `CleDejaUtilisee` (409). Le stock ne refuse rien (ADR 0027).
     """
     deja = rejeu(utilisateur, cle, Nature.LIVRAISON)
     if deja is not None:
@@ -217,7 +207,6 @@ def livrer_depuis_sites(
                         servies=lignes,
                         motif=texte or "",
                         maintenant=maintenant,
-                        proposer_annulation=proposer_annulation,
                     )
                     if enregistrement.deja_enregistree:
                         if rang_du_site == 0:  # même clé en même temps, autre commande
@@ -280,13 +269,7 @@ def _reunir(refus: list[RefusMetier]) -> RefusMetier:
     if len(refus) == 1:
         return refus[0]
     lignes = [ligne for erreur in refus for ligne in erreur.details["lignes"]]
-    possible = any(erreur.details.get("annulation_possible") for erreur in refus)
-    message = f"{len(lignes)} lignes refusées, sur {len(refus)} sites."
-    if possible:
-        return RefusMetier(
-            f"{message} {ANNULATION_POSSIBLE}", lignes=lignes, annulation_possible=True
-        )
-    return RefusMetier(message, lignes=lignes)
+    return RefusMetier(f"{len(lignes)} lignes refusées, sur {len(refus)} sites.", lignes=lignes)
 
 
 def _enregistrer(
@@ -300,9 +283,8 @@ def _enregistrer(
     servies,
     motif,
     maintenant,
-    proposer_annulation=True,
 ) -> Enregistrement:
-    """L'opération d'un site ; un refus de stock garde le rang de la ligne dans le geste."""
+    """L'opération d'un site ; un refus de ligne garde le rang de la ligne dans le geste."""
     try:
         return enregistrer_operation(
             utilisateur,
@@ -319,20 +301,6 @@ def _enregistrer(
         refusees = [
             {**x, "rang": x["rang"] + rang_depart - 1} for x in refus.details.get("lignes") or []
         ]
-        # Un manque réel seulement : si le stock d'aujourd'hui suffit, la date choisie
-        # est en cause, pas une rupture (H43, T104). Proposée à qui peut annuler, le
-        # chef (H59, M-13) ; aux autres, le refus tel quel (T171) ; jamais pour une
-        # commande qui naît dans ce geste (A-16, T665).
-        if (
-            proposer_annulation
-            and utilisateur.has_perm(DROIT_ANNULER)
-            and any(x.get("manque") and not x.get("present_suffit") for x in refusees)
-        ):
-            raise RefusMetier(
-                f"{refus.message} {ANNULATION_POSSIBLE}",
-                lignes=refusees,
-                annulation_possible=True,
-            ) from None
         if refusees and rang_depart != 1:
             raise RefusMetier(refus.message, **{**refus.details, "lignes": refusees}) from None
         raise

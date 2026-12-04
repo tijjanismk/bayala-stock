@@ -316,7 +316,7 @@ lignes.
 | id | bigint | clé primaire | conventions |
 | site | → Site | | |
 | article | → Article | | |
-| quantite | numeric(12,3) | `>= 0` (CHECK) | H7 : garde finale contre le stock négatif |
+| quantite | numeric(12,3) | peut être négative : le CHECK `>= 0` de H7 est levé par `stock/0010` (M-25) | ADR 0027 |
 
 Unique (site, article). Contrôle : `verifier_soldes` (tests, et chaque nuit
 en production).
@@ -399,7 +399,7 @@ Validée : l'écart (compté − lu) non nul est un mouvement de l'opération `i
 | inventaire | → Inventaire | | |
 | article | → Article | une fois par inventaire | B8 |
 | quantite_comptee | numeric(12,3) | ≥ 0, deux décimales au plus | ADR 0025, H15 |
-| stock_lu | numeric(12,3) | ≥ 0 ; le solde lu par le serveur (`FOR SHARE`) | ADR 0025 |
+| stock_lu | numeric(12,3) | le solde lu par le serveur (`FOR SHARE`) ; peut être négatif (`stock/0010`) | ADR 0025, 0027 |
 | compte_le | horodatage | heure du comptage ; `saisi_le` par défaut, jamais future, antidatée selon H35 | T841 |
 | saisi_le | horodatage | instant du relevé du stock lu, horloge de la base | T870 |
 | auteur | → Utilisateur | qui a compté en dernier | |

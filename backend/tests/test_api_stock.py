@@ -11,6 +11,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client as Navigateur
 from django.utils import timezone
+from plancher import creuser
 
 from comptes.models import SiteAutorise, Utilisateur
 from metier.dates import FUSEAU, jour_a_bamako
@@ -159,11 +160,27 @@ def test_une_chaine_qui_n_est_pas_une_quantite_est_refusee_par_ligne(magasin, ri
     assert reponse.json()["lignes"][0]["article_id"] == riz.pk
 
 
-# Refus de stock
+# Stock négatif (M-25, ADR 0027) : plus de refus de stock ; le refus de ligne qui reste
 
 
-def test_un_refus_de_stock_repond_422_avec_l_article_et_le_manque(chef, magasin, riz):
+def test_une_correction_au_dela_du_stock_passe_et_laisse_un_stock_negatif(chef, magasin, riz):
+    """Avant M-25 : 422 avec l'article, le disponible et le manque."""
     entree(chef, magasin, timezone.now() - timedelta(minutes=5), riz, "3")
+    navigateur = connecte(compte(magasin, droits=[CORRECTION]))
+
+    reponse = poster(
+        navigateur,
+        "/stock/corrections",
+        {"site": magasin.pk, "lignes": [{"article": riz.pk, "quantite": "-10"}], "motif": "Vol"},
+    )
+
+    assert reponse.status_code == 201, reponse.json()
+    assert Solde.objects.get(site=magasin, article=riz).quantite == D("-7")
+
+
+def test_un_refus_de_ligne_repond_422_avec_l_article_et_son_rang(chef, magasin, riz):
+    entree(chef, magasin, timezone.now() - timedelta(minutes=5), riz, "3")
+    creuser(chef, magasin, riz)
     navigateur = connecte(compte(magasin, droits=[CORRECTION]))
 
     reponse = poster(
@@ -175,8 +192,8 @@ def test_un_refus_de_stock_repond_422_avec_l_article_et_le_manque(chef, magasin,
     assert reponse.status_code == 422
     ligne = reponse.json()["lignes"][0]
     assert (ligne["rang"], ligne["article_id"], ligne["code"]) == (1, riz.pk, "RIZ")
-    assert isinstance(ligne["manque"], str) and D(ligne["manque"]) == D("7")
-    assert isinstance(ligne["disponible"], str) and D(ligne["disponible"]) == D("3")
+    assert "ne descend pas sous" in ligne["message"]
+    assert ligne["manque"] is None and ligne["disponible"] is None
 
 
 def test_une_correction_sans_motif_est_refusee(magasin, riz):

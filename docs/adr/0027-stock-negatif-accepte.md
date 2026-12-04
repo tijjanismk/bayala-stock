@@ -1,6 +1,6 @@
 # ADR 0027 — Le stock peut devenir négatif
 
-Statut : proposé le 2026-12-03 ; décision de principe du porteur le 2026-12-03 (« on accepte les stocks negatifs ecrits ca ») ; périmètre à confirmer par lui avant toute mise en œuvre ; remplacera le « jamais négatif » de l'ADR 0004 et H7
+Statut : proposé le 2026-12-03 ; décision de principe du porteur le 2026-12-03 (« on accepte les stocks negatifs ecrits ca ») ; périmètre à confirmer par lui avant toute mise en œuvre ; remplacera le « jamais négatif » de l'ADR 0004 et H7 ; accepté le 2026-12-04 (porteur : A1, B2, C2) ; remplace le « jamais négatif » de l'ADR 0004 et H7
 
 Un ADR s'écrit avant la mise en œuvre, est numéroté dans l'ordre, et ne
 se réécrit jamais : pour changer d'avis, on écrit un nouvel ADR qui
@@ -58,6 +58,17 @@ Principe acquis (porteur, le 2026-12-03) : le stock négatif est accepté. Le p�
 B2, C2, parce que le porteur dit « on accepte » sans réserve, qu'un avertissement garde la
 vigilance sans bloquer la vente, et qu'un négatif qu'on ne sait pas retrouver ne se corrige
 jamais.
+
+Périmètre tranché par le porteur le 2026-12-04, réponses mot pour mot : « A1 Partout
+(Recommandé) » ; « B2 Avertir (Recommandé) » ; « C2 Filtre (Recommandé) ». Soit :
+
+- A1 : aucune écriture n'est refusée faute de stock, ni la livraison, ni le déplacement, ni
+  la correction, ni l'inventaire, ni le remplacement, ni une date passée ; le service unique
+  ne refuse plus, la contrainte `stock_solde_quantite_positive` est levée par une migration
+  `stock` ; les verrous ne changent pas (M-25).
+- B2 : le serveur rend, par ligne, le stock écrit après le geste quand il est négatif ;
+  l'écran le dit en mots, sans bloquer (A-30, E-36).
+- C2 : un filtre « stocks négatifs seulement » sur le stock et son export (A-30, E-36).
 
 ## Justification
 

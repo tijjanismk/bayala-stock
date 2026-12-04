@@ -18,6 +18,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from fils import Fil
+from plancher import creuser
 from unites import unite
 
 from commandes.models import Annulation, Commande, Livraison
@@ -26,7 +27,7 @@ from comptes.perimetre import SiteNonAutorise
 from metier.erreurs import RefusMetier
 from referentiels.models import Article, Client, Site
 from stock.models import Mouvement, Nature, Operation, Solde, Transfert
-from stock.services import CleDejaUtilisee, Ligne, enregistrer_operation
+from stock.services import CleDejaUtilisee, Ligne, StockApres, enregistrer_operation
 
 pytestmark = pytest.mark.django_db
 
@@ -186,53 +187,61 @@ def test_une_operation_sans_ligne_est_permise(chef, magasin):
 # Refus
 
 
-def test_un_retrait_au_dela_du_stock_est_refuse_avec_l_article_et_le_manque(chef, magasin, riz):
+def test_un_retrait_au_dela_du_stock_passe_et_rend_le_stock_ecrit(chef, magasin, riz):
+    """Avant M-25 : refusé avec l'article et le manque. Le stock ne refuse plus (ADR 0027)."""
     geste(chef, magasin, (riz, "3"))
 
-    with pytest.raises(RefusMetier) as refus:
-        geste(chef, magasin, (riz, "-5"))
+    resultat = geste(chef, magasin, (riz, "-5"))
 
-    (ligne,) = refus.value.details["lignes"]
-    assert ligne["code"] == "RIZ50"
-    assert ligne["disponible"] == D("3") and ligne["manque"] == D("2")
-    assert "RIZ50" in refus.value.message and "manque 2" in refus.value.message
+    assert solde(magasin, riz) == D("-2")
+    assert resultat.stocks == (StockApres(1, magasin.pk, riz.pk, D("-2")),)
 
 
 def test_les_refus_sont_donnes_ligne_par_ligne(chef, magasin, riz, mil):
+    """Le stock ne refuse plus (ADR 0027) : le refus du rang 1 vient du plancher du riz, jugé
+    sous le verrou des soldes, après ceux des articles archivés (rangs 2 et 4), jugés
+    avant : les refus sont rendus triés par rang. La ligne du mil, au-delà de son stock,
+    n'est pas refusée."""
     geste(chef, magasin, (riz, "1"))
-    mil_archive = Article.objects.create(code="SEL", nom="Sel", unite_id=unite("sac"), archive=True)
+    creuser(chef, magasin, riz)
+    huile = Article.objects.create(code="HUILE", nom="Huile", unite_id=unite("sac"), archive=True)
+    sel = Article.objects.create(code="SEL", nom="Sel", unite_id=unite("sac"), archive=True)
+    avant = comptes()
 
     with pytest.raises(RefusMetier) as refus:
-        geste(chef, magasin, (riz, "-2"), (mil, "-1"), (mil_archive, "-1"))
+        geste(chef, magasin, (riz, "-2"), (huile, "-1"), (mil, "-1"), (sel, "-1"))
 
     lignes = refus.value.details["lignes"]
     assert [(ligne["rang"], ligne["code"]) for ligne in lignes] == [
         (1, "RIZ50"),
-        (2, "MIL"),
-        (3, "SEL"),
+        (2, "HUILE"),
+        (4, "SEL"),
     ]
-    assert lignes[0]["manque"] == D("1") and lignes[1]["manque"] == D("1")
-    assert "archivé" in lignes[2]["message"]
+    assert "RIZ50" in lignes[0]["message"] and "ne descend pas sous" in lignes[0]["message"]
+    assert "archivé" in lignes[1]["message"] and "archivé" in lignes[2]["message"]
+    assert all(ligne["manque"] is None and ligne["disponible"] is None for ligne in lignes)
     assert all(ligne["site_id"] == magasin.pk and not ligne["en_transit"] for ligne in lignes)
     assert refus.value.message == "3 lignes refusées."
+    assert comptes() == avant  # rien n'est écrit, la ligne du mil non plus
 
 
 def test_une_operation_refusee_n_ecrit_rien(chef, magasin, depot, riz, mil):
     geste(chef, magasin, (riz, "1"))
+    creuser(chef, magasin, riz)  # le retrait de 2 riz sera refusé au plancher
     avant = comptes()
 
     with pytest.raises(RefusMetier):
-        # mil n'a encore aucun solde : le service l'aurait créé à zéro avant de refuser.
+        # mil n'a encore aucun solde : le service le crée à zéro avant de refuser.
         geste(
             chef,
             magasin,
-            (riz, "-1"),
+            (riz, "-2"),
             (mil, "-1"),
             Ligne(article=mil.pk, quantite=D("5"), site=depot.pk, en_transit=True),
         )
 
     assert comptes() == avant
-    assert solde(magasin, riz) == D("1")
+    assert solde(magasin, mil) is None
 
 
 def test_un_site_non_autorise_est_refuse(awa, depot, riz):
@@ -300,34 +309,24 @@ def test_les_deux_droits_d_antidater_sont_declares():
     assert {"antidater", "antidater_long"} <= codes
 
 
-def test_une_sortie_antidatee_qui_rendrait_un_jour_passe_negatif_est_refusee(chef, magasin, riz):
+def test_une_sortie_antidatee_qui_rend_un_jour_passe_negatif_passe(chef, magasin, riz):
+    """Avant M-25 : refusée (« pas à la date choisie », T71). Une date passée ne refuse plus
+    rien (ADR 0027) ; le constat est le stock présent, pas celui du jour visé (T1042)."""
     maintenant = timezone.now()
     avant_hier = maintenant - timedelta(days=2)
     geste(chef, magasin, (riz, "5"), date=avant_hier, maintenant=maintenant)
     geste(chef, magasin, (riz, "10"), date=maintenant - timedelta(days=1), maintenant=maintenant)
 
-    with pytest.raises(RefusMetier) as refus:
-        geste(
-            chef,
-            magasin,
-            (riz, "-8"),
-            date=avant_hier + timedelta(minutes=1),
-            maintenant=maintenant,
-        )
+    resultat = geste(
+        chef,
+        magasin,
+        (riz, "-8"),
+        date=avant_hier + timedelta(minutes=1),
+        maintenant=maintenant,
+    )
 
-    (ligne,) = refus.value.details["lignes"]
-    assert solde(magasin, riz) == D("15")  # le stock présent suffisait
-    assert ligne["disponible"] == D("5") and ligne["manque"] == D("3")
-    assert "pas à la date choisie" in ligne["message"]
-
-
-def test_un_mouvement_de_meme_date_compte_dans_le_stock_a_l_instant(chef, magasin, riz):
-    date = timezone.now() - timedelta(minutes=10)
-    geste(chef, magasin, (riz, "4"), date=date)
-
-    geste(chef, magasin, (riz, "-4"), date=date)
-
-    assert solde(magasin, riz) == D("0")
+    assert solde(magasin, riz) == D("7")
+    assert resultat.stocks == (StockApres(1, magasin.pk, riz.pk, D("7")),)
 
 
 def test_un_geste_date_avant_le_stock_initial_de_son_site_est_refuse(chef, magasin, depot, riz):
@@ -522,9 +521,9 @@ concurrence = pytest.mark.django_db(transaction=True)
 
 
 @concurrence
-def test_deux_retraits_simultanes_du_dernier_carton_l_un_passe_l_autre_est_refuse(
-    chef, magasin, riz
-):
+def test_deux_retraits_simultanes_du_dernier_carton_passent_l_un_apres_l_autre(chef, magasin, riz):
+    """Avant M-25 : le second était refusé. Le verrou du solde reste, le refus non
+    (ADR 0027) : le second attend, relit le solde à jour, puis passe ; aucun n'est perdu."""
     geste(chef, magasin, (riz, "1"))
     autre = Fil(lambda: geste(chef, magasin, (riz, "-1")))
 
@@ -532,12 +531,11 @@ def test_deux_retraits_simultanes_du_dernier_carton_l_un_passe_l_autre_est_refus
         geste(chef, magasin, (riz, "-1"))
         assert autre.bloque(insertion="stock_solde")
 
-    erreur = autre.fin().erreur
-    assert isinstance(erreur, RefusMetier)
-    (ligne,) = erreur.details["lignes"]
-    assert ligne["code"] == "RIZ50" and ligne["manque"] == D("1")
-    assert solde(magasin, riz) == D("0")
-    assert Operation.objects.count() == 2
+    fini = autre.fin()
+    assert fini.erreur is None
+    assert fini.resultat.stocks == (StockApres(1, magasin.pk, riz.pk, D("-1")),)
+    assert solde(magasin, riz) == D("-1")
+    assert Operation.objects.count() == 3
 
 
 @concurrence

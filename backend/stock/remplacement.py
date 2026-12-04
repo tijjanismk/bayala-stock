@@ -19,6 +19,8 @@ les lignes sont toutes positives, qui ne peut pas être refusée, pour que l'aut
 sur l'état final : entrée et stock initial écrivent le corrigé d'abord, un original aux
 lignes toutes négatives écrit la contre-passation d'abord. Sur une correction aux signes
 mixtes aucun ordre n'est exact : le corrigé passe d'abord et peut être refusé à tort.
+Depuis l'ADR 0027 (M-25), le stock ne refuse plus rien, même à une date passée : cet ordre
+est gardé tel quel, et ne joue plus que sur les bornes du solde (`stock_apres_mouvement`).
 
 La date réelle de chaque écriture est libre (aucun plafond d'antidatage, ADR 0020) ; le futur
 reste refusé. Le corrigé prend par défaut la date, le site et la référence de l'original.
@@ -323,7 +325,8 @@ def ecrire_contre(utilisateur, original, cle_contre, contre, motif, maintenant):
         # Les rangs seraient ceux de l'original, pas ceux des lignes reçues : on les dit en mots.
         numero = numero_operation(original.nature, original.pk)
         raison = " ; ".join(ligne["message"] for ligne in lignes)
-        raise RefusMetier(f"Annuler {numero} rendrait le stock négatif : {raison}") from None
+        # Plus un manque de stock (ADR 0027) : un article ou un site archivé, une borne du solde.
+        raise RefusMetier(f"Annuler {numero} est refusé : {raison}") from None
 
 
 def _rejeu(original: Operation, corrige: Operation) -> Remplacement:

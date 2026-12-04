@@ -450,15 +450,19 @@ def test_la_premiere_annulation_fige_la_commande(gestionnaire, commande, riz):
 
 
 def test_aucun_chemin_de_livraison_ne_cree_d_annulation(gestionnaire, chef, commande, magasin, riz):
+    """Avant M-25, le second chemin était un refus de stock qui proposait l'annulation sans
+    la faire ; la livraison au-delà du stock passe (ADR 0027), et n'annule toujours rien."""
     entree(chef, magasin, (riz, "3"))
     livraison(gestionnaire, commande, (riz, "3"))  # livraison partielle réussie
 
-    with pytest.raises(RefusMetier) as refus:  # stock insuffisant : proposée, jamais faite
-        livraison(gestionnaire, commande, (riz, "7"))
-    assert refus.value.details["annulation_possible"] is True
+    livraison(gestionnaire, commande, (riz, "5"))  # au-delà du stock : passe, sans annuler
+
+    with pytest.raises(RefusMetier) as refus:  # au-delà du reste : refusée, rien de proposé
+        livraison(gestionnaire, commande, (riz, "3"))
+    assert "annulation_possible" not in refus.value.details
 
     assert comptes() == (0, 0, 0)
-    assert restes_par_article(commande)[riz.pk] == D("7")
+    assert restes_par_article(commande)[riz.pk] == D("2")
 
 
 # La base tient la cause et l'insertion seule (B11, ADR 0003)

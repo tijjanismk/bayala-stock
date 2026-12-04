@@ -211,7 +211,8 @@ class Mouvement(models.Model):
 
 
 class Solde(models.Model):
-    """Stock présent d'un article sur un site, hors transit, tenu par la base (ADR 0004)."""
+    """Stock présent d'un article sur un site, hors transit, tenu par la base (ADR 0004) ;
+    il peut être négatif : une entrée manque (ADR 0027, `stock/0010`)."""
 
     site = models.ForeignKey(
         Site, verbose_name="site", on_delete=models.PROTECT, related_name="soldes"
@@ -227,11 +228,6 @@ class Solde(models.Model):
         ordering = ["site", "article"]
         default_permissions = ["view"]
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(quantite__gte=0),
-                name="stock_solde_quantite_positive",
-                violation_error_message="Le stock ne descend pas sous zéro (H7).",
-            ),
             models.UniqueConstraint(fields=["site", "article"], name="stock_solde_site_article"),
         ]
 
@@ -562,9 +558,10 @@ class LigneInventaire(models.Model):
         ordering = ["inventaire", "id"]
         default_permissions = ["view"]
         constraints = [
+            # Le stock lu peut être négatif (ADR 0027, T1041) ; le compté, jamais.
             models.CheckConstraint(
-                condition=models.Q(quantite_comptee__gte=0, stock_lu__gte=0),
-                name="stock_ligneinventaire_quantites_positives",
+                condition=models.Q(quantite_comptee__gte=0),
+                name="stock_ligneinventaire_quantite_comptee_positive",
                 violation_error_message="Une quantité comptée est nulle ou positive.",
             ),
             models.UniqueConstraint(

@@ -345,28 +345,26 @@ def test_une_correction_sans_motif_est_refusee(chef, magasin, riz, motif):
     assert comptes() == avant
 
 
-def test_une_correction_qui_rendrait_le_stock_negatif_est_refusee(chef, magasin, riz):
+def test_une_correction_qui_rend_le_stock_negatif_passe(chef, magasin, riz):
+    """Avant M-25 : refusée avec le manque. Le stock ne refuse plus (ADR 0027)."""
     entree(chef, magasin, (riz, "4"))
-    avant = comptes()
 
-    with pytest.raises(RefusMetier) as refus:
-        correction(chef, magasin, (riz, "-5"))
-    assert refus.value.details["lignes"][0]["manque"] is not None
-    assert comptes() == avant
-    assert solde(magasin, riz) == D("4")
+    faite = correction(chef, magasin, (riz, "-5"))
+
+    assert solde(magasin, riz) == D("-1")
+    assert [(s.rang, s.article, s.quantite) for s in faite.stocks] == [(1, riz.pk, D("-1"))]
 
 
-def test_une_correction_antidatee_qui_rendrait_un_jour_passe_negatif_est_refusee(
-    chef, magasin, riz
-):
+def test_une_correction_antidatee_qui_rend_un_jour_passe_negatif_passe(chef, magasin, riz):
+    """Avant M-25 : refusée, le stock étant nul ce jour-là. Une date passée ne refuse plus."""
     maintenant = timezone.now()
     entree(chef, magasin, (riz, "4"), date=maintenant - timedelta(days=3))
     correction(chef, magasin, (riz, "-4"), date=maintenant - timedelta(days=2))
     entree(chef, magasin, (riz, "4"), date=maintenant - timedelta(hours=1))
 
-    with pytest.raises(RefusMetier):
-        correction(chef, magasin, (riz, "-1"), date=maintenant - timedelta(days=1))
-    assert solde(magasin, riz) == D("4")
+    correction(chef, magasin, (riz, "-1"), date=maintenant - timedelta(days=1))
+
+    assert solde(magasin, riz) == D("3")
 
 
 @pytest.mark.parametrize(

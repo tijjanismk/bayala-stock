@@ -245,18 +245,15 @@ def test_un_envoi_vers_une_destination_archivee_est_refuse_au_rang_de_la_saisie(
     assert comptes() == avant
 
 
-def test_un_envoi_qui_depasse_le_stock_d_origine_est_refuse_sans_rien_ecrire(
+def test_un_envoi_qui_depasse_le_stock_d_origine_passe_et_laisse_un_stock_negatif(
     chef, awa, magasin, depot, riz
 ):
+    """Avant M-25 : refusé au rang de sa ligne, avec le manque (ADR 0027)."""
     stocker(chef, magasin, riz, "3")
-    avant = comptes()
 
-    with pytest.raises(RefusMetier) as refus:
-        envoyer(awa, magasin, depot, (riz, "4"))
+    envoyer(awa, magasin, depot, (riz, "4"))
 
-    (ligne,) = refus.value.details["lignes"]
-    assert ligne["rang"] == 1 and ligne["manque"] == D("1")
-    assert comptes() == avant
+    assert solde(magasin, riz) == D("-1")
 
 
 @pytest.mark.parametrize("destination", [None, "D1", 0])

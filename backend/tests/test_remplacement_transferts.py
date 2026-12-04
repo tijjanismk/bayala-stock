@@ -2,8 +2,10 @@
 
 Critères de la ligne M-20 : transit et écarts justes après remplacement ; envoi reçu refusé
 sans sa réception ; mêmes refus qu'en M-18 (superutilisateur seul, motif, remplacé une seule
-fois, rejeu de la clé, stock passé jamais négatif, rien d'écrit sur un refus). `verifier_soldes`
-sans écart après chaque scénario.
+fois, rejeu de la clé, rien d'écrit sur un refus). Le « stock passé jamais négatif » de M-18
+ne tient plus (ADR 0027, M-25) : ces remplacements passent ; les refus de ligne qui restent
+sont éprouvés par le plancher du stock (`plancher.creuser`). `verifier_soldes` sans écart
+après chaque scénario.
 """
 
 import io
@@ -18,6 +20,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
 from fils import Fil
+from plancher import creuser
 from unites import unite
 
 from comptes.models import SiteAutorise
@@ -237,10 +240,23 @@ def test_le_motif_est_sur_les_contre_passations_et_sur_le_corrige(chef, non_recu
     assert resultat.envoi.corrige.auteur_id == chef.pk
 
 
-def test_un_corrige_qui_depasse_le_stock_est_refuse_au_rang_de_sa_ligne_sans_rien_ecrire(
-    chef, non_recu, riz, mil
+def test_un_corrige_qui_depasse_le_stock_passe_et_laisse_l_origine_negative(
+    chef, non_recu, magasin, depot, riz, mil
 ):
+    """Avant M-25 : refusé au rang 2 sans rien écrire. L'envoi corrigé de 25 riz part d'un
+    magasin qui en a 20 : il passe, l'origine reste à −5 (ADR 0027)."""
     stocker(chef, non_recu.site, mil, "2")
+
+    remplacer(chef, non_recu, (mil, "1"), (riz, "25"))
+
+    assert solde(magasin, riz) == D("-5") and transit(depot, riz) == D("25")
+    assert solde(magasin, mil) == D("1") and transit(depot, mil) == D("1")
+
+
+def test_un_corrige_refuse_l_est_au_rang_de_sa_ligne_sans_rien_ecrire(chef, non_recu, riz, mil):
+    """Le refus de ligne qui reste (plancher du stock) garde le rang de la ligne reçue."""
+    stocker(chef, non_recu.site, mil, "2")
+    creuser(chef, non_recu.site, riz)
     avant = comptes()
 
     with pytest.raises(RefusMetier) as refus:
@@ -421,9 +437,9 @@ def test_un_retour_a_l_expediteur_se_remplace_et_reste_un_retour(chef, magasin, 
     assert transit(depot, riz) == 0 and total(riz) == D("18")
 
 
-def test_un_remplacement_qui_rendrait_le_stock_passe_negatif_est_refuse_sans_rien_ecrire(
-    chef, recu, depot, riz, mil
-):
+def test_un_remplacement_qui_rend_le_stock_passe_negatif_passe(chef, recu, depot, riz, mil):
+    """Avant M-25 : refusé (« Annuler REC-… rendrait le stock négatif »). Les 10 riz reçus
+    sont déjà repartis du dépôt ; n'en recevoir que 5 passe et laisse −5 (ADR 0027)."""
     envoi, recue = recu
     corriger_stock(
         chef,
@@ -433,9 +449,30 @@ def test_un_remplacement_qui_rendrait_le_stock_passe_negatif_est_refuse_sans_rie
         lignes=[(riz.pk, "-10")],
         motif="Vendu",
     )
+
+    remplacer(chef, recue, reception=reception((riz, "5"), (mil, "3"), motif="Cinq sacs"))
+
+    assert solde(depot, riz) == D("-5") and solde(depot, mil) == D("3")
+
+
+def test_une_contre_passation_refusee_dit_le_numero_de_la_reception_sans_rien_ecrire(
+    chef, recu, depot, riz, mil
+):
+    """Le refus qui reste à la contre-passation d'une réception (plancher du stock) : il se
+    dit en mots, avec le numéro de la réception annulée ; rien n'est écrit."""
+    envoi, recue = recu
+    corriger_stock(
+        chef,
+        site=depot,
+        date_reelle=timezone.now(),
+        cle=uuid.uuid4(),
+        lignes=[(riz.pk, "-10")],
+        motif="Vendu",
+    )
+    creuser(chef, depot, riz)
     avant = comptes()
 
-    with pytest.raises(RefusMetier, match="rendrait le stock négatif") as refus:
+    with pytest.raises(RefusMetier, match="est refusé") as refus:
         remplacer(chef, recue, reception=reception((riz, "5"), (mil, "3"), motif="Cinq sacs"))
 
     assert numero_operation(Nature.RECEPTION, recue.pk) in refus.value.message

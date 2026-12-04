@@ -312,37 +312,25 @@ def membre(django_user_model, identifiant, groupe, *sites):
     return type(utilisateur).objects.get(pk=utilisateur.pk)
 
 
-@pytest.mark.parametrize(
-    ("groupe", "proposee"), [("Chef", True), ("Gestionnaire de magasin", False)]
-)
-def test_stock_insuffisant_donne_le_manque_et_propose_l_annulation_au_chef_seul(
-    django_user_model, chef, client_awa, magasin, riz, mil, groupe, proposee
+@pytest.mark.parametrize("groupe", ["Chef", "Gestionnaire de magasin"])
+def test_un_stock_insuffisant_ne_refuse_plus_la_livraison_ni_ne_propose_l_annulation(
+    django_user_model, chef, client_awa, magasin, riz, mil, groupe
 ):
+    """Avant M-25 : refus « Stock insuffisant : disponible 3, manque 2. », et l'annulation
+    du non-livré proposée au chef seul (H59, T104, T171). La livraison passe pour tous et
+    laisse un stock négatif (ADR 0027) ; plus rien n'est proposé (T1044)."""
     livreur = membre(django_user_model, "livreur", groupe, magasin)
     assert not livreur.is_superuser
     entree(chef, magasin, (riz, "3"), (mil, "10"))
     commande = commander(livreur, client_awa, magasin, (riz, "10"), (mil, "4"))
 
-    with pytest.raises(RefusMetier) as refus:
-        livraison(livreur, commande, (mil, "4"), (riz, "5"))
+    livraison(livreur, commande, (mil, "4"), (riz, "5"))
 
-    erreur = refus.value
-    assert "Stock insuffisant : disponible 3, manque 2." in erreur.message
-    # Proposée à qui a le droit d'annuler (H59, T104) ; aux autres, le refus tel quel (T171).
-    assert ("l'annulation du non-livré de ces lignes est possible" in erreur.message) is proposee
-    assert erreur.details.get("annulation_possible") is (True if proposee else None)
-    (ligne,) = erreur.details["lignes"]
-    assert (ligne["rang"], ligne["article_id"], ligne["disponible"], ligne["manque"]) == (
-        2,
-        riz.pk,
-        D("3"),
-        D("2"),
-    )
-    assert ligne["present_suffit"] is False
-    assert comptes() == (0, 0, 0)
+    assert comptes() == (1, 1, 2)
+    assert solde(magasin, riz) == D("-2") and solde(magasin, mil) == D("6")
     commande = relue(commande)
-    assert commande.figee_le is None and commande.soldee_le is None
-    assert restes_par_article(commande) == {riz.pk: D("10"), mil.pk: D("4")}
+    assert commande.figee_le is not None and commande.soldee_le is None
+    assert restes_par_article(commande) == {riz.pk: D("5"), mil.pk: D("0")}
 
 
 def test_une_livraison_datee_avant_sa_commande_est_refusee(gestionnaire, commande, riz):
@@ -426,24 +414,17 @@ def test_livrer_une_commande_soldee_est_refuse(gestionnaire, commande, riz, mil)
     assert comptes() == (1, 1, 2)
 
 
-def test_stock_insuffisant_a_la_date_mais_suffisant_aujourd_hui_ne_propose_pas_l_annulation(
-    chef, client_awa, magasin, riz
-):
-    """Une date mal choisie n'est pas une rupture (H43, T104)."""
+def test_une_livraison_antidatee_au_dela_du_stock_de_ce_jour_passe(chef, client_awa, magasin, riz):
+    """Avant M-25 : refusée (manque 3 à la date choisie, H43, T104). Une date passée ne
+    refuse plus rien (ADR 0027)."""
     entree(chef, magasin, (riz, "5"), date=il_y_a(3))
     entree(chef, magasin, (riz, "10"))
     commande = commande_datee(chef, client_awa, magasin, il_y_a(3), (riz, "10"))
 
-    with pytest.raises(RefusMetier) as refus:
-        livraison(chef, commande, (riz, "8"), date=il_y_a(2))
+    livraison(chef, commande, (riz, "8"), date=il_y_a(2))
 
-    erreur = refus.value
-    (ligne,) = erreur.details["lignes"]
-    assert (ligne["manque"], ligne["present_suffit"]) == (D("3"), True)
-    assert "annulation_possible" not in erreur.details
-    assert "annulation du non-livré" not in erreur.message
-    assert comptes() == (0, 0, 0)
-    livraison(chef, commande, (riz, "8"))  # aujourd'hui, le stock suffit
+    assert comptes() == (1, 1, 1)
+    assert solde(magasin, riz) == D("7")
 
 
 # Clé d'idempotence (ADR 0007)

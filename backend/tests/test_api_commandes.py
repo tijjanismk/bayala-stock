@@ -18,6 +18,7 @@ from commandes.models import Annulation, Commande, Livraison
 from comptes.models import SiteAutorise, Utilisateur
 from referentiels.models import Article, Client, Site
 from stock.entrees import saisir_entree
+from stock.models import Solde
 
 pytestmark = pytest.mark.django_db
 
@@ -352,24 +353,26 @@ def test_une_quantite_en_nombre_flottant_est_refusee(m1, riz, awa):
     }
 
 
-# Critère : l'annulation n'est proposée qu'à qui a le droit d'annuler (T104, H59)
+# Critère (M-25, ADR 0027) : une livraison au-delà du stock passe ; plus aucun refus ne
+# propose l'annulation du non-livré, même à qui a le droit d'annuler (T1044)
 
 
-def test_apres_un_manque_l_annulation_n_est_proposee_qu_a_qui_peut_annuler(m1, riz, awa):
+def test_un_manque_de_stock_ne_refuse_plus_et_l_annulation_n_est_plus_proposee(m1, riz, awa):
+    """Avant M-25 : 422 pour les deux comptes, et `annulation_possible` pour celui qui a le
+    droit d'annuler (T104, H59)."""
     stock(m1, riz, "1")
     commande = commander(connecte(m1), awa, m1, (riz, "5"))
     vendeur = connecte(m1, droits=(LIVRER,))
     chef = connecte(m1, droits=(LIVRER, ANNULER))
 
-    sans_droit = livrer(vendeur, commande["id"], m1, (riz, "5"))
-    avec_droit = livrer(chef, commande["id"], m1, (riz, "5"))
+    au_dela_du_stock = livrer(vendeur, commande["id"], m1, (riz, "5"))
+    au_dela_du_reste = livrer(chef, commande["id"], m1, (riz, "1"))
 
-    assert (sans_droit.status_code, avec_droit.status_code) == (422, 422)
-    assert "annulation_possible" not in sans_droit.json()
-    assert avec_droit.json()["annulation_possible"] is True
-    ligne = avec_droit.json()["lignes"][0]
-    assert isinstance(ligne["manque"], str) and isinstance(ligne["disponible"], str)
-    assert Livraison.objects.count() == 0 and Annulation.objects.count() == 0
+    assert (au_dela_du_stock.status_code, au_dela_du_reste.status_code) == (201, 422)
+    assert "annulation_possible" not in au_dela_du_reste.json()
+    assert au_dela_du_reste.json()["lignes"][0]["manque"] is None
+    assert Solde.objects.get(site=m1, article=riz).quantite == -4
+    assert Livraison.objects.count() == 1 and Annulation.objects.count() == 0
 
 
 # Fuite d'existence : une commande d'un autre site répond comme une inconnue (T183, T191)

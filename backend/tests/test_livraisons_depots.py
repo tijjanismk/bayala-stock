@@ -230,11 +230,11 @@ def test_le_reste_d_une_ligne_se_controle_ligne_par_ligne_sans_rien_ecrire(
     assert relue(commande_sur_deux_sites).figee_le is None
 
 
-def test_stock_insuffisant_sur_un_site_n_ecrit_rien_du_geste(
+def test_un_stock_insuffisant_sur_un_site_ne_refuse_plus_le_geste(
     gestionnaire, chef, client_awa, magasin, depot, riz, mil
 ):
-    """Le refus garde le rang de la ligne dans le geste et son site ; le magasin, servi
-    en premier (plus petit id), est défait avec le reste."""
+    """Avant M-25 : le manque du dépôt (rang 3, manque 3) défaisait tout le geste, magasin
+    compris. Chaque site est livré, le dépôt reste à un stock négatif (ADR 0027)."""
     entree(chef, magasin, (riz, "20"), (mil, "20"))
     entree(chef, depot, (riz, "2"))
     commande = commander_sites(
@@ -246,33 +246,28 @@ def test_stock_insuffisant_sur_un_site_n_ecrit_rien_du_geste(
         (riz, "5", depot),
     )
 
-    with pytest.raises(RefusMetier) as refus:
-        geste(gestionnaire, commande, (magasin, [(mil, "4"), (riz, "1")]), (depot, [(riz, "5")]))
+    geste(gestionnaire, commande, (magasin, [(mil, "4"), (riz, "1")]), (depot, [(riz, "5")]))
 
-    lignes = refus.value.details["lignes"]
-    assert [(x["rang"], x["site_id"], x["manque"]) for x in lignes] == [(3, depot.pk, D("3"))]
-    assert comptes() == (0, 0, 0)
-    assert solde(magasin, mil) == D("20") and solde(depot, riz) == D("2")
-    assert relue(commande).figee_le is None
+    assert comptes() == (2, 2, 3)
+    assert solde(magasin, mil) == D("16") and solde(magasin, riz) == D("19")
+    assert solde(depot, riz) == D("-3")
+    assert relue(commande).soldee_le is not None
 
 
-def test_une_commande_au_dela_du_stock_s_enregistre_mais_ne_se_livre_pas(
+def test_une_commande_au_dela_du_stock_s_enregistre_et_se_livre(
     gestionnaire, chef, client_awa, magasin, depot, riz
 ):
-    """« Notre commande est la source » : 50 riz au dépôt qui en a 8 ; la livraison est
-    refusée pour cette ligne et ce site, et la commande reste ouverte (ADR 0022)."""
+    """« Notre commande est la source » : 50 riz au dépôt qui en a 8. Avant M-25, la
+    livraison était refusée (manque 42) et la commande restait ouverte ; elle passe, et le
+    dépôt reste à −42 (ADR 0027)."""
     entree(chef, depot, (riz, "8"))
     commande = commander_sites(gestionnaire, client_awa, magasin, (riz, "50", depot))
     assert relue(commande).figee_le is None
 
-    with pytest.raises(RefusMetier) as refus:
-        livraison(gestionnaire, commande, (riz, "50"), site=depot.pk)
+    livraison(gestionnaire, commande, (riz, "50"), site=depot.pk)
 
-    ligne = refus.value.details["lignes"][0]
-    assert (ligne["rang"], ligne["site_id"], ligne["article_id"]) == (1, depot.pk, riz.pk)
-    assert ligne["manque"] == D("42")
-    assert comptes() == (0, 0, 0) and solde(depot, riz) == D("8")
-    assert relue(commande).figee_le is None
+    assert comptes() == (1, 1, 1) and solde(depot, riz) == D("-42")
+    assert relue(commande).soldee_le is not None
 
 
 def test_lignes_mal_formees_de_deux_sites_refusees_ensemble_avec_leur_rang(

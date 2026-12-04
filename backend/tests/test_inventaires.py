@@ -172,6 +172,35 @@ def test_compter_un_article_sans_stock_lit_zero(awa, magasin, riz):
     assert ligne.stock_lu == 0
 
 
+def test_un_article_au_stock_negatif_se_compte_et_la_validation_l_amene_au_compte(
+    admin, awa, kadi, magasin, riz, mil
+):
+    """M-25 (ADR 0027, T1041) : le stock lu peut être négatif ; le compté, jamais. L'écart
+    est compté moins lu : 2 − (−3) = 5 entrent, et le stock négatif disparaît."""
+    corriger_stock(
+        admin,
+        site=magasin,
+        date_reelle=timezone.now() - timedelta(hours=1),
+        cle=uuid.uuid4(),
+        lignes=[(riz.pk, "-3"), (mil.pk, "-1")],
+        motif="Sorti avant la saisie de son entrée",
+    )
+    inventaire = ouvrir(awa, magasin)
+
+    ligne = compter(awa, inventaire, riz, "2")
+    compter(awa, inventaire, mil, "0")
+    assert ligne.stock_lu == solde(magasin, riz) == D("-3")
+
+    resultat = valider(kadi, inventaire)
+
+    assert resultat.refusees == []
+    assert solde(magasin, riz) == D("2") and solde(magasin, mil) == D("0")
+    assert sorted(resultat.operation.mouvements.values_list("article__code", "quantite")) == [
+        ("MIL", D("1")),
+        ("RIZ50", D("5")),
+    ]
+
+
 def test_la_validation_amene_le_stock_de_chaque_article_au_compte(
     awa, kadi, magasin, riz, mil, stock
 ):

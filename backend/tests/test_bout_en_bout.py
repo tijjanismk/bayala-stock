@@ -26,9 +26,10 @@ d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure r�
   motif (binta) ;
 - J3 après-midi, par le compte d'awa (ADR 0015, 0022) : seconde commande de M1, créée par le
   service (l'API ne saisit pas encore le site des lignes, A-19) : riz 110 à M1 et 60 à D1,
-  mil 30 à M1 et 65 à D1 ; emplacements lus par l'API, un geste refusé faute de stock sur
-  M1 et sur D1, puis un geste qui la sert depuis le site de chaque ligne (une `Livraison`
-  par site) ; elle reste ouverte (riz 10 à M1, mil 25 à D1) ;
+  mil 30 à M1 et 65 à D1 ; emplacements lus par l'API, puis un geste qui la sert depuis
+  le site de chaque ligne (une `Livraison` par site) ; elle reste ouverte (riz 10 à M1,
+  mil 25 à D1) ; le geste refusé faute de stock sur M1 et sur D1, joué avant lui jusqu'à
+  M-25, est retiré : le stock ne refuse plus (ADR 0027), il aurait livré ;
 - J4 : retour client de 5 riz sur la livraison de D1, remis à D1 (awa, API, ADR 0016) ;
   correction sur M1 (chef).
 Gestes anciens par leurs services ; gestes neufs (imports, livraison depuis plusieurs
@@ -412,15 +413,6 @@ def servir_depuis_m1_et_d1(w):
              a(J3, 14, 5)),
         200,
     )  # fmt: skip
-    # Refusé : M1 riz 110 (107 disponibles) et D1 mil 65 (60 disponibles), dans le reste.
-    avant = ecrits()
-    reponse = poster(
-        awa,
-        f"/commandes/{w.commande_sites.pk}/livraisons/sites",
-        {"envois": [envoi(w.m1, (w.riz, "110")), envoi(w.d1, (w.mil, "65"))]},
-        a(J3, 14, 10),
-    )
-    w.refus_deux_sites = (reponse.status_code, reponse.json(), avant, ecrits())
     # Servie en partie, chaque ligne depuis son site : riz 100 + 60, mil 30 + 40.
     w.livraison_sites = ok(
         poster(
@@ -553,7 +545,7 @@ def test_stock_a_quatre_dates(scenario):
     }
     # Fin de J3 : M1 riz 57 + 50 (reçu) - 100 (livré depuis M1) = 7, mil 38 - 30 = 8 ;
     # M2 riz 30 + 37 = 67, mil 0 + 10 = 10 ; D1 riz 150 - 60 = 90, mil 60 - 40 = 20 (livrés
-    # depuis D1) ; transit soldé. Le geste refusé de 14 h 10 n'a rien écrit.
+    # depuis D1) ; transit soldé.
     assert par_site(stock_a_date(w.chef, J3)) == {
         (m1, r): (D(7), D(0), D(7)),
         (m1, mi): (D(8), D(0), D(8)),
@@ -702,6 +694,8 @@ def test_fiche_du_riz_sur_d1(scenario):
 
 
 def test_stock_apres_jamais_negatif_et_derniere_ligne_egale_au_solde(scenario):
+    """Vrai de ce scénario, qui ne sort jamais plus que le stock ; ce n'est plus une règle
+    (ADR 0027) : les stocks négatifs ont leurs tests dans `test_stock_negatif.py`."""
     w = scenario
     for article in (w.riz, w.mil):
         fiche = fiche_article(w.chef, article)
@@ -1030,24 +1024,6 @@ def test_une_commande_de_m1_est_servie_en_un_geste_depuis_m1_et_d1(scenario):
         ("D1", "awa"),
         ("M1", "awa"),
     ]
-
-
-def test_un_refus_de_stock_sur_deux_sites_dit_les_deux_manques_et_n_ecrit_rien(scenario):
-    w = scenario
-    statut, corps, avant, apres = w.refus_deux_sites
-    assert statut == 422
-    assert corps["detail"] == "2 lignes refusées, sur 2 sites."
-    # M1 : 110 riz demandés, 107 disponibles, manque 3 ; D1 : 65 mil, 60 disponibles, manque 5.
-    assert [
-        (x["rang"], x["site_id"], x["article_id"], x["disponible"], x["manque"])
-        for x in corps["lignes"]
-    ] == [
-        (1, w.m1.pk, w.riz.pk, "107.000", "3.000"),
-        (2, w.d1.pk, w.mil.pk, "60.000", "5.000"),
-    ]
-    assert apres == avant
-    # Seul le geste servi à 14 h 20 a écrit : deux `Livraison`.
-    assert Livraison.objects.filter(commande=w.commande_sites).count() == 2
 
 
 def test_le_retour_d_une_livraison_faite_depuis_d1_est_remis_a_d1(scenario):
