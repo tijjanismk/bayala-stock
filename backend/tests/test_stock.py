@@ -188,25 +188,26 @@ def test_le_transit_n_entre_pas_dans_le_solde(magasin, depot, auteur, riz):
     assert solde(depot, riz) == D("3")
 
 
-def test_un_mouvement_qui_rendrait_le_solde_negatif_fait_echouer_la_transaction(
+def test_un_mouvement_qui_rend_le_solde_negatif_passe_et_le_declencheur_tient_le_solde(
     magasin, auteur, riz
 ):
+    """Avant M-25 : la contrainte `stock_solde_quantite_positive` faisait échouer la
+    transaction. `stock/0010` la lève (ADR 0027)."""
     entree(magasin, auteur, riz, "10")
 
-    with pytest.raises(IntegrityError, match="stock_solde_quantite_positive"), transaction.atomic():
-        op = operation(magasin, auteur, nature="correction", motif="casse")
-        mouvement(op, riz, "-10.001")
+    op = operation(magasin, auteur, nature="correction", motif="casse")
+    mouvement(op, riz, "-10.001")
 
-    assert solde(magasin, riz) == D("10")
-    assert Operation.objects.count() == 1  # l'opération du retrait refusé n'existe pas
+    assert solde(magasin, riz) == D("-0.001")
+    assert Operation.objects.count() == 2
 
 
-def test_un_retrait_sans_aucun_stock_est_refuse(magasin, auteur, riz):
-    with pytest.raises(IntegrityError), transaction.atomic():
-        op = operation(magasin, auteur, nature="correction", motif="casse")
-        mouvement(op, riz, "-1")
+def test_un_retrait_sans_aucun_stock_cree_un_solde_negatif(magasin, auteur, riz):
+    """Avant M-25 : refusé par la base. Le déclencheur crée le solde à zéro, puis retire."""
+    op = operation(magasin, auteur, nature="correction", motif="casse")
+    mouvement(op, riz, "-1")
 
-    assert solde(magasin, riz) is None
+    assert solde(magasin, riz) == D("-1")
 
 
 def test_un_mouvement_de_quantite_nulle_est_refuse(magasin, auteur, riz):

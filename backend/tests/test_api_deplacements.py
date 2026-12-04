@@ -14,6 +14,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client as Navigateur
 from django.utils import timezone
+from plancher import creuser
 from unites import unite
 
 from comptes.models import SiteAutorise, Utilisateur
@@ -159,14 +160,29 @@ def test_la_validation_avec_le_droit_deplace_le_stock(brouillon, chef, a, b, riz
     assert sorted(natures.values_list("nature", flat=True)) == [Nature.ENVOI, Nature.RECEPTION]
 
 
-def test_un_refus_de_stock_est_dit_par_ligne(stock_a, gestionnaire_a, chef, a, b, riz, mil):
+def test_un_manque_de_stock_ne_refuse_plus_la_validation(
+    stock_a, gestionnaire_a, chef, a, b, riz, mil
+):
+    """Avant M-25 : 422, les deux lignes refusées, le brouillon laissé (ADR 0027)."""
+    brouillon = preparer(gestionnaire_a, a, b, (mil, "2"), (riz, "60"))
+
+    reponse = envoyer(chef, "post", f"/deplacements/{brouillon['id']}/validation", {})
+
+    assert reponse.status_code == 201, reponse.json()
+    assert lire(chef, f"/deplacements/{brouillon['id']}").json()["etat"] == "valide"
+    assert (solde(a, mil), solde(a, riz)) == (-2, -10)
+    assert (solde(b, mil), solde(b, riz)) == (2, 60)
+
+
+def test_un_refus_de_ligne_est_dit_par_ligne(admin, stock_a, gestionnaire_a, chef, a, b, riz, mil):
+    creuser(admin, a, riz)
     brouillon = preparer(gestionnaire_a, a, b, (mil, "2"), (riz, "60"))
 
     reponse = envoyer(chef, "post", f"/deplacements/{brouillon['id']}/validation", {})
 
     assert reponse.status_code == 422
     lignes = reponse.json()["lignes"]
-    assert [(ligne["rang"], ligne["code"]) for ligne in lignes] == [(1, "MIL"), (2, "RIZ")]
+    assert [(ligne["rang"], ligne["code"]) for ligne in lignes] == [(2, "RIZ")]
     assert all(ligne["site_id"] == a.pk for ligne in lignes)
     assert lire(chef, f"/deplacements/{brouillon['id']}").json()["etat"] == "brouillon"
 

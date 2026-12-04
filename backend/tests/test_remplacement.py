@@ -224,23 +224,35 @@ def test_sans_date_libre_le_plafond_de_sept_jours_reste(chef, magasin, riz):
         )
 
 
-# Le stock passé ne devient jamais négatif
+# Le stock passé peut devenir négatif (ADR 0027) ; le refus qui reste se dit en mots
 
 
-def test_un_remplacement_qui_rendrait_un_stock_passe_negatif_est_refuse_sans_rien_ecrire(
-    chef, magasin, riz
-):
+def test_un_remplacement_qui_rend_un_stock_passe_negatif_passe(chef, magasin, riz):
+    """Avant M-25 : refusé sans rien écrire (« Annuler ENT-… rendrait le stock négatif »).
+    Le remplacement n'est plus refusé pour un stock passé négatif (ADR 0027)."""
     original = entree(chef, magasin, (riz, "100"), date=jours(2))
     correction(chef, magasin, (riz, "-80"), date=jours(1))
+
+    resultat = remplacer(chef, original, (riz, "70"))
+
+    assert solde(magasin, riz) == D(-10)
+    assert stock_a(magasin, riz, jours(1)) == D(-10)
+    assert resultat.corrige.remplace_id == original.pk
+
+
+def test_une_contre_passation_refusee_se_dit_en_mots_sans_rien_ecrire(chef, magasin, riz, mil):
+    """Le refus qui reste à la contre-passation : un article archivé depuis l'original."""
+    original = entree(chef, magasin, (riz, "100"), date=jours(2))
+    correction(chef, magasin, (riz, "-100"), date=jours(1))  # solde nul : archivable
+    Article.objects.filter(pk=riz.pk).update(archive=True)
     avant = comptes()
 
     with pytest.raises(RefusMetier) as refus:
-        remplacer(chef, original, (riz, "70"))
+        remplacer(chef, original, (mil, "5"))
 
-    assert "Annuler ENT-" in refus.value.message
-    assert "négatif" in refus.value.message
+    assert "Annuler ENT-" in refus.value.message and "est refusé" in refus.value.message
+    assert "archivé" in refus.value.message and "négatif" not in refus.value.message
     assert comptes() == avant
-    assert solde(magasin, riz) == D(20)
     assert not Operation.objects.filter(remplace=original).exists()
 
 
@@ -253,14 +265,12 @@ def test_le_corrige_refuse_est_refuse_avec_le_rang_de_sa_ligne(chef, magasin, ri
     assert comptes() == avant
 
 
-def test_cent_remplace_par_quatre_vingt_dix_passe_et_par_soixante_dix_est_refuse(
-    chef, magasin, riz
-):
+def test_cent_remplace_par_quatre_vingt_dix_laisse_dix(chef, magasin, riz):
+    """Avant M-25, le même test refusait d'abord un corrigé de 70 (stock négatif) : ce
+    refus est retourné dans `test_un_remplacement_qui_rend_un_stock_passe_negatif_passe`."""
     original = entree(chef, magasin, (riz, "100"), date=jours(2))
     correction(chef, magasin, (riz, "-80"), date=jours(1))
-    with pytest.raises(RefusMetier):
-        remplacer(chef, original, (riz, "70"))
-    remplacer(chef, original, (riz, "90"))  # le corrigé d'abord : jugé sur l'état final
+    remplacer(chef, original, (riz, "90"))  # le corrigé d'abord, la contre-passation ensuite
     assert solde(magasin, riz) == D(10)
 
 
@@ -285,13 +295,12 @@ def test_une_correction_negative_remplacee_par_une_plus_forte_passe_si_le_stock_
     assert stock_a(magasin, riz, jours(1)) == D(2)
 
 
-def test_une_correction_negative_remplacee_par_trop_est_refusee(chef, magasin, riz):
+def test_une_correction_negative_remplacee_par_trop_passe(chef, magasin, riz):
+    """Avant M-25 : refusée (10 en stock, −20 demandés). Elle passe et laisse −10."""
     entree(chef, magasin, (riz, "10"), date=jours(2))
     original = correction(chef, magasin, (riz, "-5"), date=jours(1))
-    avant = comptes()
-    with pytest.raises(RefusMetier):
-        remplacer(chef, original, (riz, "-20"))
-    assert comptes() == avant
+    remplacer(chef, original, (riz, "-20"))  # +5 puis −20
+    assert solde(magasin, riz) == D(-10)
 
 
 def test_une_correction_remplacee_garde_un_motif_obligatoire(chef, magasin, riz):
@@ -504,15 +513,12 @@ def test_un_stock_initial_remplace_ne_passe_pas_apres_le_premier_geste_du_site(c
     assert comptes() == avant
 
 
-def test_un_stock_initial_remplace_par_moins_que_ce_qui_est_sorti_est_refuse(chef, magasin, riz):
+def test_un_stock_initial_remplace_par_moins_que_ce_qui_est_sorti_passe(chef, magasin, riz):
+    """Avant M-25 : refusé (50 remis, 80 sortis). Il passe et laisse −30 (ADR 0027)."""
     original = stock_initial(chef, magasin, (riz, "100"), date=jours(2))
     correction(chef, magasin, (riz, "-80"), date=jours(1))
-    avant = comptes()
-    with pytest.raises(RefusMetier):
-        remplacer_initial(chef, original, (riz, "50"))
-    assert comptes() == avant
-    remplacer_initial(chef, original, (riz, "90"))
-    assert solde(magasin, riz) == D(10)
+    remplacer_initial(chef, original, (riz, "50"))
+    assert solde(magasin, riz) == D(-30)
 
 
 def test_un_stock_initial_remplace_ignore_une_ligne_a_zero_et_dit_les_rangs_recus(

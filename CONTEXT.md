@@ -40,8 +40,8 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   `comptes/perimetre.py` dit où lire et où écrire ; routes et outils MCP déclarent leur porte (test).
 - Stock (ADR 0003, 0004) : jamais saisi ; somme des mouvements jusqu'à une
   date. Stock présent : `stock.Solde`, tenu par la base, jamais écrit par
-  Python ; un seul service écrit les opérations et refuse tout stock négatif,
-  même à une date passée (H7, ADR 0004).
+  Python ; un seul service écrit les opérations. Le stock peut devenir négatif, partout
+  et à toute date : rien n'est refusé faute de stock, le service le constate (ADR 0027).
 - Traçabilité : rien de validé ne se modifie ni ne s'efface ; une erreur se répare par un
   geste inverse tracé (H24), ou par le superutilisateur seul en « annuler et remplacer »
   (ADR 0020). Chaque opération garde son auteur, sa date réelle et sa date de saisie

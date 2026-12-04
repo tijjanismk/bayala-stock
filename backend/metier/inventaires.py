@@ -5,7 +5,8 @@ zéro ou plus), se valide en une ou plusieurs fois, puis se clôt ; clos, il ne 
 Une ligne garde le stock lu par le serveur à son enregistrement (`stock_lu`) et l'heure du
 comptage ; l'écart est compté moins lu. Elle est « à recompter » dès que l'article a bougé
 sur le site depuis : mouvement daté après l'heure du comptage, ou saisi après le relevé du
-stock (T870). Le stock se juge à la validation, par le service unique, jamais ici (ADR 0004).
+stock (T870). Le stock s'écrit à la validation, par le service unique, jamais ici (ADR
+0004) ; le stock lu peut être négatif (ADR 0027).
 """
 
 from datetime import datetime

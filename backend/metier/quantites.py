@@ -12,7 +12,7 @@ from decimal import Decimal
 from .erreurs import RefusMetier
 
 DECIMALES = 2  # ADR 0017
-PLAFOND = Decimal("999999999.999")  # numeric(12,3) : borne aussi le solde (stock.services)
+PLAFOND = Decimal("999999999.999")  # numeric(12,3) : borne aussi le solde, des deux côtés
 _ECRITURE = re.compile(r"[0-9]+(\.[0-9]{1,3})?")
 _PAS = Decimal("0.001")
 MESSAGE_DECIMALES = "Une quantité a deux décimales au plus."

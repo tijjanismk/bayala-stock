@@ -10,8 +10,9 @@ son propre brouillon compris. La validation écrit, dans une seule transaction e
 date réelle, l'envoi puis sa réception entière par les gestes du transfert
 (`ecrire_envoi`, `ecrire_reception`) : le transit dure zéro seconde. Ses opérations ont pour
 auteur le validateur, qui doit pouvoir écrire sur l'origine et sur la destination (T824).
-Un manque de stock refuse la validation ligne par ligne (rang de la ligne du déplacement) et
-laisse le brouillon tel quel : rien n'est écrit avant que tout passe.
+Un manque de stock ne refuse plus la validation : l'origine peut rester à un stock négatif
+(ADR 0027). Un refus de ligne (article ou site archivé, borne du solde) garde le rang de la
+ligne du déplacement et laisse le brouillon tel quel : rien n'est écrit avant que tout passe.
 
 Verrous, dans l'ordre : le déplacement (`FOR UPDATE`), puis sites, articles et soldes des
 deux sites, pris d'un coup (`verrouiller_ensemble`, T70), puis le transfert créé par la
@@ -175,7 +176,7 @@ def valider_deplacement(
     maintenant: datetime | None = None,
 ) -> Resultat:
     """Valide un brouillon : écrit l'envoi et sa réception entière, ou lève `RefusMetier`
-    (`details["lignes"]` pour un manque de stock), `SiteNonAutorise`, `CleDejaUtilisee`."""
+    (`details["lignes"]` pour une ligne refusée), `SiteNonAutorise`, `CleDejaUtilisee`."""
     _exiger_cle_et_session(utilisateur, cle)
     deja = _validation_deja_faite(utilisateur, cle, deplacement)
     if deja is not None:

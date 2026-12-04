@@ -4,7 +4,8 @@ Ordre (`stock/gestes.py`) : clé déjà connue (rejeu rendu tel quel, avant le
 droit, T72) ; droit `stock.corriger_stock` (T77 ; un utilisateur inactif reçoit
 ce refus, pas `SiteNonAutorise`) ; lignes et quantités signées
 (`lire_quantite_signee`, T76) ; motif obligatoire ; puis un seul appel au
-service de M-3, qui refuse tout stock négatif, même à une date passée (H7).
+service de M-3, qui ne refuse rien faute de stock : une correction peut laisser un
+stock négatif, même à une date passée (ADR 0027).
 Une correction qui répare un geste en cite le numéro dans son motif (ADR 0003,
 « entrée en trop ou en double ») ; aucun lien en base.
 """

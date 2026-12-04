@@ -1,6 +1,6 @@
 # ADR 0004 — Calcul du stock et verrou contre le stock négatif
 
-Statut : proposé le 2026-11-22 | accepté le 2026-11-22 | complété par l'ADR 0008 le 2026-11-22
+Statut : proposé le 2026-11-22 | accepté le 2026-11-22 | complété par l'ADR 0008 le 2026-11-22 | « jamais négatif » remplacé par l'ADR 0027 le 2026-12-04
 
 Un ADR s'écrit avant la mise en œuvre, est numéroté dans l'ordre, et ne
 se réécrit jamais : pour changer d'avis, on écrit un nouvel ADR qui

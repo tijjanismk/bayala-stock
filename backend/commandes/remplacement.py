@@ -25,7 +25,8 @@ clé déjà connue (le rejeu rend le remplacement tel quel), originaux pas encor
 contrôles de la commande (dates B7, reste), client en `FOR SHARE` si le remplacement rouvre une
 commande soldée (H57), puis sites, articles et soldes de toutes les écritures pris d'un coup, et
 les écritures : d'abord celles qui ne retirent rien du stock présent, pour que les autres soient
-jugées sur l'état final (T47x).
+jugées sur l'état final (T47x) ; depuis l'ADR 0027 le stock ne refuse plus rien, l'ordre ne
+joue plus que sur les bornes du solde.
 
 Les clés se déduisent de celle du geste, qui est celle du document corrigé (ADR 0007).
 """

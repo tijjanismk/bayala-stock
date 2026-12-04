@@ -9,6 +9,7 @@ from decimal import Decimal as D
 
 import pytest
 from django.utils import timezone
+from plancher import CREUX, creuser
 
 from commandes.models import Livraison
 from commandes.services import LigneDemandee, creer_commande
@@ -169,14 +170,36 @@ def test_le_compte_du_magasin_livre_depuis_un_depot_sans_y_etre_rattache(
     assert solde(depot, riz) == D("7")
 
 
-# Critère : refus de stock dit par site et par ligne ; deux sites qui manquent tous deux
+# Critère (M-25, ADR 0027) : le stock ne refuse plus ; les refus de ligne qui restent sont
+# dits par site et par ligne, deux sites refusés tous deux (plancher du stock)
 
 
-def test_un_refus_de_stock_dit_chaque_site_et_chaque_ligne_sans_rien_ecrire(
+def test_deux_sites_au_dela_de_leur_stock_sont_livres_et_restent_negatifs(
+    chef, vendeur, commande, magasin, depot, riz, mil
+):
+    """Avant M-25 : 422, « 2 lignes refusées, sur 2 sites. », le disponible et le manque."""
+    entree(chef, magasin, (riz, "1"), (mil, "4"))
+    entree(chef, depot, (riz, "2"))
+
+    reponse = livrer_sites(
+        connecte(vendeur),
+        commande,
+        envoi(magasin, (mil, "4"), (riz, "4")),
+        envoi(depot, (riz, "5")),
+    )
+
+    assert reponse.status_code == 201, reponse.json()
+    assert Livraison.objects.count() == 2
+    assert (solde(magasin, mil), solde(magasin, riz), solde(depot, riz)) == (0, -3, -3)
+
+
+def test_des_lignes_refusees_disent_chaque_site_et_chaque_ligne_sans_rien_ecrire(
     chef, vendeur, commande, magasin, depot, riz, mil
 ):
     entree(chef, magasin, (riz, "1"), (mil, "4"))
     entree(chef, depot, (riz, "2"))
+    creuser(chef, magasin, riz)
+    creuser(chef, depot, riz)
 
     reponse = livrer_sites(
         connecte(vendeur),
@@ -191,16 +214,21 @@ def test_un_refus_de_stock_dit_chaque_site_et_chaque_ligne_sans_rien_ecrire(
     assert [
         (x["rang"], x["site_id"], x["article_id"], x["disponible"], x["manque"])
         for x in corps["lignes"]
-    ] == [(2, magasin.pk, riz.pk, "1.000", "3.000"), (3, depot.pk, riz.pk, "2.000", "3.000")]
+    ] == [(2, magasin.pk, riz.pk, None, None), (3, depot.pk, riz.pk, None, None)]
+    assert "annulation_possible" not in corps
     assert not Livraison.objects.exists()
     assert not Operation.objects.filter(nature=Nature.LIVRAISON).exists()
-    assert (solde(magasin, mil), solde(magasin, riz), solde(depot, riz)) == (4, 1, 2)
+    assert (solde(magasin, mil), solde(magasin, riz), solde(depot, riz)) == (
+        4,
+        1 - CREUX,
+        2 - CREUX,
+    )
 
 
-def test_un_seul_site_qui_manque_garde_le_refus_d_un_site(
-    chef, vendeur, commande, magasin, depot, riz
-):
+def test_un_seul_site_refuse_garde_le_refus_d_un_site(chef, vendeur, commande, magasin, depot, riz):
+    """Avant M-25 : le dépôt manquait de stock."""
     entree(chef, magasin, (riz, "4"))
+    creuser(chef, depot, riz)
 
     reponse = livrer_sites(
         connecte(vendeur), commande, envoi(magasin, (riz, "4")), envoi(depot, (riz, "2"))

@@ -9,8 +9,9 @@ seule clé d'idempotence, celle du geste :
   besoin (« notre commande est la source ») ;
 - avec « livrer maintenant », chaque ligne part de son site (aucune répartition donnée à
   part) ; le droit `commandes.livrer` s'ajoute à celui de saisir, vérifié avant d'écrire ;
-  si une ligne ne peut pas être livrée, tout est refusé : ni commande ni opération (T662), et
-  le refus ne propose pas d'annuler une commande qui n'existe pas (T665) ;
+  si une ligne ne peut pas être livrée (article ou site archivé, borne du solde), tout
+  est refusé : ni commande ni opération (T662) ; le stock, lui, ne refuse rien : la commande
+  est livrée même au-delà du stock écrit, qui devient négatif (ADR 0027, M-25) ;
 - la livraison a la date réelle de la commande (T663) ;
 - rejeu de la clé, même auteur : rien n'est écrit, la commande est rendue avec les livraisons
   que le geste a écrites, aucune s'il n'a pas livré ; le serveur ne compare pas les contenus
@@ -93,8 +94,8 @@ def creer_et_livrer(
 
     Erreurs : celles de `creer_commande` et de `livrer_depuis_sites` : `RefusMetier` (droit
     absent : `details["droit"]`, `commandes.saisir_commande` ou `commandes.livrer` ; lignes
-    refusées : `details["lignes"]`, au rang saisi, avec leur site et, pour le stock, le
-    disponible et le manque), `SiteNonAutorise` (403), `CleDejaUtilisee` (409).
+    refusées : `details["lignes"]`, au rang saisi, avec leur site), `SiteNonAutorise`
+    (403), `CleDejaUtilisee` (409).
     """
     deja = commande_deja_enregistree(utilisateur, cle)
     if deja is not None:
@@ -126,7 +127,6 @@ def creer_et_livrer(
                 cle=cle_de_la_livraison(cle),
                 envois=envois,
                 maintenant=maintenant,
-                proposer_annulation=False,  # la commande naît dans ce geste (T665)
             )
         except RefusMetier as refus:
             if not refus.details.get("lignes"):

@@ -282,15 +282,15 @@ def test_le_corrige_part_d_un_autre_site_avec_le_motif_du_remplacement(
     assert relue(livree.commande).soldee_le is not None
 
 
-def test_le_corrige_depuis_un_autre_site_refuse_un_depot_vide(chef, livree, depot, riz, mil):
-    avant = operations()
+def test_le_corrige_depuis_un_depot_vide_passe_et_le_laisse_negatif(
+    chef, livree, magasin, depot, riz, mil
+):
+    """Avant M-25 : « 2 lignes refusées », chacune avec son manque. Le corrigé part du
+    dépôt vide, qui reste à un stock négatif ; le magasin retrouve le sien (ADR 0027)."""
+    remplacer_une_livraison(chef, livree, (riz, "10"), (mil, "4"), site=depot)
 
-    with pytest.raises(RefusMetier, match="2 lignes refusées") as refus:
-        remplacer_une_livraison(chef, livree, (riz, "10"), (mil, "4"), site=depot)
-
-    assert all(ligne["manque"] for ligne in refus.value.details["lignes"])
-
-    assert operations() == avant
+    assert solde(depot, riz) == D("-10") and solde(depot, mil) == D("-4")
+    assert solde(magasin, riz) == D("100") and solde(magasin, mil) == D("40")
     assert relue(livree.commande).soldee_le is not None
 
 
@@ -316,25 +316,22 @@ def test_un_corrige_au_dela_du_reste_est_refuse_sans_rien_ecrire(chef, livree, r
     ] == D("10")
 
 
-def test_un_corrige_qui_rendrait_le_stock_negatif_est_refuse_sans_rien_ecrire(
-    gestionnaire, chef, client_awa, magasin, riz
-):
+def test_un_corrige_qui_rend_le_stock_negatif_passe(gestionnaire, chef, client_awa, magasin, riz):
+    """Avant M-25 : refusé sans rien écrire. Le corrigé de 15 passe et laisse −5."""
     entree(chef, magasin, (riz, "10"))
     commande = commander(gestionnaire, client_awa, magasin, (riz, "20"))
     livree = livraison(gestionnaire, commande, (riz, "10"))  # stock : 0
-    avant = operations()
 
-    with pytest.raises(RefusMetier, match="insuffisant|négatif|manque"):
-        remplacer_livraison(
-            chef,
-            original=livree.operation_id,
-            cle=uuid.uuid4(),
-            motif="erreur",
-            lignes=[(riz.pk, "15")],
-        )
+    remplacer_livraison(
+        chef,
+        original=livree.operation_id,
+        cle=uuid.uuid4(),
+        motif="erreur",
+        lignes=[(riz.pk, "15")],
+    )
 
-    assert operations() == avant and solde(magasin, riz) == D("0")
-    assert sommes_livrees(commande) == {commande.lignes.get().pk: D("10")}
+    assert solde(magasin, riz) == D("-5")
+    assert sommes_livrees(commande) == {commande.lignes.get().pk: D("15")}
 
 
 # Mêmes refus qu'en M-18
@@ -808,18 +805,18 @@ def test_changer_la_cause_d_un_retour_rouvre_ou_ferme_le_reste(gestionnaire, che
     assert relue(livree.commande).soldee_le is not None
 
 
-def test_un_retour_remplace_refuse_un_stock_passe_negatif(
+def test_un_retour_remplace_passe_meme_s_il_rend_un_stock_passe_negatif(
     gestionnaire, chef, livree, magasin, riz, client_awa
 ):
+    """Avant M-25 : refusé (« rendrait le stock négatif »). Un sac de moins rendu alors que
+    tout est reparti : le remplacement passe et laisse −1 (ADR 0027)."""
     rendu = retour(gestionnaire, livree, (riz, "2"))  # stock 92
     entree_vide = commander(gestionnaire, client_awa, magasin, (riz, "92"))
     livraison(gestionnaire, entree_vide, (riz, "92"), date=il_y_a(1))
-    avant = operations()
 
-    with pytest.raises(RefusMetier, match="rendrait le stock négatif|insuffisant"):
-        remplacer_un_retour(chef, rendu, (riz, "1"))
+    remplacer_un_retour(chef, rendu, (riz, "1"))
 
-    assert operations() == avant and solde(magasin, riz) == D("0")
+    assert solde(magasin, riz) == D("-1")
 
 
 def test_un_retour_remplace_garde_les_refus_de_m18(gestionnaire, chef, livree, riz):

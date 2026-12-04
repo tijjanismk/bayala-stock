@@ -262,27 +262,48 @@ def test_une_cle_d_un_autre_geste_est_refusee(admin, brouillon, magasin, riz):
     assert Deplacement.objects.get(pk=brouillon.pk).etat == "brouillon"
 
 
-def test_un_manque_de_stock_refuse_par_ligne_et_laisse_le_brouillon(
+def test_un_manque_de_stock_ne_refuse_plus_la_validation(
     admin, awa, kadi, magasin, depot, riz, mil
 ):
+    """Avant M-25 : refus par ligne (rang, manque), brouillon laissé tel quel. L'origine
+    peut rester à un stock négatif (ADR 0027) ; rien ne reste en transit."""
     stocker(admin, magasin, riz, "5")
     stocker(admin, magasin, mil, "10")
     deplacement = preparer(awa, magasin, depot, (mil, "2"), (riz, "8"))
+
+    valider(kadi, deplacement)
+
+    relu = Deplacement.objects.get(pk=deplacement.pk)
+    assert (relu.etat, relu.validateur_id) == ("valide", kadi.pk)
+    assert solde(magasin, riz) == D("-3") and solde(depot, riz) == D("8")
+    assert solde(magasin, mil) == D("8") and solde(depot, mil) == D("2")
+    assert transit(riz) == D("0") and transit(mil) == D("0")
+
+
+def test_une_ligne_refusee_garde_son_rang_et_laisse_le_brouillon(
+    admin, awa, kadi, magasin, depot, riz, mil
+):
+    """Le refus par ligne qui reste : un article archivé depuis la préparation."""
+    stocker(admin, magasin, mil, "10")
+    deplacement = preparer(awa, magasin, depot, (mil, "2"), (riz, "8"))
+    Article.objects.filter(pk=riz.pk).update(archive=True)
     avant = comptes()
 
     with pytest.raises(RefusMetier) as refus:
         valider(kadi, deplacement)
 
     lignes = refus.value.details["lignes"]
-    assert [(ligne["rang"], ligne["code"], ligne["site_id"]) for ligne in lignes] == [
-        (2, "RIZ50", magasin.pk)
-    ]
-    assert lignes[0]["manque"] == D("3")
+    # La sortie de l'origine et son transit vers la destination sont refusés tous deux,
+    # au rang de la ligne du déplacement.
+    assert sorted(
+        (ligne["rang"], ligne["code"], ligne["en_transit"], ligne["site_id"]) for ligne in lignes
+    ) == [(2, "RIZ50", False, magasin.pk), (2, "RIZ50", True, depot.pk)]
+    assert all("archivé" in ligne["message"] for ligne in lignes)
     assert comptes() == avant
     relu = Deplacement.objects.get(pk=deplacement.pk)
     assert (relu.etat, relu.envoi_id, relu.validateur_id) == ("brouillon", None, None)
     assert lignes_de(relu) == [("MIL", D("2.000")), ("RIZ50", D("8.000"))]
-    assert solde(magasin, riz) == D("5") and solde(depot, riz) == D("0")
+    assert solde(magasin, mil) == D("10") and solde(depot, mil) == D("0")
 
 
 def test_la_validation_sans_le_droit_est_refusee(awa, brouillon):
