@@ -36,8 +36,10 @@ const PERMIS: Record<string, string[]> = {
     "choix.auteur",
   ],
   "rapports/JournalMouvements.tsx": ["auteurId", "choix.auteur"],
-  // E-32 : le même secours, pour un auteur de l'adresse absent de la liste lue.
-  "rapports/FiltresDuJournal.tsx": ["choix.auteur"],
+  // E-32, E-34 : le même secours, pour un auteur de l'adresse absent de la
+  // liste lue ; le champ « Auteur » est partagé par le journal et les retours.
+  "rapports/Filtres.tsx": ["valeur"],
+  "pages/commandes/ListeRetours.tsx": ["auteurId"],
   "rapports/ChampsMouvements.tsx": ["article.id"],
   "stock/donnees.ts": ["id"],
 };

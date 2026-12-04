@@ -11,11 +11,13 @@ import { natureLisible } from "@/stock/formats";
 import { ChampArticle } from "./ChampsMouvements";
 import { useChoix } from "./commun";
 import {
+  ChampAuteur,
   ChampGroupe,
   ChampJour,
   ChampMagasin,
   ChampMagasinEtEntrepots,
   FormulaireRapport,
+  type Auteur,
 } from "./Filtres";
 import {
   NATURES,
@@ -24,8 +26,6 @@ import {
   useArticleAttendu,
   type ArticleChoisi,
 } from "./journal";
-
-export type Auteur = { id: number; identifiant: string };
 
 export type ValeursDuJournal = {
   site: string;
@@ -63,11 +63,6 @@ export function FiltresDuJournal({
 }) {
   const [choix, changer] = useChoix(valeurs);
   const attendu = useArticleAttendu();
-  // Un choix de l'adresse absent de la liste lue garde son option : la liste
-  // dit ce que l'écran demande, le serveur juge (comme `OptionsSites`).
-  const auteurAbsent =
-    choix.auteur !== "" &&
-    !auteurs?.some((auteur) => String(auteur.id) === choix.auteur);
 
   return (
     <FormulaireRapport
@@ -117,35 +112,13 @@ export function FiltresDuJournal({
           ))}
         </select>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor="journal-auteur">Auteur</Label>
-        <select
-          id="journal-auteur"
-          className={CLASSES_CHOIX}
-          value={choix.auteur}
-          aria-describedby={erreurAuteurs ? "journal-auteur-erreur" : undefined}
-          onChange={(e) => changer({ auteur: e.target.value })}
-        >
-          <option value="">Tout le monde</option>
-          {auteurs?.map((auteur) => (
-            <option key={auteur.id} value={auteur.id}>
-              {auteur.identifiant}
-            </option>
-          ))}
-          {auteurAbsent && (
-            <option value={choix.auteur}>Auteur n° {choix.auteur}</option>
-          )}
-        </select>
-        {erreurAuteurs && (
-          <p
-            id="journal-auteur-erreur"
-            role="alert"
-            className="text-sm font-semibold text-refus"
-          >
-            La liste des auteurs n'a pas pu être lue. {erreurAuteurs}
-          </p>
-        )}
-      </div>
+      <ChampAuteur
+        id="journal-auteur"
+        auteurs={auteurs}
+        valeur={choix.auteur}
+        erreurDeLecture={erreurAuteurs}
+        onChange={(auteur) => changer({ auteur })}
+      />
       <ChampJour
         id="journal-depuis"
         libelle="Du"
