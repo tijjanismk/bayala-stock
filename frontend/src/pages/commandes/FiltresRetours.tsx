@@ -13,10 +13,12 @@ import { RechercheClient } from "@/pages/commandes/RechercheClient";
 import { ChampArticle } from "@/rapports/ChampsMouvements";
 import { useChoix } from "@/rapports/commun";
 import {
+  ChampAuteur,
   ChampJour,
   ChampMagasin,
   ChampMagasinEtEntrepots,
   FormulaireRapport,
+  type Auteur,
 } from "@/rapports/Filtres";
 import { useArticleAttendu, type ArticleChoisi } from "@/rapports/journal";
 import { CLASSES_CHOIX, TOUS, type Requete, type Site } from "@/stock/donnees";
@@ -31,6 +33,8 @@ export type ValeursRetours = {
   article: ArticleChoisi | null;
   commande: string;
   cause: string;
+  /** L'identifiant de l'auteur, ou vide pour tout le monde. */
+  auteur: string;
 };
 
 const SANS_FILTRE: ValeursRetours = {
@@ -42,16 +46,23 @@ const SANS_FILTRE: ValeursRetours = {
   article: null,
   commande: "",
   cause: "",
+  auteur: "",
 };
 
 export function FiltresRetours({
   sites,
+  auteurs,
+  erreurAuteurs,
   valeurs,
   connu,
   refus,
   onAfficher,
 }: {
   sites: Site[] | undefined;
+  /** Les auteurs que le filtre propose, lus du serveur. */
+  auteurs: Auteur[] | undefined;
+  /** Le message du serveur si la liste des auteurs n'a pas pu être lue. */
+  erreurAuteurs: string | null;
   valeurs: ValeursRetours;
   /** L'article de l'adresse tel que le serveur l'a lu, s'il est arrivé. */
   connu?: { id: number; nom: string; code: string };
@@ -78,6 +89,7 @@ export function FiltresRetours({
           article: choix.article?.id,
           commande: choix.commande.trim(),
           cause: choix.cause,
+          auteur: choix.auteur,
         });
       }}
       apres={
@@ -189,6 +201,14 @@ export function FiltresRetours({
           </MessageDeChamp>
         )}
       </div>
+      <ChampAuteur
+        id="retours-auteur"
+        auteurs={auteurs}
+        valeur={choix.auteur}
+        erreurDeLecture={erreurAuteurs}
+        erreur={refus.auteur}
+        onChange={(auteur) => changer({ auteur })}
+      />
     </FormulaireRapport>
   );
 }

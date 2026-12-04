@@ -87,6 +87,17 @@ function simuler(reponses: Record<string, Repondeur>) {
 
 const ok = (corps: unknown) => () => json(200, corps);
 
+const AUTEURS = "/api/rapports/mouvements/auteurs";
+const AWA = { id: 5, identifiant: "awa" };
+/** Ce que l'écran lit à chaque affichage : les sites, et les auteurs du filtre. */
+const COMMUN: Record<string, Repondeur> = {
+  "/api/sites": ok(SITES),
+  [AUTEURS]: ok({
+    total: 2,
+    elements: [AWA, { id: 6, identifiant: "moussa" }],
+  }),
+};
+
 /** Un retour tel que le serveur d'A-29 le rend : trois sacs rendus par le client. */
 function ligne(i: number, surcharge: Record<string, unknown> = {}) {
   return {
@@ -140,7 +151,7 @@ function reseauDesRetours(
   autres: Record<string, Repondeur> = {},
 ) {
   return simuler({
-    "/api/sites": ok(SITES),
+    ...COMMUN,
     [API]: (url) =>
       json(
         200,
@@ -345,7 +356,7 @@ test("filtres : ceux de l'adresse partent au serveur et se relisent dans le form
     "/api/articles/12": ok(RIZ),
   });
   afficher(
-    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=erreur_saisie&tri=client_nom&sens=asc",
+    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=erreur_saisie&auteur=5&tri=client_nom&sens=asc",
   );
   await screen.findByText("1 retour affiché sur 1.");
 
@@ -358,6 +369,7 @@ test("filtres : ceux de l'adresse partent au serveur et se relisent dans le form
     article: "12",
     commande: "CMD-4",
     cause: "erreur_saisie",
+    auteur: "5",
     tri: "client_nom",
     sens: "asc",
     page: "1",
@@ -382,13 +394,19 @@ test("filtres : ceux de l'adresse partent au serveur et se relisent dans le form
     (screen.getByLabelText("Cause") as HTMLSelectElement).selectedOptions[0]
       .textContent,
   ).toBe("Reprise pour erreur de saisie");
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("Auteur") as HTMLSelectElement).selectedOptions[0]
+        .textContent,
+    ).toBe("awa"),
+  );
   await screen.findByRole("button", { name: "Changer de client" });
   await screen.findByRole("button", { name: "Tous les articles" });
   // Le sous-titre aussi, en mots, avec la période que le serveur rend.
   await waitFor(() =>
     expect(
       screen.getByText(
-        "du 01/11/2026 au 30/11/2026, Entrepôt Médine 1, Magasin Médine et ses entrepôts, Boutique Sidibé, Riz brisé 50 kg, commande CMD-4, reprise pour erreur de saisie",
+        "du 01/11/2026 au 30/11/2026, Entrepôt Médine 1, Magasin Médine et ses entrepôts, Boutique Sidibé, Riz brisé 50 kg, commande CMD-4, reprise pour erreur de saisie, par awa",
       ),
     ).toBeDefined(),
   );
@@ -430,6 +448,10 @@ test("filtres : chaque choix du formulaire part au serveur avec « Afficher » e
   fireEvent.change(screen.getByLabelText("Cause"), {
     target: { value: "client" },
   });
+  await screen.findByRole("option", { name: "awa" });
+  fireEvent.change(screen.getByLabelText("Auteur"), {
+    target: { value: "5" },
+  });
   // Rien ne part avant « Afficher ».
   expect(reseau.vers(API)).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
@@ -443,6 +465,7 @@ test("filtres : chaque choix du formulaire part au serveur avec « Afficher » e
     article: "12",
     commande: "CMD-4",
     cause: "client",
+    auteur: "5",
     // Le tri de l'adresse reste (T744).
     tri: "quantite",
     sens: "desc",
@@ -463,7 +486,7 @@ test("« Effacer les filtres » retire tous les filtres de la requête et de l'a
     "/api/articles/12": ok(RIZ),
   });
   const routeur = afficher(
-    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=client",
+    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=client&auteur=5",
   );
   await screen.findByRole("button", { name: "Changer de client" });
   // Un texte tapé sans « Afficher » s'efface lui aussi.
@@ -494,6 +517,7 @@ test("« Effacer les filtres » retire tous les filtres de la requête et de l'a
     "",
   );
   expect(screen.getByLabelText("Cause")).toHaveProperty("value", "");
+  expect(screen.getByLabelText("Auteur")).toHaveProperty("value", "");
 });
 
 test("« Effacer les filtres » garde le tri de l'adresse et vide le texte tapé dans une recherche", async () => {
@@ -529,7 +553,7 @@ test("« Effacer les filtres » garde le tri de l'adresse et vide le texte tapé
 test("une adresse mal formée n'envoie pas ses filtres : le serveur ne reçoit que ce que l'écran sait écrire", async () => {
   const reseau = reseauDesRetours();
   afficher(
-    "/retours?client=abc&site=x&magasin=-1&depuis=2026-02-30&article=0&cause=perdu&tri=prix&sens=haut",
+    "/retours?client=abc&site=x&magasin=-1&depuis=2026-02-30&article=0&cause=perdu&auteur=moi&tri=prix&sens=haut",
   );
   await screen.findByText("1 retour affiché sur 1.");
   expect(parametres(reseau.vers(API)[0])).toEqual({
@@ -543,7 +567,7 @@ test("une adresse mal formée n'envoie pas ses filtres : le serveur ne reçoit q
 test("pages : « Afficher les suivants » demande la page 2 avec les mêmes filtres", async () => {
   const cinquante = Array.from({ length: 50 }, (_, i) => ligne(i + 1));
   const reseau = simuler({
-    "/api/sites": ok(SITES),
+    ...COMMUN,
     [API]: (url) =>
       json(
         200,
@@ -599,7 +623,7 @@ test("l'export Excel demande la même liste en .xlsx : mêmes filtres, même tri
       expect(this.download).toBe("retours_2026-11-01_au_2026-11-30.xlsx");
     });
   afficher(
-    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=client&tri=auteur&sens=asc",
+    "/retours?client=7&site=4&magasin=3&depuis=2026-11-01&jusqua=2026-11-30&article=12&commande=CMD-4&cause=client&auteur=5&tri=auteur&sens=asc",
   );
 
   fireEvent.click(
@@ -615,6 +639,7 @@ test("l'export Excel demande la même liste en .xlsx : mêmes filtres, même tri
     article: "12",
     commande: "CMD-4",
     cause: "client",
+    auteur: "5",
     tri: "auteur",
     sens: "asc",
   });
@@ -734,7 +759,7 @@ test("menu et accueil : « Retours » se montre à qui lit sans saisir ; la tuil
 
 test("403 sur un site non lu : le refus du serveur se dit en mots, sans tableau", async () => {
   simuler({
-    "/api/sites": ok(SITES),
+    ...COMMUN,
     [API]: () =>
       json(403, { detail: "Ce site n'est pas dans votre périmètre." }),
   });
@@ -758,7 +783,7 @@ test("422 qui nomme un filtre : le message du serveur s'écrit sous ce champ, et
     commande: "Ce champ a 30 caractères au plus.",
   };
   simuler({
-    "/api/sites": ok(SITES),
+    ...COMMUN,
     [API]: (url) => {
       const refuse = url.searchParams.has("magasin") ? "magasin" : "commande";
       return json(422, {
@@ -802,7 +827,7 @@ test("422 qui nomme un filtre : le message du serveur s'écrit sous ce champ, et
 test("422 qui nomme une date : le message du serveur s'écrit sous « Du »", async () => {
   const message = "Cette date est hors de ce que le serveur sait lire.";
   simuler({
-    "/api/sites": ok(SITES),
+    ...COMMUN,
     [API]: () => json(422, { detail: message, champs: { depuis: message } }),
   });
   afficher("/retours?depuis=2026-11-01&jusqua=2026-11-30");
@@ -815,6 +840,46 @@ test("422 qui nomme une date : le message du serveur s'écrit sous « Du »", as
   // L'autre date, que le serveur ne nomme pas, reste sans message.
   expect(screen.getByLabelText("Au").getAttribute("aria-invalid")).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("422 qui nomme l'auteur : le message du serveur s'écrit sous « Auteur »", async () => {
+  const message = "Cet auteur est inconnu.";
+  simuler({
+    ...COMMUN,
+    [API]: () => json(422, { detail: message, champs: { auteur: message } }),
+  });
+  afficher("/retours?auteur=999");
+  const auteur = screen.getByLabelText("Auteur");
+  await waitFor(() => expect(auteur.getAttribute("aria-invalid")).toBe("true"));
+  expect(
+    document.getElementById(auteur.getAttribute("aria-describedby")!)
+      ?.textContent,
+  ).toBe(message);
+  // L'auteur demandé, absent de la liste lue, garde son option.
+  await screen.findByRole("option", { name: "awa" });
+  expect((auteur as HTMLSelectElement).selectedOptions[0].textContent).toBe(
+    "Auteur n° 999",
+  );
+});
+
+test("la liste des auteurs ne se lit pas : l'écran le dit sous le filtre, la liste des retours reste", async () => {
+  const reseau = reseauDesRetours([ligne(1)], {
+    [AUTEURS]: () => json(403, { detail: "Vous ne lisez aucun site." }),
+  });
+  afficher("/retours?auteur=5");
+  await screen.findByText("1 retour affiché sur 1.");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "La liste des auteurs n'a pas pu être lue. Vous ne lisez aucun site.",
+  );
+  // Le filtre de l'adresse part quand même, et se dit sans le nom de l'auteur.
+  expect(parametres(reseau.vers(API)[0])).toMatchObject({ auteur: "5" });
+  expect(
+    (screen.getByLabelText("Auteur") as HTMLSelectElement).selectedOptions[0]
+      .textContent,
+  ).toBe("Auteur n° 5");
+  expect(
+    screen.getByText("depuis le 04/09/2026, tous mes sites, par l'auteur n° 5"),
+  ).toBeDefined();
 });
 
 test("le serveur ne répond pas : l'écran le dit et garde le formulaire", async () => {

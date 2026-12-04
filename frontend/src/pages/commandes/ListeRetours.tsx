@@ -39,7 +39,7 @@ import {
 import { EnteteTri } from "@/rapports/ComposantsTri";
 import { ErreurRapport } from "@/rapports/ErreurRapport";
 import { ExportExcel } from "@/rapports/ExportExcel";
-import { useArticle } from "@/rapports/journal";
+import { useArticle, useAuteurs } from "@/rapports/journal";
 import { MENTION } from "@/rapports/LigneDuJournal";
 import {
   legendeAvecOrdre,
@@ -258,10 +258,13 @@ export function ListeRetours() {
   const articleId = entierPositif(parametres.get("article"));
   const commande = (parametres.get("commande") ?? "").trim();
   const cause = causeDeLAdresse(parametres.get("cause"));
+  const auteurId = entierPositif(parametres.get("auteur"));
   const depuis = jourDeLAdresse(parametres.get("depuis"));
   const jusqua = jourDeLAdresse(parametres.get("jusqua"));
   const client = useClient(clientId);
   const article = useArticle(articleId);
+  // La liste du journal (A-27) : les auteurs des mouvements que l'on lit.
+  const auteurs = useAuteurs(true);
   const reglage = useReglage<Colonne, never>(COLONNES, {});
   const requete = {
     depuis: depuis || undefined,
@@ -272,6 +275,7 @@ export function ListeRetours() {
     commande: commande || undefined,
     article: articleId ?? undefined,
     cause,
+    auteur: auteurId ?? undefined,
     tri: reglage.tri,
     sens: reglage.sens,
   };
@@ -285,6 +289,7 @@ export function ListeRetours() {
       commande,
       articleId,
       cause,
+      auteurId,
       depuis,
       jusqua,
     ],
@@ -300,6 +305,7 @@ export function ListeRetours() {
   // Les filtres que le serveur a refusés en les nommant (422, `champs`).
   const refus =
     rapport.error instanceof RefusLu ? (rapport.error.refus.champs ?? {}) : {};
+  const auteurChoisi = auteurs.data?.elements.find((a) => a.id === auteurId);
   // La période appliquée est celle que le serveur rend, jamais calculée ici.
   const sousTitre = premiere
     ? [
@@ -312,6 +318,9 @@ export function ListeRetours() {
         article.data?.nom,
         commande ? `commande ${commande}` : undefined,
         cause ? CAUSES[cause].toLowerCase() : undefined,
+        auteurId !== null
+          ? `par ${auteurChoisi?.identifiant ?? `l'auteur n° ${auteurId}`}`
+          : undefined,
       ]
         .filter(Boolean)
         .join(", ")
@@ -341,6 +350,8 @@ export function ListeRetours() {
 
         <FiltresRetours
           sites={sites.data}
+          auteurs={auteurs.data?.elements}
+          erreurAuteurs={auteurs.isError ? auteurs.error.message : null}
           valeurs={{
             client: client.data ?? null,
             site,
@@ -350,6 +361,7 @@ export function ListeRetours() {
             article: articleId ? { id: articleId } : null,
             commande,
             cause: cause ?? "",
+            auteur: auteurId === null ? "" : String(auteurId),
           }}
           connu={article.data}
           refus={refus}

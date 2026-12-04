@@ -135,6 +135,69 @@ export function ChampMagasinEtEntrepots({
   );
 }
 
+export type Auteur = { id: number; identifiant: string };
+
+/**
+ * « Auteur » (A-27 ; journal d'E-32, liste des retours d'E-34) : l'identifiant
+ * de l'auteur, ou vide pour tout le monde. Un choix de l'adresse absent de la
+ * liste lue garde son option : la liste dit ce que l'écran demande, le serveur
+ * juge. `erreurDeLecture` : la liste n'a pas pu être lue ; `erreur` : le refus
+ * du serveur qui nomme ce filtre.
+ */
+export function ChampAuteur({
+  id,
+  auteurs,
+  valeur,
+  erreurDeLecture,
+  erreur,
+  onChange,
+}: {
+  id: string;
+  auteurs: Auteur[] | undefined;
+  valeur: string;
+  erreurDeLecture: string | null;
+  erreur?: string;
+  onChange: (valeur: string) => void;
+}) {
+  const absent =
+    valeur !== "" && !auteurs?.some((auteur) => String(auteur.id) === valeur);
+  const decrit = [
+    erreur ? `${id}-refus` : null,
+    erreurDeLecture ? `${id}-erreur` : null,
+  ].filter(Boolean);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>Auteur</Label>
+      <select
+        id={id}
+        className={CLASSES_CHOIX}
+        value={valeur}
+        aria-invalid={erreur ? true : undefined}
+        aria-describedby={decrit.length > 0 ? decrit.join(" ") : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Tout le monde</option>
+        {auteurs?.map((auteur) => (
+          <option key={auteur.id} value={auteur.id}>
+            {auteur.identifiant}
+          </option>
+        ))}
+        {absent && <option value={valeur}>Auteur n° {valeur}</option>}
+      </select>
+      {erreur && <MessageDeChamp id={`${id}-refus`}>{erreur}</MessageDeChamp>}
+      {erreurDeLecture && (
+        <p
+          id={`${id}-erreur`}
+          role="alert"
+          className="text-sm font-semibold text-refus"
+        >
+          La liste des auteurs n'a pas pu être lue. {erreurDeLecture}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ChampJour({
   id,
   libelle,
