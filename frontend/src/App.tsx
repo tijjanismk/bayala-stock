@@ -18,6 +18,7 @@ import { ListeClients } from "@/pages/clients/ListeClients";
 import { FicheCommande } from "@/pages/commandes/FicheCommande";
 import { ModifierCommande } from "@/pages/commandes/ModifierCommande";
 import { ListeALivrer } from "@/pages/commandes/ListeALivrer";
+import { ListeRetours } from "@/pages/commandes/ListeRetours";
 import { LivrerCommande } from "@/pages/commandes/LivrerCommande";
 import { LivraisonsARetourner } from "@/pages/commandes/LivraisonsARetourner";
 import { RetourLivraison } from "@/pages/commandes/RetourLivraison";
@@ -76,7 +77,8 @@ const ECRANS: RouteObject[] = [
   { path: "/commandes/:commandeId/modifier", element: <ModifierCommande /> }, // E-3
   { path: "/commandes/:commandeId/livraison", element: <LivrerCommande /> }, // E-4
   { path: "/livrer", element: <ListeALivrer /> }, // E-4
-  { path: "/retours", element: <RetourParCommande /> }, // E-5
+  { path: "/retours", element: <ListeRetours /> }, // E-34
+  { path: "/retours/nouveau", element: <RetourParCommande /> }, // E-5, E-34
   { path: "/commandes/:commandeId/retours", element: <LivraisonsARetourner /> }, // E-5
   {
     path: "/commandes/:commandeId/livraisons/:livraisonId/retour",

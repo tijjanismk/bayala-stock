@@ -4,11 +4,18 @@ import { estPermise } from "@/coque/menu";
 import { Page } from "@/coque/Page";
 import { useSession } from "@/coque/moi";
 import { cn } from "@/lib/utils";
+import { CHEMIN_NOUVEAU_RETOUR } from "@/pages/commandes/liste-retours";
+import { DROIT_RETOUR } from "@/pages/commandes/retour";
 import { EtatServeur } from "@/pages/EtatServeur";
 
 type Tuile = {
   /** Entrée du menu dont la tuile reprend le droit (T268). */
   id: string;
+  /**
+   * Le droit du geste, quand l'entrée du menu n'en demande pas : « Retours »
+   * du menu est une liste lue sans droit, la tuile reste la saisie (E-34).
+   */
+  droit?: string;
   texte: string;
   detail: string;
   chemin: string;
@@ -57,9 +64,10 @@ const TUILES: Tuile[] = [
   },
   {
     id: "retours",
+    droit: DROIT_RETOUR,
     texte: "Retour",
     detail: "Marchandise rendue par un client",
-    chemin: "/retours",
+    chemin: CHEMIN_NOUVEAU_RETOUR,
     icone: "retour",
   },
   {
@@ -92,7 +100,11 @@ const TUILES: Tuile[] = [
  */
 function tuilesPermises(droits: readonly string[] | null): Tuile[] {
   const permises = droits
-    ? TUILES.filter((tuile) => estPermise(tuile.id, droits))
+    ? TUILES.filter(
+        (tuile) =>
+          estPermise(tuile.id, droits) &&
+          (!tuile.droit || droits.includes(tuile.droit)),
+      )
     : TUILES;
   const principale =
     permises.find((tuile) => tuile.id === "commande-nouvelle") ??

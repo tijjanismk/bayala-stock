@@ -127,11 +127,13 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
     expect(screen.queryByRole("link", { name: /Correction/ })).toBeNull();
   });
 
-  test("gestionnaire de dépôt : ni commandes, ni retours, ni clients ; Entrée en tête", async () => {
+  test("gestionnaire de dépôt : ni saisie de commande ou de retour, ni clients ; Entrée en tête", async () => {
     await accueilDe(depot);
 
+    // « Retours » est une liste lue sans droit (E-34), comme « Déplacements ».
     expect(entreesDuMenu()).toEqual([
       "Accueil",
+      "Retours",
       "Stock",
       "Entrée",
       "Déplacer de la marchandise",
@@ -139,7 +141,12 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Articles",
       "Rapports",
     ]);
-    expect(screen.queryByText("Commandes")).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Nouvelle commande" }),
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Livrer" })).toBeNull();
+    // Un groupe du menu sans entrée permise ne montre pas son titre.
+    expect(screen.queryByText("Paramètres")).toBeNull();
     expect(tuiles()).toEqual([
       "Entrée",
       "Déplacer de la marchandise",

@@ -297,6 +297,17 @@ describe("partir d'une livraison", () => {
     expect(routeur.state.location.pathname).toBe(FORMULAIRE);
   });
 
+  test("le fil d'Ariane de la saisie ramène à la liste des retours (E-34)", async () => {
+    fauxServeur();
+    afficher("/commandes/42/retours", MAGASINIER);
+    await ouvrirFormulaire();
+    expect(
+      within(screen.getByRole("navigation", { name: "Fil d'Ariane" }))
+        .getByRole("link", { name: "Retours" })
+        .getAttribute("href"),
+    ).toBe("/retours");
+  });
+
   test("le bouton de la fiche suit le droit et le livré lu du serveur", async () => {
     fauxServeur();
     afficher("/commandes/42", SANS_RETOUR);
@@ -320,9 +331,9 @@ describe("partir d'une livraison", () => {
     ).toBeNull();
   });
 
-  test("« Retours » du menu : le numéro de la commande mène à ses livraisons", async () => {
+  test("« Enregistrer un retour » (/retours/nouveau, E-34) : le numéro de la commande mène à ses livraisons", async () => {
     fauxServeur();
-    const routeur = afficher("/retours", MAGASINIER);
+    const routeur = afficher("/retours/nouveau", MAGASINIER);
     const numero = await screen.findByLabelText("Numéro de la commande");
     fireEvent.change(numero, { target: { value: "quarante" } });
     fireEvent.click(
