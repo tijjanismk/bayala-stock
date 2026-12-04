@@ -297,6 +297,17 @@ describe("partir d'une livraison", () => {
     expect(routeur.state.location.pathname).toBe(FORMULAIRE);
   });
 
+  test("le fil d'Ariane de la saisie ramène à la liste des retours (E-34)", async () => {
+    fauxServeur();
+    afficher("/commandes/42/retours", MAGASINIER);
+    await ouvrirFormulaire();
+    expect(
+      within(screen.getByRole("navigation", { name: "Fil d'Ariane" }))
+        .getByRole("link", { name: "Retours" })
+        .getAttribute("href"),
+    ).toBe("/retours");
+  });
+
   test("le bouton de la fiche suit le droit et le livré lu du serveur", async () => {
     fauxServeur();
     afficher("/commandes/42", SANS_RETOUR);

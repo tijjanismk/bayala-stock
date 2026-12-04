@@ -496,6 +496,36 @@ test("« Effacer les filtres » retire tous les filtres de la requête et de l'a
   expect(screen.getByLabelText("Cause")).toHaveProperty("value", "");
 });
 
+test("« Effacer les filtres » garde le tri de l'adresse et vide le texte tapé dans une recherche", async () => {
+  const reseau = reseauDesRetours([ligne(1)], {
+    "/api/clients": ok({ total: 1, elements: [SIDIBE] }),
+  });
+  const routeur = afficher("/retours?cause=client&tri=quantite&sens=desc");
+  await screen.findByText("1 retour affiché sur 1.");
+  // Un nom tapé sans choisir de client : il reste dans le champ de recherche.
+  fireEvent.change(screen.getByRole("combobox", { name: "Client" }), {
+    target: { value: "Sidi" },
+  });
+  await screen.findByRole("option", { name: /Boutique Sidibé/ });
+
+  fireEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
+
+  await waitFor(() =>
+    expect(parametres(reseau.vers(API).at(-1))).toEqual({
+      tri: "quantite",
+      sens: "desc",
+      page: "1",
+      par_page: "50",
+    }),
+  );
+  expect(adresse(routeur)).toEqual({ tri: "quantite", sens: "desc" });
+  expect(screen.getByRole("combobox", { name: "Client" })).toHaveProperty(
+    "value",
+    "",
+  );
+  expect(screen.getByLabelText("Cause")).toHaveProperty("value", "");
+});
+
 test("une adresse mal formée n'envoie pas ses filtres : le serveur ne reçoit que ce que l'écran sait écrire", async () => {
   const reseau = reseauDesRetours();
   afficher(
@@ -767,6 +797,24 @@ test("422 qui nomme un filtre : le message du serveur s'écrit sous ce champ, et
   );
   expect(commande).toHaveProperty("value", long);
   expect(magasin.getAttribute("aria-invalid")).toBeNull();
+});
+
+test("422 qui nomme une date : le message du serveur s'écrit sous « Du »", async () => {
+  const message = "Cette date est hors de ce que le serveur sait lire.";
+  simuler({
+    "/api/sites": ok(SITES),
+    [API]: () => json(422, { detail: message, champs: { depuis: message } }),
+  });
+  afficher("/retours?depuis=2026-11-01&jusqua=2026-11-30");
+  expect((await screen.findByRole("alert")).textContent).toContain(message);
+  const du = screen.getByLabelText("Du");
+  expect(du.getAttribute("aria-invalid")).toBe("true");
+  expect(
+    document.getElementById(du.getAttribute("aria-describedby")!)?.textContent,
+  ).toBe(message);
+  // L'autre date, que le serveur ne nomme pas, reste sans message.
+  expect(screen.getByLabelText("Au").getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
 });
 
 test("le serveur ne répond pas : l'écran le dit et garde le formulaire", async () => {

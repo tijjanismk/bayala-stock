@@ -145,6 +145,8 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       screen.queryByRole("link", { name: "Nouvelle commande" }),
     ).toBeNull();
     expect(screen.queryByRole("link", { name: "Livrer" })).toBeNull();
+    // Un groupe du menu sans entrée permise ne montre pas son titre.
+    expect(screen.queryByText("Paramètres")).toBeNull();
     expect(tuiles()).toEqual([
       "Entrée",
       "Déplacer de la marchandise",

@@ -97,7 +97,26 @@ const ENTIER = `${REPLI_CASE} @max-[40rem]:col-span-6`;
 const CHIFFRE = `${DEMI} text-right whitespace-nowrap tabular-nums @max-[40rem]:text-left`;
 const REPLI_ENTETES =
   "hover:bg-transparent @max-[40rem]:flex @max-[40rem]:flex-wrap @max-[40rem]:gap-x-4 @max-[40rem]:px-3";
-const REPLI_ENTETE = "@max-[40rem]:border-l-0! @max-[40rem]:p-0";
+// Repliés, les boutons de tri gardent 44 px de large (« Par » est court).
+const REPLI_ENTETE =
+  "@max-[40rem]:border-l-0! @max-[40rem]:p-0 @max-[40rem]:[&>button]:min-w-11";
+
+/**
+ * La date et l'heure d'un retour. Repliée à 320 px, la demi-largeur de la case
+ * ne les tient pas sur une ligne : la coupure se fait entre le jour et
+ * l'heure, jamais dans l'un des deux.
+ */
+function DateEtHeure({ iso }: { iso: string }) {
+  const texte = dateHeureCourte(iso);
+  const coupure = texte.indexOf(" ");
+  if (coupure < 0) return texte;
+  return (
+    <>
+      <span className="whitespace-nowrap">{texte.slice(0, coupure)}</span>{" "}
+      <span className="whitespace-nowrap">{texte.slice(coupure + 1)}</span>
+    </>
+  );
+}
 
 /** Une case qui porte son libellé quand la table est repliée (l'en-tête n'est plus au-dessus d'elle). */
 function Case({
@@ -135,9 +154,12 @@ function LigneDeRetour({ ligne }: { ligne: LigneRetour }) {
     <TableRow role="row" className={REPLI_LIGNE}>
       <TableCell
         role="cell"
-        className={cn("whitespace-nowrap @max-[40rem]:self-center", DEMI)}
+        className={cn(
+          "@max-[40rem]:self-center @min-[40rem]:whitespace-nowrap",
+          DEMI,
+        )}
       >
-        {dateHeureCourte(ligne.date_reelle)}
+        <DateEtHeure iso={ligne.date_reelle} />
       </TableCell>
       <TableCell role="cell" className={DEMI}>
         <LienDeLigne to={`/operations/${ligne.operation_id}`}>
@@ -175,14 +197,7 @@ function LigneDeRetour({ ligne }: { ligne: LigneRetour }) {
       <Case colonne="cause_libelle" className={ENTIER}>
         {ligne.cause_libelle}
       </Case>
-      <Case
-        colonne="motif"
-        className={cn(
-          "min-w-44 break-words",
-          ENTIER,
-          !ligne.motif && "@max-[40rem]:hidden",
-        )}
-      >
+      <Case colonne="motif" className={cn("min-w-44 break-words", ENTIER)}>
         {ligne.motif}
       </Case>
       <Case colonne="auteur" className={ENTIER}>
