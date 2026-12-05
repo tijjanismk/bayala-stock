@@ -1,4 +1,5 @@
-"""Gestes sur les sites qui touchent deux règles de l'ADR 0023 (M-22).
+"""Gestes sur les sites qui touchent deux règles de l'ADR 0023 (M-22), et fiche de la
+société (ADR 0029, M-26).
 
 - `creer_magasin` : un magasin naît avec son premier dépôt (« entrepôt » à l'écran), dans
   une seule transaction ; si l'un des deux est refusé, rien n'est écrit (B1).
@@ -10,6 +11,11 @@
 Les refus de saisie sont des `ValidationError` (champ par champ, 422 dans l'API, comme
 toute écriture des référentiels, T182) ; le refus du droit est un `RefusMetier` avec
 `details["droit"]` (403).
+
+Fiche de la société (M-26) : `lire_societe()` se passe de droit (l'en-tête des documents la
+lit, A-33) ; `enregistrer_societe`, `poser_logo` et `retirer_logo` jugent eux-mêmes le droit
+`referentiels.gerer_societe` (utilisateur actif), avant de lire la saisie. Le logo est jugé
+par `metier.societe.controler_logo` ; son refus est une `ValidationError` sur `logo`.
 """
 
 from django.core.exceptions import ValidationError
@@ -18,8 +24,9 @@ from django.db import connection, transaction
 from audit.middleware import REGLAGE as REGLAGE_AUTEUR
 from metier.erreurs import RefusMetier
 from metier.referentiels import controler_droit_de_reglage
+from metier.societe import DROIT_SOCIETE, controler_droit_societe, controler_logo
 
-from .models import Site
+from .models import Site, Societe
 
 MESSAGE_NOM_PRIS = "Ce nom existe déjà."
 
@@ -118,3 +125,90 @@ def _poser_auteur(utilisateur) -> None:
             curseur.execute(
                 "SELECT set_config(%s, %s, true)", [REGLAGE_AUTEUR, str(utilisateur.pk)]
             )
+
+
+# Fiche de la société (ADR 0029, M-26).
+
+MESSAGE_FICHE_D_ABORD = "Enregistrez d'abord le nom de la société, puis son logo."
+
+
+def lire_societe() -> Societe | None:
+    """La fiche de la société, ou `None` tant qu'elle n'est pas enregistrée ; sans droit à
+    juger (l'en-tête des documents la lit). Le logo est rendu en `bytes` (ou `None`)."""
+    societe = Societe.objects.filter(pk=Societe.ID_UNIQUE).first()
+    if societe is not None and societe.logo is not None:
+        societe.logo = bytes(societe.logo)
+    return societe
+
+
+def enregistrer_societe(
+    utilisateur, *, nom: str, adresse: str = "", telephone: str = "", nif: str = "", rccm: str = ""
+) -> Societe:
+    """Crée la fiche ou la modifie (nom obligatoire, le reste peut être vide) ; les textes
+    sont pris sans les espaces des bords. Le logo n'est pas touché.
+
+    Refus : `RefusMetier` sans le droit (`details["droit"]`) ; `ValidationError` champ par
+    champ (nom vide, texte trop long)."""
+    _juger_droit(utilisateur)
+    with transaction.atomic():
+        societe = _fiche_verrouillee() or Societe(pk=Societe.ID_UNIQUE)
+        champs = {
+            "nom": nom,
+            "adresse": adresse,
+            "telephone": telephone,
+            "nif": nif,
+            "rccm": rccm,
+        }
+        for champ, valeur in champs.items():
+            setattr(societe, champ, (valeur or "").strip())
+        societe.full_clean()
+        _poser_auteur(utilisateur)
+        if societe._state.adding:
+            societe.save(force_insert=True)
+        else:
+            societe.save(update_fields=list(champs))
+    return lire_societe()
+
+
+def poser_logo(utilisateur, contenu: bytes) -> Societe:
+    """Pose ou remplace le logo, après `controler_logo` ; le type gardé est celui lu dans
+    les octets. La fiche doit exister (son nom est obligatoire).
+
+    Refus : `RefusMetier` sans le droit ; `ValidationError` sur `logo` (logo refusé, ou
+    fiche pas encore enregistrée)."""
+    _juger_droit(utilisateur)
+    try:
+        type_, _largeur, _hauteur = controler_logo(bytes(contenu))
+    except RefusMetier as refus:
+        raise ValidationError({"logo": refus.message}) from refus
+    with transaction.atomic():
+        societe = _fiche_verrouillee()
+        if societe is None:
+            raise ValidationError({"logo": MESSAGE_FICHE_D_ABORD})
+        societe.logo, societe.logo_type = bytes(contenu), type_
+        _poser_auteur(utilisateur)
+        societe.save(update_fields=["logo", "logo_type"])
+    return lire_societe()
+
+
+def retirer_logo(utilisateur) -> Societe | None:
+    """Retire le logo ; sans fiche ou sans logo, rien ne s'écrit. Refus : `RefusMetier` sans
+    le droit."""
+    _juger_droit(utilisateur)
+    with transaction.atomic():
+        societe = _fiche_verrouillee()
+        if societe is not None and societe.logo is not None:
+            societe.logo, societe.logo_type = None, ""
+            _poser_auteur(utilisateur)
+            societe.save(update_fields=["logo", "logo_type"])
+    return lire_societe()
+
+
+def _juger_droit(utilisateur) -> None:
+    controler_droit_societe(
+        utilisateur is not None and utilisateur.is_active and utilisateur.has_perm(DROIT_SOCIETE)
+    )
+
+
+def _fiche_verrouillee() -> Societe | None:
+    return Societe.objects.select_for_update().filter(pk=Societe.ID_UNIQUE).first()

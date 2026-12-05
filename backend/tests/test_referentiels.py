@@ -301,6 +301,10 @@ DECLENCHEURS_ATTENDUS = {
         "t_referentiels_site_reglage_par_defaut",  # ADR 0023, `0003` (M-22)
         "t_referentiels_site_dernier_depot",  # ADR 0023, `0003` (M-22)
     },
+    "referentiels_societe": {  # M-26 (ADR 0029)
+        "t_referentiels_societe_sans_suppression",
+        "t_referentiels_societe_audit",  # fonction à elle : le logo résumé
+    },
     "referentiels_unite": {  # M-16 (ADR 0017)
         "t_referentiels_unite_nom_immuable",
         "t_referentiels_unite_identite_immuable",

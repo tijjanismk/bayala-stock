@@ -64,6 +64,8 @@ PROPOSITION: dict[str, list[str]] = {
 # au chef plus tard (T131).
 HORS_GROUPES: dict[str, str] = {
     "referentiels.gerer_sites": "créer et archiver un site : superutilisateurs seuls (ADR 0010)",
+    "referentiels.gerer_societe": "modifier la fiche de la société : superutilisateurs seuls "
+    "(ADR 0029)",
     "stock.antidater": "dater la veille ou l'avant-veille : date du jour (H35, 2026-12-03)",
     "stock.antidater_long": "dater jusqu'à sept jours : date du jour (H35, 2026-12-03)",
 }
