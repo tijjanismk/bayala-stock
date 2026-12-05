@@ -1085,6 +1085,98 @@
         ]
       }
     },
+    "/api/operations/{operation_id}.pdf": {
+      "get": {
+        "operationId": "bon_d_operation_pdf",
+        "summary": "Bon d'une opération en PDF, en A4 ou en A5 (mêmes droits que son détail)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stock"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/operations/{operation_id}": {
       "get": {
         "operationId": "lire_operation",
@@ -11446,6 +11538,23 @@
           "archive"
         ],
         "title": "UniteSortie",
+        "type": "object"
+      },
+      "DemandeDeBon": {
+        "additionalProperties": false,
+        "description": "A4 par défaut ; l'écran passe toujours le format choisi à l'impression (E-46).",
+        "properties": {
+          "format": {
+            "default": "a4",
+            "enum": [
+              "a4",
+              "a5"
+            ],
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "title": "DemandeDeBon",
         "type": "object"
       },
       "LigneOperation": {

@@ -144,6 +144,10 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/operations/{operation_id}"): lambda m: Appel(
         f"/operations/{operation_du_site_interdit(m).pk}"
     ),
+    # A-33 : le bon d'une opération en PDF, mêmes droits que son détail
+    ("GET", "/operations/{operation_id}.pdf"): lambda m: Appel(
+        f"/operations/{operation_du_site_interdit(m).pk}.pdf?format=a5"
+    ),
     **exemples_commandes.EXEMPLES,  # A-3
     **exemples_transferts.EXEMPLES,  # A-4
     **exemples_inventaires.EXEMPLES,  # A-24 (ADR 0025)

@@ -17,6 +17,9 @@ requête de `stock/` et laissent `config/erreurs.py` traduire les refus (T177).
   « remplace » et « remplacé par » (T943, T944) ; un envoi remplacé n'est plus « en cours ».
 - Détail d'une opération (A-28) : `document_id`, l'id de la livraison, de l'annulation ou du
   retour qu'elle porte ; une annulation dit aussi sa commande et son client.
+- Bon d'une opération (A-33, ADR 0028) : `GET /operations/{id}.pdf?format=a4|a5`, le PDF
+  fabriqué par `documents/bons.py` depuis le même détail, avec les mêmes droits et sites ;
+  5 000 lignes au plus (`metier/documents.py`).
 """
 
 import re
@@ -38,7 +41,10 @@ from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
+from documents.bons import bon_d_operation
+from documents.pdf import FICHIER_PDF, reponse_pdf
 from metier.dates import jour_a_bamako
+from metier.documents import controler_lignes_du_bon
 from metier.numeros import numero_commande, numero_operation
 from rapports import export
 from rapports.commun import FICHIER_XLSX, nom_de_fichier
@@ -257,6 +263,46 @@ def operation_lisible(utilisateur, operation_id: int) -> Operation:
     if operation is None:
         raise Http404(MESSAGE_OPERATION_INCONNUE)
     return operation
+
+
+class DemandeDeBon(Schema):
+    """A4 par défaut ; l'écran passe toujours le format choisi à l'impression (E-46)."""
+
+    model_config = {"extra": "forbid"}
+    format: Literal["a4", "a5"] = "a4"
+
+
+def noms_des_sites(utilisateur, detail: dict) -> dict[int, str]:
+    """« nom (code) » des autres sites des lignes (un envoi touche l'origine et la
+    destination), lus par le filtre central comme l'écran les lit (`GET /api/sites`) : un site
+    hors du périmètre n'a pas de nom ici, le bon dit « Site n° 3 » comme l'écran (T1211)."""
+    ids = {ligne["site_id"] for ligne in detail["lignes"]} - {detail["site_id"]}
+    lisibles = sites_en_lecture(utilisateur).filter(pk__in=ids)
+    return {s.pk: f"{s.nom} ({s.code})" for s in lisibles}
+
+
+# La route `.pdf` passe avant sa jumelle, comme les fichiers Excel (A-11).
+@router.get(
+    "/operations/{operation_id}.pdf",
+    auth=porte(site=OBJET),
+    response={404: Erreur, **ERREURS},  # 422 : format inconnu, plus de 5 000 lignes
+    openapi_extra=FICHIER_PDF,
+    operation_id="bon_d_operation_pdf",
+    summary="Bon d'une opération en PDF, en A4 ou en A5 (mêmes droits que son détail)",
+)
+def bon_d_operation_pdf(request, operation_id: int, demande: Query[DemandeDeBon]):
+    operation = operation_lisible(request.user, operation_id)
+    # Compté avant d'être lu : rien n'est chargé au-delà du plafond (porteur, 2026-12-05).
+    controler_lignes_du_bon(Mouvement.objects.filter(operation=operation).count())
+    detail = detailler(operation)
+    contenu = bon_d_operation(
+        detail,
+        demande.format,
+        imprime_le=timezone.now(),
+        noms_des_sites=noms_des_sites(request.user, detail),
+        entete=None,  # M-26 : la fiche de la société, quand elle sera dans main (ADR 0029)
+    )
+    return reponse_pdf(contenu, detail["numero"])
 
 
 @router.get(
