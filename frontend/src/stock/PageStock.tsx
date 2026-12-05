@@ -78,23 +78,12 @@ function lirePage(filtres: Filtres, page: number) {
   );
 }
 
-function Carte({
-  titre,
-  valeur,
-  detail,
-}: {
-  titre: string;
-  valeur: number;
-  detail?: string;
-}) {
+function Carte({ titre, valeur }: { titre: string; valeur: number }) {
   return (
     <li>
       <Card className="h-full gap-1">
         <span className="text-muted-foreground">{titre}</span>
         <span className="text-2xl font-bold">{nombreLisible(valeur)}</span>
-        {detail && (
-          <span className="text-sm text-muted-foreground">{detail}</span>
-        )}
       </Card>
     </li>
   );
@@ -151,17 +140,8 @@ export function PageStock() {
 
         {premiere && (
           // Les compteurs tels que le serveur les rend (A-11), sans les réinterpréter.
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Carte titre="Articles en stock" valeur={premiere.en_stock} />
-            <Carte
-              titre={
-                site === TOUS
-                  ? "Articles en transit"
-                  : "Articles en transit vers ce site"
-              }
-              valeur={premiere.en_transit}
-              detail={`dans ${nombreLisible(premiere.envois)} ${premiere.envois > 1 ? "envois" : "envoi"}`}
-            />
             <Carte titre="Articles à zéro" valeur={premiere.a_zero} />
           </ul>
         )}
@@ -194,7 +174,7 @@ export function PageStock() {
           <Table aria-labelledby="legende-stock">
             <TableCaption id="legende-stock">
               {site === TOUS
-                ? "Stock de tous mes sites, transit compris"
+                ? "Stock de tous mes sites"
                 : `Stock du site ${nomSite}`}
               {/* Le formulaire ne s'imprime pas : la légende dit le filtre. */}
               {negatifs ? ", stocks négatifs seulement" : ""},{" "}
@@ -205,7 +185,6 @@ export function PageStock() {
                 <TableHead>Article</TableHead>
                 <TableHead>Code</TableHead>
                 <TableHead className="text-right">Disponible</TableHead>
-                <TableHead className="text-right">En transit</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead>Unité</TableHead>
               </TableRow>
@@ -227,9 +206,6 @@ export function PageStock() {
                         négatif
                       </span>
                     )}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    {stockLisible(ligne.transit)}
                   </TableCell>
                   <TableCell className="text-right font-semibold whitespace-nowrap">
                     {stockLisible(ligne.total)}
