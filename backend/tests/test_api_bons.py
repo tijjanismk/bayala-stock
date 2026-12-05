@@ -13,6 +13,7 @@ from lire_pdf import pages, plat
 
 from commandes.livraisons import livrer
 from commandes.services import LigneDemandee, creer_commande
+from metier import documents as documents_metier
 from referentiels.models import Article, Client, Site
 from stock.entrees import saisir_entree
 from tests.test_api_stock import a, compte, connecte, correction, entree, envoi
@@ -90,6 +91,7 @@ def test_le_bon_de_livraison_sort_en_a4_avec_ses_lignes_et_ses_quantites_exactes
     assert reponse.status_code == 200
     assert reponse["Content-Type"] == "application/pdf"
     assert reponse["Content-Disposition"] == f'inline; filename="LIV-{operation.pk}.pdf"'
+    assert reponse["Cache-Control"] == "private, no-store"  # un bon change s'il est remplacé
     lues = pages(reponse.content)
     assert [taille(p) for p in lues] == [A4]
     texte = plat(lues[0].texte)
@@ -105,7 +107,12 @@ def test_le_bon_sort_en_a5_quand_on_le_demande(livraison, magasin):
     reponse = bon(connecte(compte(magasin)), livraison.operation.pk, format="a5")
 
     assert reponse.status_code == 200
-    assert [taille(p) for p in pages(reponse.content)] == [A5]
+    lues = pages(reponse.content)
+    assert [taille(p) for p in lues] == [A5]
+    texte = plat(lues[0].texte)
+    assert texte.startswith(f"Bon de livraison LIV-{livraison.operation.pk} Magasin 1 (MAG1) ")
+    assert "Kɔnɛ ŋɔ ƐƆƝŊ KON 12,5 pièce" in texte
+    assert "Client : Ɲɛmɛ Diarra, Bozola" in texte
 
 
 @pytest.mark.parametrize("format", ["a3", "A4", "", "lettre"])
@@ -164,3 +171,42 @@ def test_le_bon_de_correction_dit_le_motif_et_le_mouvement(chef, magasin, riz):
     assert texte.startswith(f"Bon de correction COR-{operation.pk} ")
     assert "Saisi par : chef" in texte and "Motif : Sac percé" in texte
     assert "RIZ sort 1,5 pièce" in texte
+
+
+def test_l_origine_qui_ne_lit_pas_la_destination_lit_site_n(chef, magasin, riz):
+    """Les noms des autres sites passent par le filtre central, comme à l'écran (T1211)."""
+    loin = Site.objects.create(code="MAG9", nom="Magasin Lointain", nature="magasin")
+    entree(chef, magasin, a(1), riz, "10")
+    operation = envoi(chef, magasin, loin, a(2), riz, "3")
+
+    texte = plat(pages(bon(connecte(compte(magasin)), operation.pk).content)[0].texte)
+
+    assert f"RIZ Site n° {loin.pk}, en transit entre 3 pièce" in texte
+    assert "Lointain" not in texte
+
+
+def trois_lignes(chef, magasin):
+    articles = [Article.objects.create(code=f"A{i}", nom=f"Article {i}") for i in range(3)]
+    return saisir_entree(
+        chef,
+        site=magasin,
+        date_reelle=a(1),
+        cle=uuid.uuid4(),
+        lignes=[(article.pk, "1") for article in articles],
+        maintenant=a(1),
+    ).operation
+
+
+def test_un_bon_au_dela_du_plafond_est_refuse_avec_ce_qu_il_faut_faire(chef, magasin, monkeypatch):
+    """Le plafond (5 000, `test_metier_documents.py`) est baissé à 2 puis à 3 : la route le lit."""
+    operation = trois_lignes(chef, magasin)
+    navigateur = connecte(compte(magasin))
+
+    monkeypatch.setattr(documents_metier, "MAX_LIGNES_PDF", 2)
+    refus = bon(navigateur, operation.pk)
+    monkeypatch.setattr(documents_metier, "MAX_LIGNES_PDF", 3)
+    accepte = bon(navigateur, operation.pk)
+
+    assert refus.status_code == 422
+    assert refus.json()["detail"] == documents_metier.MESSAGE_BON_TROP_LONG
+    assert accepte.status_code == 200

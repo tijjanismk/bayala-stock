@@ -1,11 +1,14 @@
 """Relire un PDF de ReportLab dans un test, sans dépendance (A-33) : taille et texte des pages.
 
-Ce que ReportLab écrit, et que cette aide suppose (le test `test_lire_pdf_*` le garde) :
+Ce que ReportLab écrit, et que cette aide suppose (les tests de `test_documents_pdf.py` le
+gardent : s'il changeait, ils ne reliraient plus rien) :
 - chaque page porte sa `/MediaBox` et ses `/Contents` ; `/Kids` donne leur ordre ;
 - les flux sont en `/ASCII85Decode` et `/FlateDecode` (zlib), ou en clair ;
 - une police embarquée est découpée en sous-ensembles (`/F2+0`, `/F2+1`) dont le texte est un
   code d'un octet par glyphe ; la table `/ToUnicode` de chaque sous-ensemble le traduit.
-Ce n'est pas un lecteur de PDF : il ne lit que ce que ReportLab produit.
+Ce n'est pas un lecteur de PDF : il ne lit que ce que ReportLab produit, et il lit l'ordre du
+texte, pas sa place sur la page (deux cellules voisines se suivent, une coupure de ligne dans une
+cellule donne un retour à la ligne). Un glyphe absent de la police se relit « \x00 ».
 """
 
 import base64

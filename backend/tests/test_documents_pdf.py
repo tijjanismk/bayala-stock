@@ -18,6 +18,8 @@ from documents.bons import BONS, MENTION_SIGNATURE, SANS_MOUVEMENT, bon_d_operat
 from documents.ecriture import date_longue, mouvement_lisible, quantite_lisible, sans_signe
 from documents.pdf import POLICE, POLICE_GRASSE, Document, EnTete, fabriquer
 from metier.dates import FUSEAU
+from metier.quantites import PLAFOND
+from stock.models import Nature
 
 A4 = (595.2756, 841.8898)  # en points : 210 x 297 mm
 A5 = (419.5276, 595.2756)  # 148 x 210 mm
@@ -135,7 +137,7 @@ def test_le_meme_document_donne_le_meme_fichier():
 
 @pytest.mark.parametrize("police", [POLICE, POLICE_GRASSE])
 def test_la_police_embarquee_porte_les_lettres_du_bambara(police):
-    """Sans ce glyphe, ReportLab dessinerait un carré vide, et le texte relu serait juste."""
+    """Sans ce glyphe, ReportLab dessinerait un carré vide (relu « \x00 », voir le témoin)."""
     face = pdfmetrics.getFont(police).face
     manquent = [c for c in BAMBARA + INSECABLE + "éèàçôœ" if ord(c) not in face.charToGlyph]
 
@@ -151,7 +153,19 @@ def test_un_nom_avec_les_lettres_du_bambara_sort_lisible():
     assert nom in texte
     assert "Client : Kɔnɛ Ŋaɲa, Badalabougou" in texte
     assert "ƐƆ-1" in texte  # en gras, dans l'en-tête
-    assert "\ufffd" not in texte
+    assert "\x00" not in texte  # un glyphe absent se relit ainsi (témoin ci-dessous)
+
+
+def test_temoin_un_glyphe_absent_de_la_police_se_relit_nul():
+    """Le garde du test précédent sait échouer : U+4E2D, que Noto Sans n'a pas."""
+    pdf = fabriquer(
+        "a4",
+        Document("Essai", "ESS-1"),
+        lambda m: [Paragraph(chr(0x4E2D), m.normal)],
+        imprime_le=MOMENT,
+    )
+
+    assert "\x00" in pages(pdf)[0].texte
 
 
 def test_sans_fiche_de_societe_l_en_tete_commence_par_le_titre():
@@ -230,7 +244,12 @@ def test_chaque_page_dit_page_x_sur_y_et_repete_l_en_tete_et_les_titres_des_colo
 # Bon d'une opération : chaque nature
 
 
-@pytest.mark.parametrize("nature", sorted(BONS))
+def test_chaque_nature_d_operation_a_un_bon():
+    """Une nature neuve sans bon ferait un 500 (`BONS[nature]`) : ce test tombe avant."""
+    assert set(BONS) == set(Nature.values)
+
+
+@pytest.mark.parametrize("nature", Nature.values)
 def test_chaque_nature_a_son_bon_son_titre_et_ses_signatures(nature):
     bon = BONS[nature]
 
@@ -309,3 +328,36 @@ def test_un_motif_tres_long_passe_d_une_page_a_l_autre():
     pdf = bon_d_operation(detail(nature="correction", motif=motif), "a5", imprime_le=MOMENT)
 
     assert len(pages(pdf)) > 1
+
+
+@pytest.mark.parametrize("format", ["a4", "a5"])
+@pytest.mark.parametrize(("nature", "site_id"), [("livraison", 1), ("livraison", 2), ("envoi", 2)])
+@pytest.mark.parametrize("valeur", [f"-{PLAFOND}", "-10000000.250", "-999999999.990"])
+@pytest.mark.parametrize("code", ["ART-00001", "IMPORT-FOURNISSEUR-2026-00042"])
+def test_un_grand_nombre_et_un_code_tiennent_sur_une_ligne(format, nature, site_id, valeur, code):
+    """Jusqu'au plafond d'une quantité, en A4 et en A5, avec et sans la colonne « Site » : le
+    nombre, le code d'article (30 caractères au plus) et l'unité sont chacun une ligne du texte
+    relu (pas `plat`, qui recollerait deux morceaux)."""
+    bon = BONS[nature]
+    ecrit = sans_signe(valeur) if bon.sens_unique else mouvement_lisible(valeur)
+    lignes = [{**ligne(quantite=valeur, site_id=site_id, code=code), "unite": "kilogramme"}]
+
+    pdf = bon_d_operation(
+        detail(nature=nature, lignes=lignes), format, imprime_le=MOMENT, noms_des_sites={2: "B"}
+    )
+    texte = pages(pdf)[0].texte
+
+    assert ("Site" in texte.splitlines()) == (site_id == 2)
+    assert ecrit.replace(INSECABLE, " ") in texte.splitlines()  # l'insécable se relit en espace
+    assert "kilogramme" in texte.splitlines() and "Article" in texte.splitlines()
+    # A5, colonne « Site », code de 30 caractères : tout ne tient pas, seul le code se coupe.
+    if not (format == "a5" and site_id == 2 and len(code) > 20):
+        assert code in texte.splitlines()
+
+
+def test_un_site_sans_nom_se_dit_comme_a_l_ecran():
+    lignes = [ligne(quantite="-3.000"), ligne(quantite="3.000", site_id=7, en_transit=True)]
+
+    texte = texte_du_bon(detail(nature="envoi", lignes=lignes), "a4")
+
+    assert "Site n° 7, en transit entre 3 sac" in texte

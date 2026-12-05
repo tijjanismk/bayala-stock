@@ -284,7 +284,9 @@ def fabriquer(
 
 
 def reponse_pdf(contenu: bytes, nom: str) -> HttpResponse:
-    """Réponse 200 qui porte `<nom>.pdf`, à ouvrir dans un onglet (`inline`, E-46)."""
+    """Réponse 200 qui porte `<nom>.pdf`, à ouvrir dans un onglet (`inline`, E-46). Jamais
+    gardée en cache : un bon change quand son document est remplacé (ADR 0020)."""
     reponse = HttpResponse(contenu, content_type=TYPE_PDF)
     reponse["Content-Disposition"] = f'inline; filename="{nom}.pdf"'
+    reponse["Cache-Control"] = "private, no-store"
     return reponse

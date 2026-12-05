@@ -15,10 +15,21 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
 from reportlab.platypus import Flowable, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
 from .ecriture import date_longue, mouvement_lisible, sans_signe, texte
-from .pdf import FILET, FOND_DES_EN_TETES, Document, EnTete, Format, Mise, fabriquer
+from .pdf import (
+    FILET,
+    FOND_DES_EN_TETES,
+    POLICE,
+    POLICE_GRASSE,
+    Document,
+    EnTete,
+    Format,
+    Mise,
+    fabriquer,
+)
 
 
 @dataclass(frozen=True)
@@ -53,6 +64,7 @@ SANS_MOUVEMENT = (
 )
 AUCUN_ARTICLE = "Aucun article."
 MENTION_SIGNATURE = "Nom, date et signature"
+MARGE_DE_CELLULE = 6  # marge gauche et droite d'une cellule de `Table`, en points (défaut)
 
 
 def _informations(detail: dict, mise: Mise) -> list[Flowable]:
@@ -108,21 +120,33 @@ def _tableau(detail: dict, bon: Bon, mise: Mise, noms_des_sites: dict[int, str])
             for t in en_tetes
         ]
     ]
-    for lg in lignes:
-        quantite = (
-            sans_signe(lg["quantite"]) if bon.sens_unique else mouvement_lisible(lg["quantite"])
-        )
+    quantites = [
+        sans_signe(lg["quantite"]) if bon.sens_unique else mouvement_lisible(lg["quantite"])
+        for lg in lignes
+    ]
+    for lg, quantite in zip(lignes, quantites, strict=True):
         rang = [Paragraph(texte(lg["nom"]), mise.normal), Paragraph(texte(lg["code"]), mise.normal)]
         if avec_site:
-            site = noms_des_sites.get(lg["site_id"], "")
+            # Un site hors du périmètre se dit comme à l'écran (`nomDuSite`, T1211).
+            site = noms_des_sites.get(lg["site_id"], f"Site n° {lg['site_id']}")
             if lg["en_transit"]:
                 site = f"{site}, en transit"
             rang.append(Paragraph(texte(site), mise.normal))
-        rang += [Paragraph(quantite, mise.a_droite), Paragraph(texte(lg["unite"]), mise.normal)]
+        rang += [
+            Paragraph(texte(quantite), mise.a_droite),
+            Paragraph(texte(lg["unite"]), mise.normal),
+        ]
         rangs.append(rang)
     # « Mouvement » et « Quantité livrée » tiennent sur une ligne en A5 (vu à l'œil).
     parts = [0.3, 0.16, 0.24, 0.18, 0.12] if avec_site else [0.46, 0.18, 0.22, 0.14]
-    largeurs = [part * mise.largeur for part in parts]
+    # Quantité, unité, puis code ne se coupent pas, dans cet ordre de priorité (vu à l'œil :
+    # « ART-0000 » puis « 2 », « carto » puis « n »).
+    entiers = {
+        en_tetes.index(bon.colonne): quantites,
+        len(en_tetes) - 1: [lg["unite"] for lg in lignes],
+        1: [lg["code"] for lg in lignes],
+    }
+    largeurs = _largeurs(parts, en_tetes, entiers, mise)
     tableau = Table(rangs, colWidths=largeurs, repeatRows=1)
     tableau.setStyle(
         TableStyle(
@@ -136,6 +160,41 @@ def _tableau(detail: dict, bon: Bon, mise: Mise, noms_des_sites: dict[int, str])
         )
     )
     return tableau
+
+
+def _largeur_de(textes: list[str], police: str, mise: Mise) -> float:
+    plus_long = max((pdfmetrics.stringWidth(t, police, mise.corps) for t in textes), default=0)
+    return plus_long + 2 * MARGE_DE_CELLULE + 1
+
+
+def _largeurs(
+    parts: list[float], en_tetes: list[str], entiers: dict[int, list[str]], mise: Mise
+) -> list[float]:
+    """Les largeurs des colonnes (T1210). Une colonne de `entiers` (rang : ses textes, par ordre
+    de priorité) prend la largeur de son plus long texte, qui ne se coupe donc pas en deux
+    lignes lues comme deux valeurs : la quantité jusqu'à son plafond, 999 999 999,999
+    (`metier/quantites.py`), l'unité, le code d'article, en A4 comme en A5. Les autres colonnes
+    gardent au moins la largeur de leur titre et se partagent le reste dans leurs proportions.
+    Quand tout ne tient pas (A5, colonne « Site », code de 30 caractères), la dernière colonne
+    entière redevient libre : seul le code peut alors se couper, jamais un nombre."""
+    entiers = dict(entiers)
+    while True:
+        voulues = {
+            rang: max(parts[rang] * mise.largeur, _largeur_de(textes, POLICE, mise))
+            for rang, textes in entiers.items()
+        }
+        libres = [i for i in range(len(parts)) if i not in entiers]
+        minimums = {i: _largeur_de(en_tetes[i].split(), POLICE_GRASSE, mise) for i in libres}
+        reste = mise.largeur - sum(voulues.values()) - sum(minimums.values())
+        if reste >= 0 or len(entiers) == 1:
+            break
+        entiers.popitem()  # la moins prioritaire (le code) redevient libre
+    somme = sum(parts[i] for i in libres)
+    reste = max(reste, 0)
+    return [
+        voulues[i] if i in voulues else minimums[i] + reste * parts[i] / somme
+        for i in range(len(parts))
+    ]
 
 
 def _signatures(bon: Bon, mise: Mise) -> Flowable:
@@ -173,7 +232,8 @@ def bon_d_operation(
     entete: EnTete | None = None,
 ) -> bytes:
     """Le PDF du bon de l'opération décrite par `detail` (la sortie de `detailler`).
-    `noms_des_sites` : « nom (code) » des sites des lignes, celui de l'opération compris."""
+    `noms_des_sites` : « nom (code) » des autres sites des lignes que l'utilisateur lit ; un site
+    absent se dit « Site n° 3 », comme à l'écran (T1211)."""
     bon = BONS[detail["nature"]]
     noms = {
         detail["site_id"]: f"{detail['site_nom']} ({detail['site_code']})",

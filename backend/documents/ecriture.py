@@ -14,8 +14,9 @@ from metier.dates import FUSEAU
 
 DECIMALE = re.compile(r"(-)?(\d+)(?:\.(\d+))?")
 # Séparateur des milliers : l'écran prend l'espace fine (U+202F), mais ReportLab coupe une ligne
-# sur elle (`platypus/paragraph.py`, `_wsc`) ; seule l'espace insécable (U+00A0) tient un nombre
-# d'un seul tenant (T1192).
+# sur elle (`platypus/paragraph.py`, `_wsc`) ; l'espace insécable (U+00A0) n'y est pas une
+# coupure (T1192). Elle ne suffit pas : un mot plus large que sa colonne est coupé quand même ;
+# la colonne des quantités s'élargit donc à son plus long texte (`bons._largeurs`, T1210).
 ESPACE_INSECABLE = chr(0xA0)  # écrit ainsi : invisible dans la source sinon
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = [
