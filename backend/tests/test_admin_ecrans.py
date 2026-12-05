@@ -92,6 +92,38 @@ def test_chaque_page_a_le_lien_retour_a_l_application(connecte, adresse):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("adresse", ["/admin/password_change/", "/admin/password_change/done/"])
+def test_les_pages_du_mot_de_passe_gardent_l_en_tete_de_l_application(connecte, adresse):
+    """Django y remplace les liens de l'en-tête (« Modifier le mot de passe / Déconnexion ») :
+    les gabarits de `templates/registration/` les rendent à `base_site.html`."""
+    tete = entete(connecte.get(adresse).content.decode())
+    assert '<a href="/" class="retour-application">Retour à l\'application</a>' in tete
+    assert "<strong>Awa Traoré</strong>" in tete
+    assert '<button type="submit">Se déconnecter</button>' in tete
+    assert " / " not in re.search(r'<div id="user-tools">(.*?)</div>', tete, re.S).group(1)
+
+
+@pytest.mark.django_db
+def test_le_changement_de_mot_de_passe_marche_comme_avant(connecte, awa):
+    nouveau = "un autre mot de passe solide 2026"
+    reponse = connecte.post(
+        "/admin/password_change/",
+        {"old_password": MOT_DE_PASSE, "new_password1": nouveau, "new_password2": nouveau},
+    )
+    assert reponse.status_code == 302
+    assert reponse.url == "/admin/password_change/done/"
+    awa.refresh_from_db()
+    assert awa.check_password(nouveau)
+
+    refus = connecte.post(
+        "/admin/password_change/",
+        {"old_password": "faux", "new_password1": nouveau, "new_password2": nouveau},
+    )
+    assert refus.status_code == 200
+    assert '<p class="errornote">' in refus.content.decode()
+
+
+@pytest.mark.django_db
 def test_la_deconnexion_reste_un_envoi_protege_et_deconnecte(connecte):
     tete = entete(connecte.get("/admin/").content.decode())
     formulaire = re.search(r'<form id="logout-form"(.*?)</form>', tete, re.S).group(0)
