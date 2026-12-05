@@ -379,3 +379,115 @@ test("l'export du stock d'un site sans filtre est le fichier du site", async () 
       .getAttribute("href"),
   ).toBe("/api/stock/sites/3.xlsx");
 });
+
+// E-36 (ADR 0027, C2) : le filtre des stocks négatifs, tenu par le serveur.
+
+function pageNegative(total = 1) {
+  const page = pageStock("2026-12-04", total);
+  return {
+    ...page,
+    elements: page.elements.map((ligne) => ({
+      ...ligne,
+      disponible: "-12.000",
+      transit: "0.000",
+      total: "-12.000",
+    })),
+  };
+}
+
+test("« Stocks négatifs seulement » : la case envoie negatifs=true, l'adresse et l'Excel le gardent, la légende le dit", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": (url) =>
+      url.searchParams.get("negatifs") === "true"
+        ? pageNegative()
+        : pageStock("2026-12-04", 2),
+  });
+  const routeur = afficher("/stock");
+  await screen.findByText("Article 2");
+  // Sans le filtre, rien n'est demandé de plus.
+  expect(
+    requetes
+      .find((u) => u.pathname === "/api/stock/sites/3")!
+      .searchParams.has("negatifs"),
+  ).toBe(false);
+
+  const caseNegatifs = screen.getByRole("checkbox", {
+    name: "Stocks négatifs seulement",
+  }) as HTMLInputElement;
+  expect(caseNegatifs.checked).toBe(false);
+  // Au clavier : Espace coche, « Afficher » envoie.
+  caseNegatifs.focus();
+  fireEvent.click(caseNegatifs);
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+
+  expect(
+    await screen.findByText(
+      "Stock du site Magasin Médine, stocks négatifs seulement, 1 article",
+    ),
+  ).toBeDefined();
+  expect(routeur.state.location.search).toBe("?site=3&negatifs=true");
+  const appel = requetes
+    .filter((u) => u.pathname === "/api/stock/sites/3")
+    .pop()!;
+  expect(appel.searchParams.get("negatifs")).toBe("true");
+  expect(screen.getByRole("link", { name: /Excel/ }).getAttribute("href")).toBe(
+    "/api/stock/sites/3.xlsx?negatifs=true",
+  );
+  expect(screen.queryByText("Article 2")).toBeNull();
+});
+
+test("un stock négatif se lit avec le signe moins et son mot, sans signe dessiné", async () => {
+  simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/total": () => pageNegative(),
+  });
+  afficher("/stock?site=tous&negatifs=true");
+
+  const ligne = (await screen.findByText("Article 1")).closest("tr")!;
+  expect(
+    within(ligne)
+      .getAllByRole("cell")
+      .map((c) => c.textContent),
+  ).toEqual(["Article 1", "ART-001", "−12négatif", "0", "−12", "sac"]);
+  expect(ligne.querySelector("svg")).toBeNull();
+  // L'adresse ouvre l'écran filtre coché.
+  expect(
+    (
+      screen.getByRole("checkbox", {
+        name: "Stocks négatifs seulement",
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+  expect(screen.getByRole("link", { name: /Excel/ }).getAttribute("href")).toBe(
+    "/api/stock/total.xlsx?negatifs=true",
+  );
+});
+
+test("aucun stock négatif : l'écran le dit, et décocher revient à tout le stock", async () => {
+  const requetes = simuler({
+    "/api/sites": () => SITES,
+    "/api/stock/sites/3": (url) =>
+      url.searchParams.get("negatifs") === "true"
+        ? { ...pageStock("2026-12-04", 0), elements: [] }
+        : pageStock("2026-12-04", 1),
+  });
+  const routeur = afficher("/stock?site=3&negatifs=true");
+
+  expect(await screen.findByText("Aucun stock négatif.")).toBeDefined();
+  expect(screen.queryByRole("table")).toBeNull();
+
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Stocks négatifs seulement" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+
+  await screen.findByText("Article 1");
+  expect(routeur.state.location.search).toBe("?site=3");
+  expect(
+    requetes
+      .filter((u) => u.pathname === "/api/stock/sites/3")
+      .pop()!
+      .searchParams.has("negatifs"),
+  ).toBe(false);
+});

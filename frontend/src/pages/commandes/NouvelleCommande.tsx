@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
 import {
+  negatifsDesGestes,
   nomDeLaCommande,
   referencePourEnvoi,
   refusDeLaReference,
@@ -86,45 +87,24 @@ export function NouvelleCommande() {
     (ligne) => ligne.cle,
   );
   // « Livrer maintenant » (A-16, T765) : à qui a le droit de livrer, décochée
-  // d'avance ; le serveur juge le droit et le stock.
+  // d'avance ; le serveur juge le droit. Il ne refuse plus faute de stock : il
+  // dit le stock écrit quand il est négatif (ADR 0027).
   const livraisonPermise = peutLivrer(useDroits());
   const [livrer, setLivrer] = useState(false);
-  // Refus de stock d'une commande à livrer : « Enregistrer sans livrer » la
-  // renvoie décochée (T662, T763, T771).
-  const [sansLivrerPossible, setSansLivrerPossible] = useState(false);
   // Le site de chaque ligne refusée, nommé d'après le refus (T772).
   const [sitesRefuses, setSitesRefuses] = useState<Map<number, string>>(
     new Map(),
   );
-  const formulaire = useRef<HTMLFormElement>(null);
   // Ce que « Réessayer le même envoi » doit savoir du dernier envoi.
-  const dernierEnvoi = useRef<{
-    livree: boolean;
-    sitesEnvoyes: Map<number, string>[];
-  }>({ livree: false, sitesEnvoyes: [] });
+  const dernierEnvoi = useRef<{ sitesEnvoyes: Map<number, string>[] }>({
+    sitesEnvoyes: [],
+  });
   const geste = useGeste((corps: CorpsCommande, cle: string) =>
     api.POST("/api/commandes", {
       headers: { "Idempotency-Key": cle },
       body: corps,
     }),
   );
-  // L'offre « Enregistrer sans livrer » disparaît avec son bouton : une fois
-  // l'envoi fini et l'écran redessiné, si le focus est perdu, il va au bouton
-  // principal de la barre, le dernier (T775).
-  const rendreFocus = useRef(false);
-  useEffect(() => {
-    if (!rendreFocus.current || geste.envoi) return;
-    rendreFocus.current = false;
-    // Tombé sur la page, ou resté dans un champ que la saisie figée désactive.
-    const actif = document.activeElement;
-    if (actif && actif !== document.body && !actif.matches(":disabled")) {
-      return;
-    }
-    const boutons = formulaire.current?.querySelectorAll<HTMLElement>(
-      "[data-barre-validation] button:enabled",
-    );
-    boutons?.[boutons.length - 1]?.focus();
-  }, [geste.envoi, geste.figee]);
 
   const [allerA, setAllerA] = useState<{ client: Client | null } | null>(null);
   const choisirClient = (choisi: Client | null) => {
@@ -146,7 +126,6 @@ export function NouvelleCommande() {
 
   const conclure = (
     issue: Issue<CommandeCreee>,
-    livree: boolean,
     /** Le nom du site envoyé pour chaque ligne, par son id, dans l'ordre d'envoi. */
     sitesEnvoyes: Map<number, string>[],
   ) => {
@@ -158,10 +137,14 @@ export function NouvelleCommande() {
       navigate(`/commandes/${issue.enregistre.id}`, {
         state: {
           message: `${nomDeLaCommande(issue.enregistre.numero)} ${fait}.`,
+          // Livrée dans le même geste : le stock écrit sous zéro suit (ADR 0027).
+          negatifs: negatifsDesGestes(
+            issue.enregistre,
+            issue.enregistre.livraisons,
+          ),
         },
       });
     } else {
-      setSansLivrerPossible(livree && (issue.refus.manques?.size ?? 0) > 0);
       const noms = new Map<number, string>();
       issue.refus.sites?.forEach((site, rang) => {
         const nom = sitesEnvoyes[rang - 1]?.get(site);
@@ -189,7 +172,6 @@ export function NouvelleCommande() {
       champClient.current?.focus();
       return false;
     }
-    setSansLivrerPossible(false);
     const corps: CorpsCommande = {
       client: client.id,
       magasin: magasin.id,
@@ -216,26 +198,15 @@ export function NouvelleCommande() {
             : [[ligne.site, ligne.nomDuSite] as [number, string]]),
         ]),
     );
-    dernierEnvoi.current = { livree: avecLivraison, sitesEnvoyes };
+    dernierEnvoi.current = { sitesEnvoyes };
     const issue = await geste.envoyer(corps, envoyes, geste.refus !== null);
-    conclure(issue, avecLivraison, sitesEnvoyes);
+    conclure(issue, sitesEnvoyes);
     return true;
   };
 
   const enregistrer = async (evenement: FormEvent) => {
     evenement.preventDefault();
     await envoyer(livrer && livraisonPermise);
-  };
-
-  /** Après un refus de stock de la commande à livrer : la garder, sans livraison. */
-  const enregistrerSansLivrer = async () => {
-    if (!client) {
-      await envoyer(false);
-      return;
-    }
-    setLivrer(false);
-    rendreFocus.current = true;
-    await envoyer(false);
   };
 
   if (!sites.data?.length) {
@@ -280,7 +251,6 @@ export function NouvelleCommande() {
   return (
     <Page titre="Nouvelle commande" fil={FIL}>
       <form
-        ref={formulaire}
         onSubmit={enregistrer}
         noValidate
         onKeyDown={retenirEntree}
@@ -288,28 +258,7 @@ export function NouvelleCommande() {
         className="space-y-5"
       >
         {points.length > 0 && !geste.figee ? (
-          <>
-            <BandeauPoints points={points}>
-              {sansLivrerPossible && (
-                // Dans l'alerte, pour s'annoncer avec le refus (T775).
-                <div className="mt-3 flex flex-col items-start gap-2 border-t border-refus pt-3 text-foreground">
-                  <p>
-                    Rien n'est enregistré, ni la commande ni la livraison.
-                    Corrigez les lignes, ou gardez la commande sans la livrer :
-                    la case « Livrer maintenant » sera décochée.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={geste.envoi}
-                    onClick={enregistrerSansLivrer}
-                  >
-                    Enregistrer sans livrer
-                  </Button>
-                </div>
-              )}
-            </BandeauPoints>
-          </>
+          <BandeauPoints points={points} />
         ) : (
           <MessageEnvoi
             // Un refus qui visait des lignes est dit sous elles et compté par
@@ -441,7 +390,6 @@ export function NouvelleCommande() {
               onReessayer={async () =>
                 conclure(
                   await geste.reessayer(),
-                  dernierEnvoi.current.livree,
                   dernierEnvoi.current.sitesEnvoyes,
                 )
               }

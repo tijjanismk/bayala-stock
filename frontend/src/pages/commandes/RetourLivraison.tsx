@@ -26,6 +26,7 @@ import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import { LivraisonsEnEchec } from "@/pages/commandes/LivraisonsARetourner";
 import {
   articles,
+  negatifsDesGestes,
   nomDeLaCommande,
   type Commande,
 } from "@/pages/commandes/commandes";
@@ -249,7 +250,14 @@ function FormulaireRetour({
     // enregistrerait un second retour (comme T320).
     void queryClient.invalidateQueries({ queryKey: ["commandes"] });
     navigate(`/commandes/${commande.id}`, {
-      state: { message: annonceRetour(rendu) },
+      state: {
+        message: annonceRetour(rendu),
+        // Un retour peut laisser un stock sous zéro : le serveur le dit (ADR 0027).
+        // Le retour ne nomme pas son site : c'est celui de sa livraison (ADR 0016).
+        negatifs: negatifsDesGestes(commande, [
+          { ...rendu, site_nom: livraison.site_nom },
+        ]),
+      },
     });
   };
 

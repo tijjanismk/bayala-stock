@@ -21,13 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
-import {
-  AnnulerNonLivre,
-  type Proposee,
-} from "@/pages/commandes/AnnulerNonLivre";
+import { AnnulerNonLivre } from "@/pages/commandes/AnnulerNonLivre";
 import { LectureEnEchec } from "@/pages/commandes/LectureEnEchec";
 import {
   articles,
+  negatifsDesGestes,
   nomDeLaCommande,
   nomDuSite,
   nomDuSiteDeLaLigne,
@@ -41,7 +39,6 @@ import {
   cleDuChamp,
   enGardantLeDetail,
   lignesALivrer,
-  manquesAProposer,
   peutAnnuler,
   posterAnnulation,
   posterLivraisonSites,
@@ -117,9 +114,10 @@ function annonceAnnulation(rendu: AnnulationSortie): string {
  * de la commande. Le reste est proposé en entier, on le corrige au clavier : une
  * quantité changée livre en partie, un champ vidé ne part pas. La livraison ne
  * demande plus le site ; seul le superutilisateur voit « Livrer depuis », pour
- * partir d'un autre site, et le motif qui va avec (le serveur juge). Quand le
- * serveur refuse faute de stock, son message s'affiche sous la ligne et son
- * site ; au chef seul, l'écran propose d'annuler le non-livré, jamais d'office.
+ * partir d'un autre site, et le motif qui va avec (le serveur juge). Le
+ * serveur ne refuse plus faute de stock : la livraison passe, et la fiche de
+ * la commande dit le stock écrit quand il est négatif (ADR 0027, E-36). Le
+ * chef seul peut annuler le non-livré, jamais d'office.
  */
 export function LivrerCommande() {
   const { commandeId } = useParams();
@@ -296,24 +294,21 @@ function FormulaireLivraison({
   const [envoyes, setEnvoyes] = useState<{ site: number; article: number }[]>(
     [],
   );
-  const [detail, setDetail] = useState<DetailRefus>(SANS_DETAIL);
   const [detailAnnulation, setDetailAnnulation] =
     useState<DetailRefus>(SANS_DETAIL);
   const [annulation, setAnnulation] = useState<{
     ouverte: boolean;
     tour: number;
-    proposees: Record<string, Proposee> | null;
     /** La fenêtre repart vide après un abandon, avec son message. */
     abandon: boolean;
-  }>({ ouverte: false, tour: 0, proposees: null, abandon: false });
+  }>({ ouverte: false, tour: 0, abandon: false });
 
   const boutonAnnuler = useRef<HTMLButtonElement>(null);
   const geste = useGeste(
     enGardantLeDetail(
       (corps: CorpsLivraisonSites, cle: string) =>
         posterLivraisonSites(commande.id, corps, cle),
-      (lu, statut) => {
-        setDetail(lu);
+      (_, statut) => {
         if (relireApresRefus(statut)) relire();
       },
     ),
@@ -366,7 +361,6 @@ function FormulaireLivraison({
     }
   }
   const erreurMotif = geste.refus?.champs?.motif;
-  const manque = detail.lignes.some((ligne) => ligne.manque !== null);
 
   const points = [
     ...lignes.flatMap((ligne, rang) => {
@@ -393,7 +387,11 @@ function FormulaireLivraison({
   const apresLivraison = (rendu: LivraisonsSortie) => {
     void queryClient.invalidateQueries({ queryKey: ["commandes"] });
     navigate(`/commandes/${commande.id}`, {
-      state: { message: annonceLivraison(rendu) },
+      state: {
+        message: annonceLivraison(rendu),
+        // Le stock écrit sous zéro, dit par le serveur : il suit le message (ADR 0027).
+        negatifs: negatifsDesGestes(commande, rendu.livraisons),
+      },
     });
   };
 
@@ -414,28 +412,12 @@ function FormulaireLivraison({
     if ("enregistre" in issue) apresLivraison(issue.enregistre);
   };
 
+  // La fenêtre s'ouvre sur toutes les lignes, rien de prérempli (T381).
   const ouvrirAnnulation = () => {
-    const proposables = detail.annulationPossible
-      ? manquesAProposer(detail.lignes, envoyes)
-      : [];
-    // Aucune ligne refusée pour un vrai manque : la fenêtre s'ouvre comme sans
-    // refus, toutes les lignes, rien de prérempli (T381).
-    const proposees = proposables.length
-      ? Object.fromEntries(
-          proposables.map((ligne) => [
-            cleDuChamp(ligne.article, ligne.site),
-            {
-              manque: quantiteLisible(ligne.manque),
-              disponible: ligne.disponible,
-            },
-          ]),
-        )
-      : null;
     setAnnulation((avant) => ({
       ouverte: true,
       // Une annulation figée garde sa saisie : même tour, même fenêtre.
       tour: gesteAnnulation.figee ? avant.tour : avant.tour + 1,
-      proposees: gesteAnnulation.figee ? avant.proposees : proposees,
       abandon: false,
     }));
   };
@@ -478,13 +460,6 @@ function FormulaireLivraison({
               <li key={message}>{message}</li>
             ))}
           </ul>
-        )}
-        {manque && !geste.figee && (
-          <p className="font-semibold">
-            {chef && detail.annulationPossible
-              ? "Rien n'a été livré ni annulé. Corrigez les quantités pour livrer le disponible, ou annulez le non-livré de ces articles."
-              : "Rien n'a été livré. Livrez ce qui est disponible : corrigez les quantités, puis enregistrez. Le reste non livré demeure dans la commande ; seul le chef peut l'annuler."}
-          </p>
         )}
         {gesteAnnulation.figee && (
           <Alert variant="attention">
@@ -703,7 +678,6 @@ function FormulaireLivraison({
           }
           commande={commande}
           lignes={lignes}
-          proposees={annulation.proposees}
           retour={boutonAnnuler}
           apresAbandon={annulation.abandon}
           onAbandon={() => {
@@ -712,7 +686,6 @@ function FormulaireLivraison({
             setAnnulation((avant) => ({
               ...avant,
               tour: avant.tour + 1,
-              proposees: null,
               abandon: true,
             }));
           }}

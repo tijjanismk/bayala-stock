@@ -40,9 +40,6 @@ function cle(ligne: Pick<LigneCommande, "article_id" | "site_id">): string {
   return cleDuChamp(ligne.article_id, ligne.site_id);
 }
 
-/** Après un refus de stock : le manque et le disponible d'une ligne, lus du serveur. */
-export type Proposee = { manque: string; disponible: string | null };
-
 type GesteAnnulation = ReturnType<
   typeof useGeste<CorpsAnnulation, AnnulationSortie>
 >;
@@ -63,7 +60,6 @@ export function AnnulerNonLivre({
   onOuverte,
   commande,
   lignes,
-  proposees,
   geste,
   detail,
   onAnnulee,
@@ -76,8 +72,6 @@ export function AnnulerNonLivre({
   commande: Commande;
   /** Les lignes qui ont encore un reste à livrer. */
   lignes: LigneCommande[];
-  /** Après un refus pour manque de stock : le manque de chaque ligne refusée (clé article:site), lu du serveur. */
-  proposees: Record<string, Proposee> | null;
   geste: GesteAnnulation;
   detail: DetailRefus;
   onAnnulee: (rendu: AnnulationSortie) => void;
@@ -92,19 +86,12 @@ export function AnnulerNonLivre({
   retour: RefObject<HTMLButtonElement | null>;
 }) {
   const id = useId();
-  const affichees = proposees
-    ? lignes.filter((ligne) => cle(ligne) in proposees)
-    : lignes;
-  // Ni portée ni cause d'avance, même après un refus de stock (E-25, T154) ;
-  // le manque des lignes refusées reste, lui, prérempli.
+  // Ni portée, ni cause, ni quantité d'avance (E-25, T154) : le serveur ne
+  // refuse plus faute de stock, plus rien n'est proposé d'après un manque
+  // (ADR 0027, E-36).
   const [quoi, setQuoi] = useState<"lignes" | "tout" | null>(null);
   const [quantites, setQuantites] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      affichees.map((ligne) => [
-        cle(ligne),
-        proposees?.[cle(ligne)]?.manque ?? "",
-      ]),
-    ),
+    Object.fromEntries(lignes.map((ligne) => [cle(ligne), ""])),
   );
   const [cause, setCause] = useState<Cause | null>(null);
   const [motif, setMotif] = useState("");
@@ -134,7 +121,7 @@ export function AnnulerNonLivre({
   const confirmer = async () => {
     if (geste.figee || quoi === null) return;
     const choisies = lignesAnnulees(
-      affichees.map((ligne) => ({
+      lignes.map((ligne) => ({
         article: ligne.article_id,
         site: ligne.site_id,
         quantite: quantites[cle(ligne)] ?? "",
@@ -215,7 +202,7 @@ export function AnnulerNonLivre({
           </fieldset>
           {quoi === "lignes" && (
             <ul className="space-y-1" aria-label="Quantités à annuler">
-              {affichees.map((ligne) => {
+              {lignes.map((ligne) => {
                 const champ = `${id}-q-${cle(ligne)}`;
                 const erreur = erreurs.get(cle(ligne));
                 return (
@@ -234,9 +221,6 @@ export function AnnulerNonLivre({
                         <p className="text-sm text-muted-foreground">
                           Reste{" "}
                           {avecUnite(quantiteLisible(ligne.reste), ligne.unite)}
-                          {proposees?.[cle(ligne)]?.disponible
-                            ? `, disponible ${quantiteLisible(proposees[cle(ligne)].disponible!)}`
-                            : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

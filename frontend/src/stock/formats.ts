@@ -18,6 +18,20 @@ export function quantiteLisible(valeur: string): string {
   return `${signe}${groupe}${reste ? `,${reste}` : ""}`;
 }
 
+/** Un stock sous zéro, tel que le serveur l'écrit (« -12.000 ») ; zéro ne l'est pas. */
+export function estNegatif(valeur: string): boolean {
+  return quantiteLisible(valeur).startsWith("-");
+}
+
+/**
+ * Un stock, qui peut être négatif (ADR 0027) : « -12.000 » → « −12 », avec le
+ * signe moins, plus lisible que le trait d'union du clavier (T1081). Les
+ * champs de saisie gardent `quantiteLisible`.
+ */
+export function stockLisible(valeur: string): string {
+  return quantiteLisible(valeur).replace(/^-/, "−");
+}
+
 /** Un nombre de lignes, groupé comme les quantités : « 1 284 ». */
 export function nombreLisible(nombre: number): string {
   return quantiteLisible(String(nombre));

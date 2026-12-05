@@ -400,7 +400,12 @@ function Formulaire({
   // Les dates parties vides au dernier envoi, par l'`id` de leur champ.
   const [datesVides, setDatesVides] = useState<ReadonlySet<string>>(new Set());
   const geste = useGeste((envoi: Envoi, cle: string) =>
-    remplacer(operation.id, envoi, cle),
+    remplacer(
+      operation.id,
+      envoi,
+      cle,
+      new Map(sites.data?.map((site) => [site.id, site.nature])),
+    ),
   );
 
   const retoucher = (id: string) =>
@@ -540,6 +545,8 @@ function Formulaire({
             fait.corrige,
             textes.masculin,
           ),
+          // Le stock écrit sous zéro, dit par le serveur : il suit l'annonce (ADR 0027).
+          negatifs: fait.negatifs,
         },
       });
       return;

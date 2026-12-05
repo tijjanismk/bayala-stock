@@ -751,3 +751,54 @@ test("avec plusieurs sites, on choisit celui de l'entrée", async () => {
   );
   expect(envois[0].corps.site).toBe(2);
 });
+
+// E-36 (ADR 0027, B2) : le serveur dit le stock écrit quand il est négatif.
+
+test("stock encore négatif après l'entrée : enregistrée, et l'avertissement le dit en mots", async () => {
+  const rendue = operation(2);
+  const envois = fauxServeur([
+    () =>
+      json(201, {
+        ...rendue,
+        lignes: [
+          { ...rendue.lignes[0], unite: "sac", stock_negatif: "-3.000" },
+          { ...rendue.lignes[1], unite: "sac" },
+        ],
+      }),
+  ]);
+  afficher();
+  (await recherche()).focus();
+  await saisirLigne("ART-01", "Article 01", "2");
+  await saisirLigne("ART-02", "Article 02", "5");
+
+  await valider();
+
+  // Rien n'est bloqué : le succès se dit, la saisie est vidée.
+  await screen.findByText("Entrée enregistrée");
+  expect(envois).toHaveLength(1);
+  expect(
+    screen.queryByLabelText(/^Quantité de/, { selector: "input" }),
+  ).toBeNull();
+  const alerte = screen.getByRole("alert");
+  expect(within(alerte).getByText("Stock négatif")).toBeDefined();
+  expect(
+    within(alerte).getByText(
+      "Article 01 : le stock écrit est de −3 sacs au magasin Médine.",
+    ),
+  ).toBeDefined();
+  expect(within(alerte).queryByText(/Article 02/)).toBeNull();
+  expect(alerte.querySelector("svg")).toBeNull();
+});
+
+test("sans stock négatif dans la réponse, aucun avertissement", async () => {
+  fauxServeur([() => json(201, operation(1))]);
+  afficher();
+  (await recherche()).focus();
+  await saisirLigne("ART-01", "Article 01", "2");
+
+  await valider();
+
+  await screen.findByText("Entrée enregistrée");
+  expect(screen.queryByText("Stock négatif")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

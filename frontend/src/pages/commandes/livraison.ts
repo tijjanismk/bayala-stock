@@ -12,8 +12,10 @@ import { quantitePourEnvoi } from "@/pages/saisie";
 
 /**
  * Aides de la livraison et de l'annulation du non-livré (E-4). Aucune règle
- * métier : le reste, le manque et le disponible viennent du serveur, qui juge
- * la saisie ; l'écran ne compare que des chaînes.
+ * métier : le reste vient du serveur, qui juge la saisie ; l'écran ne compare
+ * que des chaînes. Le serveur ne refuse plus faute de stock (ADR 0027) : ce
+ * que l'écran lisait de ce refus (manque, disponible, annulation proposée) est
+ * retiré (E-36, T1084).
  */
 
 export type LivraisonsSortie = components["schemas"]["LivraisonsSortie"];
@@ -169,37 +171,21 @@ export type LigneRefusee = {
   /** Le site de la ligne, dans un refus de livraison par sites (A-13). */
   site: number | null;
   message: string;
-  /** Chaîne décimale du serveur, « 12.000 » ; `null` hors manque de stock. */
-  manque: string | null;
-  disponible: string | null;
-  /**
-   * Le stock d'aujourd'hui suffit : la date choisie est en cause, pas une
-   * rupture ; la ligne n'est pas proposée à l'annulation (H43, T104, T321).
-   */
-  presentSuffit: boolean;
 };
 
 /** Ce que l'écran lit du corps d'un refus, au-delà du message (T317). */
 export type DetailRefus = {
-  annulationPossible: boolean;
   lignes: LigneRefusee[];
   champs: Record<string, string>;
 };
 
 export const SANS_DETAIL: DetailRefus = {
-  annulationPossible: false,
   lignes: [],
   champs: {},
 };
 
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {
   return typeof valeur === "object" && valeur !== null;
-}
-
-function texteOuNull(valeur: unknown): string | null {
-  return typeof valeur === "string" || typeof valeur === "number"
-    ? String(valeur)
-    : null;
 }
 
 /**
@@ -216,9 +202,6 @@ export function lireDetailRefus(corps: unknown): DetailRefus {
       article: typeof ligne.article_id === "number" ? ligne.article_id : null,
       site: typeof ligne.site_id === "number" ? ligne.site_id : null,
       message: typeof ligne.message === "string" ? ligne.message : "",
-      manque: texteOuNull(ligne.manque),
-      disponible: texteOuNull(ligne.disponible),
-      presentSuffit: ligne.present_suffit === true,
     });
   }
   const champs: Record<string, string> = {};
@@ -227,11 +210,7 @@ export function lireDetailRefus(corps: unknown): DetailRefus {
       if (typeof message === "string") champs[nom] = message;
     }
   }
-  return {
-    annulationPossible: corps.annulation_possible === true,
-    lignes,
-    champs,
-  };
+  return { lignes, champs };
 }
 
 type Reponse<Rendu> = { data?: Rendu; error?: unknown; response: Response };
@@ -276,33 +255,6 @@ export function posterLivraisonSites(
     params: { path: { commande_id: commande } },
     headers: { "Idempotency-Key": cle },
     body: corps,
-  });
-}
-
-/**
- * Les lignes à proposer à l'annulation après un refus de stock : un vrai
- * manque (le stock d'aujourd'hui ne suffit pas, T321). Chaque refus se ramène
- * à sa ligne (article, site) par son rang dans `envoyes` : une ligne a un seul
- * refus, l'écran n'additionne plus rien (ADR 0022, T683). Un refus dont le rang
- * n'est pas dans `envoyes`, ou dont le site de départ n'est pas celui de la
- * ligne, n'est pas proposé.
- */
-export function manquesAProposer(
-  lignes: LigneRefusee[],
-  envoyes: DesignationDeLigne[],
-): (DesignationDeLigne & { manque: string; disponible: string | null })[] {
-  return lignes.flatMap((ligne) => {
-    const envoyee = envoyes[ligne.rang - 1];
-    // Le site du refus est celui d'où la marchandise part (T642) : s'il n'est
-    // pas celui de la ligne (livraison d'un autre site, superutilisateur), le
-    // manque dit le stock de l'autre site, pas le reste de la ligne : rien n'est
-    // proposé à l'annulation, qui est définitive.
-    return envoyee &&
-      ligne.manque !== null &&
-      !ligne.presentSuffit &&
-      (ligne.site === null || ligne.site === envoyee.site)
-      ? [{ ...envoyee, manque: ligne.manque, disponible: ligne.disponible }]
-      : [];
   });
 }
 

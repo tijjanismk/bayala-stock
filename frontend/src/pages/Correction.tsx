@@ -41,6 +41,8 @@ import {
 } from "@/pages/saisie";
 import { useGeste, type Issue } from "@/pages/useGeste";
 import { useLignes, type LigneSaisie } from "@/pages/useLignes";
+import { stocksNegatifs } from "@/stock/negatif";
+import { AvertissementStockNegatif } from "@/stock/StockNegatif";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -152,6 +154,15 @@ export function Correction() {
               {auSite(phraseDuSite(sites.data, geste.enregistree))}.
             </AlertDescription>
           </Alert>
+        )}
+        {geste.enregistree && (
+          // Le serveur dit le stock écrit quand il est sous zéro (ADR 0027).
+          <AvertissementStockNegatif
+            negatifs={stocksNegatifs(geste.enregistree.lignes, {
+              id: geste.enregistree.site_id,
+              lieu: auSite(phraseDuSite(sites.data, geste.enregistree)),
+            })}
+          />
         )}
         <RefusDeLaSaisie
           points={pointsDesLignes(saisie)}

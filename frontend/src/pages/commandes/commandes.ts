@@ -12,6 +12,14 @@ import {
   type Refus,
 } from "@/pages/saisie";
 import { quantiteLisible } from "@/stock/formats";
+import {
+  lieuDuSite,
+  sansDoublons,
+  stocksNegatifs,
+  type Designation,
+  type DocumentEcrit,
+  type StockNegatif,
+} from "@/stock/negatif";
 
 /**
  * Aides des écrans de commande (E-3) : lecture d'une commande, recherche de
@@ -66,6 +74,46 @@ export function nomDuSiteDeLaLigne(
   return nomAvecNature(
     ligne.site_nom,
     ligne.site_id === commande.magasin_id ? "magasin" : "depot",
+  );
+}
+
+/** Le nom et l'unité de chaque article d'une commande, que ses gestes ne redisent pas. */
+function designationsDe(
+  commande: Pick<Commande, "lignes">,
+): Map<number, Designation> {
+  return new Map(
+    commande.lignes.map((ligne) => [
+      ligne.article_id,
+      { nom: ligne.article_nom, unite: ligne.unite },
+    ]),
+  );
+}
+
+/**
+ * Les stocks négatifs que le serveur dit après un geste d'une commande
+ * (livraisons, retour ; ADR 0027, T1060) : le stock est celui du site du
+ * geste, d'où part la livraison, où revient le retour. Un site d'une commande
+ * est son magasin ou l'un de ses entrepôts, comme pour ses lignes.
+ */
+export function negatifsDesGestes(
+  commande: Pick<Commande, "magasin_id" | "lignes">,
+  gestes: readonly DocumentEcrit[],
+): StockNegatif[] {
+  const designations = designationsDe(commande);
+  return sansDoublons(
+    gestes.flatMap((geste) =>
+      stocksNegatifs(
+        geste.lignes,
+        {
+          id: geste.site_id,
+          lieu: lieuDuSite(
+            geste.site_nom,
+            geste.site_id === commande.magasin_id ? "magasin" : "depot",
+          ),
+        },
+        designations,
+      ),
+    ),
   );
 }
 
