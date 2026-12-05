@@ -132,7 +132,7 @@ export function Accueil() {
               <Link
                 to={tuile.chemin}
                 className={cn(
-                  "flex h-full min-h-28 flex-col gap-1 rounded-xl border p-4 no-underline",
+                  "flex h-full min-h-24 flex-col gap-1 rounded-xl border p-3 no-underline",
                   tuile === principale
                     ? "flex-row items-center gap-3 border-bleu bg-bleu text-blanc hover:bg-bleu-fonce"
                     : "border-trait bg-card text-foreground hover:border-bleu hover:bg-bleu-pale",

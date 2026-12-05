@@ -47,11 +47,7 @@ export function NouveauSite() {
     (site) => site.nature === "magasin" && !site.archive,
   );
   return (
-    <Page
-      titre="Nouveau site"
-      sousTitre="Un magasin, ou un entrepôt rattaché à un magasin"
-      fil={FIL}
-    >
+    <Page titre="Nouveau site" fil={FIL}>
       {error && <ErreurDeLecture message={error.message} />}
       <NouveauSiteFormulaire
         magasins={magasins}
@@ -100,10 +96,7 @@ export function FicheSiteContenu({
       <MessageDeRetour />
       {site.archive && (
         <Alert>
-          <p>
-            Ce site est archivé : on n'y saisit plus rien. Son historique et ses
-            rapports restent.
-          </p>
+          <p>Ce site est archivé.</p>
         </Alert>
       )}
       <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-4 gap-y-2">

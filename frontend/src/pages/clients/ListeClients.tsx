@@ -61,11 +61,7 @@ export function ListeClients() {
   }
 
   return (
-    <Page
-      titre="Clients"
-      sousTitre="Communs à tous les magasins"
-      fil={[{ texte: "Accueil", chemin: "/" }]}
-    >
+    <Page titre="Clients" fil={[{ texte: "Accueil", chemin: "/" }]}>
       <MessageDeRetour />
       <div>
         <Button asChild>

@@ -246,3 +246,44 @@ test("la page est en français", () => {
   );
   expect(html).toMatch(/<html lang="fr">/);
 });
+
+describe("la barre latérale se replie (E-38)", () => {
+  afterEach(() => window.localStorage.clear());
+
+  test("« Replier le menu » ne garde que les icônes, les noms restent lisibles ; « Déplier le menu » les rend", () => {
+    afficher("/stock");
+    const coque = document.querySelector("[data-menu]")!;
+    expect(coque.getAttribute("data-menu")).toBe("deplie");
+
+    const bouton = screen.getByRole("button", { name: "Replier le menu" });
+    expect(bouton.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(bouton);
+
+    expect(coque.getAttribute("data-menu")).toBe("replie");
+    expect(bouton.getAttribute("aria-expanded")).toBe("false");
+    expect(bouton.textContent).toBe("Déplier le menu");
+    // Chaque lien garde son nom pour le lecteur d'écran, et une bulle au survol.
+    const barre = screen.getByRole("navigation", { name: "Menu principal" });
+    const stock = within(barre).getByRole("link", { name: "Stock" });
+    expect(stock.getAttribute("title")).toBe("Stock");
+    expect(stock.getAttribute("aria-current")).toBe("page");
+
+    fireEvent.click(bouton);
+    expect(coque.getAttribute("data-menu")).toBe("deplie");
+    expect(stock.getAttribute("title")).toBeNull();
+  });
+
+  test("le choix tient après un rechargement", () => {
+    afficher();
+    fireEvent.click(screen.getByRole("button", { name: "Replier le menu" }));
+    cleanup();
+
+    afficher();
+    expect(
+      document.querySelector("[data-menu]")!.getAttribute("data-menu"),
+    ).toBe("replie");
+    expect(
+      screen.getByRole("button", { name: "Déplier le menu" }),
+    ).toBeTruthy();
+  });
+});

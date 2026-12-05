@@ -61,11 +61,7 @@ export function ListeArticles() {
   }
 
   return (
-    <Page
-      titre="Articles"
-      sousTitre="Les mêmes pour tous les sites"
-      fil={[{ texte: "Accueil", chemin: "/" }]}
-    >
+    <Page titre="Articles" fil={[{ texte: "Accueil", chemin: "/" }]}>
       <MessageDeRetour />
       <div>
         <Button asChild>

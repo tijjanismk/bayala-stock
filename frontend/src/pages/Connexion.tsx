@@ -89,7 +89,7 @@ export function Connexion() {
 
   return (
     <PageSeule titre="Connexion">
-      <form onSubmit={seConnecter} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={seConnecter} className="flex flex-col gap-3" noValidate>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-identifiant`}>Identifiant</Label>
           <Input

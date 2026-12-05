@@ -230,7 +230,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
 
   return (
     <Page titre={titre} sousTitre={sousTitre} fil={FIL_RAPPORTS}>
-      <div className="impression-stock space-y-4">
+      <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
             <BoutonImprimer />
@@ -304,23 +304,19 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
               Totaux de la période
             </h2>
             <dl className="grid grid-cols-2 gap-3 sm:max-w-md">
-              <div className="rounded-xl border bg-card p-4">
+              <div className="rounded-xl border bg-card p-3">
                 <dt className="text-muted-foreground">Entrées</dt>
                 <dd className="text-2xl font-bold tabular-nums">
                   {quantiteLisible(totaux.entrees)}
                 </dd>
               </div>
-              <div className="rounded-xl border bg-card p-4">
+              <div className="rounded-xl border bg-card p-3">
                 <dt className="text-muted-foreground">Sorties</dt>
                 <dd className="text-2xl font-bold tabular-nums">
                   {quantiteLisible(totaux.sorties)}
                 </dd>
               </div>
             </dl>
-            <p className="text-sm text-muted-foreground">
-              Sur tous les mouvements de ces filtres, pas seulement les lignes
-              affichées.
-            </p>
           </section>
         )}
 

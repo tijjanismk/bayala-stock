@@ -12,12 +12,8 @@ export function PageRapports() {
     session?.moi.droits ?? null,
   );
   return (
-    <Page
-      titre="Rapports"
-      sousTitre="Chaque rapport s'imprime et s'exporte en Excel."
-      fil={[{ texte: "Accueil", chemin: "/" }]}
-    >
-      <div className="space-y-6">
+    <Page titre="Rapports" fil={[{ texte: "Accueil", chemin: "/" }]}>
+      <div className="space-y-5">
         {sections.map((section) => (
           <section key={section.titre} className="space-y-2">
             <h2 className="text-lg font-semibold">{section.titre}</h2>

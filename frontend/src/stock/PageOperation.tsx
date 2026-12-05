@@ -104,7 +104,7 @@ export function PageOperation() {
 
   return (
     <Page titre={titre} fil={fil}>
-      <div className="impression-stock space-y-4">
+      <div className="impression-stock space-y-3">
         {id === null && (
           <Alert variant="refus">
             <p>Cette adresse ne désigne aucune opération.</p>

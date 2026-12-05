@@ -123,7 +123,7 @@ export function ImportStockInitial() {
       fil={FIL}
       sousTitre="Le stock d'un site à son ouverture, une seule fois, avant tout autre geste."
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {resultat && (
           <Focalise>
             <RapportImport resultat={resultat} />
@@ -271,7 +271,7 @@ function RapportImport({ resultat }: { resultat: Resultat }) {
     resultat.fichier.articles === resultat.enregistre.articles &&
     resultat.fichier.total === resultat.enregistre.total;
   return (
-    <Card className="impression-stock space-y-4">
+    <Card className="impression-stock space-y-3">
       <Alert variant={conforme ? "succes" : "refus"}>
         <AlertTitle>
           {resultat.deja_enregistree

@@ -153,7 +153,7 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
   return (
     <section
       aria-labelledby="titre-mouvements"
-      className="impression-stock space-y-4"
+      className="impression-stock space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="titre-mouvements" className="text-lg font-bold">

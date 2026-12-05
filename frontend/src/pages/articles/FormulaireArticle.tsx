@@ -99,7 +99,7 @@ export function FormulaireArticle({
   }
 
   return (
-    <form noValidate onSubmit={soumettre} className="space-y-5">
+    <form noValidate onSubmit={soumettre} className="space-y-4">
       <RefusDuFormulaire
         prefixe="article"
         titre={
@@ -112,12 +112,11 @@ export function FormulaireArticle({
       />
       <MessageInchange visible={inchange} />
       <Card className="max-w-3xl">
-        <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <div className="grid gap-3 md:grid-cols-2 md:items-start">
           {article && (
             <Champ
               id="article-code"
               libelle="Code"
-              aide="Donné par le serveur, il ne se modifie pas."
               erreur={refus?.champs.code}
               className="md:col-span-2"
             >
@@ -144,7 +143,7 @@ export function FormulaireArticle({
             aide={
               unites.isError
                 ? "La liste des unités n'a pas pu être lue : rechargez la page."
-                : "Une seule unité par article. Elle se fige au premier mouvement."
+                : undefined
             }
           >
             {(attributs) => (

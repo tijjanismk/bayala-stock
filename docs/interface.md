@@ -14,6 +14,9 @@ de la tâche E-1 :
 - contraste de 7:1 pour le texte (1.4.6), 3:1 pour les bords, les icônes
   utiles et le focus (1.4.11) : les téléphones servent au soleil ;
 - cibles tactiles de 44 px pour les actions (2.5.5) ;
+  *précisée le 2026-12-05 (E-38, porteur : « 36 px à la souris, 44 px au
+  doigt ») : dans la table des lignes d'une commande, champs et boutons font
+  36 px sur un poste à souris et restent à 44 px sur un écran tactile ;*
 - animations coupées par `prefers-reduced-motion` (2.3.3) ;
 - les couleurs passent par des jetons ; aucune couleur écrite en dur.
 
@@ -74,8 +77,19 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
 7. **L'état se dit en mots** (« Livrée en partie », « En transit »,
    « sort 12 ») ; la couleur le redouble. L'erreur s'affiche sous la ligne
    fautive et dit comment corriger.
+   *Précisée le 2026-12-05 (E-38, porteur : « on allège », les alertes et
+   « des explications de logiques dans l'interface ») : l'écran n'explique
+   pas la règle. Un sous-titre donne une information (site, client, date),
+   une aide dit quoi saisir ; ni l'un ni l'autre ne raconte ce que fait le
+   serveur. Une alerte dit ce qui s'est passé et quoi faire, en une phrase.
+   Refus, succès et « Stock négatif » (ADR 0027) ne changent pas.*
 8. **Même menu, mêmes mots, mêmes places partout**, avec le vocabulaire de
    `CONTEXT.md`.
+   *Précisée le 2026-12-05 (E-38, porteur : « un retracte du sidebar ») : à
+   partir de 1024 px, la barre latérale se replie sur ses icônes ; chaque
+   entrée garde son nom (bulle au survol, lecteur d'écran) et sa place ; le
+   choix reste sur le poste. Le contenu occupe toute la largeur de la
+   fenêtre, et les marges descendent d'un cran (4 px) sur tous les écrans.*
 
 Tirées de la vidéo de référence du porteur (une saisie de facture) : un
 seul écran, le formulaire et son aperçu, les lignes ajoutées sur place, un

@@ -303,7 +303,7 @@ function FormulaireRetour({
     <form
       onSubmit={(evenement) => void enregistrer(evenement)}
       onKeyDown={retenirEntree}
-      className="space-y-5"
+      className="space-y-4"
       noValidate
     >
       <RefusDeLaSaisie
@@ -315,10 +315,10 @@ function FormulaireRetour({
         masculin
         verifier="Vérifiez le déjà rendu de la livraison avant de refaire le retour."
       />
-      <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+      <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
         <Card className="@container">
           <h2 className="sr-only">Cause, date et motif</h2>
-          <div className="grid gap-4 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
+          <div className="grid gap-3 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
             <fieldset className="flex min-w-0 flex-col gap-1.5">
               <legend className="mb-1.5 font-semibold">Cause</legend>
               {CAUSES_RETOUR.map((choix) => (

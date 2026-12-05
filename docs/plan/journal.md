@@ -776,3 +776,9 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
   pas de choix d'entrepôt à l'écran) ; le droit `stock.recevoir_transfert` ; le groupe
   « Gestionnaire de dépôt » ; le signe de la sortie dans le journal (T891, T915).
 - Bloquées : A-18, A-21, E-19 (branche restée sur le premier poste).
+
+## 2026-12-04 et 05 — stock négatif, archivage caché, v0.2.0
+
+- Décisions (porteur, 4 et 5) : stock négatif (ADR 0027 : A1, B2, C2) ; archivage caché à l'écran ; fusions et `v0.2.0` ; enfants : E en Fable 5.2 élevé, les autres en Opus 5.5.
+- Main vérifié le 5 avec E-36 et E-37 : « Tout est vert », 2401 tests du serveur, 1011 du navigateur.
+

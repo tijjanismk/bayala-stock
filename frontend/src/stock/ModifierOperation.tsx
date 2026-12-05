@@ -331,15 +331,7 @@ export function ModifierOperation() {
   }
 
   return (
-    <Page
-      titre={titre}
-      fil={fil}
-      sousTitre={
-        op && sorte
-          ? `${op.numero} reste visible, marqué « remplacé par » : le serveur écrit sa contre-passation et le document corrigé.`
-          : undefined
-      }
-    >
+    <Page titre={titre} fil={fil}>
       {contenu}
     </Page>
   );
@@ -759,7 +751,7 @@ function Formulaire({
       noValidate
       onKeyDown={retenirEntree}
       aria-label={`${textes.titre} ${operation.numero}`}
-      className="space-y-5"
+      className="space-y-4"
     >
       <RefusDeLaSaisie
         points={points}
@@ -769,10 +761,10 @@ function Formulaire({
         geste="La modification"
         verifier="Vérifiez sur la fiche du document avant de la refaire."
       />
-      <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+      <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
         <Card className="@container">
           <h2 className="sr-only">Site, date et motif</h2>
-          <div className="grid gap-4 @min-[40rem]:grid-cols-2 @min-[40rem]:items-start">
+          <div className="grid gap-3 @min-[40rem]:grid-cols-2 @min-[40rem]:items-start">
             <ValeurLue libelle="Site">
               {operation.site_nom} ({operation.site_code})
             </ValeurLue>
@@ -845,7 +837,6 @@ function Formulaire({
                 id={ID_MOTIF_DU_CORRIGE}
                 libelle={textes.motif}
                 erreur={refusDuChamp("motif_du_corrige", ID_MOTIF_DU_CORRIGE)}
-                aide="Celui du document ; le corrigé le garde."
                 className="@min-[40rem]:col-span-2"
               >
                 {(attributs) => (

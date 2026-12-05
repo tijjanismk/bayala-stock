@@ -116,7 +116,7 @@ export function RapportClient() {
 
   return (
     <Page titre="Rapport d'un client" sousTitre={sousTitre} fil={FIL_RAPPORTS}>
-      <div className="impression-stock space-y-4">
+      <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
             <BoutonImprimer />

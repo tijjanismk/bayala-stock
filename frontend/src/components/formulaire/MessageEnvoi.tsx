@@ -66,8 +66,7 @@ export function MessageEnvoi({
       </AlertTitle>
       <AlertDescription>
         {refus === COUPURE ? "" : `${refus.detail} `}
-        {geste} est peut-être déjà {enregistre}. La saisie est figée : réessayez
-        le même envoi, il ne s'enregistrera qu'une fois.
+        {geste} est peut-être déjà {enregistre} : réessayez le même envoi.
       </AlertDescription>
     </Alert>
   );

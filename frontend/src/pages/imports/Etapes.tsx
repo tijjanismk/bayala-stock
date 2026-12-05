@@ -69,7 +69,7 @@ export function Etape({
   const id = `etape-${numero}`;
   return (
     <Card className={className}>
-      <section aria-labelledby={id} className="min-w-0 space-y-4">
+      <section aria-labelledby={id} className="min-w-0 space-y-3">
         <h2 id={id} className="text-lg font-bold">
           {numero}. {titre}
         </h2>

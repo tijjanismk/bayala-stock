@@ -30,6 +30,7 @@ export function LignesDeSaisie<Extra extends object>({
   rechercheAuDessus = false,
   precision,
   pied,
+  serree = false,
 }: {
   saisie: ReturnType<typeof useLignes<Extra>>;
   titre: string;
@@ -53,6 +54,8 @@ export function LignesDeSaisie<Extra extends object>({
   precision?: (ligne: LigneSaisie<Extra>, rang: number) => string | undefined;
   /** Le pied de la table ; par défaut, le nombre de lignes en articles. */
   pied?: ReactNode;
+  /** Lignes serrées : la commande (E-38). */
+  serree?: boolean;
 }) {
   const nombre = saisie.lignes.length;
   const toutes = avantQuantite
@@ -91,6 +94,7 @@ export function LignesDeSaisie<Extra extends object>({
             idErreur={`${id}-erreur`}
             onRetirer={() => saisie.retirer(cle)}
             precision={plus}
+            serree={serree}
             cases={(() => {
               const quantite = (
                 <CaseQuantite
@@ -105,6 +109,7 @@ export function LignesDeSaisie<Extra extends object>({
                       ? `Quantité de ${ligne.article.nom}, en ${ligne.article.unite}, ${plus}`
                       : undefined
                   }
+                  serree={serree}
                   champ={saisie.champQuantite(cle)}
                   onChange={(quantite) =>
                     saisie.changer(cle, {

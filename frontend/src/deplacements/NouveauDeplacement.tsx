@@ -24,11 +24,7 @@ export function NouveauDeplacement() {
     );
   }
   return (
-    <Page
-      titre={TITRE}
-      fil={FIL}
-      sousTitre="Un brouillon : aucun stock ne bouge avant sa validation."
-    >
+    <Page titre={TITRE} fil={FIL}>
       <FormulaireDeplacement sites={sites.data} />
     </Page>
   );

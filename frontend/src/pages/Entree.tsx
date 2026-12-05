@@ -106,7 +106,7 @@ export function Entree() {
         noValidate
         onKeyDown={retenirEntree}
         aria-label="Saisie de l'entrée"
-        className="space-y-5"
+        className="space-y-4"
       >
         {geste.enregistree && (
           <Alert variant="succes">
@@ -135,10 +135,10 @@ export function Entree() {
           abandonnee={geste.abandonnee}
           geste="L'entrée"
         />
-        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
           <Card className="@container">
             <h2 className="sr-only">Site, référence et date</h2>
-            <div className="grid gap-4 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
+            <div className="grid gap-3 @min-[40rem]:grid-cols-3 @min-[40rem]:items-start">
               <SiteDuGeste
                 sites={sites.data ?? []}
                 site={site}

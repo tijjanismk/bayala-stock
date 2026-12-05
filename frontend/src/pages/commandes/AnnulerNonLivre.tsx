@@ -173,7 +173,7 @@ export function AnnulerNonLivre({
           verifier="Vérifiez le reste à livrer sur la fiche de la commande avant de la refaire."
         />
         <form
-          className="space-y-4"
+          className="space-y-3"
           onKeyDown={retenirEntree}
           onSubmit={(evenement) => evenement.preventDefault()}
         >

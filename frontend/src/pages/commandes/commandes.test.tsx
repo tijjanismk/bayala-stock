@@ -1033,7 +1033,7 @@ describe("relecture du 2026-11-28", () => {
     });
     fireEvent.change(await ouvrirModification(), { target: { value: "21" } });
     await valider("Enregistrer les modifications");
-    await screen.findByText(/la commande ne se relit pas/);
+    await screen.findByText(/Rouvrez la commande avant de recommencer/);
   });
 
   test("un 5xx à la création fige la saisie ; l'abandon garde le client et dit quoi faire", async () => {

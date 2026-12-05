@@ -132,17 +132,13 @@ export function Correction() {
 
   const nombre = saisie.lignes.length;
   return (
-    <Page
-      titre="Correction"
-      fil={FIL}
-      sousTitre={`${majuscule(nomDuSite(site))}. Geste réservé au chef.`}
-    >
+    <Page titre="Correction" fil={FIL} sousTitre={majuscule(nomDuSite(site))}>
       <form
         onSubmit={demander}
         noValidate
         onKeyDown={retenirEntree}
         aria-label="Saisie de la correction"
-        className="space-y-5"
+        className="space-y-4"
       >
         {geste.enregistree && (
           <Alert variant="succes">
@@ -171,10 +167,10 @@ export function Correction() {
           abandonnee={geste.abandonnee}
           geste="La correction"
         />
-        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
           <Card className="@container">
             <h2 className="sr-only">Site, date et motif</h2>
-            <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] @min-[40rem]:items-start">
+            <div className="grid gap-3 @min-[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] @min-[40rem]:items-start">
               <SiteDuGeste
                 sites={sites.data ?? []}
                 site={site}

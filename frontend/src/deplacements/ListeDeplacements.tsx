@@ -60,11 +60,7 @@ export function ListeDeplacements() {
   const total = deplacements.data?.total;
 
   return (
-    <Page
-      titre="Déplacements"
-      fil={FIL}
-      sousTitre="La marchandise passée, ou à passer, d'un site à un autre."
-    >
+    <Page titre="Déplacements" fil={FIL}>
       <nav aria-label="État des déplacements">
         <ul className="flex flex-wrap gap-2">
           {ONGLETS.map((choix) => (

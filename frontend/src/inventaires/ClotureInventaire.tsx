@@ -99,9 +99,7 @@ export function ClotureInventaire({
           <Alert variant="attention">
             <AlertTitle>Réponse non reçue</AlertTitle>
             <AlertDescription>
-              La clôture est peut-être déjà enregistrée : l'écran relit
-              l'inventaire. S'il est encore ouvert, confirmez de nouveau ; un
-              inventaire ne se clôt qu'une fois.
+              Vérifiez l'inventaire, puis réessayez.
             </AlertDescription>
           </Alert>
         )}
