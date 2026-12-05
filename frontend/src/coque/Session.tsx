@@ -98,7 +98,7 @@ export function PageSeule({
   return (
     <main
       id="contenu"
-      className="grid min-h-dvh place-items-center bg-background p-4"
+      className="grid min-h-dvh place-items-center bg-background p-3"
     >
       <title>{`${titre}, Bayala Stock`}</title>
       <Card className="w-full max-w-sm">

@@ -36,11 +36,7 @@ export function RetourParCommande() {
   };
 
   return (
-    <Page
-      titre="Enregistrer un retour"
-      fil={FIL}
-      sousTitre="Un retour part de la livraison d'où vient la marchandise rendue : ouvrez d'abord sa commande."
-    >
+    <Page titre="Enregistrer un retour" fil={FIL}>
       <Card className="max-w-md">
         <form onSubmit={ouvrir} className="space-y-3" noValidate>
           <div className="space-y-1.5">

@@ -679,7 +679,7 @@ describe("compter et recompter une ligne", () => {
     await act(async () => couper());
     await screen.findByText("Réponse non reçue");
     expect(
-      screen.getByText(/Le comptage est peut-être déjà enregistré/),
+      screen.getByText(/Vérifiez la ligne, puis renvoyez le comptage/),
     ).toBeTruthy();
     await waitFor(() => expect(serveur.pour(LECTURE)).toHaveLength(3));
     // La saisie reste : renvoyer est sans risque, recompter remplace.

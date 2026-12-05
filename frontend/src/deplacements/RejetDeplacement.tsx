@@ -111,9 +111,7 @@ export function RejetDeplacement({
           <Alert variant="attention">
             <AlertTitle>Réponse non reçue</AlertTitle>
             <AlertDescription>
-              Le rejet est peut-être déjà enregistré : l'écran relit le
-              déplacement. S'il est encore en brouillon, confirmez de nouveau ;
-              un déplacement ne se rejette qu'une fois.
+              Vérifiez le déplacement, puis réessayez.
             </AlertDescription>
           </Alert>
         )}

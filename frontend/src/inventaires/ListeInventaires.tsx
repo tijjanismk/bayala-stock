@@ -149,11 +149,7 @@ export function ListeInventaires() {
   const changerDeSite = (id: number) => void navigate(adresse(id, etat));
 
   return (
-    <Page
-      titre="Inventaires"
-      fil={FIL}
-      sousTitre="Le comptage d'un site, article par article ; le stock ne bouge qu'à la validation."
-    >
+    <Page titre="Inventaires" fil={FIL}>
       <RefusDeLaSaisie
         points={points}
         refus={refusGeneral}

@@ -182,9 +182,7 @@ function SaisieDuComptage({
         <Alert variant="attention">
           <AlertTitle>Réponse non reçue</AlertTitle>
           <AlertDescription>
-            Le comptage est peut-être déjà enregistré : l'écran relit
-            l'inventaire. Si la ligne n'y est pas, renvoyez-le ; recompter
-            remplace le comptage précédent, rien ne se compte deux fois.
+            Vérifiez la ligne, puis renvoyez le comptage.
           </AlertDescription>
         </Alert>
       )}
@@ -236,8 +234,8 @@ function SaisieDuComptage({
         )}
         <p id={`${ID_QUANTITE}-aide`} className="text-sm text-muted-foreground">
           {ligne
-            ? `Déjà compté : ${avecUnite(quantiteLisible(ligne.quantite_comptee), ligne.unite)}, état « ${ETATS_DE_LIGNE[ligne.etat].mot} ». Un nouveau comptage remplace le précédent tant que la ligne n'est pas validée.`
-            : "Ce qui est sur le site, zéro compris. Le serveur lit le stock et calcule l'écart."}
+            ? `Déjà compté : ${avecUnite(quantiteLisible(ligne.quantite_comptee), ligne.unite)}, état « ${ETATS_DE_LIGNE[ligne.etat].mot} ».`
+            : "Ce qui est sur le site, zéro compris."}
         </p>
       </div>
       <div className="flex max-sm:[&_button]:w-full">

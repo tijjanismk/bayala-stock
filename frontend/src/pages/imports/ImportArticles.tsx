@@ -88,7 +88,7 @@ export function ImportArticles() {
 
   return (
     <Page titre="Import des articles" fil={FIL}>
-      <div className="space-y-5">
+      <div className="space-y-4">
         {resultat && (
           <Focalise>
             <Alert variant="succes">

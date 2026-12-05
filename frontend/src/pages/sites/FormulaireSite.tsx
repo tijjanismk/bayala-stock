@@ -155,7 +155,7 @@ export function NouveauSiteFormulaire({
 
   const erreurNature = refus?.champs.nature;
   return (
-    <form noValidate onSubmit={soumettre} className="space-y-5">
+    <form noValidate onSubmit={soumettre} className="space-y-4">
       <RefusDuFormulaire
         prefixe={PREFIXE}
         titre="Le site n'est pas enregistré."
@@ -196,7 +196,7 @@ export function NouveauSiteFormulaire({
             </MessageDeChamp>
           )}
         </fieldset>
-        <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <div className="grid gap-3 md:grid-cols-2 md:items-start">
           <Champ id={`${PREFIXE}-nom`} libelle="Nom" erreur={refus?.champs.nom}>
             {(attributs) => (
               <Input
@@ -333,7 +333,7 @@ export function ModifierSiteFormulaire({
   }
 
   return (
-    <form noValidate onSubmit={soumettre} className="space-y-5">
+    <form noValidate onSubmit={soumettre} className="space-y-4">
       <RefusDuFormulaire
         prefixe={PREFIXE}
         titre="Le site n'est pas modifié."
@@ -342,7 +342,7 @@ export function ModifierSiteFormulaire({
       />
       <MessageInchange visible={inchange} />
       <Card className="max-w-3xl">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <Champ id={`${PREFIXE}-nom`} libelle="Nom" erreur={refus?.champs.nom}>
             {(attributs) => (
               <Input

@@ -77,11 +77,7 @@ export function ModifierDeplacement() {
     );
   }
   return (
-    <Page
-      titre={titre}
-      fil={fil}
-      sousTitre="L'origine d'un brouillon ne se change pas ; sa destination et ses articles, oui."
-    >
+    <Page titre={titre} fil={fil}>
       {/* La saisie part du brouillon lu à l'ouverture : une relecture en
           arrière-plan ne la remplace pas. */}
       <FormulaireDeplacement key={lu.id} depart={lu} />

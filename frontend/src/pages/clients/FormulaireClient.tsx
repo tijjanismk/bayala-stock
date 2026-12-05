@@ -89,7 +89,7 @@ export function FormulaireClient({
   const champs = (
     <div
       className={
-        boutons ? "grid gap-4" : "grid gap-4 md:grid-cols-2 md:items-start"
+        boutons ? "grid gap-3" : "grid gap-3 md:grid-cols-2 md:items-start"
       }
     >
       <Champ
@@ -142,7 +142,7 @@ export function FormulaireClient({
   );
 
   return (
-    <form noValidate onSubmit={soumettre} className="space-y-5">
+    <form noValidate onSubmit={soumettre} className="space-y-4">
       <RefusDuFormulaire
         prefixe={prefixe}
         titre={

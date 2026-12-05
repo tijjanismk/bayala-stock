@@ -41,6 +41,14 @@ export type Colonne = {
 /** Ce que la table sait d'un article : son nom et son code. */
 export type NomDeLigne = { nom: string; code: string };
 
+/**
+ * Lignes serrées (E-38, porteur : « on diminue les marges et la taille des
+ * inputs ») : moins de marge dans les cases ; champs et boutons de 36 px à la
+ * souris, toujours 44 px au doigt (2.5.5).
+ */
+const CASE_SERREE = "px-2 py-1 align-middle";
+export const CHAMP_SERRE = "pointer-fine:min-h-9 pointer-fine:py-1";
+
 const REPLI_PAR_DEFAUT =
   "@max-[40rem]:col-span-6 @max-[40rem]:w-auto! @max-[40rem]:border-t @max-[40rem]:border-l-0!";
 
@@ -129,7 +137,7 @@ export function TableLignes({
         {pied && (
           <tfoot role="rowgroup">
             <tr role="row" className="border-t">
-              <td role="cell" colSpan={toutes} className="px-3 py-2">
+              <td role="cell" colSpan={toutes} className="px-3 py-1.5">
                 {pied}
               </td>
             </tr>
@@ -156,6 +164,7 @@ export function LigneTable({
   messages,
   onRetirer,
   precision,
+  serree = false,
 }: {
   numero: number;
   article: NomDeLigne;
@@ -172,7 +181,10 @@ export function LigneTable({
   onRetirer?: () => void;
   /** Ce qui distingue deux lignes d'un même article : « ligne 2 » (T774). */
   precision?: string;
+  /** Lignes serrées : la commande (E-38). */
+  serree?: boolean;
 }) {
+  const marge = serree && CASE_SERREE;
   const toutes = colonnes.length + (onRetirer ? 3 : 2);
   const refus = messages ?? (erreur ? [{ id: idErreur, texte: erreur }] : []);
   const enErreur = refus.length > 0;
@@ -190,6 +202,7 @@ export function LigneTable({
           role="cell"
           className={cn(
             "w-12 pt-3.5 text-right text-muted-foreground tabular-nums @max-[40rem]:col-span-1 @max-[40rem]:text-left",
+            marge,
             repere,
           )}
         >
@@ -199,6 +212,7 @@ export function LigneTable({
           role="cell"
           className={cn(
             "min-w-44 @max-[40rem]:border-l-0!",
+            marge,
             onRetirer ? "@max-[40rem]:col-span-4" : "@max-[40rem]:col-span-5",
           )}
         >
@@ -210,6 +224,7 @@ export function LigneTable({
             key={colonnes[rang]?.entete ?? rang}
             role="cell"
             className={cn(
+              marge,
               colonnes[rang]?.className,
               colonnes[rang]?.repli ?? REPLI_PAR_DEFAUT,
               repere &&
@@ -229,12 +244,16 @@ export function LigneTable({
         {onRetirer && (
           <TableCell
             role="cell"
-            className="w-16 @max-[40rem]:col-start-6 @max-[40rem]:row-start-1 @max-[40rem]:justify-self-end @max-[40rem]:border-l-0!"
+            className={cn(
+              "w-16 @max-[40rem]:col-start-6 @max-[40rem]:row-start-1 @max-[40rem]:justify-self-end @max-[40rem]:border-l-0!",
+              marge,
+            )}
           >
             <Button
               type="button"
               variant="outline"
               size="icon"
+              className={serree ? "pointer-fine:size-9" : undefined}
               aria-label={`Retirer ${article.nom}${precision ? `, ${precision}` : ""}`}
               onClick={onRetirer}
             >
@@ -276,6 +295,7 @@ export function CaseQuantite({
   libelle,
   onChange,
   onSuivante,
+  serree = false,
 }: {
   id: string;
   article: { nom: string; unite: string };
@@ -288,6 +308,8 @@ export function CaseQuantite({
   onChange: (valeur: string) => void;
   /** Absent : Entrée ne fait rien (le formulaire ne se valide jamais ainsi). */
   onSuivante?: () => void;
+  /** Champ de 36 px à la souris : la commande (E-38). */
+  serree?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -299,7 +321,7 @@ export function CaseQuantite({
         id={id}
         inputMode="decimal"
         autoComplete="off"
-        className="w-28 text-right tabular-nums"
+        className={cn("w-28 text-right tabular-nums", serree && CHAMP_SERRE)}
         value={valeur}
         aria-invalid={!!erreur}
         aria-describedby={erreur ? idErreur : undefined}

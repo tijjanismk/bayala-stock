@@ -222,8 +222,8 @@ export function NouvelleCommande() {
         <Alert variant="attention">
           <AlertTitle>Aucun magasin où saisir</AlertTitle>
           <AlertDescription>
-            Une commande se saisit dans un magasin, et vous n'êtes autorisé à
-            écrire dans aucun. Demandez au chef de vous en attribuer un.
+            Vous n'êtes autorisé à écrire dans aucun magasin. Demandez au chef
+            de vous en attribuer un.
           </AlertDescription>
         </Alert>
       </Page>
@@ -255,7 +255,7 @@ export function NouvelleCommande() {
         noValidate
         onKeyDown={retenirEntree}
         aria-label="Saisie de la commande"
-        className="space-y-5"
+        className="space-y-4"
       >
         {points.length > 0 && !geste.figee ? (
           <BandeauPoints points={points} />
@@ -274,10 +274,10 @@ export function NouvelleCommande() {
             verifier="Aucun écran ne liste encore les commandes : avant de la refaire, demandez au chef de vérifier."
           />
         )}
-        <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+        <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
           <Card className="@container">
             <h2 className="sr-only">Client, magasin et date</h2>
-            <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[40rem]:items-start">
+            <div className="grid gap-3 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[40rem]:items-start">
               <RechercheClient
                 client={client}
                 onChoisir={choisirClient}

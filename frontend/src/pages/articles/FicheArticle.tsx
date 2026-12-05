@@ -40,10 +40,7 @@ export function FicheArticleContenu({ article }: { article: Article }) {
       <MessageDeRetour />
       {article.archive && (
         <Alert>
-          <p>
-            Cet article est archivé : il n'est plus proposé à la saisie. Ses
-            mouvements et ses rapports restent.
-          </p>
+          <p>Cet article est archivé.</p>
         </Alert>
       )}
       <FormulaireArticle

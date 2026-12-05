@@ -328,7 +328,7 @@ export function ListeRetours() {
 
   return (
     <Page titre="Retours" sousTitre={sousTitre} fil={FIL}>
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="flex flex-wrap items-start gap-2">
           {peutRetourner(session?.moi.droits ?? null) && (
             <Button asChild variant="outline">

@@ -71,7 +71,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
       data-slot="table-head"
       scope="col"
       className={cn(
-        "px-3 py-2 text-left align-bottom font-semibold whitespace-nowrap text-muted-foreground",
+        "px-3 py-1.5 text-left align-bottom font-semibold whitespace-nowrap text-muted-foreground",
         className,
       )}
       {...props}
@@ -83,7 +83,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("px-3 py-2 align-top", className)}
+      className={cn("px-3 py-1.5 align-top", className)}
       {...props}
     />
   );
@@ -96,7 +96,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("px-3 py-2 text-left font-semibold", className)}
+      className={cn("px-3 py-1.5 text-left font-semibold", className)}
       {...props}
     />
   );

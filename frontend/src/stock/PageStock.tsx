@@ -139,7 +139,7 @@ export function PageStock() {
       sousTitre={sousTitre}
       fil={[{ texte: "Accueil", chemin: "/" }]}
     >
-      <div className="impression-stock space-y-4">
+      <div className="impression-stock space-y-3">
         <div className="flex flex-wrap gap-2">
           <BoutonImprimer />
           {pret && (
@@ -151,7 +151,7 @@ export function PageStock() {
 
         {premiere && (
           // Les compteurs tels que le serveur les rend (A-11), sans les réinterpréter.
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Carte titre="Articles en stock" valeur={premiere.en_stock} />
             <Carte
               titre={
@@ -321,11 +321,7 @@ function FiltresStock({
           type="date"
           value={choixJour}
           onChange={(e) => setChoixJour(e.target.value)}
-          aria-describedby="stock-jour-aide"
         />
-        <p id="stock-jour-aide" className="text-sm text-muted-foreground">
-          Vide : le stock présent.
-        </p>
       </div>
       <div className="space-y-1">
         <Label htmlFor="stock-recherche">Chercher un article</Label>
@@ -337,7 +333,7 @@ function FiltresStock({
           aria-describedby="stock-recherche-aide"
         />
         <p id="stock-recherche-aide" className="text-sm text-muted-foreground">
-          Code ou nom ; vide : tous les articles.
+          Code ou nom.
         </p>
       </div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 sm:mt-7 lg:col-span-2 lg:mt-0">

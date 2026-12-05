@@ -31,14 +31,11 @@ export function FicheClientContenu({ client }: { client: Client }) {
   const requetes = useQueryClient();
 
   return (
-    <Page titre={client.nom} sousTitre="Client de tous les magasins" fil={FIL}>
+    <Page titre={client.nom} fil={FIL}>
       <MessageDeRetour />
       {client.archive && (
         <Alert>
-          <p>
-            Ce client est archivé : il n'est plus proposé à la saisie d'une
-            commande. Ses commandes et ses rapports restent.
-          </p>
+          <p>Ce client est archivé.</p>
         </Alert>
       )}
       <FormulaireClient

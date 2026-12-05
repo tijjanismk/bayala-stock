@@ -373,7 +373,7 @@ function Modification({ depart }: { depart: Commande }) {
       noValidate
       onKeyDown={retenirEntree}
       aria-label="Modification de la commande"
-      className="space-y-5"
+      className="space-y-4"
     >
       {/* Le bandeau compte les lignes refusées ; les autres arrêts (droit,
           coupure, rien de changé) restent des messages en tête (E-21). */}
@@ -381,9 +381,6 @@ function Modification({ depart }: { depart: Commande }) {
       {arret?.genre === "inchangee" && (
         <Alert>
           <AlertTitle>Rien n'a changé</AlertTitle>
-          <AlertDescription>
-            La commande est déjà enregistrée ainsi ; rien n'est envoyé.
-          </AlertDescription>
         </Alert>
       )}
       {/* Un refus dit sous sa ligne n'est pas répété ici : seul ce qui est
@@ -405,8 +402,8 @@ function Modification({ depart }: { depart: Commande }) {
           <AlertTitle>Réponse non reçue</AlertTitle>
           <AlertDescription>
             {arret.relue
-              ? "La connexion a coupé pendant l'enregistrement. L'écran a relu la commande : enregistrez de nouveau, seul ce qui manque partira."
-              : "La connexion a coupé pendant l'enregistrement, et la commande ne se relit pas. Rouvrez la commande avant de recommencer."}
+              ? "L'écran a relu la commande : enregistrez de nouveau."
+              : "Rouvrez la commande avant de recommencer."}
           </AlertDescription>
         </Alert>
       )}
@@ -415,7 +412,7 @@ function Modification({ depart }: { depart: Commande }) {
           au prochain enregistrement, comparé à la commande rendue (T275). */}
       <Card className="@container">
         <h2 className="sr-only">Client, magasin et date</h2>
-        <div className="grid gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid gap-3 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <ValeurLue libelle="Client">
             <p>{base.client_nom}</p>
           </ValeurLue>
@@ -435,9 +432,6 @@ function Modification({ depart }: { depart: Commande }) {
           erreur={refusReference ?? undefined}
           className="@min-[40rem]:max-w-sm"
         />
-        <p className="text-sm text-muted-foreground">
-          Le client, le magasin et la date ne se changent pas.
-        </p>
       </Card>
       <LignesCommande saisie={saisie} magasin={base.magasin_id} />
       <BarreValidation

@@ -64,11 +64,7 @@ export function ListeSites() {
   }
 
   return (
-    <Page
-      titre="Sites"
-      sousTitre="Les magasins et leurs entrepôts"
-      fil={[{ texte: "Accueil", chemin: "/" }]}
-    >
+    <Page titre="Sites" fil={[{ texte: "Accueil", chemin: "/" }]}>
       <MessageDeRetour />
       <div>
         <Button asChild>

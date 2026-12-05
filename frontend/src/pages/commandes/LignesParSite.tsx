@@ -1,7 +1,8 @@
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { Colonne } from "@/components/formulaire/TableLignes";
+import { CHAMP_SERRE, type Colonne } from "@/components/formulaire/TableLignes";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   nomDuSite,
   requeteEmplacements,
@@ -93,6 +94,7 @@ export function LignesParSite({
       colonnes={COLONNES}
       avantQuantite
       rechercheAuDessus
+      serree
       precision={precision}
       pied={<strong>{compteDesLignes(saisie.lignes)}</strong>}
       cases={(ligne) => [
@@ -179,16 +181,22 @@ function CaseSite({
   const id = `site-${ligne.cle}`;
   const courante = options.find((option) => option.id === ligne.site);
   return (
-    <div className="flex flex-col items-start gap-1">
+    // Le site et « Autre site » côte à côte : la ligne reste basse (E-38).
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {ligne.site === null && !options.length && sansAutreLigne ? (
         // Aucun site rendu pour l'article d'un magasin qui ne vend pas son
         // stock : la ligne part sans site, le serveur juge (ADR 0023, T807).
-        <p className="py-2.5 text-muted-foreground">
+        <p className="py-2.5 text-muted-foreground pointer-fine:py-1.5">
           Aucun entrepôt de ce magasin n'a cet article en stock.
         </p>
       ) : ligne.site === null ? (
         // Un site libre est posé juste après ce rendu (T768) ; sinon, le dire.
-        <p className={options.length ? "py-2.5" : "py-2.5 text-refus"}>
+        <p
+          className={cn(
+            "py-2.5 pointer-fine:py-1.5",
+            !options.length && "text-refus",
+          )}
+        >
           {options.length
             ? "Choix du site…"
             : "Aucun autre site n'a cet article : retirez cette ligne."}
@@ -212,7 +220,10 @@ function CaseSite({
                 });
               }
             }}
-            className="flex min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground"
+            className={cn(
+              "flex min-h-11 min-w-40 flex-1 rounded-md border border-input bg-card px-3 py-2 text-base text-foreground",
+              CHAMP_SERRE,
+            )}
           >
             {options.map((option) => (
               <option key={option.id} value={option.id}>
@@ -222,13 +233,13 @@ function CaseSite({
           </select>
         </>
       ) : (
-        <p className="py-2.5">{courante?.texte}</p>
+        <p className="py-2.5 pointer-fine:py-1.5">{courante?.texte}</p>
       )}
       {libres.length > 0 && (
         <Button
           type="button"
           variant="link"
-          className="min-h-11 px-0"
+          className="min-h-11 px-0 pointer-fine:min-h-9"
           onClick={() => {
             const site = libres.find(aDuStock) ?? libres[0];
             saisie.inserer(

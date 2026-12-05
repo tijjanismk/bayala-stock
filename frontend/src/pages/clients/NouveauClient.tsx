@@ -8,7 +8,6 @@ export function NouveauClient() {
   return (
     <Page
       titre="Nouveau client"
-      sousTitre="Il sera client de tous les magasins."
       fil={[
         { texte: "Accueil", chemin: "/" },
         { texte: "Clients", chemin: "/clients" },

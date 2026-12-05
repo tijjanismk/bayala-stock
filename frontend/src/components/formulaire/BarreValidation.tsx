@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
  * 2026-11-29) : collée au bas de la fenêtre, même sur un formulaire court. À
  * gauche le résumé, à droite le seul bouton principal ; sous 640 px, le
  * bouton seul, sur toute la largeur (le résumé passe au pied de la table).
- * À gauche, elle commence après le menu (16 rem).
+ * À gauche, elle commence après le menu (16 rem ; 4,5 rem replié, E-38).
  *
  * Une cale de la hauteur de la barre garde le bas du formulaire visible, et
  * `--hauteur-barre` règle la marge de défilement d'`index.css` : le champ qui
@@ -93,9 +93,9 @@ function BarreCollee({
       <div
         ref={barre}
         data-barre-validation="collee"
-        className="pas-a-l-impression fixed inset-x-0 bottom-0 z-20 border-t border-input bg-card lg:left-64"
+        className="pas-a-l-impression fixed inset-x-0 bottom-0 z-20 border-t border-input bg-card lg:left-64 lg:in-data-[menu=replie]:left-18"
       >
-        <div className="px-4 py-3 lg:max-w-[76rem] lg:px-6">
+        <div className="px-3 py-2 lg:px-5">
           <Contenu resume={resume}>{children}</Contenu>
         </div>
       </div>

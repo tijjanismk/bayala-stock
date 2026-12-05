@@ -176,7 +176,7 @@ export function FormulaireDeplacement(
       aria-label={
         depart ? "Modification du déplacement" : "Saisie du déplacement"
       }
-      className="space-y-5"
+      className="space-y-4"
     >
       <RefusDeLaSaisie
         points={points}
@@ -191,7 +191,7 @@ export function FormulaireDeplacement(
             : "Vérifiez dans les déplacements avant de le refaire."
         }
       />
-      <fieldset disabled={geste.figee} className="min-w-0 space-y-5">
+      <fieldset disabled={geste.figee} className="min-w-0 space-y-4">
         <Card className="@container">
           <h2 className="sr-only">Origine et destination</h2>
           <ChampOrigine

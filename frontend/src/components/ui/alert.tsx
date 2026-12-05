@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 // sans déplacer le focus (4.1.3) : « status » pour l'information et le succès,
 // « alert » pour l'attention et le refus.
 const alertVariants = cva(
-  "flex items-start rounded-md border border-current px-4 py-3.5 text-base",
+  "flex items-start rounded-md border border-current px-3 py-2.5 text-base",
   {
     variants: {
       variant: {

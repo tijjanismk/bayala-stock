@@ -8,7 +8,6 @@ export function NouvelArticle() {
   return (
     <Page
       titre="Nouvel article"
-      sousTitre="Il sera proposé dans tous les sites."
       fil={[
         { texte: "Accueil", chemin: "/" },
         { texte: "Articles", chemin: "/articles" },

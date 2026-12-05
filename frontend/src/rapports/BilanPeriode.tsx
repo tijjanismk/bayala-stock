@@ -173,7 +173,7 @@ export function BilanPeriode() {
       fil={FIL_RAPPORTS}
     >
       <style>{FEUILLE_EN_LARGEUR}</style>
-      <div className="impression-stock impression-bilan space-y-4">
+      <div className="impression-stock impression-bilan space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
             <BoutonImprimer />
