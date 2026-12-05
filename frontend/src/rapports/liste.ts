@@ -44,7 +44,7 @@ export const SECTIONS_RAPPORTS: SectionRapports[] = [
     rapports: [
       {
         titre: "Stock par site et total",
-        detail: "À la date de votre choix, transit compris",
+        detail: "À la date de votre choix",
         chemin: "/stock",
       },
       {

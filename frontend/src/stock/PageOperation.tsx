@@ -215,7 +215,9 @@ export function PageOperation() {
                         ? op.site_nom
                         : nomDuSite(sites.data, ligne.site_id)}
                       {ligne.en_transit && (
-                        <span className="block text-sm">en transit</span>
+                        <span className="block text-sm">
+                          ne change pas le stock
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">

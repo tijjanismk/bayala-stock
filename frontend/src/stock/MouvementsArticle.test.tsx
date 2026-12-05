@@ -328,12 +328,17 @@ test("chaque ligne dit qui, quand, combien et le stock après ; rien pour un aut
   expect(cellules[6].textContent).toBe("Dépôt Médine 1");
   expect(cellules[7].textContent).toBe("BL 12");
 
-  const transit = screen
+  // E-48 : la ligne que le serveur rend « en transit » reste, avec sa
+  // quantité ; sa mention ne dit plus le mot (ADR 0024).
+  const passage = screen
     .getByRole("link", { name: "Envoi ENV-90032" })
     .closest("tr")!;
-  expect(within(transit).getAllByRole("cell")[2].textContent).toBe(
-    "Dépôt Médine 1en transit",
+  const cellulesDuPassage = within(passage).getAllByRole("cell");
+  expect(cellulesDuPassage[2].textContent).toBe(
+    "Dépôt Médine 1ne change pas le stock",
   );
+  expect(cellulesDuPassage[3].textContent).toBe("entre 100");
+  expect(screen.getByRole("main").textContent).not.toMatch(/transit/i);
 });
 
 test("affiche les suivants, l'annonce, et rend le focus au message à la fin", async () => {
@@ -597,4 +602,55 @@ test("une opération sans commande le dit ; ses lignes portent l'unité", async 
   expect(within(details).getByText("Aucune commande")).toBeDefined();
   const ligne = screen.getByText("RIZ-050").closest("tr")!;
   expect(within(ligne).getAllByRole("cell").at(-1)!.textContent).toBe("sac");
+});
+
+// E-48 (ADR 0024) : un déplacement validé écrit encore, sur la destination,
+// une ligne que le serveur rend `en_transit`. La page la montre avec sa
+// quantité, sans le mot « transit ».
+test("une opération dont une ligne est rendue en transit : la ligne et sa quantité restent, sans le mot", async () => {
+  simuler({
+    "/api/operations/90211": () => ({
+      statut: 200,
+      corps: {
+        ...OPERATION,
+        numero: "ENV-90211",
+        nature: "envoi",
+        commande_id: null,
+        commande_numero: null,
+        client_id: null,
+        client_nom: null,
+        client_quartier: null,
+        lignes: [
+          { ...OPERATION.lignes[0], quantite: "-100.000" },
+          {
+            ...OPERATION.lignes[0],
+            site_id: 4,
+            quantite: "100.000",
+            en_transit: true,
+          },
+        ],
+      },
+    }),
+  });
+  afficher("/operations/90211");
+
+  await screen.findByRole("heading", { level: 1, name: "Envoi ENV-90211" });
+  const rangs = screen.getAllByRole("row").slice(1);
+  expect(
+    rangs.map((rang) =>
+      within(rang)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    ),
+  ).toEqual([
+    ["Riz brisé 50 kg", "RIZ-050", "Magasin Médine", "sort 100", "sac"],
+    [
+      "Riz brisé 50 kg",
+      "RIZ-050",
+      "Dépôt Médine 1ne change pas le stock",
+      "entre 100",
+      "sac",
+    ],
+  ]);
+  expect(screen.getByRole("main").textContent).not.toMatch(/transit/i);
 });
