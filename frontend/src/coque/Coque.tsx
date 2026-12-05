@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Icone } from "@/components/Icone";
 import { Marque } from "@/components/Marque";
@@ -194,13 +194,16 @@ export function Coque(proprietes: ProprietesCoque) {
         )}
 
         {utilisateur && (
-          <p className="ml-auto hidden text-right leading-tight lg:block">
-            <strong>{utilisateur.nom}</strong>
-            <br />
-            <span className="text-sm text-muted-foreground">
-              {utilisateur.detail}
-            </span>
-          </p>
+          <div className="ml-auto hidden items-center gap-3 lg:flex">
+            <Pastille nom={utilisateur.nom} />
+            <p className="leading-tight">
+              <strong>{utilisateur.nom}</strong>
+              <br />
+              <span className="text-sm text-muted-foreground">
+                {utilisateur.detail}
+              </span>
+            </p>
+          </div>
         )}
       </header>
 
@@ -283,28 +286,23 @@ function Compte({
   };
 
   return (
-    <div
-      className={cn(
-        "mt-auto border-t border-bleu pb-1",
-        replie ? "pt-2" : "px-3 pt-4",
-      )}
-    >
-      <p
+    <div className={cn("mt-auto border-t border-bleu pt-3 pb-1")}>
+      <div
         className={cn(
-          "font-bold [overflow-wrap:anywhere]",
-          replie && "sr-only",
+          "flex items-center gap-3",
+          replie ? "justify-center" : "px-1",
         )}
       >
-        {utilisateur.nom}
-      </p>
-      <p
-        className={cn(
-          "text-sm text-bleu-ciel [overflow-wrap:anywhere]",
-          replie && "sr-only",
-        )}
-      >
-        {utilisateur.detail}
-      </p>
+        <Pastille nom={utilisateur.nom} />
+        <div className={cn("min-w-0 leading-tight", replie && "sr-only")}>
+          <p className="font-bold [overflow-wrap:anywhere]">
+            {utilisateur.nom}
+          </p>
+          <p className="text-sm text-bleu-ciel [overflow-wrap:anywhere]">
+            {utilisateur.detail}
+          </p>
+        </div>
+      </div>
       {deconnecter && (
         <button
           type="button"
@@ -312,10 +310,8 @@ function Compte({
           disabled={envoi}
           title={replie ? "Se déconnecter" : undefined}
           className={cn(
-            "flex min-h-11 items-center gap-3 rounded-md py-1.5 text-left text-blanc hover:bg-bleu-fonce disabled:opacity-60",
-            replie
-              ? "w-full justify-center"
-              : "mt-2 -ml-3 w-[calc(100%+1.5rem)] px-3",
+            "mt-3 flex min-h-11 items-center justify-center gap-2 rounded-md border border-bleu-ciel font-semibold text-blanc hover:bg-bleu-fonce disabled:opacity-60",
+            replie ? "mx-auto size-11" : "w-full px-3 py-1.5",
           )}
         >
           <Icone nom="sortir" />
@@ -333,6 +329,20 @@ function Compte({
         </p>
       )}
     </div>
+  );
+}
+
+// L'initiale de la personne dans un rond (E-40) : elle tient le bloc du compte
+// et reste visible quand la barre repliée cache le nom. Décorative : le nom
+// est écrit à côté, ou gardé pour le lecteur d'écran.
+function Pastille({ nom }: { nom: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-10 shrink-0 place-items-center rounded-full bg-bleu font-bold text-blanc"
+    >
+      {nom.trim().charAt(0).toUpperCase()}
+    </span>
   );
 }
 
@@ -380,47 +390,96 @@ function Menu({
    * survol, lecteur d'écran) et un filet tient lieu de titre de groupe. */
   replie?: boolean;
 }) {
+  const { pathname } = useLocation();
+  const idListes = useId();
+  // Groupe pliable (« Paramètres », E-40) : plié au départ. Tant qu'on n'a pas
+  // cliqué son titre, il s'ouvre seul sur l'un de ses écrans ; le clic prime
+  // ensuite, jusqu'au rechargement.
+  const [choix, setChoix] = useState<Record<string, boolean>>({});
   return (
     <nav aria-label="Menu principal">
-      {menu.map((groupe) => (
-        <div key={groupe.titre ?? "accueil"}>
-          {groupe.titre && (
-            <p
-              className={cn(
-                "mt-4 mb-1 px-3 text-sm font-semibold text-bleu-ciel",
-                replie && "sr-only",
-              )}
-            >
-              {groupe.titre}
-            </p>
-          )}
-          <ul
-            className={cn(
-              replie && groupe.titre && "mt-2 border-t border-bleu pt-2",
+      {menu.map((groupe, rang) => {
+        const titre = groupe.titre;
+        const pliable = Boolean(groupe.pliable && titre);
+        const surUnDeSesEcrans = groupe.entrees.some(
+          (entree) =>
+            pathname === entree.chemin ||
+            pathname.startsWith(`${entree.chemin}/`),
+        );
+        const ouvert = !pliable || (choix[titre ?? ""] ?? surUnDeSesEcrans);
+        const idListe = `${idListes}-${rang}`;
+        return (
+          <div key={titre ?? "accueil"}>
+            {titre && !pliable && (
+              <p
+                className={cn(
+                  "mt-4 mb-1 px-3 text-sm font-semibold text-bleu-ciel",
+                  replie && "sr-only",
+                )}
+              >
+                {titre}
+              </p>
             )}
-          >
-            {groupe.entrees.map((entree) => (
-              <li key={entree.id}>
-                <NavLink
-                  to={entree.chemin}
-                  end
-                  onClick={onChoix}
-                  title={replie ? entree.texte : undefined}
+            {titre && pliable && (
+              <p
+                className={cn(
+                  replie ? "mt-2 border-t border-bleu pt-2" : "mt-3",
+                )}
+              >
+                <button
+                  type="button"
+                  aria-expanded={ouvert}
+                  aria-controls={idListe}
+                  title={replie ? titre : undefined}
+                  onClick={() =>
+                    setChoix((avant) => ({ ...avant, [titre]: !ouvert }))
+                  }
                   className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-md border-l-4 border-transparent py-1.5 text-blanc no-underline hover:bg-bleu-fonce aria-[current=page]:border-ocre aria-[current=page]:bg-bleu aria-[current=page]:font-bold",
-                    replie ? "justify-center pr-1" : "px-3",
+                    "flex min-h-11 w-full items-center gap-3 rounded-md text-sm font-semibold text-bleu-ciel hover:bg-bleu-fonce",
+                    replie ? "justify-center" : "justify-between px-3",
                   )}
                 >
-                  <Icone nom={entree.icone} />
-                  <span className={cn(replie && "sr-only")}>
-                    {entree.texte}
-                  </span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+                  {replie && <Icone nom="reglages" />}
+                  <span className={cn(replie && "sr-only")}>{titre}</span>
+                  {!replie && (
+                    <Icone
+                      nom="chevron"
+                      className={cn("size-5", ouvert && "rotate-180")}
+                    />
+                  )}
+                </button>
+              </p>
+            )}
+            <ul
+              id={pliable ? idListe : undefined}
+              hidden={!ouvert}
+              className={cn(
+                replie && titre && !pliable && "mt-2 border-t border-bleu pt-2",
+              )}
+            >
+              {groupe.entrees.map((entree) => (
+                <li key={entree.id}>
+                  <NavLink
+                    to={entree.chemin}
+                    end
+                    onClick={onChoix}
+                    title={replie ? entree.texte : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-md border-l-4 border-transparent py-1.5 text-blanc no-underline hover:bg-bleu-fonce aria-[current=page]:border-ocre aria-[current=page]:bg-bleu aria-[current=page]:font-bold",
+                      replie ? "justify-center pr-1" : "px-3",
+                    )}
+                  >
+                    <Icone nom={entree.icone} />
+                    <span className={cn(replie && "sr-only")}>
+                      {entree.texte}
+                    </span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }

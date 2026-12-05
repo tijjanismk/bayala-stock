@@ -287,3 +287,103 @@ describe("la barre latérale se replie (E-38)", () => {
     ).toBeTruthy();
   });
 });
+
+describe("« Paramètres » se plie (E-40)", () => {
+  afterEach(() => window.localStorage.clear());
+
+  const titre = () => screen.getByRole("button", { name: "Paramètres" });
+  const liens = () =>
+    within(screen.getByRole("navigation", { name: "Menu principal" }))
+      .getAllByRole("link")
+      .map((lien) => lien.textContent);
+
+  test("plié au départ ; son titre montre puis cache ses entrées", () => {
+    afficher("/stock");
+    expect(titre().getAttribute("aria-expanded")).toBe("false");
+    expect(liens()).not.toContain("Sites");
+    expect(liens()).toContain("Rapports");
+
+    fireEvent.click(titre());
+    expect(titre().getAttribute("aria-expanded")).toBe("true");
+    expect(liens().slice(-4)).toEqual([
+      "Sites",
+      "Import des articles",
+      "Import des clients",
+      "Import du stock initial",
+    ]);
+    // Le bouton désigne la liste qu'il montre.
+    const liste = document.getElementById(
+      titre().getAttribute("aria-controls")!,
+    )!;
+    expect(within(liste).getAllByRole("link")).toHaveLength(4);
+
+    fireEvent.click(titre());
+    expect(titre().getAttribute("aria-expanded")).toBe("false");
+    expect(liens()).not.toContain("Sites");
+  });
+
+  test("ouvert de lui-même sur l'un de ses écrans, qui reste marqué", () => {
+    afficher("/imports/articles");
+    expect(titre().getAttribute("aria-expanded")).toBe("true");
+    const barre = screen.getByRole("navigation", { name: "Menu principal" });
+    expect(
+      within(barre)
+        .getByRole("link", { name: "Import des articles" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  test("les autres groupes ne se plient pas", () => {
+    afficher("/stock");
+    const barre = screen.getByRole("navigation", { name: "Menu principal" });
+    expect(
+      within(barre)
+        .getAllByRole("button")
+        .map((bouton) => bouton.textContent),
+    ).toEqual(["Paramètres"]);
+  });
+
+  test("menu replié sur ses icônes : le titre garde son nom et se déplie encore", () => {
+    afficher("/stock");
+    fireEvent.click(screen.getByRole("button", { name: "Replier le menu" }));
+    expect(titre().getAttribute("title")).toBe("Paramètres");
+    expect(liens()).not.toContain("Sites");
+
+    fireEvent.click(titre());
+    expect(liens()).toContain("Sites");
+  });
+
+  test("dans le tiroir du téléphone aussi", async () => {
+    afficher("/stock");
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const tiroir = await screen.findByRole("dialog", { name: "Menu" });
+    const bouton = within(tiroir).getByRole("button", { name: "Paramètres" });
+    expect(bouton.getAttribute("aria-expanded")).toBe("false");
+    expect(within(tiroir).queryByRole("link", { name: "Sites" })).toBeNull();
+
+    fireEvent.click(bouton);
+    expect(within(tiroir).getByRole("link", { name: "Sites" })).toBeTruthy();
+  });
+});
+
+test("le compte montre l'initiale de la personne, en haut et dans le menu (E-40)", () => {
+  const routeur = createMemoryRouter([
+    {
+      element: (
+        <Coque utilisateur={{ nom: "awa Diarra", detail: "awa.diarra" }} />
+      ),
+      children: [{ index: true, element: <p>contenu</p> }],
+    },
+  ]);
+  render(<RouterProvider router={routeur} />);
+
+  const entete = screen.getByRole("banner");
+  const barre = document.getElementById("barre-laterale")!;
+  for (const zone of [entete, barre]) {
+    const pastille = within(zone).getByText("A");
+    // Décorative : le nom est écrit à côté.
+    expect(pastille.getAttribute("aria-hidden")).toBe("true");
+    expect(within(zone).getByText("awa Diarra")).toBeDefined();
+    expect(within(zone).getByText("awa.diarra")).toBeDefined();
+  }
+});

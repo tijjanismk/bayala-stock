@@ -25,6 +25,9 @@ const TRACES = {
   site: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   fermer: "M6 6l12 12M18 6L6 18",
   sortir: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
+  // Groupe du menu qui se plie (E-40) ; dessinées ici, sans maquette.
+  chevron: "M6 9l6 6 6-6",
+  reglages: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
 } as const;
 
 export type NomIcone = keyof typeof TRACES;

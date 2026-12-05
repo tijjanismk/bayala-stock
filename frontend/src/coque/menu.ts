@@ -13,8 +13,13 @@ export type EntreeMenu = {
   droit?: string | readonly string[];
 };
 
-/** Un groupe du menu, avec son titre (sauf l'accueil). */
-export type GroupeMenu = { titre: string | null; entrees: EntreeMenu[] };
+/** Un groupe du menu, avec son titre (sauf l'accueil). `pliable` : ses entrées
+ * sont cachées au départ, le titre les montre (« Paramètres », E-40). */
+export type GroupeMenu = {
+  titre: string | null;
+  entrees: EntreeMenu[];
+  pliable?: boolean;
+};
 
 // Même menu, mêmes mots, mêmes places partout (règle 8 de docs/interface.md),
 // dans l'ordre des maquettes. Filtré par les droits de /api/moi (E-1b, T268),
@@ -128,8 +133,10 @@ export const MENU: GroupeMenu[] = [
     ],
   },
   // Ce qui ne sert pas tous les jours, en dernier (porteur, 2026-11-28, T410).
+  // Plié au départ (porteur, 2026-12-05, E-40).
   {
     titre: "Paramètres",
+    pliable: true,
     entrees: [
       {
         id: "sites",

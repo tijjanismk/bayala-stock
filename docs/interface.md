@@ -90,6 +90,11 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
    entrée garde son nom (bulle au survol, lecteur d'écran) et sa place ; le
    choix reste sur le poste. Le contenu occupe toute la largeur de la
    fenêtre, et les marges descendent d'un cran (4 px) sur tous les écrans.*
+   *Précisée le 2026-12-05 (E-40, porteur : « on plie paramètres par
+   défaut ») : le groupe « Paramètres » est plié au départ, son titre le
+   déplie, et il s'ouvre seul sur l'un de ses écrans ; les autres groupes ne
+   se plient pas. Le compte se lit en bas du menu : pastille à l'initiale,
+   nom, identifiant, puis « Se déconnecter » en bouton à contour.*
 
 Tirées de la vidéo de référence du porteur (une saisie de facture) : un
 seul écran, le formulaire et son aperçu, les lignes ajoutées sur place, un
