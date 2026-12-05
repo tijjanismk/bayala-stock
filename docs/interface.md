@@ -95,6 +95,11 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
    déplie, et il s'ouvre seul sur l'un de ses écrans ; les autres groupes ne
    se plient pas. Le compte se lit en bas du menu : pastille à l'initiale,
    nom, identifiant, puis « Se déconnecter » en bouton à contour.*
+   *Précisée le 2026-12-05 (E-43, porteur : « dans le navbar au milieu
+   avec le raccourci aussi ») : Ctrl+K (⌘K sur Mac) ou le bouton
+   « Rechercher » au milieu de la barre du haut ouvrent la palette : aller à
+   un écran du menu permis, ou trouver un article, un client ou une commande
+   et choisir son geste.*
 
 Tirées de la vidéo de référence du porteur (une saisie de facture) : un
 seul écran, le formulaire et son aperçu, les lignes ajoutées sur place, un

@@ -28,6 +28,8 @@ const TRACES = {
   // Groupe du menu qui se plie (E-40) ; dessinées ici, sans maquette.
   chevron: "M6 9l6 6 6-6",
   reglages: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  // La loupe de la palette de commandes (E-43) ; dessinée ici, sans maquette.
+  recherche: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
 } as const;
 
 export type NomIcone = keyof typeof TRACES;
