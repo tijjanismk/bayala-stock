@@ -1,20 +1,49 @@
 {% extends "admin/base.html" %}
-{% load static %}
+{% load i18n static %}
 {% comment %}
   E-14 : l'admin de Django à l'allure de l'application. Titre et en-tête
   « Bayala Stock » ; couleurs et police de `bayala/admin.css`, chargée après
   les feuilles de l'admin. Les blocs repris de Django 6.1 ne changent que le texte.
+
+  E-41 : en-tête comme la coque (logo, nom du compte, « Retour à l'application ») ;
+  la forme des écrans (tableaux, champs, boutons, messages) est dans
+  `bayala/admin-ecrans.css`, chargée après `responsive.css`, la dernière feuille
+  de Django : elle l'emporte sur toutes, à spécificité égale. Elle n'écrit aucune
+  couleur, seulement les variables d'`admin.css`.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Bayala Stock{% endblock %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "bayala/admin.css" %}" {% csp_nonce_attr %}>{% endblock %}
 
+{% block responsive %}{{ block.super }}
+    <link rel="stylesheet" href="{% static "bayala/admin-ecrans.css" %}" {% csp_nonce_attr %}>
+{% endblock %}
+
 {% block branding %}
+{% include "admin/bayala_marque.html" %}
 <div id="site-name"><a href="{% url 'admin:index' %}">Bayala Stock</a></div>
 {% if user.is_anonymous %}
   {% include "admin/color_theme_toggle.html" %}
 {% endif %}
+{% endblock %}
+
+{% block welcome-msg %}
+<p class="compte">
+  <strong>{% firstof user.get_full_name user.get_username %}</strong>
+  <span class="compte-identifiant">{{ user.get_username }}</span>
+</p>
+{% endblock %}
+
+{% block userlinks %}
+<a href="{{ site_url|default:'/' }}" class="retour-application">Retour à l'application</a>
+{% if user.has_usable_password %}
+<a href="{% url 'admin:password_change' %}">Changer le mot de passe</a>
+{% endif %}
+<form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+  {% csrf_token %}
+  <button type="submit">Se déconnecter</button>
+</form>
 {% endblock %}
 
 {% block nav-global %}{% endblock %}

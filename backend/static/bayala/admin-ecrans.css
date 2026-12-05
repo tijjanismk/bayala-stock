@@ -1,0 +1,657 @@
+/* Admin de Django à l'allure des écrans de Bayala Stock (E-41).
+
+   Suite d'admin.css (E-14), qui redéfinit les couleurs : cette feuille-ci ne
+   donne que la forme (tailles, espaces, bords, arrondis) et n'écrit aucune
+   couleur, seulement les variables d'admin.css (test_admin_ecrans.py). Chargée
+   après responsive.css, la dernière feuille de Django, elle l'emporte à
+   spécificité égale. Les valeurs sont celles des composants de l'application
+   (frontend/src/components/ui/, coque/Coque.tsx) : texte de 1 rem, champs et
+   boutons de 44 px (2.75 rem, 2.5.5), arrondi de 0.375 rem, espaces de 4 en 4 px.
+   Aucun signe dessiné dans un message (ADR 0021). */
+
+body {
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+/* --- En-tête : bleu nuit, la marque, le compte et ses liens (comme la coque) --- */
+
+#header {
+    gap: 0.5rem 1.5rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 1.25rem;
+}
+
+#branding {
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+}
+
+.marque {
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+}
+
+.marque-fond {
+    fill: var(--primary);
+}
+
+.marque-traits {
+    fill: none;
+    stroke: var(--primary-fg);
+}
+
+.marque-point {
+    fill: var(--accent);
+}
+
+#site-name {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+#site-name a:link,
+#site-name a:visited {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--header-link-color);
+    text-decoration: none;
+}
+
+#user-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    text-align: left;
+}
+
+#user-tools .compte {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    color: var(--header-link-color);
+}
+
+#user-tools .compte-identifiant {
+    font-size: 0.875rem;
+    color: var(--header-color);
+}
+
+#user-tools a,
+#logout-form button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    border-bottom: 0;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    text-decoration: none;
+    color: var(--header-link-color);
+}
+
+#user-tools a:hover,
+#logout-form button:hover {
+    background: var(--secondary);
+    text-decoration: none;
+}
+
+/* --- Fil d'Ariane et contenu --- */
+
+ol.breadcrumbs {
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+}
+
+#content {
+    padding: 1rem 1.25rem;
+}
+
+h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--body-fg);
+}
+
+h2 {
+    font-size: 1.125rem;
+}
+
+/* --- Tableaux : listes, accueil, comme ui/table.tsx --- */
+
+td,
+th {
+    font-size: 1rem;
+    line-height: 1.5;
+    padding: 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--hairline-color);
+}
+
+thead th,
+tfoot td {
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--body-quiet-color);
+    background: var(--body-bg);
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+
+table thead th .text span,
+table thead th .text a {
+    padding: 0.375rem 0;
+}
+
+tr:nth-child(even),
+tr:nth-child(even) .errorlist {
+    background: var(--body-bg);
+}
+
+#result_list tbody tr:hover,
+.module table tbody tr:hover {
+    background: var(--selected-bg);
+}
+
+#result_list,
+.module table {
+    border: 1px solid var(--hairline-color);
+}
+
+#result_list :is(th, td) + :is(th, td) {
+    border-left: 1px solid var(--hairline-color);
+}
+
+.results {
+    overflow-x: auto;
+}
+
+/* Titres des blocs (accueil, fiches) : texte en encre, comme le titre d'une carte. */
+.module h2,
+.module caption,
+.inline-group h2 {
+    padding: 0.5rem 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--body-fg);
+    background: var(--darkened-bg);
+}
+
+/* Django écrit ces liens en blanc ou en bleu ciel, pour un titre sur bleu nuit :
+   sur le fond clair, ils prennent le bleu des liens. */
+.module caption a:link,
+.module caption a:visited,
+.module caption a.section:link,
+.module caption a.section:visited {
+    color: var(--link-fg);
+}
+
+/* Menu de gauche : le groupe courant sur bleu pâle, comme un choix retenu. */
+#nav-sidebar .current-app caption {
+    background: var(--selected-bg);
+}
+
+#nav-sidebar .current-app caption a.section:link,
+#nav-sidebar .current-app caption a.section:visited {
+    color: var(--link-selected-fg);
+}
+
+.module {
+    border: 1px solid var(--hairline-color);
+    border-radius: 0.375rem;
+    overflow: hidden;
+}
+
+.module table,
+.module #result_list {
+    border: 0;
+}
+
+/* --- Champs et boutons : 44 px, comme ui/input.tsx et ui/button.tsx --- */
+
+input:not([type]),
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+input[type="search"],
+textarea,
+select,
+.vTextField {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+select {
+    height: auto;
+}
+
+select[multiple] {
+    min-height: 9.5rem;
+}
+
+/* Texte indicatif (« Écrivez ici pour filtrer… ») : le gris du navigateur passe
+   sous 4,5:1 sur le fond du menu ; il prend l'encre douce. */
+::placeholder {
+    color: var(--body-quiet-color);
+    opacity: 1;
+}
+
+/* responsive.css ramène les champs d'un formulaire à 36 px sous 1024 px : au
+   doigt, ils gardent 44 px. */
+.form-row input:not([type]),
+.form-row input[type="text"],
+.form-row input[type="password"],
+.form-row input[type="email"],
+.form-row input[type="url"],
+.form-row input[type="tel"],
+.form-row input[type="number"],
+.form-row textarea,
+.form-row select,
+.form-row .vTextField {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.form-row select {
+    height: auto;
+}
+
+.form-row select[multiple] {
+    min-height: 9.5rem;
+}
+
+.errors input,
+.errors select,
+.errors textarea,
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+    border: 2px solid var(--error-fg);
+}
+
+/* Cases à cocher : 24 px, la cible de 2.5.8 (AA). */
+input[type="checkbox"],
+input[type="radio"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--primary);
+}
+
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button,
+.object-tools a,
+.submit-row a.deletelink,
+.submit-row a.closelink,
+#changelist-search input[type="submit"],
+#changelist .actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+    box-sizing: border-box;
+}
+
+.button.default,
+input[type="submit"].default,
+.submit-row input.default {
+    font-weight: 600;
+    text-transform: none;
+}
+
+.submit-row {
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--hairline-color);
+    border-radius: 0.375rem;
+}
+
+.submit-row a.deletelink {
+    height: auto;
+}
+
+.object-tools a:link,
+.object-tools a:visited {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+/* Place du « + » que Django dessine à droite de « Ajouter … ». */
+.object-tools a.addlink:link,
+.object-tools a.addlink:visited {
+    padding-right: 2.25rem;
+}
+
+/* Recherche d'une liste : champ et bouton de 44 px, texte de 1 rem. */
+#changelist #toolbar #searchbar,
+#changelist #toolbar form input {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    box-sizing: border-box;
+}
+
+#changelist #toolbar form input[type="submit"] {
+    font-weight: 600;
+}
+
+#changelist .paginator {
+    font-size: 1rem;
+}
+
+/* Filtres : liens de 44 px dans le bandeau, texte de 1 rem. */
+#changelist-filter ul li,
+#changelist-filter ul li a,
+#changelist-filter details summary,
+#changelist-filter #changelist-filter-extra-actions {
+    font-size: 1rem;
+}
+
+#changelist-filter ul li a,
+#changelist-filter details summary {
+    display: block;
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+    box-sizing: border-box;
+}
+
+#changelist-filter h2,
+#changelist-filter h3 {
+    font-size: 1rem;
+    text-transform: none;
+}
+
+/* Libellés, valeurs en lecture seule et aides des formulaires. */
+.aligned label,
+.form-row label,
+.form-row p,
+fieldset legend {
+    font-size: 1rem;
+}
+
+.selector p.helptext,
+.mini,
+.datetimeshortcuts,
+.datetimeshortcuts a,
+a.addlink,
+a.changelink,
+a.viewlink {
+    font-size: 0.875rem;
+}
+
+.help,
+p.help,
+form p.help,
+div.help,
+form div.help,
+div.help li {
+    font-size: 0.875rem;
+    color: var(--body-quiet-color);
+}
+
+/* --- Messages : comme ui/alert.tsx, l'état dit en mots, le cadre le redouble --- */
+
+ul.messagelist {
+    padding: 1rem 1.25rem 0;
+}
+
+ul.messagelist li {
+    margin: 0 0 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid currentColor;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    background-image: none;
+    color: var(--secondary);
+}
+
+ul.messagelist li.success {
+    color: var(--etat-succes);
+}
+
+ul.messagelist li.warning {
+    color: var(--etat-attention);
+}
+
+ul.messagelist li.error {
+    color: var(--error-fg);
+}
+
+ul.messagelist li.debug {
+    color: var(--body-fg);
+}
+
+ul.messagelist li a:link,
+ul.messagelist li a:visited {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.errornote {
+    padding: 0.625rem 0.75rem;
+    border: 1px solid currentColor;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    color: var(--error-fg);
+    background-color: var(--message-error-bg);
+}
+
+ul.errorlist li {
+    font-size: 1rem;
+}
+
+/* --- Connexion : une carte au milieu, comme PageSeule --- */
+
+body.login {
+    padding: 0 0.75rem;
+    background: var(--darkened-bg);
+}
+
+.login #container {
+    width: auto;
+    max-width: 24rem;
+    min-width: 0;
+    min-height: 100dvh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: none;
+    border: 0;
+}
+
+.login #main,
+.login .content,
+.login #content {
+    padding: 0;
+    width: 100%;
+}
+
+/* Django étire #main sur la hauteur : ici, la carte seule, centrée. */
+.login #main {
+    flex: none;
+}
+
+.login .carte-connexion {
+    float: none;
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.25rem;
+    border: 1px solid var(--hairline-color);
+    border-radius: 0.75rem;
+    background: var(--body-bg);
+}
+
+.login .carte-marque {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.login #site-name {
+    font-size: 1rem;
+}
+
+.login #site-name a:link,
+.login #site-name a:visited {
+    color: var(--body-fg);
+    text-decoration: none;
+}
+
+.login h1 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.login .errornote {
+    margin: 0;
+}
+
+.login #login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.login .form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0;
+    border: 0;
+}
+
+.login .form-row label {
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.login .form-row input {
+    width: 100%;
+    margin: 0;
+}
+
+.login .submit-row {
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.login .submit-row input {
+    width: 100%;
+    text-transform: none;
+}
+
+/* responsive.css espace les champs de 15 px de plus : le pas de la carte suffit. */
+.login .form-row + .form-row {
+    margin-top: 0;
+}
+
+.login .connexion-aide,
+.login .connexion-retour {
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    color: var(--body-quiet-color);
+}
+
+.login .connexion-retour a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* --- Tablette et téléphone : l'en-tête passe sur deux lignes, calé à gauche
+   comme celui de la coque (Django le centre) --- */
+
+@media (max-width: 1024px) {
+    #header {
+        align-items: flex-start;
+    }
+}
+
+/* --- Téléphone : la page part de l'écran étroit, rien ne défile en largeur --- */
+
+@media (max-width: 767px) {
+    #header,
+    #content {
+        padding: 0.75rem;
+    }
+
+    ol.breadcrumbs {
+        padding: 0.5rem 0.75rem;
+    }
+
+    ul.messagelist {
+        padding: 0.75rem 0.75rem 0;
+    }
+
+    ul.messagelist li {
+        padding: 0.625rem 0.75rem;
+    }
+
+    #user-tools .compte {
+        flex-basis: 100%;
+    }
+
+    /* Les liens du compte partent tous de la marge, sous le nom. */
+    #user-tools a,
+    #logout-form button {
+        padding: 0;
+    }
+
+    td,
+    th {
+        padding: 0.375rem 0.5rem;
+    }
+}
