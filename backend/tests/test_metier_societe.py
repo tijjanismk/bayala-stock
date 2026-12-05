@@ -34,11 +34,6 @@ def test_un_jpeg_est_accepte_avec_son_type_et_ses_dimensions(sof):
     assert controler_logo(jpeg(300, 90, sof=sof)) == (JPEG, 300, 90)
 
 
-def test_le_type_vient_des_octets_pas_du_nom():
-    # Rien ne passe le nom du fichier : un JPEG reste un JPEG, quoi qu'en dise l'écran.
-    assert controler_logo(jpeg())[0] == JPEG
-
-
 def test_un_logo_de_200_ko_passe_et_un_octet_de_plus_est_refuse():
     juste = png(remplissage=TAILLE_MAX_LOGO - len(png(remplissage=1)) + 1)
     assert len(juste) == TAILLE_MAX_LOGO
@@ -84,10 +79,19 @@ def test_un_png_tronque_est_refuse():
         assert refus_du_logo(contenu[:coupe]).message == MESSAGE_ABIME
 
 
-def test_un_png_dont_un_bloc_est_altere_est_refuse():
-    contenu = bytearray(png())
-    contenu[40] ^= 0xFF  # dans les données de `IDAT` : la somme de contrôle ne colle plus
+@pytest.mark.parametrize("bloc", [b"IDAT", b"tEXt"])
+def test_un_png_dont_les_donnees_d_un_bloc_sont_alterees_est_refuse(bloc):
+    contenu = bytearray(png(remplissage=20))
+    donnees = contenu.index(bloc) + 4  # premier octet des données du bloc, après son nom
+    contenu[donnees] ^= 0xFF  # structure intacte, seule la somme de contrôle ne colle plus
     assert refus_du_logo(bytes(contenu)).message == MESSAGE_ABIME
+
+
+@pytest.mark.parametrize(
+    "suite", [b"<script>alert(1)</script>", b"\x00", png()], ids=["script", "nul", "deux-png"]
+)
+def test_un_png_suivi_d_octets_apres_sa_fin_est_refuse(suite):
+    assert refus_du_logo(png() + suite).message == MESSAGE_ABIME
 
 
 def test_un_png_sans_entete_d_image_en_premier_est_refuse():

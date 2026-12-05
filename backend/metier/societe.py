@@ -5,7 +5,8 @@ Le logo est jugé ici, sur ses octets, jamais sur le nom du fichier : PNG ou JPE
 (bibliothèque standard seule) :
 
 - PNG : la signature, l'en-tête `IHDR` bien formé, puis chaque bloc jusqu'à `IEND`, bornes
-  et sommes de contrôle (CRC) comprises, avec au moins un bloc d'image `IDAT` ;
+  et sommes de contrôle (CRC) comprises, avec au moins un bloc d'image `IDAT`, et rien après
+  `IEND` (des octets en plus seraient gardés tels quels dans la base) ;
 - JPEG : le début `FFD8`, les segments parcourus dans leurs bornes jusqu'au début des données
   (`SOS`), un segment de dimensions (`SOF`) avant elles, et la fin `FFD9`.
 
@@ -127,8 +128,8 @@ def _dimensions_png(contenu: bytes) -> tuple[int, int]:
         elif nom == b"IDAT":
             idat = True
         elif nom == b"IEND":
-            if not idat:
-                raise _Abime
+            if not idat or fin != len(contenu):
+                raise _Abime  # sans image, ou suivi d'octets en plus
             return largeur, hauteur
         position = fin
 
