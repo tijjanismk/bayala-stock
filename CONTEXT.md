@@ -15,7 +15,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   testées sans base) ; `backend/<domaine>/` : `referentiels`, `stock`, `commandes`,
   `audit` (et `assistant` après la V1) : modèles, schémas et routes, admin, migrations ;
   `backend/comptes/` : `Utilisateur`, `SiteAutorise`, `perimetre.py`, `portes.py` ;
-  `backend/rapports/`, `backend/imports/` (sans modèle) ; `backend/tests/` ; `frontend/src/` : écrans, `api/` (client, types générés),
+  `backend/rapports/`, `backend/imports/`, `backend/documents/` (sans modèle) ; `backend/tests/` ; `frontend/src/` : écrans, `api/` (client, types générés),
   `components/ui/` (shadcn copiés), `lib/` ; `docs/`, `scripts/`, `.github/`.
 - Le serveur seul juge : il valide toute saisie, applique les droits et écrit le stock.
   L'écran masque ce qui n'est pas permis mais ne protège rien ; aucune règle métier.
@@ -61,8 +61,8 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
   chiffres, tableaux ; composants shadcn/ui, aucun code de TailPanel sans licence (H31).
 - Responsive dès 320 px, téléphone comme portable ; la mise en page part de l'écran étroit (porteur, 2026-11-22).
 - Lisibilité (porteur, 2026-11-26) : AA partout, texte à 7:1, cibles de 44 px ; bleu principal ; ni emoji ni signe d'alerte dessiné dans un message ou sous un champ, l'état se dit en mots (ADR 0021) ; règles et clics : `docs/interface.md`.
-- Impression : feuille de style d'impression du navigateur. Export Excel :
-  produit par le serveur, depuis la même requête que l'écran.
+- Impression : feuille de style du navigateur ; bons en PDF par le serveur (`backend/documents/`, ADR 0028).
+  Export Excel : produit par le serveur, depuis la même requête que l'écran.
 
 ## Conventions
 
