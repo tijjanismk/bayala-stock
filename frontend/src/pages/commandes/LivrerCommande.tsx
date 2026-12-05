@@ -12,6 +12,7 @@ import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import { useFocusSurLeRefus } from "@/components/formulaire/useFocusSurLeRefus";
 import {
   CaseQuantite,
+  CHAMP_SERRE,
   LigneTable,
   TableLignes,
   type Colonne,
@@ -61,6 +62,7 @@ import {
 import { useGeste } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 import { deSite, nomAvecNature } from "@/lib/sites";
+import { cn } from "@/lib/utils";
 
 /**
  * « 3 articles livrés », « 1 article livré, depuis 2 sites » : compté dans ce
@@ -117,7 +119,8 @@ function annonceAnnulation(rendu: AnnulationSortie): string {
  * partir d'un autre site, et le motif qui va avec (le serveur juge). Le
  * serveur ne refuse plus faute de stock : la livraison passe, et la fiche de
  * la commande dit le stock écrit quand il est négatif (ADR 0027, E-36). Le
- * chef seul peut annuler le non-livré, jamais d'office.
+ * chef seul peut annuler le non-livré, jamais d'office. Lignes serrées comme
+ * celles de la commande (E-39, T1114) : 36 px à la souris, 44 px au doigt.
  */
 export function LivrerCommande() {
   const { commandeId } = useParams();
@@ -527,6 +530,7 @@ function FormulaireLivraison({
                   colonnes={COLONNES}
                   idErreur={`${champ}-erreur`}
                   erreur={erreur}
+                  serree
                   cases={[
                     <p key="commande" className="tabular-nums">
                       {quantiteLisible(ligne.quantite)}
@@ -537,7 +541,11 @@ function FormulaireLivraison({
                     <p key="reste" className="font-semibold tabular-nums">
                       {quantiteLisible(ligne.reste)}
                     </p>,
-                    <div key="site" className="flex min-h-11 flex-col">
+                    // Le site et son stock côte à côte : la ligne reste basse (E-39).
+                    <div
+                      key="site"
+                      className="flex min-h-11 flex-wrap items-center gap-x-2 pointer-fine:min-h-9"
+                    >
                       <span>{site}</span>
                       {stock !== null && (
                         <span className="text-sm text-muted-foreground tabular-nums">
@@ -557,6 +565,7 @@ function FormulaireLivraison({
                         valeur={quantites[cle] ?? ""}
                         erreur={erreur}
                         idErreur={`${champ}-erreur`}
+                        serree
                         onChange={(valeur) =>
                           setQuantites((avant) => ({
                             ...avant,
@@ -578,7 +587,7 @@ function FormulaireLivraison({
                           </label>
                           <select
                             id={`${champ}-depuis`}
-                            className={CLASSE_LISTE}
+                            className={cn(CLASSE_LISTE, CHAMP_SERRE)}
                             value={departChoisi(ligne)}
                             onChange={(evenement) =>
                               setDeparts((avant) => ({

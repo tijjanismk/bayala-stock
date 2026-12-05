@@ -1,46 +1,196 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
+import { LienDeLigne } from "@/components/LienDeLigne";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { useSession } from "@/coque/moi";
-import { AIDE_REFERENCE, nomDeLaCommande } from "@/pages/commandes/commandes";
-import { cheminLivraison } from "@/pages/commandes/livraison";
-import { lireRefus, RefusLu } from "@/pages/saisie";
-import { dateHeureCourte, nombreLisible } from "@/stock/formats";
 import { nomAvecNature } from "@/lib/sites";
-import { TITRE_DE_BLOC } from "@/components/LienDeLigne";
+import { cn } from "@/lib/utils";
+import { FiltresALivrer } from "@/pages/commandes/FiltresALivrer";
+import {
+  aUnFiltre,
+  SANS_FILTRE,
+  type FiltresDeLivraison,
+} from "@/pages/commandes/liste-a-livrer";
+import { DateEtHeure } from "@/pages/commandes/ListeRetours";
+import { cheminLivraison } from "@/pages/commandes/livraison";
+import { lireRefus, RefusLu, type Refus } from "@/pages/saisie";
+import { EnteteTri } from "@/rapports/ComposantsTri";
+import {
+  phraseDeLOrdre,
+  useReglage,
+  type ColonneDe,
+  type SpecColonne,
+} from "@/rapports/tri-rapport";
+import { nombreLisible } from "@/stock/formats";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 const PAR_PAGE = 50;
 
+type CommandeALivrer = components["schemas"]["CommandeResume"];
+type PageCommandes = components["schemas"]["PageCommandes"];
+type Colonne = ColonneDe<"lister_commandes">;
+
+// Les trois colonnes que le serveur trie (A-31) ; les autres ne se cliquent pas.
+const TRIS = {
+  numero: { libelle: "Commande", genre: "numero" },
+  date_reelle: { libelle: "Date", genre: "date" },
+  client_nom: { libelle: "Client", genre: "texte" },
+} as const satisfies Record<Colonne, SpecColonne>;
+
+// Sous 640 px de cadre (`Table` est un conteneur de requêtes), la table se
+// replie sans défilement horizontal, comme la table des lignes d'un geste
+// (E-21) et la liste des retours (E-34) : chaque commande devient une grille
+// de six colonnes. En tête, le numéro et la date, puis le client ; dessous,
+// chaque autre case avec son petit libellé. Seuls les trois boutons de tri
+// restent au-dessus des commandes. Les rôles sont écrits : la table repliée
+// garde sa sémantique.
+const REPLI_LIGNE =
+  "@max-[40rem]:grid @max-[40rem]:grid-cols-6 @max-[40rem]:py-1";
+const REPLI_CASE =
+  "@min-[40rem]:align-middle @max-[40rem]:border-l-0! @max-[40rem]:py-1";
+const DEMI = `${REPLI_CASE} @max-[40rem]:col-span-3`;
+const ENTIER = `${REPLI_CASE} @max-[40rem]:col-span-6`;
+const CHIFFRE = `${DEMI} text-right whitespace-nowrap tabular-nums @max-[40rem]:text-left`;
+const REPLI_ENTETES =
+  "hover:bg-transparent @max-[40rem]:flex @max-[40rem]:flex-wrap @max-[40rem]:gap-x-2 @max-[40rem]:px-3";
+const REPLI_ENTETE =
+  "@max-[40rem]:border-l-0! @max-[40rem]:p-0 @max-[40rem]:[&>button]:min-w-11";
+// Un en-tête sans tri : à la hauteur des boutons de ses voisins ; replié, il
+// ne se lit plus qu'au lecteur d'écran, sa case porte son libellé.
+const SANS_TRI = "align-middle @max-[40rem]:sr-only";
+
+/** Une case qui porte son libellé quand la table est repliée (l'en-tête n'est plus au-dessus d'elle). */
+function Case({
+  libelle,
+  className,
+  children,
+}: {
+  libelle: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <TableCell role="cell" className={className}>
+      <span
+        aria-hidden="true"
+        className="block text-sm font-semibold text-muted-foreground @min-[40rem]:hidden"
+      >
+        {libelle}
+      </span>
+      {children}
+    </TableCell>
+  );
+}
+
 /**
- * « Livrer » (E-4, maquette livrer.html) : les commandes pas encore soldées,
- * celles du magasin courant s'il en est un, sinon toutes celles du périmètre
- * (le serveur filtre). L'API ne rend pas le reste par commande : l'état se
- * lit de ses dates, « Jamais livrée » ou « En cours de livraison » (T319).
- * E-18 : chaque commande montre sa référence, et le champ « Référence » cherche
- * un morceau de celle-ci parmi elles (le serveur compare, T521).
+ * Une commande à livrer : chaque mot et chaque nombre vient de la réponse du
+ * serveur. La ligne entière mène à l'écran de la livraison ; son lien dit le
+ * numéro et le client.
+ */
+function LigneALivrer({
+  commande,
+  avecMagasin,
+}: {
+  commande: CommandeALivrer;
+  avecMagasin: boolean;
+}) {
+  return (
+    <TableRow role="row" className={cn("relative", REPLI_LIGNE)}>
+      <TableCell
+        role="cell"
+        className={cn("py-0 @min-[40rem]:whitespace-nowrap", DEMI)}
+      >
+        <LienDeLigne to={cheminLivraison(commande.id)} etire>
+          {commande.numero}
+          <span className="sr-only">, {commande.client_nom}</span>
+        </LienDeLigne>
+      </TableCell>
+      <TableCell role="cell" className={cn("@max-[40rem]:self-center", DEMI)}>
+        {/* À l'étroit, la date se coupe entre le jour et l'heure. */}
+        <DateEtHeure iso={commande.date_reelle} />
+      </TableCell>
+      <TableCell role="cell" className={cn("min-w-40", ENTIER)}>
+        {commande.client_nom}
+        {commande.client_quartier && (
+          <span className="block text-sm text-muted-foreground">
+            {commande.client_quartier}
+          </span>
+        )}
+      </TableCell>
+      {avecMagasin && (
+        <Case libelle="Magasin" className={ENTIER}>
+          {commande.magasin_nom}
+        </Case>
+      )}
+      <Case
+        libelle="Référence"
+        className={cn(
+          "break-words",
+          ENTIER,
+          !commande.reference && "@max-[40rem]:hidden",
+        )}
+      >
+        {commande.reference}
+      </Case>
+      <Case libelle="Lignes" className={CHIFFRE}>
+        {nombreLisible(commande.nombre_lignes)}
+      </Case>
+      <Case libelle="Reste à livrer" className={CHIFFRE}>
+        {nombreLisible(commande.lignes_a_livrer)}
+      </Case>
+      <Case
+        libelle="État"
+        className={cn("@min-[40rem]:whitespace-nowrap", ENTIER)}
+      >
+        {commande.livraison_commencee ? "Livrée en partie" : "Jamais livrée"}
+      </Case>
+    </TableRow>
+  );
+}
+
+/**
+ * « Livrer » (E-4, E-39 ; A-31) : les commandes pas encore soldées, celles du
+ * magasin courant s'il en est un, sinon toutes celles du périmètre, en
+ * tableau. L'écran ne juge rien : le serveur filtre, trie (les plus anciennes
+ * d'abord sans autre choix), compte les lignes et dit si la livraison a
+ * commencé ; l'en-tête trié est celui que la réponse redit (T740). Les filtres
+ * partent à « Chercher » et restent dans l'écran (T560) ; la liste d'avant
+ * reste affichée pendant la lecture (T565).
  */
 export function ListeALivrer() {
   const site = useSession()?.site ?? null;
   const magasin = site?.nature === "magasin" ? site : null;
   const [page, setPage] = useState(1);
-  const idRecherche = useId();
-  const [saisi, setSaisi] = useState("");
-  // La recherche part à la validation, pas à chaque touche ; elle reste dans
-  // l'écran, jamais dans l'adresse.
-  const [reference, setReference] = useState("");
+  const [filtres, setFiltres] = useState(SANS_FILTRE);
+  const reglage = useReglage<Colonne, never>(TRIS, {});
   const liste = useQuery({
-    queryKey: ["commandes", "ouvertes", magasin?.id ?? null, reference, page],
+    queryKey: [
+      "commandes",
+      "ouvertes",
+      magasin?.id ?? null,
+      { ...filtres, client: filtres.client?.id ?? null },
+      reglage.tri,
+      reglage.sens,
+      page,
+    ],
     // Une recherche ne vide pas l'écran : le champ garde son focus pendant la lecture.
     placeholderData: keepPreviousData,
-    queryFn: async () => {
+    queryFn: async (): Promise<PageCommandes | { refus: Refus }> => {
       const { data, error, response } = await api.GET("/api/commandes", {
         params: {
           query: {
@@ -48,163 +198,197 @@ export function ListeALivrer() {
             page,
             par_page: PAR_PAGE,
             ...(magasin ? { magasin: magasin.id } : {}),
-            ...(reference ? { reference } : {}),
+            ...(filtres.client ? { client: filtres.client.id } : {}),
+            ...(filtres.livraison ? { livraison: filtres.livraison } : {}),
+            ...(filtres.depuis ? { depuis: filtres.depuis } : {}),
+            ...(filtres.jusqua ? { jusqua: filtres.jusqua } : {}),
+            ...(filtres.numero ? { numero: filtres.numero } : {}),
+            ...(filtres.reference ? { reference: filtres.reference } : {}),
+            ...(reglage.tri ? { tri: reglage.tri } : {}),
+            ...(reglage.sens ? { sens: reglage.sens } : {}),
           },
         },
       });
+      // Un filtre refusé est une réponse du serveur, pas une panne : elle se
+      // lit tout de suite, sans les relances d'une lecture en échec.
+      if (response.status === 422) return { refus: lireRefus(422, error) };
       if (error || !data) throw new RefusLu(lireRefus(response.status, error));
       return data;
     },
   });
+  const lue = liste.data && "elements" in liste.data ? liste.data : undefined;
+  const refus = liste.data && "refus" in liste.data ? liste.data.refus : null;
+  // Sur un téléphone, le refus s'écrit sous les filtres, hors de la fenêtre :
+  // il y revient, le focus reste dans le champ à corriger.
+  const alerteDuRefus = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refus) alerteDuRefus.current?.scrollIntoView?.({ block: "nearest" });
+  }, [refus]);
 
   const ou = magasin
     ? ` du ${nomAvecNature(magasin.nom, "magasin", false)}`
     : "";
-  const chercher = (evenement: FormEvent) => {
-    evenement.preventDefault();
-    setReference(saisi.trim());
-    setPage(1);
+  const reglee = reglage.appliquer(lue);
+  const tri = {
+    ...reglee,
+    trier: (colonne: Colonne) => {
+      setPage(1);
+      reglee.trier(colonne);
+    },
   };
-  const pages = liste.data ? Math.ceil(liste.data.total / PAR_PAGE) : 1;
+  // L'ordre appliqué, en mots : le titre de la carte dit déjà le reste.
+  const ordre = phraseDeLOrdre(tri);
+  const pages = lue ? Math.ceil(lue.total / PAR_PAGE) : 1;
+  const seuleReference =
+    filtres.reference !== "" && !aUnFiltre({ ...filtres, reference: "" });
+
   return (
     <Page titre="Livrer" fil={FIL}>
-      {liste.isError && !liste.data ? (
-        <Alert variant="refus">
-          <AlertTitle>Les commandes ne se chargent pas</AlertTitle>
-          <AlertDescription>
-            {liste.error instanceof RefusLu
-              ? liste.error.refus.detail
-              : "La connexion a coupé : la liste ne s'est pas lue. Vérifiez la connexion, puis rechargez la page."}
-          </AlertDescription>
-        </Alert>
-      ) : !liste.data ? (
-        <Alert>
-          <AlertDescription>Chargement des commandes…</AlertDescription>
-        </Alert>
-      ) : (
-        <Card aria-labelledby="titre-a-livrer">
-          <h2 id="titre-a-livrer" className="text-lg font-bold">
-            Commandes à livrer{ou} : {nombreLisible(liste.data.total)}
-          </h2>
-          <form
-            onSubmit={chercher}
-            role="search"
-            aria-label="Chercher par référence"
-            className="flex flex-wrap items-end gap-2"
-          >
-            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
-              <Label htmlFor={idRecherche}>Référence</Label>
-              <Input
-                id={idRecherche}
-                type="search"
-                autoComplete="off"
-                aria-describedby={`${idRecherche}-aide`}
-                value={saisi}
-                onChange={(evenement) => setSaisi(evenement.target.value)}
-                className="w-full"
-              />
-            </div>
-            <Button type="submit" variant="outline">
-              Chercher
-            </Button>
-            {reference && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setSaisi("");
-                  setReference("");
-                  setPage(1);
-                }}
-              >
-                Tout afficher
-              </Button>
-            )}
-            <p
-              id={`${idRecherche}-aide`}
-              className="w-full text-sm text-muted-foreground"
-            >
-              {AIDE_REFERENCE}
+      <Card aria-labelledby="titre-a-livrer">
+        <h2 id="titre-a-livrer" className="text-lg font-bold">
+          Commandes à livrer{ou}
+          {lue ? ` : ${nombreLisible(lue.total)}` : ""}
+        </h2>
+        <FiltresALivrer
+          appliques={filtres}
+          refus={refus?.champs ?? {}}
+          onChercher={(choix: FiltresDeLivraison) => {
+            setFiltres(choix);
+            setPage(1);
+          }}
+        />
+        {liste.isError && !liste.data ? (
+          <Alert variant="refus">
+            <AlertTitle>Les commandes ne se chargent pas</AlertTitle>
+            <AlertDescription>
+              {liste.error instanceof RefusLu
+                ? liste.error.refus.detail
+                : "La connexion a coupé : la liste ne s'est pas lue. Vérifiez la connexion, puis rechargez la page."}
+            </AlertDescription>
+          </Alert>
+        ) : refus ? (
+          <Alert ref={alerteDuRefus} variant="refus">
+            <AlertTitle>La recherche est refusée</AlertTitle>
+            <AlertDescription>{refus.detail}</AlertDescription>
+          </Alert>
+        ) : !lue ? (
+          <Alert>
+            <AlertDescription>Chargement des commandes…</AlertDescription>
+          </Alert>
+        ) : lue.elements.length === 0 ? (
+          seuleReference ? (
+            <p>
+              Aucune commande à livrer{ou} n'a une référence qui contient «{" "}
+              {filtres.reference} ».
             </p>
-          </form>
-          {liste.data.elements.length === 0 ? (
-            reference ? (
-              <p>
-                Aucune commande à livrer{ou} n'a une référence qui contient «{" "}
-                {reference} ».
-              </p>
-            ) : (
-              <p>
-                Aucune commande n'attend de livraison
-                {ou}.{" "}
-                <Link
-                  to="/commandes/nouvelle"
-                  className="inline-block py-2 text-bleu underline underline-offset-4"
-                >
-                  Nouvelle commande
-                </Link>
-              </p>
-            )
+          ) : aUnFiltre(filtres) ? (
+            <p>Aucune commande à livrer{ou} pour ces filtres.</p>
           ) : (
-            <ul className="divide-y divide-input">
-              {liste.data.elements.map((commande) => (
-                <li key={commande.id}>
-                  <Link
-                    to={cheminLivraison(commande.id)}
-                    className="group flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-accent"
-                  >
-                    <span className="min-w-0">
-                      <span className={`block ${TITRE_DE_BLOC}`}>
-                        {commande.client_nom}
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {nomDeLaCommande(commande.numero)},{" "}
-                        {dateHeureCourte(commande.date_reelle)}
-                        {magasin
-                          ? ""
-                          : `, ${nomAvecNature(commande.magasin_nom, "magasin", false)}`}
-                      </span>
-                      {commande.reference && (
-                        <span className="block break-words text-sm text-muted-foreground">
-                          Référence : {commande.reference}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-sm font-semibold">
-                      {commande.figee_le
-                        ? "En cours de livraison"
-                        : "Jamais livrée"}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {pages > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((avant) => avant - 1)}
+            <p>
+              Aucune commande n'attend de livraison
+              {ou}.{" "}
+              <Link
+                to="/commandes/nouvelle"
+                className="inline-block py-2 text-bleu underline underline-offset-4"
               >
-                Précédentes
-              </Button>
-              <span>
-                Page {page} sur {pages}
+                Nouvelle commande
+              </Link>
+            </p>
+          )
+        ) : (
+          <Table
+            role="table"
+            aria-labelledby="titre-a-livrer legende-a-livrer"
+            aria-busy={liste.isPlaceholderData || undefined}
+          >
+            <TableCaption>
+              <span id="legende-a-livrer">
+                {ordre.charAt(0).toUpperCase() + ordre.slice(1)}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page >= pages}
-                onClick={() => setPage((avant) => avant + 1)}
+              <span
+                aria-hidden="true"
+                className="block text-sm font-normal text-muted-foreground @min-[40rem]:hidden"
               >
-                Suivantes
-              </Button>
-            </div>
-          )}
-        </Card>
-      )}
+                Trier par :
+              </span>
+            </TableCaption>
+            <TableHeader role="rowgroup">
+              <TableRow role="row" className={REPLI_ENTETES}>
+                <EnteteTri
+                  tri={tri}
+                  colonne="numero"
+                  className={REPLI_ENTETE}
+                />
+                <EnteteTri
+                  tri={tri}
+                  colonne="date_reelle"
+                  className={REPLI_ENTETE}
+                />
+                <EnteteTri
+                  tri={tri}
+                  colonne="client_nom"
+                  className={REPLI_ENTETE}
+                />
+                {!magasin && (
+                  <TableHead role="columnheader" className={SANS_TRI}>
+                    Magasin
+                  </TableHead>
+                )}
+                <TableHead role="columnheader" className={SANS_TRI}>
+                  Référence
+                </TableHead>
+                <TableHead
+                  role="columnheader"
+                  className={cn("text-right", SANS_TRI)}
+                >
+                  Lignes
+                </TableHead>
+                <TableHead
+                  role="columnheader"
+                  className={cn("text-right", SANS_TRI)}
+                >
+                  Reste à livrer
+                </TableHead>
+                <TableHead role="columnheader" className={SANS_TRI}>
+                  État
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody role="rowgroup">
+              {lue.elements.map((commande) => (
+                <LigneALivrer
+                  key={commande.id}
+                  commande={commande}
+                  avecMagasin={!magasin}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {pages > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => setPage((avant) => avant - 1)}
+            >
+              Précédentes
+            </Button>
+            <span>
+              Page {page} sur {pages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={page >= pages}
+              onClick={() => setPage((avant) => avant + 1)}
+            >
+              Suivantes
+            </Button>
+          </div>
+        )}
+      </Card>
     </Page>
   );
 }

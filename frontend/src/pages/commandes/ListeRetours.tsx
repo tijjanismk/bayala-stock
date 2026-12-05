@@ -106,7 +106,7 @@ const REPLI_ENTETE =
  * ne les tient pas sur une ligne : la coupure se fait entre le jour et
  * l'heure, jamais dans l'un des deux.
  */
-function DateEtHeure({ iso }: { iso: string }) {
+export function DateEtHeure({ iso }: { iso: string }) {
   const texte = dateHeureCourte(iso);
   const coupure = texte.indexOf(" ");
   if (coupure < 0) return texte;
