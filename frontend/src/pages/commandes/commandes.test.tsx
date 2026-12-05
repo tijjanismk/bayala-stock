@@ -1717,57 +1717,6 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
     });
   });
 
-  test("un refus de stock se dit sous la ligne et son site, rien n'est enregistré ; « Enregistrer sans livrer », dans l'alerte, garde la commande sous une autre clé", async () => {
-    const serveur = fauxServeur({
-      creations: [refusDeStock(2, DEPOT.id), "ok"],
-    });
-    afficher("/commandes/nouvelle");
-    await choisirClient();
-    await saisirLigne("ART-01", "Article 01", "2");
-    await attendreSites(1);
-    await autreSite("Article 01", "15");
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
-    );
-    await valider("Enregistrer et livrer la commande");
-
-    const bandeau = await screen.findByRole("alert");
-    within(bandeau).getByRole("link", {
-      name: "Ligne 2, Article 01, Entrepôt Sogoniko : Stock insuffisant : disponible 10, manque 5.",
-    });
-    // Sous la ligne 2 (Sogoniko), pas sous la ligne 1 (le magasin).
-    const champs = quantites("Article 01");
-    expect(champs.map((champ) => champ.getAttribute("aria-invalid"))).toEqual([
-      "false",
-      "true",
-    ]);
-    expect(
-      document.getElementById(champs[1].getAttribute("aria-describedby")!)
-        ?.textContent,
-    ).toBe("Stock insuffisant : disponible 10, manque 5.");
-    expect(serveur.enregistrees()).toBe(0);
-    // L'offre s'annonce avec le refus, et dit que la case sera décochée.
-    within(bandeau).getByText(/la case « Livrer maintenant » sera décochée/);
-
-    await act(async () => {
-      fireEvent.click(
-        within(bandeau).getByRole("button", {
-          name: "Enregistrer sans livrer",
-        }),
-      );
-    });
-    await screen.findByText("Commande CMD-42 enregistrée.");
-    const [refusee, gardee] = serveur.creations();
-    expect(gardee.corps).toMatchObject({
-      livrer_maintenant: false,
-      lignes: [
-        { article: 101, quantite: "2", site: MAGASIN.id },
-        { article: 101, quantite: "15", site: DEPOT.id },
-      ],
-    });
-    expect(gardee.cle).not.toBe(refusee.cle);
-  });
-
   test("B3 : après un refus, la case décochée à la main, la commande part sous une clé neuve", async () => {
     const serveur = fauxServeur({
       creations: [refusDeStock(1, MAGASIN.id), "ok"],
@@ -1788,28 +1737,33 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
     expect(gardee.cle).not.toBe(refusee.cle);
   });
 
-  test("B3 : « Enregistrer sans livrer », coupure, « Réessayer » : la reprise garde sa clé, une seule commande", async () => {
+  test("B3 : un refus, la saisie renvoyée, une coupure, « Réessayer » : la reprise garde la clé neuve, une seule commande", async () => {
     const serveur = fauxServeur({
-      creations: [refusDeStock(1, MAGASIN.id), "perdue"],
+      creations: [
+        json(422, {
+          detail: "Une quantité a deux décimales au plus.",
+          lignes: [
+            {
+              rang: 1,
+              site_id: MAGASIN.id,
+              message: "Une quantité a deux décimales au plus.",
+            },
+          ],
+        }),
+        "perdue",
+      ],
     });
     afficher("/commandes/nouvelle");
     await choisirClient();
-    await saisirLigne("ART-01", "Article 01", "50");
+    await saisirLigne("ART-01", "Article 01", "1,555");
     await attendreSites(1);
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
-    );
-    await valider("Enregistrer et livrer la commande");
-    await act(async () => {
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Enregistrer sans livrer" }),
-      );
-    });
-    // La réponse est perdue : la saisie se fige ; le focus ne se perd pas.
+    await valider("Enregistrer la commande");
+    await screen.findByRole("alert");
+    // Renvoyée après le refus : une clé neuve ; sa réponse se perd.
+    await valider("Enregistrer la commande");
     const reessayer = await screen.findByRole("button", {
       name: "Réessayer le même envoi",
     });
-    await waitFor(() => expect(actif()).toBe(reessayer));
     await act(async () => {
       fireEvent.click(reessayer);
     });
@@ -1819,60 +1773,6 @@ describe("E-17 : site par ligne et livraison enchaînée", () => {
     expect(reprise.cle).toBe(perdue.cle);
     expect(reprise.corps).toEqual(perdue.corps);
     expect(serveur.enregistrees()).toBe(1);
-  });
-
-  test("un refus qui n'est pas un manque de stock ne propose pas « Enregistrer sans livrer » (T771)", async () => {
-    fauxServeur({
-      creations: [
-        json(422, {
-          detail: "Une quantité a deux décimales au plus.",
-          lignes: [
-            {
-              rang: 1,
-              site_id: MAGASIN.id,
-              message: "Une quantité a deux décimales au plus.",
-              manque: null,
-            },
-          ],
-        }),
-      ],
-    });
-    afficher("/commandes/nouvelle");
-    await choisirClient();
-    await saisirLigne("ART-01", "Article 01", "1,555");
-    await attendreSites(1);
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
-    );
-    await valider("Enregistrer et livrer la commande");
-    await screen.findByRole("alert");
-    expect(
-      screen.queryByRole("button", { name: "Enregistrer sans livrer" }),
-    ).toBeNull();
-  });
-
-  test("« Enregistrer sans livrer » sans client : rien ne part, le champ du client le dit, la case reste cochée (T771)", async () => {
-    const serveur = fauxServeur({ creations: [refusDeStock(1, MAGASIN.id)] });
-    afficher("/commandes/nouvelle");
-    await choisirClient();
-    await saisirLigne("ART-01", "Article 01", "50");
-    await attendreSites(1);
-    const livrer = screen.getByRole("checkbox", {
-      name: "Livrer maintenant",
-    }) as HTMLInputElement;
-    fireEvent.click(livrer);
-    await valider("Enregistrer et livrer la commande");
-    const offre = await screen.findByRole("button", {
-      name: "Enregistrer sans livrer",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Changer de client" }));
-    await act(async () => {
-      fireEvent.click(offre);
-    });
-    expect(actif()).toBe(screen.getByRole("combobox", { name: "Client" }));
-    screen.getByRole("link", { name: /^Client : Choisissez le client/ });
-    expect(livrer.checked).toBe(true);
-    expect(serveur.creations()).toHaveLength(1);
   });
 
   test("le bandeau nomme le site du refus, même quand la ligne est partie sans site (T772)", async () => {
@@ -2605,5 +2505,66 @@ describe("E-28 : commande d'un magasin qui ne vend pas son propre stock", () => 
     ).toEqual([
       { genre: "quantite", article: 103, site: DEPOT.id, quantite: "7" },
     ]);
+  });
+});
+
+describe("E-36 : stock négatif d'une commande livrée dans le même geste (ADR 0027, B2)", () => {
+  test("au-delà du stock, « livrer maintenant » passe : la fiche dit la commande livrée et le stock négatif", async () => {
+    const LIGNES = [{ article: 101, quantite: "50", site: MAGASIN.id }];
+    const FIGEE = commande(42, LIGNES, "2026-12-04T10:00:00Z");
+    const serveur = fauxServeur({
+      lue: () => FIGEE,
+      creations: [
+        json(201, {
+          ...FIGEE,
+          livraisons: [
+            {
+              id: 90,
+              numero: "LIV-90",
+              commande_id: 42,
+              commande_numero: "CMD-42",
+              operation_id: 500,
+              site_id: MAGASIN.id,
+              site_code: MAGASIN.code,
+              site_nom: MAGASIN.nom,
+              date_reelle: "2026-12-04T10:00:00Z",
+              lignes: [
+                {
+                  article_id: 101,
+                  site_id: MAGASIN.id,
+                  site_code: MAGASIN.code,
+                  quantite: "50.000",
+                  stock_negatif: "-47.000",
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    });
+    const routeur = afficher("/commandes/nouvelle");
+    await choisirClient();
+    // Le magasin n'a que 3 sacs : l'écran ne juge pas, il envoie.
+    await saisirLigne("ART-01", "Article 01", "50");
+    await attendreSites(1);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Livrer maintenant" }),
+    );
+    await valider("Enregistrer et livrer la commande");
+
+    await screen.findByText("Commande CMD-42 enregistrée et livrée.");
+    expect(routeur.state.location.pathname).toBe("/commandes/42");
+    // Un seul envoi : ni refus, ni seconde tentative « sans livrer ».
+    expect(serveur.creations()).toHaveLength(1);
+    expect(serveur.creations()[0].corps).toMatchObject({
+      livrer_maintenant: true,
+      lignes: [{ article: 101, quantite: "50", site: MAGASIN.id }],
+    });
+    const alerte = screen.getByRole("alert");
+    expect(alerte.textContent).toContain("Stock négatif");
+    expect(alerte.textContent).toContain(
+      "Article 01 : le stock écrit est de −47 sacs au magasin Médine.",
+    );
+    expect(alerte.querySelector("svg")).toBeNull();
   });
 });

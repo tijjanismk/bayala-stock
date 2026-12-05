@@ -17,7 +17,9 @@ import { useSuperutilisateur } from "@/pages/commandes/commandes";
 import { BoutonImprimer } from "./BoutonImprimer";
 import { entierPositif, nomDuSite, useOperation, useSites } from "./donnees";
 import { dateHeureLongue, mouvementLisible, natureLisible } from "./formats";
+import { negatifsRecus } from "./negatif";
 import { cheminDeLaFiche, cheminModifier, seModifie } from "./remplacement";
+import { AvertissementStockNegatif } from "./StockNegatif";
 
 type Operation = components["schemas"]["OperationSortie"];
 
@@ -126,6 +128,7 @@ export function PageOperation() {
             <AlertDescription>{annonce}.</AlertDescription>
           </Alert>
         )}
+        {op && <AvertissementStockNegatif negatifs={negatifsRecus(state)} />}
         {op && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">

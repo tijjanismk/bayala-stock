@@ -30,7 +30,12 @@ import {
   useSites,
   type Site,
 } from "./donnees";
-import { jourLisible, nombreLisible, quantiteLisible } from "./formats";
+import {
+  estNegatif,
+  jourLisible,
+  nombreLisible,
+  stockLisible,
+} from "./formats";
 import { LienExcel } from "./LienExcel";
 import { OptionsSites } from "./OptionsSites";
 import { Suite } from "./Suite";
@@ -38,11 +43,24 @@ import { LienDeLigne } from "@/components/LienDeLigne";
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
-type Filtres = { site: string; jour: string; recherche: string };
+/** Dans l'adresse de l'écran comme dans la requête : `negatifs=true`. */
+const OUI = "true";
+
+type Filtres = {
+  site: string;
+  jour: string;
+  recherche: string;
+  /** Les stocks négatifs seulement : le serveur filtre (ADR 0027, C2). */
+  negatifs: boolean;
+};
 
 /** Les filtres de l'écran, tels que le JSON et l'Excel les reçoivent. */
-function requeteStock({ jour, recherche }: Filtres) {
-  return { jour: jour || undefined, recherche: recherche || undefined };
+function requeteStock({ jour, recherche, negatifs }: Filtres) {
+  return {
+    jour: jour || undefined,
+    recherche: recherche || undefined,
+    negatifs: negatifs || undefined,
+  };
 }
 
 function cheminStock(site: string) {
@@ -91,12 +109,13 @@ export function PageStock() {
   const jourAdresse = parametres.get("jour") ?? "";
   const jour = JOUR.test(jourAdresse) ? jourAdresse : "";
   const recherche = (parametres.get("recherche") ?? "").trim();
-  const filtres: Filtres = { site, jour, recherche };
+  const negatifs = parametres.get("negatifs") === OUI;
+  const filtres: Filtres = { site, jour, recherche, negatifs };
   // sans site valable dans l'adresse, on attend la liste des sites (T250)
   const pret = siteChoisi !== null || !sites.isPending;
 
   const stock = useInfiniteQuery({
-    queryKey: ["stock", site, jour, recherche],
+    queryKey: ["stock", site, jour, recherche, negatifs],
     queryFn: ({ pageParam }) => lirePage(filtres, pageParam),
     initialPageParam: 1,
     getNextPageParam: (derniere, pages) =>
@@ -160,6 +179,7 @@ export function PageStock() {
           site={site}
           jour={jour}
           recherche={recherche}
+          negatifs={negatifs}
           onAfficher={(choix) => setParametres(choix)}
         />
 
@@ -176,8 +196,9 @@ export function PageStock() {
               {site === TOUS
                 ? "Stock de tous mes sites, transit compris"
                 : `Stock du site ${nomSite}`}
-              , {nombreLisible(total ?? 0)}{" "}
-              {total === 1 ? "article" : "articles"}
+              {/* Le formulaire ne s'imprime pas : la légende dit le filtre. */}
+              {negatifs ? ", stocks négatifs seulement" : ""},{" "}
+              {nombreLisible(total ?? 0)} {total === 1 ? "article" : "articles"}
             </TableCaption>
             <TableHeader>
               <TableRow>
@@ -199,13 +220,19 @@ export function PageStock() {
                   </TableCell>
                   <TableCell>{ligne.code}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    {quantiteLisible(ligne.disponible)}
+                    {stockLisible(ligne.disponible)}
+                    {estNegatif(ligne.disponible) && (
+                      // L'état en mots, que la couleur redouble (ADR 0021, T1081).
+                      <span className="block text-sm font-semibold text-attention">
+                        négatif
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    {quantiteLisible(ligne.transit)}
+                    {stockLisible(ligne.transit)}
                   </TableCell>
                   <TableCell className="text-right font-semibold whitespace-nowrap">
-                    {quantiteLisible(ligne.total)}
+                    {stockLisible(ligne.total)}
                   </TableCell>
                   <TableCell>{ligne.unite}</TableCell>
                 </TableRow>
@@ -216,7 +243,9 @@ export function PageStock() {
 
         <Suite
           chargement={stock.isPending && pret ? "Chargement du stock…" : null}
-          vide="Aucun article dans ce stock."
+          vide={
+            negatifs ? "Aucun stock négatif." : "Aucun article dans ce stock."
+          }
           affiches={lignes.length}
           total={total}
           unite={["article affiché", "articles affichés"]}
@@ -234,26 +263,30 @@ function FiltresStock({
   site,
   jour,
   recherche,
+  negatifs,
   onAfficher,
 }: {
   sites: Site[] | undefined;
   site: string;
   jour: string;
   recherche: string;
+  negatifs: boolean;
   onAfficher: (choix: Record<string, string>) => void;
 }) {
   // Le formulaire suit l'adresse (retour arrière du navigateur) sans être
   // remonté, pour que le focus reste sur « Afficher ».
-  const cle = `${site}|${jour}|${recherche}`;
+  const cle = `${site}|${jour}|${recherche}|${negatifs}`;
   const [suivi, setSuivi] = useState(cle);
   const [choixSite, setChoixSite] = useState(site);
   const [choixJour, setChoixJour] = useState(jour);
   const [choixRecherche, setChoixRecherche] = useState(recherche);
+  const [choixNegatifs, setChoixNegatifs] = useState(negatifs);
   if (suivi !== cle) {
     setSuivi(cle);
     setChoixSite(site);
     setChoixJour(jour);
     setChoixRecherche(recherche);
+    setChoixNegatifs(negatifs);
   }
 
   function afficher(evenement: FormEvent) {
@@ -261,13 +294,14 @@ function FiltresStock({
     const choix: Record<string, string> = { site: choixSite };
     if (choixJour) choix.jour = choixJour;
     if (choixRecherche.trim()) choix.recherche = choixRecherche.trim();
+    if (choixNegatifs) choix.negatifs = OUI;
     onAfficher(choix);
   }
 
   return (
     <form
       onSubmit={afficher}
-      className="pas-a-l-impression grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
+      className="pas-a-l-impression grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
     >
       <div className="space-y-1">
         <Label htmlFor="stock-site">Site</Label>
@@ -306,7 +340,16 @@ function FiltresStock({
           Code ou nom ; vide : tous les articles.
         </p>
       </div>
-      <Button type="submit" className="lg:mt-7">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 sm:mt-7 lg:col-span-2 lg:mt-0">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-bleu"
+          checked={choixNegatifs}
+          onChange={(e) => setChoixNegatifs(e.target.checked)}
+        />
+        Stocks négatifs seulement
+      </label>
+      <Button type="submit" className="sm:col-span-2 lg:col-span-1">
         Afficher
       </Button>
     </form>

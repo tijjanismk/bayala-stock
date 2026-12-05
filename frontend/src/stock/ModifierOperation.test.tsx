@@ -1692,3 +1692,145 @@ describe("la fiche d'une commande mène à ses annulations (E-35)", () => {
     expect(screen.queryByText("Annulations du non-livré")).toBeNull();
   });
 });
+
+describe("E-36 : stock négatif après un remplacement (ADR 0027, T1062)", () => {
+  test("le corrigé d'une entrée laisse un stock négatif : la fiche du corrigé le dit sous l'annonce", async () => {
+    const operations: Record<number, Operation> = { 42: ENTREE };
+    const envois = fauxServeur(operations, [
+      () => {
+        operations[57] = ENTREE_CORRIGEE;
+        return json(201, {
+          original: ENTREE_REMPLACEE,
+          contre_passation: CONTRE_PASSATION,
+          corrige: {
+            ...ENTREE_CORRIGEE,
+            lignes: [
+              { ...mouvement(101, "10.000"), stock_negatif: "-2.000" },
+              mouvement(102, "3.500"),
+            ],
+          },
+        });
+      },
+    ]);
+    const routeur = afficher("/operations/42/modifier");
+    await ouvrirLeFormulaire("Modifier l'entrée ENT-42");
+
+    fireEvent.change(quantite("Article 01"), { target: { value: "10" } });
+    ecrireLeMotif();
+    enregistrer();
+
+    await screen.findByText("Modification enregistrée");
+    expect(routeur.state.location.pathname).toBe("/operations/57");
+    expect(envois).toHaveLength(1);
+    const alerte = screen.getByRole("alert");
+    expect(alerte.textContent).toBe(
+      "Stock négatif" +
+        "Article 01 : le stock écrit est de −2 sacs au magasin Médine." +
+        "C'est enregistré. Si la marchandise est là, son entrée reste à saisir ; sinon, vérifiez l'article et le site.",
+    );
+    expect(alerte.querySelector("svg")).toBeNull();
+  });
+
+  test("une livraison remplacée avec un retour : le même stock, dit sur les deux corrigés, ne se lit qu'une fois", async () => {
+    const corrigee: Operation = {
+      ...LIVRAISON,
+      id: 95,
+      numero: "LIV-95",
+      remplace_id: 90,
+      remplace_numero: "LIV-90",
+    };
+    const livree = (numero: string, id: number, operation: number) => ({
+      id,
+      numero,
+      commande_id: 18350,
+      commande_numero: "CMD-18350",
+      operation_id: operation,
+      site_id: 1,
+      site_code: "MED",
+      site_nom: "Médine",
+      date_reelle: "2026-11-27T09:50:00Z",
+      lignes: [],
+    });
+    // Ni la livraison ni le retour corrigés ne nomment l'article : la
+    // contre-passation le nomme.
+    const constat = {
+      article_id: 101,
+      site_id: 1,
+      site_code: "MED",
+      stock_negatif: "-5.000",
+    };
+    fauxServeur(
+      { 90: LIVRAISON, 95: corrigee },
+      [
+        () =>
+          json(201, {
+            original: livree("LIV-90", 7, 90),
+            contre_passation: {
+              ...CONTRE_PASSATION,
+              id: 94,
+              numero: "CTR-94",
+              lignes: [mouvement(101, "12.000"), mouvement(102, "4.000")],
+            },
+            corrige: {
+              ...livree("LIV-95", 9, 95),
+              lignes: [{ ...constat, quantite: "30.000" }],
+            },
+            retours: [
+              {
+                original: RET_93,
+                contre_passation: {
+                  ...CONTRE_PASSATION,
+                  id: 96,
+                  numero: "CTR-96",
+                  lignes: [mouvement(101, "-2.000")],
+                },
+                corrige: {
+                  ...RET_93,
+                  id: 15,
+                  numero: "RET-97",
+                  operation_id: 97,
+                  lignes: [{ ...constat, quantite: "2.000" }],
+                },
+              },
+            ],
+          }),
+      ],
+      { livraisons: [LIVRAISONS[0], { ...LIVRAISONS[1], retours: [RET_93] }] },
+    );
+    const routeur = afficher("/operations/90/modifier");
+    await ouvrirLeFormulaire("Modifier la livraison LIV-90");
+    await screen.findByText("Entrepôt Sogoniko");
+
+    fireEvent.change(quantite("Article 01", ", Médine"), {
+      target: { value: "30" },
+    });
+    ecrireLeMotif("Trente sacs remis, pas douze");
+    enregistrer();
+
+    await screen.findByText("Modification enregistrée");
+    expect(routeur.state.location.pathname).toBe("/operations/95");
+    const alerte = screen.getByRole("alert");
+    expect(within(alerte).queryAllByRole("listitem")).toHaveLength(0);
+    expect(alerte.textContent).toContain(
+      "Article 01 : le stock écrit est de −5 sacs au magasin Médine.",
+    );
+  });
+
+  test("sans stock négatif dans la réponse, la fiche du corrigé n'avertit pas", async () => {
+    const operations: Record<number, Operation> = { 42: ENTREE };
+    fauxServeur(operations, [
+      () => {
+        operations[57] = ENTREE_CORRIGEE;
+        return fait();
+      },
+    ]);
+    afficher("/operations/42/modifier");
+    await ouvrirLeFormulaire("Modifier l'entrée ENT-42");
+    ecrireLeMotif();
+    enregistrer();
+
+    await screen.findByText("Modification enregistrée");
+    expect(screen.queryByText("Stock négatif")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

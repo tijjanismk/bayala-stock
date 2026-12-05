@@ -32,6 +32,8 @@ import { cheminRetours, peutRetourner } from "@/pages/commandes/retour";
 import { avecUnite } from "@/pages/saisie";
 import { AnnulationsDeLaCommande } from "@/stock/AnnulationsDeLaCommande";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+import { negatifsRecus } from "@/stock/negatif";
+import { AvertissementStockNegatif } from "@/stock/StockNegatif";
 import { nomAvecNature } from "@/lib/sites";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
@@ -117,6 +119,8 @@ export function FicheCommande() {
           </AlertDescription>
         </Alert>
       )}
+      {/* Après une livraison ou un retour : ce que le serveur a constaté (ADR 0027). */}
+      <AvertissementStockNegatif negatifs={negatifsRecus(state)} />
       <ReferenceDeLaCommande commande={lue} />
       <Card aria-labelledby="titre-lignes">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

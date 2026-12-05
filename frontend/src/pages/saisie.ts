@@ -155,8 +155,6 @@ export type Refus = {
   champs?: Record<string, string>;
   /** Le site de chaque ligne refusée, par rang, quand le serveur le dit (E-17, T772). */
   sites?: Map<number, number>;
-  /** Les rangs refusés pour un manque de stock (`manque` du refus, T771). */
-  manques?: Set<number>;
   /**
    * Les lignes refusées d'un retour corrigé avec sa livraison (`retour`, l'id
    * du retour remplacé, T925) : par retour, puis par rang dans les lignes de
@@ -186,7 +184,6 @@ export function lireRefus(statut: number, corps: unknown): Refus {
   const erreur = estObjet(corps) ? corps : {};
   const lignes = new Map<number, string>();
   const sites = new Map<number, number>();
-  const manques = new Set<number>();
   const retours = new Map<number, Map<number, string>>();
   for (const ligne of Array.isArray(erreur.lignes) ? erreur.lignes : []) {
     if (
@@ -203,12 +200,6 @@ export function lireRefus(statut: number, corps: unknown): Refus {
       lignes.set(ligne.rang, ligne.message);
       if (typeof ligne.site_id === "number")
         sites.set(ligne.rang, ligne.site_id);
-      if (
-        typeof ligne.manque === "string" ||
-        typeof ligne.manque === "number"
-      ) {
-        manques.add(ligne.rang);
-      }
     }
   }
   const champs: Record<string, string> = {};
@@ -227,7 +218,6 @@ export function lireRefus(statut: number, corps: unknown): Refus {
           : `Le serveur a répondu par une erreur (${statut}). Réessayez ; si elle revient, prévenez le chef.`,
     lignes,
     sites,
-    manques,
     retours,
   };
 }

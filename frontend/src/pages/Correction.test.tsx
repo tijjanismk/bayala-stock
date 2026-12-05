@@ -436,3 +436,52 @@ test("les colonnes N°, Article, Sens, Quantité ; le récapitulatif est retiré
   ]);
   expect(screen.queryByText("Récapitulatif")).toBeNull();
 });
+
+// E-36 (ADR 0027, B2) : plus de refus faute de stock ; le serveur dit le
+// stock écrit quand il est négatif, et l'écran le redit sans bloquer.
+
+test("retirer plus que le stock : la correction est enregistrée, l'avertissement dit le stock négatif", async () => {
+  const envois = fauxServeur([
+    () =>
+      json(201, {
+        ...operation(0),
+        lignes: [
+          {
+            article_id: 7,
+            code: "RIZ-050",
+            nom: "Riz brisé 50 kg",
+            unite: "sac",
+            site_id: 1,
+            quantite: "-3.000",
+            stock_negatif: "-1.000",
+          },
+          {
+            article_id: 9,
+            code: "SAV-048",
+            nom: "Savon de ménage",
+            unite: "carton",
+            site_id: 1,
+            quantite: "1.000",
+            stock_negatif: null,
+          },
+        ],
+      }),
+  ]);
+  afficher();
+  await saisirDeuxLignes();
+  await confirmer(await demander());
+
+  await screen.findByText("Correction enregistrée");
+  expect(envois).toHaveLength(1);
+  // La saisie est vidée : rien n'attend une seconde confirmation.
+  expect(
+    screen.queryByLabelText(/^Quantité de/, { selector: "input" }),
+  ).toBeNull();
+  const alerte = screen.getByRole("alert");
+  expect(alerte.textContent).toContain("Stock négatif");
+  expect(alerte.textContent).toContain(
+    "Riz brisé 50 kg : le stock écrit est de −1 sac au magasin Médine.",
+  );
+  // `null` vaut absent : le savon n'est pas dit.
+  expect(alerte.textContent).not.toContain("Savon");
+});

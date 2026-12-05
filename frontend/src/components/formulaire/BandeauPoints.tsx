@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 
 /** Un point à corriger : l'`id` du champ en cause et ce qu'il faut y faire. */
 export type Point = { cible: string; texte: string };
@@ -9,14 +9,7 @@ export type Point = { cible: string; texte: string };
  * rappel d'erreur en bas de page ; le message lui-même reste sous son champ ou
  * sa ligne. Seule alerte de l'écran (4.1.3) ; sans signe (ADR 0021).
  */
-export function BandeauPoints({
-  points,
-  children,
-}: {
-  points: Point[];
-  /** Une offre liée au refus, annoncée avec lui (la commande, T775). */
-  children?: ReactNode;
-}) {
+export function BandeauPoints({ points }: { points: Point[] }) {
   if (!points.length) return null;
   const titre = `${points.length} ${
     points.length > 1 ? "points" : "point"
@@ -44,7 +37,6 @@ export function BandeauPoints({
           </li>
         ))}
       </ul>
-      {children}
     </div>
   );
 }

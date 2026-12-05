@@ -782,3 +782,70 @@ describe("dateDuRetour", () => {
     ).toEqual({ jour: "2026-11-26", envoyee: DATE_LIVRAISON });
   });
 });
+
+describe("E-36 : stock négatif après un retour (ADR 0027, B2)", () => {
+  /** Le retour tel que la route le rend, avec ce que le serveur dit du stock. */
+  function retourRendu(site: number, negatif?: string) {
+    return json(201, {
+      id: 300,
+      numero: "RET-300",
+      livraison_id: 90,
+      livraison_numero: "LIV-90",
+      commande_id: 42,
+      commande_numero: "CMD-42",
+      operation_id: 600,
+      site_id: site,
+      date_reelle: "2026-11-28T10:00:00Z",
+      cause: "client",
+      motif: "Deux sacs humides",
+      lignes: [
+        {
+          article_id: RIZ.id,
+          site_id: site,
+          site_code: "KAL",
+          quantite: "2.000",
+          ...(negatif === undefined ? {} : { stock_negatif: negatif }),
+        },
+      ],
+    });
+  }
+
+  async function rendreDeuxSacs() {
+    await ouvrirFormulaire();
+    fireEvent.change(champ(RIZ), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Motif"), {
+      target: { value: "Deux sacs humides" },
+    });
+    await enregistrer();
+    await screen.findByText("Retour enregistré : 1 article rendu.");
+  }
+
+  test("le stock reste négatif après le retour : enregistré, la fiche le dit, au site de la livraison", async () => {
+    const serveur = fauxServeur({
+      livraisons: () => [
+        livraison({ site_id: 8, site_code: "KAL", site_nom: "Kalaban" }),
+      ],
+      retours: [retourRendu(8, "-4.000")],
+    });
+    const routeur = afficher(FORMULAIRE, MAGASINIER);
+    await rendreDeuxSacs();
+
+    expect(routeur.state.location.pathname).toBe("/commandes/42");
+    expect(serveur.appels).toHaveLength(1);
+    const alerte = screen.getByRole("alert");
+    expect(alerte.textContent).toContain("Stock négatif");
+    expect(alerte.textContent).toContain(
+      "Riz brisé 50 kg : le stock écrit est de −4 sacs à l'entrepôt Kalaban.",
+    );
+    expect(alerte.querySelector("svg")).toBeNull();
+  });
+
+  test("sans stock négatif dans la réponse, la fiche n'avertit pas", async () => {
+    fauxServeur({ retours: [retourRendu(MAGASIN.id)] });
+    afficher(FORMULAIRE, MAGASINIER);
+    await rendreDeuxSacs();
+
+    expect(screen.queryByText("Stock négatif")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

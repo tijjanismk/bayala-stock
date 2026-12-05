@@ -19,7 +19,6 @@ import {
   lignesALivrer,
   lignesEnvoyees,
   lireDetailRefus,
-  manquesAProposer,
 } from "@/pages/commandes/livraison";
 
 // Tests d'E-4 : livraison et annulation du non-livré, réseau simulé
@@ -545,7 +544,6 @@ describe("refus pour manque de stock", () => {
         "Thé vert : Stock insuffisant : disponible 4, manque 2.5.",
       ).id,
     ).toBe(champ(THE).getAttribute("aria-describedby"));
-    expect(screen.getByText(/seul le chef peut l'annuler/)).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Annuler le non-livré…" }),
     ).toBeNull();
@@ -567,25 +565,6 @@ describe("refus pour manque de stock", () => {
     expect(champ(RIZ).getAttribute("aria-invalid")).toBe("false");
   });
 
-  test("gestionnaire : même si la réponse dit l'annulation possible, rien n'est proposé", async () => {
-    fauxServeur({
-      livraisons: [
-        refusDeStock(
-          [{ rang: 1, article: RIZ, dispo: "8", manque: "12" }],
-          true,
-        ),
-      ],
-      apres: commande(),
-    });
-    afficher("/commandes/42/livraison", GESTIONNAIRE);
-    await screen.findByDisplayValue("20");
-    await enregistrer();
-    await refusSousLaLigne(/disponible 8, manque 12/);
-    expect(
-      screen.queryByRole("button", { name: /Annuler le non-livré/ }),
-    ).toBeNull();
-  });
-
   test("sans session connue, l'annulation n'est jamais montrée", async () => {
     fauxServeur({
       livraisons: [
@@ -603,87 +582,6 @@ describe("refus pour manque de stock", () => {
     expect(
       screen.queryByRole("button", { name: /Annuler le non-livré/ }),
     ).toBeNull();
-  });
-
-  test("chef : l'annulation est proposée avec le manque du serveur ; rien ne part sans confirmation", async () => {
-    const serveur = fauxServeur({
-      livraisons: [
-        refusDeStock(
-          [{ rang: 1, article: RIZ, dispo: "8", manque: "12" }],
-          true,
-        ),
-      ],
-      annulations: ["ok"],
-      apres: commande(),
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByDisplayValue("20");
-    await enregistrer();
-    await refusSousLaLigne(/disponible 8, manque 12/);
-    expect(
-      screen.getByText(/annulez le non-livré de ces articles/),
-    ).toBeTruthy();
-
-    // Ouvrir puis « Ne rien annuler » : aucun envoi.
-    let dialogue = await ouvrirAnnulation();
-    fireEvent.click(
-      within(dialogue).getByRole("button", { name: "Ne rien annuler" }),
-    );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(serveur.annulations()).toHaveLength(0);
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Annuler le non-livré…" }),
-    );
-
-    // Rouvrir : ni portée ni cause cochées ; choisir la portée montre seule la
-    // ligne refusée, préremplie du manque.
-    dialogue = await ouvrirAnnulation();
-    for (const radio of within(dialogue).getAllByRole("radio")) {
-      expect((radio as HTMLInputElement).checked).toBe(false);
-    }
-    expect(within(dialogue).queryByLabelText(/^À annuler/)).toBeNull();
-    choisirPortee(dialogue, "lignes");
-    const quantite = within(dialogue).getByLabelText(
-      `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
-    ) as HTMLInputElement;
-    expect(quantite.value).toBe("12");
-    expect(
-      within(dialogue).getByText("Reste 20 sacs, disponible 8"),
-    ).toBeTruthy();
-    expect(within(dialogue).queryByText(THE.nom)).toBeNull();
-    for (const radio of within(dialogue).getAllByRole("radio", {
-      name: /Rupture|Demande|Erreur de saisie/,
-    })) {
-      expect((radio as HTMLInputElement).checked).toBe(false);
-    }
-    expect(serveur.annulations()).toHaveLength(0);
-
-    fireEvent.click(
-      within(dialogue).getByRole("radio", { name: "Rupture de stock" }),
-    );
-    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
-      target: { value: "Arrivage attendu le 2 décembre." },
-    });
-    await act(async () => {
-      fireEvent.click(
-        within(dialogue).getByRole("button", {
-          name: "Confirmer l'annulation",
-        }),
-      );
-    });
-    await screen.findByText(
-      "Annulation enregistrée : 1 article ne sera pas livré.",
-    );
-    expect(serveur.annulations()[0].corps).toEqual({
-      cause: "rupture",
-      motif: "Arrivage attendu le 2 décembre.",
-      lignes: [{ article: RIZ.id, quantite: "12", site: MAGASIN.id }],
-    });
-    expect(serveur.annulations()[0].cle).toMatch(/^[0-9a-f-]{36}$/);
-    expect(serveur.annulations()[0].cle).not.toBe(serveur.livraisons()[0].cle);
-    // Le formulaire repart du reste relu, sans le refus d'avant.
-    expect(screen.queryByText(/disponible 8, manque 12/)).toBeNull();
-    expect(serveur.livraisons()).toHaveLength(1);
   });
 });
 
@@ -1135,62 +1033,8 @@ describe("aides", () => {
     });
   });
 
-  test("manquesAProposer : chaque refus se ramène à sa ligne par son rang, sans somme ; la date seule n'est pas un manque", () => {
-    const refus = (rang: number, manque: string | null, suffit = false) => ({
-      rang,
-      article: 1,
-      site: null,
-      message: "",
-      manque,
-      disponible: "0.000",
-      presentSuffit: suffit,
-    });
-    expect(
-      manquesAProposer(
-        [refus(1, "4.000"), refus(2, "2.000"), refus(3, "1.000", true)],
-        [
-          { article: 1, site: 2 },
-          { article: 1, site: 3 },
-          { article: 1, site: 4 },
-        ],
-      ),
-    ).toEqual([
-      { article: 1, site: 2, manque: "4.000", disponible: "0.000" },
-      { article: 1, site: 3, manque: "2.000", disponible: "0.000" },
-    ]);
-  });
-
-  test("manquesAProposer : un refus dont le site de départ n'est pas celui de la ligne n'est pas proposé (T642)", () => {
-    const refus = (rang: number, site: number | null) => ({
-      rang,
-      article: 1,
-      site,
-      message: "",
-      manque: "4.000",
-      disponible: "0.000",
-      presentSuffit: false,
-    });
-    expect(
-      manquesAProposer(
-        [refus(1, 2), refus(2, 9), refus(3, null)],
-        [
-          { article: 1, site: 2 },
-          { article: 1, site: 3 },
-          { article: 1, site: 4 },
-        ],
-      ),
-    ).toEqual([
-      { article: 1, site: 2, manque: "4.000", disponible: "0.000" },
-      { article: 1, site: 4, manque: "4.000", disponible: "0.000" },
-    ]);
-  });
-
   test("lireDetailRefus : lit ce qui est typé, ignore le reste", () => {
-    expect(lireDetailRefus("panne")).toEqual({
-      annulationPossible: false,
-      lignes: [],
-      champs: {},
-    });
+    expect(lireDetailRefus("panne")).toEqual({ lignes: [], champs: {} });
     expect(
       lireDetailRefus({
         annulation_possible: true,
@@ -1207,19 +1051,8 @@ describe("aides", () => {
         ],
       }),
     ).toEqual({
-      annulationPossible: true,
       champs: { motif: "Vide." },
-      lignes: [
-        {
-          rang: 1,
-          article: 5,
-          site: 8,
-          message: "m",
-          manque: "2.000",
-          disponible: null,
-          presentSuffit: false,
-        },
-      ],
+      lignes: [{ rang: 1, article: 5, site: 8, message: "m" }],
     });
   });
 
@@ -1229,10 +1062,7 @@ describe("aides", () => {
       throw new TypeError("Failed to fetch");
     }, garder);
     await expect(poster({}, "cle")).rejects.toThrow();
-    expect(garder).toHaveBeenCalledWith(
-      { annulationPossible: false, lignes: [], champs: {} },
-      0,
-    );
+    expect(garder).toHaveBeenCalledWith({ lignes: [], champs: {} }, 0);
   });
 });
 
@@ -1400,39 +1230,6 @@ describe("relecture d'E-4 (points 1 à 5)", () => {
       ).value,
     ).toBe("");
     await waitFor(() => expect(lecturesFaites()).toBeGreaterThan(avant));
-  });
-
-  test("point 3 : une ligne refusée pour sa date seulement n'est pas proposée à l'annulation", async () => {
-    fauxServeur({
-      livraisons: [
-        refusDeStock(
-          [
-            { rang: 1, article: RIZ, dispo: "8", manque: "12" },
-            {
-              rang: 2,
-              article: THE,
-              dispo: "4",
-              manque: "2.5",
-              presentSuffit: true,
-            },
-          ],
-          true,
-        ),
-      ],
-      apres: commande(),
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByDisplayValue("20");
-    await enregistrer();
-    await refusSousLaLigne(/disponible 8, manque 12/);
-    const dialogue = await ouvrirAnnulation();
-    choisirPortee(dialogue, "lignes");
-    expect(
-      within(dialogue).getByLabelText(
-        `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
-      ),
-    ).toBeTruthy();
-    expect(within(dialogue).queryByText(THE.nom)).toBeNull();
   });
 
   test("point 4 : un 422 d'annulation relit la commande ; rouverte, la fenêtre ne garde pas l'ancien refus", async () => {
@@ -1921,73 +1718,6 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
     );
   });
 
-  /** Refus de plusieurs lignes, annulation possible (A-13). */
-  function refusDeLignes(lignes: [number, typeof RIZ, string][]) {
-    return json(422, {
-      detail: `${lignes.length} lignes refusées. Annulation possible.`,
-      annulation_possible: true,
-      lignes: lignes.map(([rang, article, manque]) => ({
-        rang,
-        article_id: article.id,
-        message: `${article.nom} : manque ${manque}.`,
-        disponible: "0.000",
-        manque: `${manque}.000`,
-        present_suffit: false,
-      })),
-    });
-  }
-
-  test("chef : chaque ligne refusée est proposée à l'annulation avec son site et son manque", async () => {
-    const serveur = fauxServeur({
-      lue: LIGNES_DEPOTS,
-      sites: TROIS_SITES,
-      apres: LIGNES_DEPOTS(),
-      livraisons: [
-        refusDeLignes([
-          [1, RIZ, "4"],
-          [2, RIZ, "2"],
-        ]),
-      ],
-      annulations: ["ok"],
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByDisplayValue("12");
-    await enregistrer();
-    await screen.findByText("2 points à corriger avant d'enregistrer");
-    const dialogue = await ouvrirAnnulation();
-    choisirPortee(dialogue, "lignes");
-    // Deux lignes du même article : chacune a son site, son manque ; Thé n'y est pas.
-    const sog = within(dialogue).getByLabelText(
-      `À annuler : ${RIZ.nom}, ${SOG}, en ${RIZ.unite}`,
-    ) as HTMLInputElement;
-    const kal = within(dialogue).getByLabelText(
-      `À annuler : ${RIZ.nom}, ${KAL}, en ${RIZ.unite}`,
-    ) as HTMLInputElement;
-    expect([sog.value, kal.value]).toEqual(["4", "2"]);
-    expect(within(dialogue).queryByText(THE.nom)).toBeNull();
-    fireEvent.click(
-      within(dialogue).getByRole("radio", { name: "Rupture de stock" }),
-    );
-    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
-      target: { value: "Arrivage attendu." },
-    });
-    fireEvent.change(kal, { target: { value: "" } });
-    await act(async () => {
-      fireEvent.click(
-        within(dialogue).getByRole("button", {
-          name: "Confirmer l'annulation",
-        }),
-      );
-    });
-    await screen.findByText(/Annulation enregistrée/);
-    // L'annulation désigne la ligne par son article et son site.
-    expect(serveur.annulations()[0].corps).toEqual({
-      cause: "rupture",
-      motif: "Arrivage attendu.",
-      lignes: [{ article: RIZ.id, quantite: "4", site: DEPOT_SOG.id }],
-    });
-  });
-
   test("chef : sans refus de stock, toutes les lignes sont proposées, chacune avec son site, rien de prérempli", async () => {
     fauxServeur({ lue: LIGNES_DEPOTS, sites: TROIS_SITES });
     afficher("/commandes/42/livraison", CHEF);
@@ -2005,6 +1735,66 @@ describe("E-24 : livrer depuis les sites des lignes (ADR 0022)", () => {
       expect(un.value).toBe("");
     }
   });
+
+  test("chef : deux lignes du même article sur deux sites, l'annulation désigne la ligne par son article et son site ; un champ vide ne part pas", async () => {
+    const serveur = fauxServeur({
+      lue: LIGNES_DEPOTS,
+      sites: TROIS_SITES,
+      apres: LIGNES_DEPOTS(),
+      annulations: ["ok"],
+    });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("12");
+    const dialogue = await ouvrirAnnulation();
+    choisirPortee(dialogue, "lignes");
+    fireEvent.change(
+      within(dialogue).getByLabelText(
+        `À annuler : ${RIZ.nom}, ${SOG}, en ${RIZ.unite}`,
+      ),
+      { target: { value: "4" } },
+    );
+    // Saisie puis vidée : la ligne de Kalaban ne part pas.
+    const kal = within(dialogue).getByLabelText(
+      `À annuler : ${RIZ.nom}, ${KAL}, en ${RIZ.unite}`,
+    );
+    fireEvent.change(kal, { target: { value: "2" } });
+    fireEvent.change(kal, { target: { value: "" } });
+    fireEvent.click(
+      within(dialogue).getByRole("radio", { name: "Rupture de stock" }),
+    );
+    fireEvent.change(within(dialogue).getByLabelText("Motif"), {
+      target: { value: "Arrivage attendu." },
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(dialogue).getByRole("button", {
+          name: "Confirmer l'annulation",
+        }),
+      );
+    });
+    await screen.findByText(/Annulation enregistrée/);
+    expect(serveur.annulations()[0].corps).toEqual({
+      cause: "rupture",
+      motif: "Arrivage attendu.",
+      lignes: [{ article: RIZ.id, quantite: "4", site: DEPOT_SOG.id }],
+    });
+    expect(serveur.annulations()[0].cle).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  test("chef : « Ne rien annuler » n'envoie rien et rend le focus au bouton qui a ouvert la fenêtre", async () => {
+    const serveur = fauxServeur({ annulations: ["ok"], apres: commande() });
+    afficher("/commandes/42/livraison", CHEF);
+    await screen.findByDisplayValue("20");
+    const dialogue = await ouvrirAnnulation();
+    fireEvent.click(
+      within(dialogue).getByRole("button", { name: "Ne rien annuler" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(serveur.annulations()).toHaveLength(0);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Annuler le non-livré…" }),
+    );
+  });
 });
 
 describe("E-25 : rien de coché d'avance dans la fenêtre d'annulation", () => {
@@ -2013,33 +1803,6 @@ describe("E-25 : rien de coché d'avance dans la fenêtre d'annulation", () => {
       .getAllByRole("radio")
       .filter((radio) => (radio as HTMLInputElement).checked);
   }
-
-  test("après un refus de stock, ni portée ni cause cochées ; le manque reste prérempli", async () => {
-    fauxServeur({
-      livraisons: [
-        refusDeStock(
-          [{ rang: 1, article: RIZ, dispo: "8", manque: "12" }],
-          true,
-        ),
-      ],
-    });
-    afficher("/commandes/42/livraison", CHEF);
-    await screen.findByDisplayValue("20");
-    await enregistrer();
-    await refusSousLaLigne(/disponible 8, manque 12/);
-    const dialogue = await ouvrirAnnulation();
-    expect(radiosCoches(dialogue)).toHaveLength(0);
-    expect(within(dialogue).getAllByRole("radio")).toHaveLength(5);
-    choisirPortee(dialogue, "lignes");
-    expect(
-      (
-        within(dialogue).getByLabelText(
-          `À annuler : ${RIZ.nom}, Magasin Médine, en ${RIZ.unite}`,
-        ) as HTMLInputElement
-      ).value,
-    ).toBe("12");
-    expect(radiosCoches(dialogue)).toHaveLength(1);
-  });
 
   test("sans portée, « Confirmer l'annulation » est inactif et dit pourquoi ; rien ne part", async () => {
     const serveur = fauxServeur({ annulations: ["ok"] });
@@ -2089,5 +1852,121 @@ describe("E-25 : rien de coché d'avance dans la fenêtre d'annulation", () => {
     await screen.findByDisplayValue("20");
     const dialogue = await ouvrirAnnulation();
     expect(radiosCoches(dialogue)).toHaveLength(0);
+  });
+});
+
+describe("E-36 : stock négatif après une livraison (ADR 0027, B2)", () => {
+  /** Une livraison telle que la route la rend, avec ce que le serveur dit du stock. */
+  function livraisonRendue(
+    site: SiteSimule,
+    lignes: [typeof RIZ, string, string?][],
+  ) {
+    return {
+      id: 90 + site.id,
+      numero: `LIV-${90 + site.id}`,
+      commande_id: 42,
+      commande_numero: "CMD-42",
+      operation_id: 500 + site.id,
+      site_id: site.id,
+      site_code: site.code,
+      site_nom: site.nom,
+      date_reelle: "2026-12-04T10:00:00Z",
+      lignes: lignes.map(([article, quantite, negatif]) => ({
+        article_id: article.id,
+        site_id: site.id,
+        site_code: site.code,
+        quantite,
+        // Absent quand le stock écrit n'est pas négatif (T1060).
+        ...(negatif === undefined ? {} : { stock_negatif: negatif }),
+      })),
+    };
+  }
+
+  test("livrer plus que le stock : rien n'est bloqué, la fiche dit le stock négatif en mots", async () => {
+    const serveur = fauxServeur({
+      // Le stock lu ne couvre pas la commande : l'écran ne juge pas, il envoie.
+      sites: [[MAGASIN, "17.000"]],
+      livraisons: [
+        json(201, {
+          livraisons: [
+            livraisonRendue(MAGASIN, [
+              [RIZ, "20.000", "-3.000"],
+              [THE, "6.500"],
+            ]),
+          ],
+        }),
+      ],
+    });
+    const routeur = afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    await enregistrer();
+
+    await screen.findByText("Livraison enregistrée : 2 articles livrés.");
+    expect(routeur.state.location.pathname).toBe("/commandes/42");
+    expect(serveur.livraisons()).toHaveLength(1);
+    expect(serveur.livraisons()[0].corps).toEqual({
+      date_reelle: null,
+      lignes: [
+        { article: RIZ.id, site: MAGASIN.id, quantite: "20" },
+        { article: THE.id, site: MAGASIN.id, quantite: "6.5" },
+      ],
+    });
+    const alerte = screen.getByRole("alert");
+    expect(alerte.textContent).toBe(
+      "Stock négatif" +
+        "Riz brisé 50 kg : le stock écrit est de −3 sacs au magasin Médine." +
+        "C'est enregistré. Si la marchandise est là, son entrée reste à saisir ; sinon, vérifiez l'article et le site.",
+    );
+    expect(alerte.querySelector("svg")).toBeNull();
+  });
+
+  test("depuis deux sites : chaque stock négatif dit le site d'où la livraison part", async () => {
+    fauxServeur({
+      lue: () =>
+        commande({
+          lignes: [
+            ligne(RIZ, "12.000", "0.000", "12.000", DEPOT_SOG),
+            ligne(THE, "6.500"),
+          ],
+        }),
+      sites: [
+        [MAGASIN, "50.000"],
+        [DEPOT_SOG, "20.000"],
+      ],
+      livraisons: [
+        json(201, {
+          livraisons: [
+            livraisonRendue(DEPOT_SOG, [[RIZ, "12.000", "-2.000"]]),
+            livraisonRendue(MAGASIN, [[THE, "6.500", "-0.500"]]),
+          ],
+        }),
+      ],
+    });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("12");
+    await enregistrer();
+
+    await screen.findByText(
+      "Livraison enregistrée : 2 articles livrés, depuis 2 sites.",
+    );
+    expect(
+      within(screen.getByRole("alert"))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Riz brisé 50 kg : le stock écrit est de −2 sacs à l'entrepôt Sogoniko.",
+      "Thé vert : le stock écrit est de −0,5 carton au magasin Médine.",
+    ]);
+  });
+
+  test("sans stock négatif dans la réponse, la fiche n'avertit pas", async () => {
+    fauxServeur({ livraisons: ["ok"] });
+    afficher("/commandes/42/livraison", GESTIONNAIRE);
+    await screen.findByDisplayValue("20");
+    await enregistrer();
+
+    await screen.findByText("Livraison enregistrée : 2 articles livrés.");
+    expect(screen.queryByText("Stock négatif")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

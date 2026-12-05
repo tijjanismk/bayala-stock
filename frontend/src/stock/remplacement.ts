@@ -5,6 +5,11 @@ import { CAUSES } from "@/pages/commandes/livraison";
 import { CAUSES_RETOUR } from "@/pages/commandes/retour";
 import { jourABamako } from "@/pages/saisie";
 import { appelerApi } from "./donnees";
+import {
+  negatifsDesDocuments,
+  type DocumentEcrit,
+  type StockNegatif,
+} from "./negatif";
 
 /**
  * Aides de « Modifier un document » (E-19, E-35, ADR 0020) : quelles sortes
@@ -160,6 +165,12 @@ export type Remplace = {
   corrige: string;
   /** L'opération du corrigé, dont on ouvre la fiche. */
   operation: number;
+  /**
+   * Les stocks écrits sous zéro par le remplacement, dits par le serveur sur
+   * le corrigé, et sur la contre-passation pour ce qu'aucun corrigé ne porte
+   * (ADR 0027, T1062).
+   */
+  negatifs: StockNegatif[];
 };
 
 /** `document` : l'id de la livraison, du retour ou de l'annulation (`document_id`, A-28). */
@@ -172,24 +183,36 @@ export type Envoi =
 
 type Reponse = { data?: Remplace; error?: unknown; response: Response };
 
-/** Les numéros et la fiche du corrigé, lus d'un document d'une commande. */
+/**
+ * Les numéros et la fiche du corrigé, lus d'un document d'une commande.
+ * `ecrits` : les documents qui ont écrit du stock, dans l'ordre du serveur
+ * (contre-passations, puis corrigés).
+ */
 function duDocument<
   Sortie extends {
     original: { numero: string };
     corrige: { numero: string; operation_id: number };
   },
->(reponse: { data?: Sortie; error?: unknown; response: Response }): Reponse {
+>(
+  reponse: { data?: Sortie; error?: unknown; response: Response },
+  ecrits: (data: Sortie) => DocumentEcrit[],
+  natures: Natures,
+): Reponse {
   const { data, error, response } = reponse;
   return {
     data: data && {
       original: data.original.numero,
       corrige: data.corrige.numero,
       operation: data.corrige.operation_id,
+      negatifs: negatifsDesDocuments(ecrits(data), natures),
     },
     error,
     response,
   };
 }
+
+/** La nature de chaque site lu, par son id, pour le nommer dans une phrase. */
+export type Natures = ReadonlyMap<number, string>;
 
 /**
  * Appelle la route « annuler et remplacer » de la sorte, avec la clé
@@ -199,6 +222,7 @@ export async function remplacer(
   operation: number,
   envoi: Envoi,
   cle: string,
+  natures: Natures = new Map(),
 ): Promise<Reponse> {
   const headers = { "Idempotency-Key": cle };
   if (envoi.sorte === "livraison") {
@@ -208,6 +232,14 @@ export async function remplacer(
         headers,
         body: envoi.corps,
       }),
+      // Les retours vivants se remplacent avec leur livraison (T620).
+      (data) => [
+        data.contre_passation,
+        ...data.retours.map((retour) => retour.contre_passation),
+        data.corrige,
+        ...data.retours.map((retour) => retour.corrige),
+      ],
+      natures,
     );
   }
   if (envoi.sorte === "retour") {
@@ -217,6 +249,8 @@ export async function remplacer(
         headers,
         body: envoi.corps,
       }),
+      (data) => [data.contre_passation, data.corrige],
+      natures,
     );
   }
   if (envoi.sorte === "annulation") {
@@ -226,6 +260,9 @@ export async function remplacer(
         headers,
         body: envoi.corps,
       }),
+      // Une annulation du non-livré n'écrit aucun stock ; sa contre-passation le dirait.
+      (data) => [data.contre_passation],
+      natures,
     );
   }
   const params = { path: { operation_id: operation } };
@@ -246,6 +283,10 @@ export async function remplacer(
       original: data.original.numero,
       corrige: data.corrige.numero,
       operation: data.corrige.id,
+      negatifs: negatifsDesDocuments(
+        [data.contre_passation, data.corrige],
+        natures,
+      ),
     },
     error,
     response,

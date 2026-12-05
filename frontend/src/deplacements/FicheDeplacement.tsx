@@ -36,6 +36,8 @@ import { articles } from "@/pages/commandes/commandes";
 import { avecUnite, dateReelle, jourABamako } from "@/pages/saisie";
 import { useGeste, type Issue } from "@/pages/useGeste";
 import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
+import { lieuDuSite, stocksNegatifs, type StockNegatif } from "@/stock/negatif";
+import { AvertissementStockNegatif } from "@/stock/StockNegatif";
 
 const FIL = [
   { texte: "Accueil", chemin: "/" },
@@ -54,11 +56,36 @@ const PHRASES: Record<DeplacementDetail["etat"], string> = {
 };
 
 /**
+ * Les stocks écrits sous zéro par une validation, à l'origine puis à la
+ * destination, tels que le serveur les dit (ADR 0027, T1061).
+ */
+function negatifsDeLaValidation(rendu: DeplacementDetail): StockNegatif[] {
+  return [
+    ...stocksNegatifs(
+      rendu.lignes.map((ligne) => ({
+        ...ligne,
+        stock_negatif: ligne.stock_negatif_origine,
+      })),
+      { id: rendu.origine_id, lieu: lieuDuSite(rendu.origine_nom) },
+    ),
+    ...stocksNegatifs(
+      rendu.lignes.map((ligne) => ({
+        ...ligne,
+        stock_negatif: ligne.stock_negatif_destination,
+      })),
+      { id: rendu.destination_id, lieu: lieuDuSite(rendu.destination_nom) },
+    ),
+  ];
+}
+
+/**
  * Fiche d'un déplacement (E-29, ADR 0024) : ses sites, son état en mots, ses
  * lignes. D'un brouillon : « Modifier » pour qui prépare ; « Valider le
  * déplacement » et « Rejeter » pour qui a `stock.valider_deplacement`. Validé :
  * les liens vers les mouvements écrits ; rejeté : le motif. L'écran ne juge
- * rien : le serveur refuse, et son refus de stock se dit sous la ligne.
+ * rien : un refus du serveur se dit sous sa ligne. Le serveur ne refuse plus
+ * faute de stock : la validation passe, et l'écran redit le stock écrit quand
+ * il est négatif, à l'origine comme à la destination (ADR 0027, E-36).
  */
 export function FicheDeplacement() {
   const { deplacementId } = useParams();
@@ -119,6 +146,9 @@ function Fiche({ lu, annonce }: { lu: DeplacementDetail; annonce?: string }) {
     version: string;
     parArticle: Map<number, string>;
   } | null>(null);
+  // Dits par la seule réponse de la validation : une relecture ne les rend
+  // plus, ils se gardent ici (T1061).
+  const [negatifs, setNegatifs] = useState<StockNegatif[]>([]);
   const [rejetOuvert, setRejetOuvert] = useState(false);
   const boutonRejeter = useRef<HTMLButtonElement>(null);
   const geste = useGeste<CorpsValidation, DeplacementDetail>((corps, cle) =>
@@ -136,6 +166,7 @@ function Fiche({ lu, annonce }: { lu: DeplacementDetail; annonce?: string }) {
     requetes.setQueryData(cleDuDeplacement(rendu.id), rendu);
     void requetes.invalidateQueries({ queryKey: ["deplacements", "liste"] });
     setRefusDeLignes(null);
+    setNegatifs(quoi === "valide" ? negatifsDeLaValidation(rendu) : []);
     setFait(quoi);
   };
 
@@ -187,6 +218,9 @@ function Fiche({ lu, annonce }: { lu: DeplacementDetail; annonce?: string }) {
             {lu.destination_nom}.
           </AlertDescription>
         </Alert>
+      )}
+      {fait === "valide" && lu.etat === "valide" && (
+        <AvertissementStockNegatif negatifs={negatifs} />
       )}
       {fait === "rejete" && lu.etat === "rejete" && (
         <Alert variant="succes">

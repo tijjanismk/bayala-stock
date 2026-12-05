@@ -883,3 +883,62 @@ describe("menu et accueil", () => {
     ).toBeNull();
   });
 });
+
+describe("E-36 : stock négatif après une validation (ADR 0027, B2)", () => {
+  test("valider au-delà du stock passe : l'écran dit le stock négatif de l'origine et de la destination", async () => {
+    const rendu = valide();
+    const serveur = fauxServeur({
+      // Une lecture ne dit jamais l'avertissement : seule l'écriture le porte (T1061).
+      [LECTURE]: () =>
+        json(200, serveur.pour(VALIDATION).length ? valide() : brouillon()),
+      [VALIDATION]: () =>
+        json(201, {
+          ...rendu,
+          lignes: [
+            { ...rendu.lignes[0], stock_negatif_destination: "-2.000" },
+            { ...rendu.lignes[1], stock_negatif_origine: "-1281.500" },
+          ],
+        }),
+    });
+    afficher("/deplacements/7");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Valider le déplacement" }),
+    );
+
+    await screen.findByText("Déplacement validé");
+    expect(serveur.pour(VALIDATION)).toHaveLength(1);
+    expect(screen.getByText("Validé", { exact: true })).toBeTruthy();
+    const alerte = screen.getByRole("alert");
+    expect(within(alerte).getByText("Stock négatif")).toBeTruthy();
+    expect(
+      within(alerte)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Article 02 : le stock écrit est de −1\u202f281,5 sacs sur le site Médine 1.",
+      "Article 01 : le stock écrit est de −2 sacs sur le site Médine.",
+    ]);
+    expect(alerte.querySelector("svg")).toBeNull();
+  });
+
+  test("sans stock négatif dans la réponse, la validation n'avertit pas", async () => {
+    let courant = brouillon();
+    fauxServeur({
+      [LECTURE]: () => json(200, courant),
+      [VALIDATION]: () => {
+        courant = valide();
+        return json(201, valide());
+      },
+    });
+    afficher("/deplacements/7");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Valider le déplacement" }),
+    );
+
+    await screen.findByText("Déplacement validé");
+    expect(screen.queryByText("Stock négatif")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
