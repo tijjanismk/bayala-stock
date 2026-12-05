@@ -106,6 +106,7 @@ avoir.
 | Magasin, Dépôt | `Site.nature` (et `Site.magasin` pour un dépôt) | même rôle de détenteur de stock ; seule la livraison les distingue (H2) |
 | Article, Client | `referentiels.Article`, `referentiels.Client` | H14, H26, H27 |
 | Unité (d'un article) | `referentiels.Unite`, choisie par son nom | ADR 0017 ; table de valeurs, pas un terme du métier à part |
+| Société (sa fiche) | `referentiels.Societe`, une seule ligne | ADR 0029, M-26 ; en-tête des documents (ADR 0028) |
 | Commande, Ligne de commande | `commandes.Commande`, `commandes.LigneCommande` | H3, H6 |
 | Livraison | `commandes.Livraison`, `LigneLivraison` + opération `livraison` | ADR 0003 |
 | Annulation du non-livré | `commandes.Annulation`, `LigneAnnulation` + opération `annulation` | H5 |
@@ -218,6 +219,29 @@ donné par le serveur (ADR 0018).
 
 Aucun index en plus. À l'import, un doublon (même nom, même téléphone) est
 signalé, pas créé (T27).
+
+### 3 bis. `referentiels.Societe` — fiche de la société
+
+Une seule ligne (ADR 0029, M-26) : ce que l'en-tête des documents imprime (ADR 0028). Tant
+qu'elle n'existe pas, l'en-tête se passe du bloc de l'entreprise. Modifiée par le
+superutilisateur seul (droit `gerer_societe` hors groupes), par les gestes de
+`referentiels/services.py` (`enregistrer_societe`, `poser_logo`, `retirer_logo`) ; lue sans
+droit par `lire_societe()`. Pas d'admin. Aucune donnée personnelle (une entreprise).
+
+| Colonne | Type | Contraintes | Pourquoi |
+|---|---|---|---|
+| id | bigint | clé primaire, toujours 1 (CHECK `id = 1`) : une seconde ligne est refusée | une seule fiche |
+| nom | varchar(200) | non vide (CHECK) | ADR 0029 |
+| adresse | varchar(300) | peut être vide | |
+| telephone | varchar(30) | peut être vide | comme `Client` |
+| nif | varchar(30) | peut être vide | numéro d'identification fiscale |
+| rccm | varchar(50) | peut être vide | registre du commerce |
+| logo | bytea, nul | 200 Ko au plus (204 800 octets), PNG ou JPEG lu dans les octets, chaque côté de 16 à 2 000 pixels (`metier/societe.py`) | gardé dans la base : la sauvegarde de la base suffit (ADR 0029) |
+| logo_type | varchar(20) | `image/png`, `image/jpeg`, ou vide ; posé avec le logo, vide sans lui (CHECK) | type lu dans le fichier, jamais dans son nom |
+
+Ne se supprime pas (déclencheur). Journal d'audit par une fonction à elle
+(`referentiels_societe_journaliser()`) : le logo y est remplacé par `{"octets", "sha256"}`,
+pour qu'un changement de logo se voie sans recopier l'image à chaque changement de la fiche.
 
 ### 4. `comptes.Utilisateur` — existe déjà, inchangé
 
@@ -641,6 +665,8 @@ ceux de la base.
 | journal d'audit | Deplacement, LigneDeplacement | ADR 0005, 0024 ; `stock/0008` (M-23) |
 | refus de DELETE ; inventaire clos figé ; ligne figée une fois validée ou l'inventaire clos | Inventaire, LigneInventaire | ADR 0025 ; `stock/0009` (M-24) |
 | journal d'audit | Inventaire, LigneInventaire | ADR 0005, 0025 ; `stock/0009` (M-24) |
+| refus de DELETE (TRUNCATE permis) | Societe | ADR 0029 ; `referentiels/0005` (M-26) |
+| journal d'audit, le logo remplacé par sa taille et son empreinte (`referentiels_societe_journaliser()`) | Societe | ADR 0005, 0029 ; `referentiels/0005` (M-26) |
 | après la V1 : refus de DELETE, et de UPDATE une fois décidé | BrouillonCommande | ADR 0006 |
 | après la V1 : refus de UPDATE et de DELETE | LigneBrouillonCommande | ADR 0006 |
 | après la V1 : journal d'audit | JetonMCP | ADR 0005, 0006 |
@@ -660,6 +686,7 @@ superutilisateurs (T128).
 | Droit | Geste | Magasin | Entrepôt | Chef |
 |---|---|---|---|---|
 | `referentiels.gerer_sites` | créer, modifier, archiver un site | | | superutilisateurs seuls (T131) |
+| `referentiels.gerer_societe` | modifier la fiche de la société et son logo (ADR 0029) | | | superutilisateurs seuls |
 | `referentiels.gerer_articles` | créer, modifier, archiver un article | | | oui |
 | `referentiels.gerer_clients` | créer, modifier, archiver un client | oui | | oui |
 | `referentiels.importer_referentiels` | importer articles et clients (H23) | | | oui |
@@ -723,7 +750,7 @@ Une migration par tâche (`docs/plan/taches.md`) : S-2 Site, Article,
 Client ; S-3 SiteAutorise ; S-4 JournalAudit et ses déclencheurs ; M-2
 Operation, Mouvement, Solde ; M-6 Commande, LigneCommande ; M-7 Livraison,
 LigneLivraison ; M-8 Annulation, LigneAnnulation ; M-9 Retour, LigneRetour ;
-M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; M-24 Inventaire, LigneInventaire (`stock/0009`) ; S-9 EchecConnexion (`comptes/0004`). Les déclencheurs d'audit des tables qui
+M-10 Transfert, Reception ; M-23 Deplacement, LigneDeplacement (`stock/0008`) ; M-24 Inventaire, LigneInventaire (`stock/0009`) ; S-9 EchecConnexion (`comptes/0004`) ; M-26 Societe (`referentiels/0005`). Les déclencheurs d'audit des tables qui
 existent avant S-4 sont posés par la migration de S-4 ; Commande et
 LigneCommande posent le leur en M-6. Après la V1 : A-8 JetonMCP ; A-10
 BrouillonCommande et LigneBrouillonCommande.

@@ -471,3 +471,59 @@ class Client(CodeGenere):
             controler_client_archivable(str(self), non_soldee)
         except RefusMetier as refus:
             raise ValidationError(refus.message) from refus
+
+
+class Societe(models.Model):
+    """Fiche de la société, pour l'en-tête des documents (ADR 0029, M-26) : une seule ligne.
+
+    Son identifiant est toujours 1 (CHECK) : une seconde ligne heurte la clé primaire. Elle ne
+    se supprime pas (déclencheur de `0005`) ; le journal d'audit la suit, le logo remplacé par
+    sa taille et son empreinte. Le logo est gardé dans la base, avec le type lu dans ses
+    octets par `metier.societe.controler_logo` ; les deux sont posés ensemble ou vides
+    ensemble (CHECK). On l'écrit par `referentiels/services.py`, sous le droit `gerer_societe`.
+    """
+
+    ID_UNIQUE = 1
+
+    class TypeLogo(models.TextChoices):
+        PNG = "image/png", "PNG"
+        JPEG = "image/jpeg", "JPEG"
+
+    id = models.BigIntegerField(primary_key=True, default=ID_UNIQUE, editable=False)
+    nom = models.CharField("nom", max_length=200)
+    adresse = models.CharField("adresse", max_length=300, blank=True, default="", db_default="")
+    telephone = models.CharField("téléphone", max_length=30, blank=True, default="", db_default="")
+    nif = models.CharField("NIF", max_length=30, blank=True, default="", db_default="")
+    rccm = models.CharField("RCCM", max_length=50, blank=True, default="", db_default="")
+    logo = models.BinaryField("logo", null=True, blank=True, editable=False)
+    logo_type = models.CharField(
+        "type du logo",
+        max_length=20,
+        choices=TypeLogo.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
+
+    class Meta:
+        verbose_name = "société"
+        verbose_name_plural = "société"
+        permissions = [("gerer_societe", "Modifier la fiche de la société")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1),
+                name="referentiels_societe_une_seule_ligne",
+                violation_error_message="La société n'a qu'une fiche.",
+            ),
+            non_vide("nom", "referentiels_societe_nom_non_vide"),
+            models.CheckConstraint(
+                condition=models.Q(logo__isnull=True, logo_type="")
+                | models.Q(logo__isnull=False, logo_type__in=["image/png", "image/jpeg"]),
+                name="referentiels_societe_logo_et_type",
+                violation_error_message="Le logo et son type vont ensemble.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.nom
