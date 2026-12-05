@@ -22,6 +22,7 @@ import {
 import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import { entierPositif } from "@/stock/donnees";
+import { useRetenirOuverte } from "@/coque/palette/derniers";
 
 const FIL = [
   { texte: "Accueil", chemin: "/" },
@@ -129,6 +130,8 @@ export function FicheClient() {
     // Le serveur a répondu (404, 403…) : relire ne changerait rien.
     retry: (essais, erreur) => enRefus(erreur).statut === null && essais < 3,
   });
+
+  useRetenirOuverte("client", lecture.data?.id); // E-44
 
   if (lecture.data) {
     const client = lecture.data;

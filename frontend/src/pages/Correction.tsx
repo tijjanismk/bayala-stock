@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
 import { auSite } from "@/lib/sites";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
+import { useArticleDeLArrivee } from "@/pages/articleDeLArrivee";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import {
@@ -78,6 +79,7 @@ export function Correction() {
   const [motif, setMotif] = useState("");
   const [confirmer, setConfirmer] = useState(false);
   const saisie = useLignes((): { sens: Sens } => ({ sens: "retirer" }));
+  useArticleDeLArrivee(saisie.ajouter); // E-44
   const idMotif = useId();
   const geste = useGeste((corps: CorpsCorrection, cle: string) =>
     api.POST("/api/stock/corrections", {
