@@ -1,8 +1,8 @@
 # En cours — 2026-12-05 (après la nuit du 4 au 5)
-Dans main, pas poussés : A-31, E-39 à E-44, pages du mot de passe d'E-41, M-26 (fusion `33a25c8`). Serveur avant M-26 : 2486 verts ; 172 tests de la société relancés ; navigateur : 5 rouges.
+Dans main, pas poussés : A-31, E-39 à E-44, pages du mot de passe d'E-41, M-26 (`33a25c8`), E-48 (`3e39c58`). Navigateur après E-48 : 301 tests du stock et des rapports verts ; 5 rouges laissés.
 Rouges laissés (porteur : « on laisse ça ») : `sites.test.tsx` (3, « Paramètres » plié) et `livraison.test.tsx` (2, mots d'avant E-39) : pas de « Tout est vert » tant qu'ils restent.
-Ensuite : A-33 (corrections, puis en-tête sur la société) et E-48 à fusionner ; puis A-32, E-45, A-34, A-35, E-46, E-47 ; tâche A du transit à ouvrir ; S-14 magasin courant : ADR à écrire.
-Fait, dans main : S-0 à S-5, S-7 à S-13, M-1 à M-26, A-1 à A-7, A-11 à A-31, E-0 à E-10, E-12 à E-44, I-1 à I-3 ; ADR 0023 à 0029.
+Ensuite : A-33 (corrections en cours dans sa session, puis en-tête sur la société) à fusionner ; puis A-32, E-45, A-34, A-35, E-46, E-47 ; A-36 (transit côté serveur) à cadrer ; S-14 : ADR à écrire.
+Fait, dans main : S-0 à S-5, S-7 à S-13, M-1 à M-26, A-1 à A-7, A-11 à A-31, E-0 à E-10, E-12 à E-44, E-48, I-1 à I-3 ; ADR 0023 à 0029.
 À ouvrir : champs d'erreur vides du refus de stock dans l'API ; `docs/interface.md` décrit l'archivage ; admin : page « Déconnecté » (`registration/`).
 E-36, à trancher : avertissement redit au rechargement, au présent (« le stock écrit est de −3 ») ; rien après « Réessayer » (T1063) ; un négatif hors des compteurs du stock.
 E-36, à trancher : trait d'union du clavier ailleurs (« -3 sacs » : `LivrerCommande`, `LignesParSite`, `MouvementsArticle`, `BilanPeriode`, `FicheInventaire`) ; site d'un déplacement sans nature.
@@ -10,7 +10,7 @@ E-36, à trancher : trait d'union du clavier ailleurs (« -3 sacs » : `LivrerCo
 À décider (porteur) : plafond de lignes d'un bon PDF (avis : 5 000) ; métadonnées EXIF d'une photo prise comme logo ; gestionnaire d'un seul entrepôt : « Retours », liste vide (T990).
 À confirmer : T validés par l'orchestrateur dans `choix-techniques.md` (« à confirmer par le porteur ») : vingt-neuf lignes des 2 et 3, plus T930 à T957 (sept lignes, délégation du 3).
 À valider : `hypotheses.md` (150 sur 150, plein) : T824 à T828, T840, T841, T850 à T852, T960 à T964, T970 à T972, T975 à T983, T990 à T994, T1010 à T1015.
-À valider aussi (`choix-techniques.md`) : T1031, T1032 ; T1085 à T1087 ; T1100 à T1102 ; T1110 à T1123 ; T1130 à T1134 ; T1140 ; T1150 ; T1160 ; E-44 T1170 ; M-26 T1180 (à T1198).
+À valider aussi (`choix-techniques.md`) : T1031, T1032 ; T1085 à T1087 ; T1100 à T1102 ; T1110 à T1123 ; T1130 à T1134 ; T1140 ; T1150 ; T1160 ; T1170 ; M-26 T1180 (à T1198) ; E-48 T1200.
 Non vérifié : E-42, E-43, E-44 avec le vrai serveur (aucun compte d'essai dans le dépôt, vus sur réseau simulé) ; lecteur d'écran, zoom 200 % ; E-36 au clavier hors filtre.
 Non vérifié aussi : compte sans droits sur E-28 à E-35 ; rejet et modification d'un déplacement à l'écran ; E-9, E-10 ; relectures à froid d'E-37 et des retouches d'E-36.
 Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`rapports/tri.py`) ; deux validations simultanées d'un déplacement sur deux connexions.
