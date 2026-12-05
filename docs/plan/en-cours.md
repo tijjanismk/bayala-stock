@@ -1,5 +1,5 @@
 # En cours — 2026-12-05
-Les 4 et 5 : E-34 (et « Auteur »), M-25, A-30, E-37, E-36 dans main ; étiquette `v0.2.0` sur la fusion d'E-36 ; main et l'étiquette non poussés.
+Les 4 et 5 : E-34 (et « Auteur »), M-25, A-30, E-37, E-36 dans main ; étiquette `v0.2.0` sur la fusion d'E-36 ; main et `v0.2.0` poussés le 5 ; aucune session enfant ouverte.
 Prochaine : I-4, répétition générale du démarrage (porteur, `docs/exploitation.md`), puis D-1 à D-9 ; MCP (A-8 à A-10, E-11, D-10) après ; S-6 pas avant 2027-05-15.
 Main : vérification complète avec E-36 et E-37 le 5 : « Tout est vert », 2401 tests du serveur, 1011 du navigateur.
 Fait, dans main : S-0 à S-5, S-7 à S-13, M-1 à M-25, A-1 à A-7, A-11 à A-30, E-0 à E-10, E-12 à E-37, I-1 à I-3 ; ADR 0023 à 0026 ; ADR 0027 accepté le 4 (A1, B2, C2).
