@@ -35,6 +35,7 @@ import { dateHeureLongue, quantiteLisible } from "@/stock/formats";
 import { negatifsRecus } from "@/stock/negatif";
 import { AvertissementStockNegatif } from "@/stock/StockNegatif";
 import { nomAvecNature } from "@/lib/sites";
+import { useRetenirOuverte } from "@/coque/palette/derniers";
 
 const FIL = [{ texte: "Accueil", chemin: "/" }];
 
@@ -72,6 +73,7 @@ export function FicheCommande() {
   const livrer = peutLivrer(droits);
   const retourner = peutRetourner(droits); // E-5
   const titre = nomDeLaCommande(commande.data?.numero);
+  useRetenirOuverte("commande", commande.data?.id); // E-44
 
   // Une relecture en arrière-plan qui échoue garde la commande déjà lue
   // (TanStack relit au retour sur l'onglet) : l'erreur ne s'affiche que sans elle.

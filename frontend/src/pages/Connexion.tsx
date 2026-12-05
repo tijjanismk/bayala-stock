@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CLE_MOI, lireMoi, type EtatConnexion } from "@/coque/moi";
+import { viderDerniersOuverts } from "@/coque/palette/derniers";
 import { PageSeule } from "@/coque/Session";
 
 const MESSAGE_SERVEUR =
@@ -69,6 +70,9 @@ export function Connexion() {
         body: { identifiant, mot_de_passe: motDePasse },
       });
       if (data) {
+        // Une session neuve repart sans les derniers ouverts d'une autre,
+        // même arrivée tout droit sur cette page (E-44).
+        viderDerniersOuverts();
         requetes.setQueryData(CLE_MOI, data);
         await naviguer(depuis, { replace: true });
         return;
