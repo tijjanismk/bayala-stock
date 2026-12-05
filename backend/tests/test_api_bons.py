@@ -1,0 +1,166 @@
+"""A-33 (ADR 0028) : `GET /api/operations/{id}.pdf?format=a4|a5`, le bon d'une opération.
+
+Mêmes droits et mêmes sites que la lecture de l'opération (`operation_lisible`) ; le bon se
+fabrique depuis le même détail. Le PDF est relu par `tests/lire_pdf.py`.
+"""
+
+import uuid
+
+import pytest
+from django.test import Client as Navigateur
+from django.utils import timezone
+from lire_pdf import pages, plat
+
+from commandes.livraisons import livrer
+from commandes.services import LigneDemandee, creer_commande
+from referentiels.models import Article, Client, Site
+from stock.entrees import saisir_entree
+from tests.test_api_stock import a, compte, connecte, correction, entree, envoi
+
+pytestmark = pytest.mark.django_db
+
+A4 = (595.2756, 841.8898)
+A5 = (419.5276, 595.2756)
+
+
+@pytest.fixture
+def magasin():
+    return Site.objects.create(code="MAG1", nom="Magasin 1", nature="magasin")
+
+
+@pytest.fixture
+def depot(magasin):
+    return Site.objects.create(code="DEP1", nom="Entrepôt 1", nature="depot", magasin=magasin)
+
+
+@pytest.fixture
+def riz():
+    return Article.objects.create(code="RIZ", nom="Riz 50 kg")
+
+
+@pytest.fixture
+def chef():
+    from comptes.models import Utilisateur
+
+    return Utilisateur.objects.create_superuser(username="chef")
+
+
+@pytest.fixture
+def livraison(chef, magasin):
+    """Une livraison de 12,5 sacs de « Kɔnɛ ŋɔ » à « Ɲɛmɛ Diarra », qui a un téléphone."""
+    article = Article.objects.create(code="KON", nom="Kɔnɛ ŋɔ ƐƆƝŊ")
+    client = Client.objects.create(nom="Ɲɛmɛ Diarra", telephone="76 11 22 33", quartier="Bozola")
+    maintenant = timezone.now()
+    commande = creer_commande(
+        chef,
+        client=client,
+        magasin=magasin,
+        date_reelle=maintenant,
+        cle=uuid.uuid4(),
+        lignes=[LigneDemandee(article=article.pk, quantite="12.5")],
+    ).commande
+    saisir_entree(
+        chef, site=magasin, date_reelle=maintenant, cle=uuid.uuid4(), lignes=[(article.pk, "20")]
+    )
+    return livrer(
+        chef,
+        commande,
+        site=magasin,
+        date_reelle=maintenant,
+        cle=uuid.uuid4(),
+        lignes=[(article.pk, "12.5")],
+    ).livraison
+
+
+def bon(navigateur, operation_id, **parametres):
+    return navigateur.get(f"/api/operations/{operation_id}.pdf", parametres)
+
+
+def taille(page):
+    return (round(page.largeur, 4), round(page.hauteur, 4))
+
+
+def test_le_bon_de_livraison_sort_en_a4_avec_ses_lignes_et_ses_quantites_exactes(
+    livraison, magasin
+):
+    operation = livraison.operation
+
+    reponse = bon(connecte(compte(magasin)), operation.pk)
+
+    assert reponse.status_code == 200
+    assert reponse["Content-Type"] == "application/pdf"
+    assert reponse["Content-Disposition"] == f'inline; filename="LIV-{operation.pk}.pdf"'
+    lues = pages(reponse.content)
+    assert [taille(p) for p in lues] == [A4]
+    texte = plat(lues[0].texte)
+    assert texte.startswith(f"Bon de livraison LIV-{operation.pk} Magasin 1 (MAG1) ")
+    assert f"Commande : CMD-{livraison.commande.pk}" in texte
+    assert "Client : Ɲɛmɛ Diarra, Bozola" in texte
+    assert "Article Code Quantité livrée Unité Kɔnɛ ŋɔ ƐƆƝŊ KON 12,5 pièce" in texte
+    assert "Remis par Nom, date et signature Reçu par le client" in texte
+    assert "76 11 22 33" not in texte  # jamais le téléphone du client (T215)
+
+
+def test_le_bon_sort_en_a5_quand_on_le_demande(livraison, magasin):
+    reponse = bon(connecte(compte(magasin)), livraison.operation.pk, format="a5")
+
+    assert reponse.status_code == 200
+    assert [taille(p) for p in pages(reponse.content)] == [A5]
+
+
+@pytest.mark.parametrize("format", ["a3", "A4", "", "lettre"])
+def test_un_autre_format_est_refuse(livraison, magasin, format):
+    reponse = bon(connecte(compte(magasin)), livraison.operation.pk, format=format)
+
+    assert reponse.status_code == 422
+    assert "format" in reponse.json()["champs"]
+
+
+def test_un_bon_d_un_site_interdit_est_refuse_comme_sa_lecture(chef, magasin, depot, riz):
+    autre = Site.objects.create(code="MAG2", nom="Magasin 2", nature="magasin")
+    operation = entree(chef, magasin, a(1), riz, "10")
+    navigateur = connecte(compte(autre))
+
+    pdf = bon(navigateur, operation.pk)
+    lecture = navigateur.get(f"/api/operations/{operation.pk}")
+    inconnu = bon(navigateur, 999999)
+
+    assert (pdf.status_code, lecture.status_code, inconnu.status_code) == (404, 404, 404)
+    assert pdf.json() == lecture.json() == inconnu.json() == {"detail": "Opération inconnue."}
+
+
+def test_voir_stock_tous_sites_ne_donne_pas_le_bon(chef, magasin, depot, riz):
+    operation = entree(chef, depot, a(1), riz, "10")
+    utilisateur = compte(magasin, droits=["comptes.voir_stock_tous_sites"])
+
+    assert bon(connecte(utilisateur), operation.pk).status_code == 404
+
+
+def test_sans_session_le_bon_est_refuse(chef, magasin, riz):
+    operation = entree(chef, magasin, a(1), riz, "10")
+
+    assert bon(Navigateur(), operation.pk).status_code == 401
+
+
+def test_l_envoi_se_lit_par_la_destination_avec_le_nom_de_chaque_site(chef, magasin, depot, riz):
+    entree(chef, magasin, a(1), riz, "10")
+    operation = envoi(chef, magasin, depot, a(2), riz, "3")
+
+    reponse = bon(connecte(compte(depot)), operation.pk)
+
+    assert reponse.status_code == 200
+    texte = plat(pages(reponse.content)[0].texte)
+    assert texte.startswith(f"Bon d'envoi ENV-{operation.pk} Magasin 1 (MAG1) ")
+    assert "RIZ Magasin 1 (MAG1) sort 3 pièce" in texte
+    assert "RIZ Entrepôt 1 (DEP1), en transit entre 3 pièce" in texte
+
+
+def test_le_bon_de_correction_dit_le_motif_et_le_mouvement(chef, magasin, riz):
+    entree(chef, magasin, a(1), riz, "10")
+    operation = correction(chef, magasin, a(2), riz, "-1.5", motif="Sac percé")
+
+    texte = plat(pages(bon(connecte(compte(magasin)), operation.pk).content)[0].texte)
+
+    assert texte.startswith(f"Bon de correction COR-{operation.pk} ")
+    assert "Saisi par : chef" in texte and "Motif : Sac percé" in texte
+    assert "RIZ sort 1,5 pièce" in texte
