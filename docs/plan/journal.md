@@ -782,3 +782,12 @@ A-3, A-4, E-8, I-3, I-4 et D-6 ; E-1 coupée en E-1 et E-1b. ADR 0010
 - Décisions (porteur, 4 et 5) : stock négatif (ADR 0027 : A1, B2, C2) ; archivage caché à l'écran ; fusions et `v0.2.0` ; enfants : E en Fable 5.2 élevé, les autres en Opus 5.5.
 - Main vérifié le 5 avec E-36 et E-37 : « Tout est vert », 2401 tests du serveur, 1011 du navigateur.
 
+
+## 2026-12-05 — écrans allégés (E-38), puis « Livrer » (A-31, E-39) et le menu (E-40)
+
+- E-38 dans main le 5 (`d09b035`), poussée, sans relecture à froid : textes, lignes serrées, menu repliable, marges, pleine largeur.
+- Décisions (porteur, 5) pour E-38 : on allège (alertes, explications), cartes gardées ; lignes de commande à 36 px à la souris, 44 au doigt ; menu repliable ; marges d'un cran ; T1110 à T1118.
+- « Livrer » : méthode, état et suite dans `docs/plan/note-du-2026-12-05.md`.
+- Le 5 au soir : A-31 commitée (`267e653`) ; E-39 relue par le parent ; E-40 commitée (`2e677f5`) ; porteur : « on laisse ça » pour les cinq tests rouges (sites, livraison).
+- Nuit du 5 au 6, sur délégation du porteur (« Toi, l'orchestrateur », « Tu tranches et tu notes », « Commite et fusionne ») : E-41, E-42, E-43 en sessions enfants (Opus 5.5 élevé, worktrees), relues, commitées et fusionnées par le parent ; T1130 à T1160.
+- Vérification complète de main après E-43 : serveur 2483 verts, navigateur 1099 sur 1104 (les cinq rouges laissés), construction OK ; pas de « Tout est vert ». E-44 au plan, pas commencée.
