@@ -243,7 +243,9 @@ export function MouvementsArticle({ articleId }: { articleId: number }) {
                 <TableCell>
                   {ligne.site_nom}
                   {ligne.en_transit && (
-                    <span className="block text-sm">en transit</span>
+                    <span className="block text-sm">
+                      ne change pas le stock
+                    </span>
                   )}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">

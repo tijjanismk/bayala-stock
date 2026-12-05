@@ -83,6 +83,11 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
    une aide dit quoi saisir ; ni l'un ni l'autre ne raconte ce que fait le
    serveur. Une alerte dit ce qui s'est passé et quoi faire, en une phrase.
    Refus, succès et « Stock négatif » (ADR 0027) ne changent pas.*
+   *Précisée le 2026-12-05 (E-48, porteur : « retire transit de mes
+   différentes tables », ADR 0024) : « En transit » n'est plus un état ; aucun
+   texte écrit par l'écran ne dit le mot (un message du serveur peut encore
+   le dire). Une ligne que le serveur rend encore en transit dit « ne change
+   pas le stock », avec sa quantité.*
 8. **Même menu, mêmes mots, mêmes places partout**, avec le vocabulaire de
    `CONTEXT.md`.
    *Précisée le 2026-12-05 (E-38, porteur : « un retracte du sidebar ») : à

@@ -109,7 +109,7 @@ function DetailDuGeste({ ligne }: { ligne: LigneJournal }) {
           )}
         </li>
         {ligne.en_transit && (
-          <li>En transit : {mouvementLisible(ligne.quantite)}</li>
+          <li>Ne change pas le stock : {mouvementLisible(ligne.quantite)}</li>
         )}
       </ul>
     </>

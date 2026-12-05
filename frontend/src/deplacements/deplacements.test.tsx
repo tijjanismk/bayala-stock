@@ -846,7 +846,7 @@ describe("menu et accueil", () => {
       await routeur.navigate("/rapports");
     });
     await screen.findByRole("heading", { name: "Rapports" });
-    expect(liensAnciens(false)).toEqual([]);
+    expect(liensAnciens()).toEqual([]); // textes compris depuis E-48
 
     // Les anciennes adresses ne mènent à aucun écran.
     for (const adresse of [

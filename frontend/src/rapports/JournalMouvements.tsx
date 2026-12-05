@@ -398,7 +398,9 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                     <TableCell className="whitespace-nowrap">
                       {mouvementLisible(ligne.quantite)}
                       {ligne.en_transit && (
-                        <span className="block text-sm">en transit</span>
+                        <span className="block text-sm">
+                          ne change pas le stock
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>{ligne.auteur}</TableCell>

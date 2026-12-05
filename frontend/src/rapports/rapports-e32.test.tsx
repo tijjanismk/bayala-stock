@@ -719,7 +719,8 @@ test("sous le geste : un document remplacé ou contre-passé se dit en mots, ave
   );
 });
 
-test("une ligne en transit n'a ni entrée ni sortie : sa quantité se dit en mots sous le geste", async () => {
+// E-48 (ADR 0024) : la mention ne dit plus « transit » ; la quantité reste.
+test("une ligne que le serveur rend en transit n'a ni entrée ni sortie : sa quantité se dit en mots sous le geste, sans le mot « transit »", async () => {
   reseauDuJournal([
     ligne(1, {
       quantite: "5.000",
@@ -732,9 +733,35 @@ test("une ligne en transit n'a ni entrée ni sortie : sa quantité se dit en mot
   await screen.findByText("1 mouvement affiché sur 1.");
   const rang = lignesDuTableau()[0];
   expect(cellules(rang).slice(4)).toEqual(["", "", "awa"]);
-  expect(within(rang).getByText(/En transit/).textContent).toBe(
-    "En transit : entre 5",
+  expect(within(rang).getByText(/Ne change pas le stock/).textContent).toBe(
+    "Ne change pas le stock : entre 5",
   );
+  expect(screen.getByRole("main").textContent).not.toMatch(/transit/i);
+});
+
+test("corrections : une ligne rendue en transit garde sa quantité, sans le mot « transit » (E-48)", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/corrections": ok(
+      page([
+        ligne(1, {
+          nature: "correction",
+          nature_libelle: "correction",
+          numero: "COR-901",
+          quantite: "5.000",
+          entree: null,
+          sortie: null,
+          en_transit: true,
+        }),
+      ]),
+    ),
+  });
+  afficher("/rapports/corrections");
+  await screen.findByText("1 correction affichée sur 1.");
+  expect(cellules(lignesDuTableau()[0])[4]).toBe(
+    "entre 5ne change pas le stock",
+  );
+  expect(screen.getByRole("main").textContent).not.toMatch(/transit/i);
 });
 
 test("aucun signe dessiné dans les lignes ni dans les totaux : l'état se dit en mots (ADR 0021)", async () => {
@@ -1034,4 +1061,5 @@ test("mots : « entrepôt » et « déplacement », jamais « dépôt » ni « t
   expect(texte).toContain("Déplacement DPL-7");
   expect(texte).not.toMatch(/d[ée]p[ôo]ts?\b/i);
   expect(texte).not.toMatch(/transfert/i);
+  expect(texte).not.toMatch(/transit/i); // E-48
 });

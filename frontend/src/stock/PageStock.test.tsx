@@ -106,7 +106,7 @@ test("ouvre sur le premier site lu, au jour présent, avec ses quantités", asyn
     within(ligne)
       .getAllByRole("cell")
       .map((c) => c.textContent),
-  ).toEqual(["Article 1", "ART-001", "240", "60,5", "300,5", "sac"]);
+  ).toEqual(["Article 1", "ART-001", "240", "300,5", "sac"]);
   expect(
     within(ligne).getByRole("link", { name: "Article 1" }).getAttribute("href"),
   ).toBe("/articles/1");
@@ -324,12 +324,36 @@ test("les cartes de chiffres disent les compteurs du serveur tels quels", async 
     .getAllByRole("listitem")
     .map((li) => li.textContent)
     .filter((texte) => texte?.startsWith("Articles "));
-  expect(cartes).toEqual([
-    "Articles en stock1\u202f240",
-    "Articles en transit vers ce site5dans 2 envois",
-    "Articles à zéro37",
-  ]);
+  expect(cartes).toEqual(["Articles en stock1\u202f240", "Articles à zéro37"]);
 });
+
+// E-48 (ADR 0024) : plus de carte, de colonne ni de mot pour le transit. Le
+// serveur rend encore `transit`, `en_transit` et `envois` : l'écran ne les
+// montre pas, et « Disponible » et « Total » restent ceux du serveur.
+test.each([
+  ["/stock", "Stock du site Magasin Médine, 1 article"],
+  ["/stock?site=tous", "Stock de tous mes sites, 1 article"],
+])(
+  "%s : ni carte, ni colonne, ni mot « transit » ; disponible et total du serveur",
+  async (adresse, legende) => {
+    simuler({
+      "/api/sites": () => SITES,
+      "/api/stock/sites/3": () => pageStock("2026-11-27", 1),
+      "/api/stock/total": () => pageStock("2026-11-27", 1),
+    });
+    afficher(adresse);
+    const ligne = (await screen.findByText("Article 1")).closest("tr")!;
+
+    expect(
+      screen.getAllByRole("columnheader").map((c) => c.textContent),
+    ).toEqual(["Article", "Code", "Disponible", "Total", "Unité"]);
+    const cellules = within(ligne).getAllByRole("cell");
+    expect(cellules[2].textContent).toBe("240");
+    expect(cellules[3].textContent).toBe("300,5");
+    expect(document.getElementById("legende-stock")!.textContent).toBe(legende);
+    expect(screen.getByRole("main").textContent).not.toMatch(/transit|envoi/i);
+  },
+);
 
 test("recherche, jour et site : l'export Excel reprend les filtres de la requête", async () => {
   const requetes = simuler({
@@ -449,7 +473,7 @@ test("un stock négatif se lit avec le signe moins et son mot, sans signe dessin
     within(ligne)
       .getAllByRole("cell")
       .map((c) => c.textContent),
-  ).toEqual(["Article 1", "ART-001", "−12négatif", "0", "−12", "sac"]);
+  ).toEqual(["Article 1", "ART-001", "−12négatif", "−12", "sac"]);
   expect(ligne.querySelector("svg")).toBeNull();
   // L'adresse ouvre l'écran filtre coché.
   expect(
