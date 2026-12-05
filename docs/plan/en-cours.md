@@ -17,5 +17,4 @@ Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`ra
 Laissé : Excel « Remplace » sans test ; lien vers un corrigé d'un autre site (S2) ; `essais.tsx` antidate ; tests retournés de M-25 hors dépôt ; `CHANGELOG.md` jamais créé (`docs/git.md`).
 À ouvrir aussi : recherche sans accents ; quantité vide à la création (T298) ; « Reste à livrer » compte des lignes ; palette : « Nouvelle commande » pour un archivé ; compte d'essai.
 À ne pas refaire : deux pytest sur une base ; commit sans `-c user.name` ; enfant qui écrit les fichiers d'état ; brief « accord dans ta session » (le porteur commite dans l'enfant).
-Décisions (porteur, 5) : 5 rouges laissés ; E-41 à E-44 ; PDF par le serveur, A4 ou A5 au choix, bon mis en forme, bon de livraison, 5 000 lignes, un seul bouton ; société dans Paramètres.
-Décisions (porteur, 5, suite) : magasin courant (S-14) : rien à choisir dans les écrans, plusieurs magasins mais un à la fois, tous les magasins au superutilisateur seul (le Chef aussi).
+Décisions (porteur, 5) : 5 rouges laissés ; PDF par le serveur (ADR 0028), A4 ou A5, bon de livraison ; société dans Paramètres (ADR 0029) ; magasin courant, Chef sans tous les sites (S-14).
