@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { MENU, menuPermis, type GroupeMenu } from "@/coque/menu";
 import { useSession } from "@/coque/moi";
+import { Palette } from "@/coque/palette/Palette";
 import { cn } from "@/lib/utils";
 
 // Le menu replié est une préférence du poste (E-38) : elle tient d'un écran à
@@ -183,8 +184,15 @@ export function Coque(proprietes: ProprietesCoque) {
           <LienMarque surSombre texteRepliable />
         </div>
 
+        {/* La palette de commandes (E-43) : au milieu de la barre du haut. */}
+        <div className="flex min-w-0 flex-1 justify-center">
+          <Palette menu={menu} droits={session?.moi.droits ?? null} />
+        </div>
+
         {site && (
-          <p className="ml-auto flex min-h-11 min-w-0 items-center gap-2 font-semibold lg:ml-0">
+          // Sur portable, le site passe à gauche de la recherche (il ne prend
+          // pas le focus : l'ordre du clavier ne change pas).
+          <p className="ml-auto flex min-h-11 min-w-0 items-center gap-2 font-semibold lg:order-first lg:ml-0">
             <Icone nom="site" />
             <span className="truncate">
               <span className="sr-only">Site courant : </span>
