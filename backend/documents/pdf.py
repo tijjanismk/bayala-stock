@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Literal
 
 from django.http import HttpResponse
+from PIL import Image
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4, A5
@@ -34,6 +35,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate
+
+from referentiels.services import lire_societe
 
 from .ecriture import date_courte, texte
 
@@ -122,6 +125,59 @@ def styles(format: Format) -> dict[str, ParagraphStyle]:
     }
 
 
+SUSPENSION = "\u2026"  # « … » : un texte de l'en-tête coupé à sa place (T1213)
+
+
+def _au_plus(valeur: str, style: ParagraphStyle, largeur: float, lignes: int, prefixe: str = ""):
+    """Le paragraphe de `prefixe` + `valeur` sur `lignes` lignes au plus : au-delà, la valeur est
+    coupée et finit par « … » (T1213). Le nom de la société (200 caractères), son adresse (300),
+    un nom de site long ne font jamais grossir l'en-tête au point de manger la page."""
+    hauteur_max = lignes * style.leading + 0.5
+
+    def paragraphe(t: str) -> Paragraph:
+        return Paragraph(texte(prefixe + t), style)
+
+    entier = paragraphe(valeur)
+    if entier.wrap(largeur, 10_000)[1] <= hauteur_max:
+        return entier
+    bas, haut = 0, len(valeur)  # le plus long début de la valeur qui tient, « … » compris
+    while bas < haut:
+        milieu = (bas + haut + 1) // 2
+        essai = paragraphe(valeur[:milieu].rstrip() + SUSPENSION)
+        if essai.wrap(largeur, 10_000)[1] <= hauteur_max:
+            bas = milieu
+        else:
+            haut = milieu - 1
+    return paragraphe(valeur[:bas].rstrip() + SUSPENSION)
+
+
+def _logo_lisible(octets: bytes) -> ImageReader | None:
+    """Le logo décodé une fois, ou `None` s'il ne se décode pas : le bon sort alors sans lui
+    (T1212). M-26 contrôle la structure du fichier, pas l'image : un PNG ou un JPEG accepté
+    peut ne pas se décoder (données tronquées, compression fausse)."""
+    try:
+        image = Image.open(BytesIO(octets))
+        image.load()
+    except Exception:  # Pillow : UnidentifiedImageError, OSError, SyntaxError, ValueError…
+        return None
+    return ImageReader(image)
+
+
+def entete_de_la_societe() -> EnTete | None:
+    """L'en-tête tiré de la fiche de la société (ADR 0029, M-26), ou `None` sans fiche."""
+    societe = lire_societe()
+    if societe is None:
+        return None
+    return EnTete(
+        nom=societe.nom,
+        adresse=societe.adresse,
+        telephone=societe.telephone,
+        nif=societe.nif,
+        rccm=societe.rccm,
+        logo=societe.logo or None,
+    )
+
+
 class _EnTeteDessine:
     """L'en-tête mis en page une fois, dessiné sur chaque page."""
 
@@ -138,36 +194,45 @@ class _EnTeteDessine:
         numero = ParagraphStyle(
             "numero", parent=st["gras"], fontSize=corps + 2, leading=(corps + 2) * 1.3
         )
-        droite = [
-            Paragraph(texte(document.titre), ParagraphStyle("t", parent=titre, alignment=TA_RIGHT)),
-            Paragraph(
-                texte(document.numero), ParagraphStyle("n", parent=numero, alignment=TA_RIGHT)
-            ),
-            *[Paragraph(texte(d), st["a_droite"]) for d in document.details],
-        ]
         self.largeur_droite = utile * 0.42  # titre et détails courts : la société a le reste
-        self.logo = None
+        droite = [
+            _au_plus(
+                document.titre,
+                ParagraphStyle("t", parent=titre, alignment=TA_RIGHT),
+                self.largeur_droite,
+                2,
+            ),
+            _au_plus(
+                document.numero,
+                ParagraphStyle("n", parent=numero, alignment=TA_RIGHT),
+                self.largeur_droite,
+                1,
+            ),
+            *[_au_plus(d, st["a_droite"], self.largeur_droite, 2) for d in document.details],
+        ]
+        self.logo = _logo_lisible(entete.logo) if entete is not None and entete.logo else None
         gauche: list[Paragraph] = []
         largeur_gauche = utile - self.largeur_droite - 4 * mm
         if entete is not None:
-            if entete.logo:
-                self.logo = ImageReader(BytesIO(entete.logo))
+            if self.logo is not None:
                 l_img, h_img = self.logo.getSize()
                 echelle = min(LOGO_LARGEUR[format] / l_img, LOGO_HAUTEUR[format] / h_img)
                 self.logo_taille = (l_img * echelle, h_img * echelle)
                 largeur_gauche -= self.logo_taille[0] + 3 * mm
-            gauche.append(Paragraph(texte(entete.nom), numero))
+            gauche.append(_au_plus(entete.nom, numero, largeur_gauche, 2))
             if entete.adresse:
-                gauche.append(Paragraph(texte(entete.adresse), st["normal"]))
+                gauche.append(_au_plus(entete.adresse, st["normal"], largeur_gauche, 2))
             if entete.telephone:
-                gauche.append(Paragraph(f"Téléphone : {texte(entete.telephone)}", st["normal"]))
-            legaux = [
-                f"{nom} : {texte(valeur)}"
+                gauche.append(
+                    _au_plus(entete.telephone, st["normal"], largeur_gauche, 1, "Téléphone : ")
+                )
+            legaux = ", ".join(
+                f"{nom} : {valeur}"
                 for nom, valeur in (("NIF", entete.nif), ("RCCM", entete.rccm))
                 if valeur
-            ]
+            )
             if legaux:
-                gauche.append(Paragraph(", ".join(legaux), st["petit"]))
+                gauche.append(_au_plus(legaux, st["petit"], largeur_gauche, 2))
         self.largeur_gauche = largeur_gauche
         self.gauche, self.droite = gauche, droite
         h_gauche = sum(p.wrap(largeur_gauche, self.hauteur_feuille)[1] for p in gauche)

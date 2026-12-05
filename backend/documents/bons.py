@@ -64,6 +64,7 @@ SANS_MOUVEMENT = (
 )
 AUCUN_ARTICLE = "Aucun article."
 MENTION_SIGNATURE = "Nom, date et signature"
+SANS_EFFET_SUR_LE_STOCK = "ne change pas le stock"  # ligne `en_transit` (E-48)
 MARGE_DE_CELLULE = 6  # marge gauche et droite d'une cellule de `Table`, en points (défaut)
 
 
@@ -110,7 +111,7 @@ def _remplacement(detail: dict, mise: Mise) -> list[Flowable]:
 
 def _tableau(detail: dict, bon: Bon, mise: Mise, noms_des_sites: dict[int, str]) -> Flowable:
     """Les lignes de l'opération ; la colonne « Site » quand une ligne touche un autre site
-    que celui de l'opération, ou du transit."""
+    que celui de l'opération, ou une ligne qui ne change pas le stock."""
     lignes = detail["lignes"]
     avec_site = any(lg["site_id"] != detail["site_id"] or lg["en_transit"] for lg in lignes)
     en_tetes = ["Article", "Code", *(["Site"] if avec_site else []), bon.colonne, "Unité"]
@@ -129,9 +130,10 @@ def _tableau(detail: dict, bon: Bon, mise: Mise, noms_des_sites: dict[int, str])
         if avec_site:
             # Un site hors du périmètre se dit comme à l'écran (`nomDuSite`, T1211).
             site = noms_des_sites.get(lg["site_id"], f"Site n° {lg['site_id']}")
-            if lg["en_transit"]:
-                site = f"{site}, en transit"
-            rang.append(Paragraph(texte(site), mise.normal))
+            # Depuis E-48, aucun texte ne dit « transit » : une ligne que le serveur rend
+            # `en_transit` dit « ne change pas le stock », sous le site, comme l'écran (T1201).
+            cellule = texte(site) + (f"<br/>{SANS_EFFET_SUR_LE_STOCK}" if lg["en_transit"] else "")
+            rang.append(Paragraph(cellule, mise.normal))
         rang += [
             Paragraph(texte(quantite), mise.a_droite),
             Paragraph(texte(lg["unite"]), mise.normal),
