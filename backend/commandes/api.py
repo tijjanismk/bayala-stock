@@ -44,13 +44,22 @@ périmètre ; la route ne fait que lire la requête et mettre en forme la répon
 - Lectures pour remplacer (A-28) : chaque livraison de `GET …/livraisons` porte ses `retours`
   vivants (id, cause, motif, date, lignes) ; `GET …/annulations` rend les annulations de la
   commande, remplacées comprises, avec leurs liens.
+- Liste à livrer (A-31) : chaque commande de `GET /commandes` porte le quartier du client
+  (jamais le téléphone, T215), `nombre_lignes`, `lignes_a_livrer` (reste > 0) et
+  `livraison_commencee` (du livré réel : livré moins repris pour erreur, sur une ligne au
+  moins ; `figee_le` ne le dit pas, une annulation seule la pose). Cumuls : ceux des rapports
+  (`rapports/commandes.py`), en une requête pour la page. `tri` (`date_reelle`, `client_nom`,
+  `numero`) et `sens` suivent `rapports/tri.py` (T700, T701), et la page redit le tri
+  appliqué ; sans `tri`, récentes d'abord, sauf `etat=ouvertes` : les plus anciennes d'abord.
+  `livraison=jamais` : aucun livré réel ; `livraison=partielle` : du livré réel et la commande
+  n'est pas soldée. `depuis`, `jusqua` : jours de la date réelle, compris, à Bamako (T23).
 """
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from django.db.models import F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import Http404
 from ninja import Field, Query, Router, Schema, Status
 from pydantic import StrictInt, StrictStr
@@ -65,6 +74,9 @@ from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
 from metier.numeros import cle_de_commande, numero_commande, numero_operation
 from metier.referentiels import site_par_defaut
+from rapports.commandes import lignes_lisibles
+from rapports.commun import Periode, debut, fin, periode
+from rapports.tri import Ordre, Sens, ordonner, reglage
 from referentiels.models import Article, Site
 from stock.api import DateReelle, LiensDeRemplacement, liens_de_remplacement
 from stock.api import LigneSaisie as LigneStricte
@@ -124,7 +136,10 @@ def paires(lignes: list[LigneSaisie]) -> list[tuple[int, str]]:
 # Sorties
 
 
-class CommandeResume(Schema):
+class CommandeDeBase(Schema):
+    """Ce que la liste, la fiche et la création disent toutes d'une commande ; jamais rendu
+    seul : `CommandeResume` (la liste) et `CommandeDetail` (la fiche) en héritent."""
+
     id: int
     numero: str  # « CMD-42 » (ADR 0018)
     client_id: int
@@ -159,12 +174,39 @@ class LigneDetail(Schema):
     reste: Decimal
 
 
-class CommandeDetail(CommandeResume):
+class CommandeDetail(CommandeDeBase):
     lignes: list[LigneDetail]
+
+
+class CommandeResume(CommandeDeBase):
+    """Une commande de la liste : ce que l'écran « Livrer » montre sans rien déduire (A-31).
+    Le nom reste celui du contrat ; la fiche et la création ne gagnent aucun de ces champs."""
+
+    client_quartier: str  # vide si le client n'en a pas ; jamais le téléphone (T215)
+    nombre_lignes: int
+    lignes_a_livrer: int  # lignes dont le reste à livrer est positif
+    livraison_commencee: bool  # du livré réel (livré moins repris pour erreur) sur une ligne
+
+
+# Tri de la liste (A-31) : la convention des rapports (`rapports/tri.py`, T700, T701). Un
+# numéro se trie par l'identifiant ; l'ordre est total (la date, puis l'identifiant).
+COLONNES_DE_TRI = {
+    "date_reelle": ("date_reelle",),
+    "client_nom": ("client_nom",),
+    "numero": ("id",),
+}
+ORDRE = Ordre(COLONNES_DE_TRI, defaut="date_reelle", sens="desc", depart=("date_reelle", "id"))
+# Les commandes ouvertes attendent : la plus ancienne d'abord (porteur, 2026-12-05).
+ORDRE_DES_OUVERTES = Ordre(
+    COLONNES_DE_TRI, defaut="date_reelle", sens="asc", depart=("date_reelle", "id")
+)
+TriCommandes = Literal[tuple(COLONNES_DE_TRI)]
 
 
 class PageCommandes(Page):
     elements: list[CommandeResume]
+    tri: TriCommandes  # le tri appliqué, défauts compris : l'écran ne le déduit pas (T740)
+    sens: Sens
 
 
 class LigneDuGeste(LigneAvertie):
@@ -258,17 +300,38 @@ def detail(commande_id: int) -> dict:
                 ),
             }
         )
-    sortie = CommandeResume.from_orm(commande).dict()
+    sortie = CommandeDeBase.from_orm(commande).dict()
     sortie["lignes"] = lignes
     return sortie
 
 
-class FiltresCommandes(Pagination):
+class FiltresCommandes(Periode, Pagination):
+    """`depuis`, `jusqua` : la date réelle de la commande, comme les rapports (T212)."""
+
     magasin: int | None = None
     client: int | None = None
     etat: Literal["ouvertes", "soldees", "toutes"] = "toutes"
     numero: str | None = Field(None, max_length=30)  # « CMD-42 » ou « 42 » (ADR 0018)
     reference: str | None = Field(None, max_length=50)  # un morceau, sans casse (ADR 0019)
+    livraison: Literal["jamais", "partielle"] | None = None  # A-31, sur le livré réel
+    tri: TriCommandes | None = None
+    sens: Sens | None = None
+
+
+def comptes_des_lignes(lignes, commandes: list[int]) -> dict[int, dict]:
+    """Par commande : ses lignes, celles qui restent à livrer et celles qui ont du livré réel,
+    en une requête ; `lignes` porte les cumuls des rapports (`lignes_lisibles`)."""
+    comptes = (
+        lignes.filter(commande_id__in=commandes)
+        .order_by()
+        .values("commande_id")
+        .annotate(
+            nombre_lignes=Count("id"),
+            lignes_a_livrer=Count("id", filter=Q(reste__gt=0)),
+            lignes_livrees=Count("id", filter=Q(livre__gt=0)),
+        )
+    )
+    return {compte["commande_id"]: compte for compte in comptes}
 
 
 @router.get(
@@ -276,12 +339,16 @@ class FiltresCommandes(Pagination):
     auth=porte(site=PERIMETRE),
     response={200: PageCommandes, **ERREURS},
     operation_id="lister_commandes",
-    summary="Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence",
+    summary=(
+        "Commandes lues, récentes d'abord (ouvertes : anciennes d'abord) ; par magasin, client, "
+        "état, numéro, référence, livraison, période ; tri par date, client ou numéro"
+    ),
 )
 def lister_commandes(request, filtres: Query[FiltresCommandes]):
     requete = avec_noms(
         Commande.objects.filter(magasin__in=sites_en_lecture(request.user))
-    ).order_by("-date_reelle", "-pk")
+    ).annotate(client_quartier=F("client__quartier"))
+    lignes = lignes_lisibles(request.user)  # le même périmètre, avec les cumuls des rapports
     if filtres.magasin is not None:
         requete = requete.filter(magasin_id=filtres.magasin)
     if filtres.client is not None:
@@ -294,7 +361,28 @@ def lister_commandes(request, filtres: Query[FiltresCommandes]):
         requete = requete.filter(soldee_le__isnull=True)
     elif filtres.etat == "soldees":
         requete = requete.filter(soldee_le__isnull=False)
-    return paginer(requete, filtres)
+    if filtres.depuis is not None or filtres.jusqua is not None:
+        depuis, jusqua = periode(filtres)  # refuse une période inversée ; sans borne, rien
+        if depuis is not None:
+            requete = requete.filter(date_reelle__gte=debut(depuis))
+        if jusqua is not None:
+            requete = requete.filter(date_reelle__lt=fin(jusqua))
+    if filtres.livraison is not None:
+        livree = Exists(lignes.filter(commande=OuterRef("pk"), livre__gt=0))
+        if filtres.livraison == "jamais":
+            requete = requete.filter(~livree)
+        else:  # du livré réel, et encore à livrer : soldée, elle ne l'est plus « en partie »
+            requete = requete.filter(livree, soldee_le__isnull=True)
+    ordre = ORDRE_DES_OUVERTES if filtres.etat == "ouvertes" else ORDRE
+    page = paginer(ordonner(requete, ordre, filtres.tri, filtres.sens), filtres)
+    comptes = comptes_des_lignes(lignes, [commande.pk for commande in page["elements"]])
+    for commande in page["elements"]:
+        compte = comptes.get(commande.pk, {})
+        commande.nombre_lignes = compte.get("nombre_lignes", 0)
+        commande.lignes_a_livrer = compte.get("lignes_a_livrer", 0)
+        commande.livraison_commencee = compte.get("lignes_livrees", 0) > 0
+    applique = reglage(ordre, filtres.tri, filtres.sens, None)
+    return {**page, "tri": applique["tri"], "sens": applique["sens"]}
 
 
 @router.get(

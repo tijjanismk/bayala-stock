@@ -563,7 +563,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence */
+        /** Commandes lues, récentes d'abord (ouvertes : anciennes d'abord) ; par magasin, client, état, numéro, référence, livraison, période ; tri par date, client ou numéro */
         get: operations["lister_commandes"];
         put?: never;
         /**
@@ -2499,7 +2499,10 @@ export interface components {
             /** Deja Enregistree */
             deja_enregistree: boolean;
         };
-        /** FiltresCommandes */
+        /**
+         * FiltresCommandes
+         * @description `depuis`, `jusqua` : la date réelle de la commande, comme les rapports (T212).
+         */
         FiltresCommandes: {
             /**
              * Page
@@ -2511,6 +2514,10 @@ export interface components {
              * @default 50
              */
             par_page: number;
+            /** Depuis */
+            depuis?: string | null;
+            /** Jusqua */
+            jusqua?: string | null;
             /** Magasin */
             magasin?: number | null;
             /** Client */
@@ -2525,8 +2532,18 @@ export interface components {
             numero?: string | null;
             /** Reference */
             reference?: string | null;
+            /** Livraison */
+            livraison?: ("jamais" | "partielle") | null;
+            /** Tri */
+            tri?: ("date_reelle" | "client_nom" | "numero") | null;
+            /** Sens */
+            sens?: ("asc" | "desc") | null;
         };
-        /** CommandeResume */
+        /**
+         * CommandeResume
+         * @description Une commande de la liste : ce que l'écran « Livrer » montre sans rien déduire (A-31).
+         *     Le nom reste celui du contrat ; la fiche et la création ne gagnent aucun de ces champs.
+         */
         CommandeResume: {
             /** Id */
             id: number;
@@ -2558,6 +2575,14 @@ export interface components {
             soldee_le: string | null;
             /** Reference */
             reference: string | null;
+            /** Client Quartier */
+            client_quartier: string;
+            /** Nombre Lignes */
+            nombre_lignes: number;
+            /** Lignes A Livrer */
+            lignes_a_livrer: number;
+            /** Livraison Commencee */
+            livraison_commencee: boolean;
         };
         /** PageCommandes */
         PageCommandes: {
@@ -2565,6 +2590,16 @@ export interface components {
             total: number;
             /** Elements */
             elements: components["schemas"]["CommandeResume"][];
+            /**
+             * Tri
+             * @enum {string}
+             */
+            tri: "date_reelle" | "client_nom" | "numero";
+            /**
+             * Sens
+             * @enum {string}
+             */
+            sens: "asc" | "desc";
         };
         /**
          * CommandeCreee
@@ -6617,11 +6652,16 @@ export interface operations {
             query?: {
                 page?: number;
                 par_page?: number;
+                depuis?: string | null;
+                jusqua?: string | null;
                 magasin?: number | null;
                 client?: number | null;
                 etat?: "ouvertes" | "soldees" | "toutes";
                 numero?: string | null;
                 reference?: string | null;
+                livraison?: ("jamais" | "partielle") | null;
+                tri?: ("date_reelle" | "client_nom" | "numero") | null;
+                sens?: ("asc" | "desc") | null;
             };
             header?: never;
             path?: never;

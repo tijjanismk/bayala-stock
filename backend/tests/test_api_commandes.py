@@ -159,7 +159,7 @@ def test_parcours_commande_livraison_partielle_annulation_du_reste_commande_sold
     assert {ligne["reste"] for ligne in detail["lignes"]} == {"0.000"}
     assert par_article(detail)[riz.pk]["annule"] == "5.000"
     ouvertes = vendeur.get("/api/commandes", {"etat": "ouvertes"}).json()
-    assert ouvertes == {"elements": [], "total": 0}
+    assert (ouvertes["elements"], ouvertes["total"]) == ([], 0)  # A-31 : la page dit aussi son tri
 
 
 # Critère : modification après livraison, 409
@@ -228,7 +228,8 @@ def test_la_liste_des_commandes_ouvertes_d_un_magasin_est_exacte(m1, m2, riz, aw
     assert {c["id"] for c in ouvertes["elements"]} == {ouverte["id"], autre_client["id"]}
     assert [c["id"] for c in soldees["elements"]] == [soldee["id"]]
     assert {c["id"] for c in d_awa["elements"]} == {ouverte["id"], soldee["id"]}
-    element = ouvertes["elements"][0]
+    # A-31 : les ouvertes viennent de la plus ancienne à la plus récente ; on lit par l'id.
+    (element,) = [c for c in ouvertes["elements"] if c["id"] == autre_client["id"]]
     assert (element["magasin_code"], element["client_nom"]) == ("M1", "Bintou Diarra")
 
 
@@ -241,7 +242,7 @@ def test_la_liste_ne_montre_que_les_magasins_lus(m1, m2, riz, awa):
     ailleurs = vendeur.get("/api/commandes", {"magasin": m2.pk}).json()
 
     assert [c["id"] for c in tout["elements"]] == [a_soi["id"]]
-    assert ailleurs == {"elements": [], "total": 0}  # T197
+    assert (ailleurs["elements"], ailleurs["total"]) == ([], 0)  # T197
 
 
 # Critère : même règle de clé pour créer, livrer, annuler (B6, ADR 0007)

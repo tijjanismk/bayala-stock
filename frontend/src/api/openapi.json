@@ -3415,7 +3415,7 @@
     "/api/commandes": {
       "get": {
         "operationId": "lister_commandes",
-        "summary": "Commandes lues, récentes d'abord ; par magasin, client, état, numéro, référence",
+        "summary": "Commandes lues, récentes d'abord (ouvertes : anciennes d'abord) ; par magasin, client, état, numéro, référence, livraison, période ; tri par date, client ou numéro",
         "parameters": [
           {
             "in": "query",
@@ -3437,6 +3437,40 @@
               "minimum": 1,
               "title": "Par Page",
               "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
             },
             "required": false
           },
@@ -3518,6 +3552,67 @@
                 }
               ],
               "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "livraison",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jamais",
+                    "partielle"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Livraison"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "client_nom",
+                    "numero"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
             },
             "required": false
           }
@@ -13885,6 +13980,7 @@
         "type": "object"
       },
       "FiltresCommandes": {
+        "description": "`depuis`, `jusqua` : la date réelle de la commande, comme les rapports (T212).",
         "properties": {
           "page": {
             "default": 1,
@@ -13898,6 +13994,30 @@
             "minimum": 1,
             "title": "Par Page",
             "type": "integer"
+          },
+          "depuis": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis"
+          },
+          "jusqua": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jusqua"
           },
           "magasin": {
             "anyOf": [
@@ -13954,12 +14074,59 @@
               }
             ],
             "title": "Reference"
+          },
+          "livraison": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jamais",
+                  "partielle"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Livraison"
+          },
+          "tri": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date_reelle",
+                  "client_nom",
+                  "numero"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tri"
+          },
+          "sens": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sens"
           }
         },
         "title": "FiltresCommandes",
         "type": "object"
       },
       "CommandeResume": {
+        "description": "Une commande de la liste : ce que l'écran « Livrer » montre sans rien déduire (A-31).\nLe nom reste celui du contrat ; la fiche et la création ne gagnent aucun de ces champs.",
         "properties": {
           "id": {
             "title": "Id",
@@ -14033,6 +14200,22 @@
               }
             ],
             "title": "Reference"
+          },
+          "client_quartier": {
+            "title": "Client Quartier",
+            "type": "string"
+          },
+          "nombre_lignes": {
+            "title": "Nombre Lignes",
+            "type": "integer"
+          },
+          "lignes_a_livrer": {
+            "title": "Lignes A Livrer",
+            "type": "integer"
+          },
+          "livraison_commencee": {
+            "title": "Livraison Commencee",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14047,7 +14230,11 @@
           "date_saisie",
           "figee_le",
           "soldee_le",
-          "reference"
+          "reference",
+          "client_quartier",
+          "nombre_lignes",
+          "lignes_a_livrer",
+          "livraison_commencee"
         ],
         "title": "CommandeResume",
         "type": "object"
@@ -14064,11 +14251,30 @@
             },
             "title": "Elements",
             "type": "array"
+          },
+          "tri": {
+            "enum": [
+              "date_reelle",
+              "client_nom",
+              "numero"
+            ],
+            "title": "Tri",
+            "type": "string"
+          },
+          "sens": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Sens",
+            "type": "string"
           }
         },
         "required": [
           "total",
-          "elements"
+          "elements",
+          "tri",
+          "sens"
         ],
         "title": "PageCommandes",
         "type": "object"

@@ -387,7 +387,15 @@ AVANT_A15 = {
     "magasin_nom reste retourne sites_livraison soldee unite",
 }
 AJOUTS = {
-    "CommandeResume": {"numero", "reference"},  # A-17 : reference (ADR 0019)
+    "CommandeResume": {
+        "numero",
+        "reference",  # A-17 (ADR 0019)
+        # A-31 : la liste à livrer ; la fiche et la création ne les portent pas
+        "client_quartier",
+        "nombre_lignes",
+        "lignes_a_livrer",
+        "livraison_commencee",
+    },
     "LivraisonSortie": {"numero", "commande_numero"},
     "AnnulationSortie": {"numero", "commande_numero"},
     "LivraisonDetail": {"numero", "commande_numero"},
