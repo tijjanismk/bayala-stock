@@ -19,6 +19,15 @@ import {
 // lien direct, rechargement), par `GET /api/articles/{id}` et
 // `GET /api/clients/{id}` (A-11, T260).
 
+// E-37 : les gestes d'archivage sont cachés à l'écran ; ce fichier garde leurs
+// tests, l'interrupteur forcé à vrai. Le cas caché : `archivage-cache.test.tsx`.
+vi.mock("@/pages/referentiels/DialogueArchivage", async (original) => ({
+  ...(await original<
+    typeof import("@/pages/referentiels/DialogueArchivage")
+  >()),
+  ARCHIVAGE_A_L_ECRAN: true,
+}));
+
 const SUCRE = {
   id: 7,
   code: "SUC-050",

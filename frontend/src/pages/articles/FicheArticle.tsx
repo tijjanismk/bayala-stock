@@ -7,7 +7,10 @@ import {
   FormulaireArticle,
   type Article,
 } from "@/pages/articles/FormulaireArticle";
-import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
+import {
+  ARCHIVAGE_A_L_ECRAN,
+  DialogueArchivage,
+} from "@/pages/referentiels/DialogueArchivage";
 import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import { entierPositif } from "@/stock/donnees";
@@ -20,7 +23,8 @@ const FIL = [
 
 /**
  * Fiche d'un article déjà lu (E-2) : son identité, la modifier, l'archiver
- * après confirmation ; dessous, ses mouvements et son stock (E-8).
+ * après confirmation (geste caché tant qu'`ARCHIVAGE_A_L_ECRAN` est à faux,
+ * E-37) ; dessous, ses mouvements et son stock (E-8).
  */
 export function FicheArticleContenu({ article }: { article: Article }) {
   const naviguer = useNavigate();
@@ -60,7 +64,7 @@ export function FicheArticleContenu({ article }: { article: Article }) {
           });
         }}
       />
-      {!article.archive && (
+      {ARCHIVAGE_A_L_ECRAN && !article.archive && (
         <DialogueArchivage
           nom={article.nom}
           ouvrir="Archiver l'article…"

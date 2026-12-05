@@ -22,6 +22,15 @@ import type { Site } from "@/pages/sites/donnees";
 
 // Critères d'E-13, sur le réseau simulé des routes d'A-14.
 
+// E-37 : les gestes d'archivage sont cachés à l'écran ; ce fichier garde leurs
+// tests, l'interrupteur forcé à vrai. Le cas caché : `archivage-cache.test.tsx`.
+vi.mock("@/pages/referentiels/DialogueArchivage", async (original) => ({
+  ...(await original<
+    typeof import("@/pages/referentiels/DialogueArchivage")
+  >()),
+  ARCHIVAGE_A_L_ECRAN: true,
+}));
+
 const site = (s: Partial<Site> & Pick<Site, "id" | "code" | "nom">): Site => ({
   nature: "magasin",
   magasin: null,

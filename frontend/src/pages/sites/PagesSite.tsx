@@ -3,7 +3,10 @@ import { api } from "@/api/client";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { useSession } from "@/coque/moi";
 import { Page } from "@/coque/Page";
-import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
+import {
+  ARCHIVAGE_A_L_ECRAN,
+  DialogueArchivage,
+} from "@/pages/referentiels/DialogueArchivage";
 import { exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import {
@@ -75,7 +78,8 @@ export function NouveauSite() {
  * Fiche d'un site lu (E-13) : code, nature et magasin en texte ; le nom. Le
  * réglage d'un magasin (E-28, ADR 0023) se lit en mots ; seul le
  * superutilisateur, tel que `/api/moi` le dit, le voit en écriture : l'écran
- * masque, le serveur juge (403).
+ * masque, le serveur juge (403). L'archivage est caché tant
+ * qu'`ARCHIVAGE_A_L_ECRAN` est à faux (E-37).
  */
 export function FicheSiteContenu({
   site,
@@ -138,7 +142,7 @@ export function FicheSiteContenu({
           })
         }
       />
-      {!site.archive && (
+      {ARCHIVAGE_A_L_ECRAN && !site.archive && (
         <DialogueArchivage
           nom={site.nom}
           ouvrir="Archiver ce site…"

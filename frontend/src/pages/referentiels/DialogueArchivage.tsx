@@ -13,6 +13,14 @@ import {
 import { useEnvoi } from "@/pages/referentiels/envoi";
 
 /**
+ * Interrupteur des gestes d'archivage à l'écran (E-37, porteur, 2026-12-04) :
+ * à faux, les fiches d'article, de client et de site ne montrent plus leur
+ * bouton « Archiver… ». Le serveur garde ses routes, les listes disent toujours
+ * l'état « archivé ». Le remettre à vrai rétablit les trois boutons.
+ */
+export const ARCHIVAGE_A_L_ECRAN: boolean = false;
+
+/**
  * Archivage confirmé avant d'être envoyé (E-2, `client.html`) : le premier
  * bouton n'ouvre que la fenêtre ; seul « Archiver… » de la fenêtre envoie.
  * Un refus du serveur (stock restant, commande non soldée) s'y affiche.
