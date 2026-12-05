@@ -11,6 +11,8 @@ import { cheminRetours, peutRetourner } from "@/pages/commandes/retour";
 export type ArticleTrouve = components["schemas"]["ArticleSortie"];
 export type ClientTrouve = components["schemas"]["ClientSortie"];
 export type CommandeTrouvee = components["schemas"]["CommandeResume"];
+/** Une commande relue par son identifiant (derniers ouverts, E-44). */
+export type CommandeLue = components["schemas"]["CommandeDetail"];
 
 export type Geste = {
   /** Libellé affiché sur le bouton du geste. */
@@ -42,6 +44,31 @@ export function gestesArticle(article: ArticleTrouve): Geste[] {
       chemin: `/rapports/mouvements?article=${article.id}`,
     },
   ];
+}
+
+/**
+ * E-44 : une entrée ou une correction de cet article, chacune avec le droit
+ * de son entrée du menu ; l'écran arrive avec l'article déjà en ligne
+ * (paramètre `article`).
+ */
+export function gestesDeStock(article: ArticleTrouve, droits: Droits): Geste[] {
+  const qui = `${article.code} ${article.nom}`;
+  const gestes: Geste[] = [];
+  if (permis("entree", droits)) {
+    gestes.push({
+      texte: "Entrée",
+      nom: `Entrée de ${qui}`,
+      chemin: `/entree?article=${article.id}`,
+    });
+  }
+  if (permis("correction", droits)) {
+    gestes.push({
+      texte: "Correction",
+      nom: `Correction de ${qui}`,
+      chemin: `/correction?article=${article.id}`,
+    });
+  }
+  return gestes;
 }
 
 /**
@@ -103,4 +130,25 @@ export function gestesCommande(
     });
   }
   return gestes;
+}
+
+/** Une fiche des derniers ouverts, relue au serveur (E-44). */
+export type FicheLue =
+  | { sorte: "article"; article: ArticleTrouve }
+  | { sorte: "client"; client: ClientTrouve }
+  | { sorte: "commande"; commande: CommandeLue };
+
+/**
+ * Le geste d'une fiche des derniers ouverts : le premier que la recherche
+ * offrirait, avec les mêmes droits. Article : sa fiche ; client : sa fiche,
+ * ou son rapport sans le droit des clients ; commande : l'ouvrir.
+ */
+export function gesteDeLaFiche(fiche: FicheLue, droits: Droits): Geste {
+  if (fiche.sorte === "article") return gestesArticle(fiche.article)[0];
+  if (fiche.sorte === "client") return gestesClient(fiche.client, droits)[0];
+  return {
+    texte: "Ouvrir",
+    nom: `Ouvrir la commande ${fiche.commande.numero}`,
+    chemin: `/commandes/${fiche.commande.id}`,
+  };
 }

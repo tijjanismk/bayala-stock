@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
 import { auSite } from "@/lib/sites";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
+import { useArticleDeLArrivee } from "@/pages/articleDeLArrivee";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import { LignesDeSaisie } from "@/pages/LignesDeSaisie";
 import {
@@ -50,6 +51,7 @@ export function Entree() {
   const [jour, setJour] = useState<string | null>(null);
   const [reference, setReference] = useState("");
   const saisie = useLignes(() => ({}));
+  useArticleDeLArrivee(saisie.ajouter); // E-44
   const geste = useGeste((corps: CorpsEntree, cle: string) =>
     api.POST("/api/stock/entrees", {
       headers: { "Idempotency-Key": cle },
