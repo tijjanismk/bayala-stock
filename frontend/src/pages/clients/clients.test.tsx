@@ -20,6 +20,15 @@ import {
 // Critères d'E-2 pour les clients, et la création rapide que la saisie de
 // commande (E-3) reprendra.
 
+// E-37 : les gestes d'archivage sont cachés à l'écran ; ce fichier garde leurs
+// tests, l'interrupteur forcé à vrai. Le cas caché : `archivage-cache.test.tsx`.
+vi.mock("@/pages/referentiels/DialogueArchivage", async (original) => ({
+  ...(await original<
+    typeof import("@/pages/referentiels/DialogueArchivage")
+  >()),
+  ARCHIVAGE_A_L_ECRAN: true,
+}));
+
 const SIDIBE = {
   id: 12,
   code: "CLI-00012",

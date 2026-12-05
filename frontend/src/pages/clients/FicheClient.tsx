@@ -7,7 +7,10 @@ import {
   FormulaireClient,
   type Client,
 } from "@/pages/clients/FormulaireClient";
-import { DialogueArchivage } from "@/pages/referentiels/DialogueArchivage";
+import {
+  ARCHIVAGE_A_L_ECRAN,
+  DialogueArchivage,
+} from "@/pages/referentiels/DialogueArchivage";
 import { enRefus, exiger } from "@/pages/referentiels/erreurs";
 import { MessageDeRetour } from "@/pages/referentiels/Formulaire";
 import { entierPositif } from "@/stock/donnees";
@@ -19,7 +22,8 @@ const FIL = [
 
 /**
  * Fiche d'un client déjà lu (E-2, `client.html`) : le modifier, l'archiver
- * après confirmation.
+ * après confirmation (geste caché tant qu'`ARCHIVAGE_A_L_ECRAN` est à faux,
+ * E-37).
  */
 export function FicheClientContenu({ client }: { client: Client }) {
   const naviguer = useNavigate();
@@ -50,7 +54,7 @@ export function FicheClientContenu({ client }: { client: Client }) {
           })
         }
       />
-      {!client.archive && (
+      {ARCHIVAGE_A_L_ECRAN && !client.archive && (
         <DialogueArchivage
           nom={client.nom}
           ouvrir="Archiver ce client…"
