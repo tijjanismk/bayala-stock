@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import {
@@ -34,6 +34,7 @@ import {
 import { LignesParSite } from "@/pages/commandes/LignesParSite";
 import { peutLivrer, useDroits } from "@/pages/commandes/livraison";
 import { RechercheClient } from "@/pages/commandes/RechercheClient";
+import { clientDeLAdresse, useClient } from "@/rapports/commun";
 import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
   dateReelle,
@@ -112,6 +113,18 @@ export function NouvelleCommande() {
     setSansClient(false);
     setAllerA({ client: choisi });
   };
+  // E-42 : `?client=<id>` (venu de la fiche du client) choisit ce client à
+  // l'arrivée, une fois, s'il n'y en a pas encore ; il se change comme un autre.
+  // Un client illisible laisse le champ vide : le serveur juge à l'envoi.
+  const [parametres] = useSearchParams();
+  const clientDeLArrivee = useClient(
+    clientDeLAdresse(parametres.get("client")),
+  );
+  const [arriveeFaite, setArriveeFaite] = useState(false);
+  if (!arriveeFaite && clientDeLArrivee.data) {
+    setArriveeFaite(true);
+    if (!client) choisirClient(clientDeLArrivee.data);
+  }
   // Le client choisi, la suite est l'article ; sinon, revenir au champ. Dans
   // un effet, et après lui : la fenêtre de création rapide rend d'abord le
   // focus à son bouton, qui vient de disparaître (vérifié au clavier, T278).

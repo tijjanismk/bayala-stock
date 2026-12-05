@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Champ, ValeurLue } from "@/components/formulaire/Champ";
 import { ChampDate } from "@/components/formulaire/ChampDate";
@@ -128,6 +128,10 @@ export function LivrerCommande() {
   const valide = Number.isInteger(id) && id > 0;
   const commande = useCommandeALivrer(id);
   const queryClient = useQueryClient();
+  // E-42 : `?annuler=oui` (venu de la fiche du client) ouvre la fenêtre
+  // d'annulation à l'arrivée, une fois ; le droit et le reste se jugent comme
+  // pour le bouton.
+  const [parametres] = useSearchParams();
   // Après une annulation ou un abandon, le formulaire repart du reste relu
   // (nouvelle clé de React) ; pendant la relecture, rien ne part (T320).
   const [tour, setTour] = useState(0);
@@ -203,6 +207,7 @@ export function LivrerCommande() {
       <FormulaireLivraison
         key={tour}
         commande={lue}
+        annulerALArrivee={tour === 0 && parametres.get("annuler") === "oui"}
         bloque={relecture}
         relire={() => {
           // Le stock par site a pu bouger lui aussi : il se relit (E-12).
@@ -226,6 +231,7 @@ export function LivrerCommande() {
 
 function FormulaireLivraison({
   commande,
+  annulerALArrivee = false,
   bloque,
   relire,
   onEnvoi,
@@ -233,6 +239,8 @@ function FormulaireLivraison({
   onAnnulee,
 }: {
   commande: Commande;
+  /** La fenêtre d'annulation s'ouvre d'emblée, pour qui a le droit (E-42). */
+  annulerALArrivee?: boolean;
   /** La commande se relit après une annulation : rien ne part avant (T320). */
   bloque: boolean;
   relire: () => void;
@@ -304,7 +312,11 @@ function FormulaireLivraison({
     tour: number;
     /** La fenêtre repart vide après un abandon, avec son message. */
     abandon: boolean;
-  }>({ ouverte: false, tour: 0, abandon: false });
+  }>(() => ({
+    ouverte: chef && annulerALArrivee && lignes.length > 0,
+    tour: 0,
+    abandon: false,
+  }));
 
   const boutonAnnuler = useRef<HTMLButtonElement>(null);
   const geste = useGeste(

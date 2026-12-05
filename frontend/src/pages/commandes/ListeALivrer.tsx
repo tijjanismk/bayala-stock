@@ -59,23 +59,23 @@ const TRIS = {
 // chaque autre case avec son petit libellé. Seuls les trois boutons de tri
 // restent au-dessus des commandes. Les rôles sont écrits : la table repliée
 // garde sa sémantique.
-const REPLI_LIGNE =
+export const REPLI_LIGNE =
   "@max-[40rem]:grid @max-[40rem]:grid-cols-6 @max-[40rem]:py-1";
-const REPLI_CASE =
+export const REPLI_CASE =
   "@min-[40rem]:align-middle @max-[40rem]:border-l-0! @max-[40rem]:py-1";
-const DEMI = `${REPLI_CASE} @max-[40rem]:col-span-3`;
-const ENTIER = `${REPLI_CASE} @max-[40rem]:col-span-6`;
-const CHIFFRE = `${DEMI} text-right whitespace-nowrap tabular-nums @max-[40rem]:text-left`;
-const REPLI_ENTETES =
+export const DEMI = `${REPLI_CASE} @max-[40rem]:col-span-3`;
+export const ENTIER = `${REPLI_CASE} @max-[40rem]:col-span-6`;
+export const CHIFFRE = `${DEMI} text-right whitespace-nowrap tabular-nums @max-[40rem]:text-left`;
+export const REPLI_ENTETES =
   "hover:bg-transparent @max-[40rem]:flex @max-[40rem]:flex-wrap @max-[40rem]:gap-x-2 @max-[40rem]:px-3";
-const REPLI_ENTETE =
+export const REPLI_ENTETE =
   "@max-[40rem]:border-l-0! @max-[40rem]:p-0 @max-[40rem]:[&>button]:min-w-11";
 // Un en-tête sans tri : à la hauteur des boutons de ses voisins ; replié, il
 // ne se lit plus qu'au lecteur d'écran, sa case porte son libellé.
-const SANS_TRI = "align-middle @max-[40rem]:sr-only";
+export const SANS_TRI = "align-middle @max-[40rem]:sr-only";
 
 /** Une case qui porte son libellé quand la table est repliée (l'en-tête n'est plus au-dessus d'elle). */
-function Case({
+export function Case({
   libelle,
   className,
   children,
