@@ -102,6 +102,7 @@ Conséquences non écrites, mais imposées par ce qui est demandé :
 - Suivi des livreurs et des véhicules (H29).
 - Saisie d'inventaire complète d'un site (H30).
 - Bon de livraison imprimé (demandé ainsi).
+  Revu le 2026-12-05 : le porteur demande un bon de livraison en PDF (ADR 0028, tâche A-33).
 - Plusieurs entreprises dans une même base, application mobile (H25).
 - Serveur MCP pour un assistant IA : prévu après la V1 (section suivante).
 

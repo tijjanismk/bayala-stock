@@ -1,7 +1,7 @@
 # En cours — 2026-12-05 (après la nuit du 4 au 5)
-Dans main, pas poussés : A-31, E-39, E-40, puis E-41, E-42, E-43 fusionnées la nuit (`b8bfb35`). Vérification : 2483 serveur verts, navigateur 1099 sur 1104, construction OK.
+Dans main, pas poussés : A-31, E-39 à E-43, plus les pages du mot de passe d'E-41 (`eb398a6`). Serveur : 2486 verts ; navigateur 1099 sur 1104 (avant `eb398a6`) ; construction OK.
 Rouges laissés (porteur : « on laisse ça ») : `sites.test.tsx` (3, « Paramètres » plié) et `livraison.test.tsx` (2, mots d'avant E-39) : pas de « Tout est vert » tant qu'ils restent.
-Ensuite : E-44 (palette : Entrée et Correction préremplies, derniers ouverts, identifiant seul) ; I-4, répétition générale, D-1 à D-9 ; MCP après ; S-6 pas avant 2027-05-15.
+Ensuite : E-44 en cours dans sa session ; ADR 0029 (société) accepté : M-26, A-32, E-45 ; PDF (ADR 0028 accepté) : A-33 à A-35, E-46, E-47 ; S-14 magasin courant : ADR à écrire.
 Fait, dans main : S-0 à S-5, S-7 à S-13, M-1 à M-25, A-1 à A-7, A-11 à A-31, E-0 à E-10, E-12 à E-43, I-1 à I-3 ; ADR 0023 à 0027.
 À ouvrir : champs d'erreur vides du refus de stock dans l'API ; `docs/interface.md` décrit l'archivage ; admin : page « Déconnecté » (`registration/`).
 E-36, à trancher : avertissement redit au rechargement, au présent (« le stock écrit est de −3 ») ; rien après « Réessayer » (T1063) ; un négatif hors des compteurs du stock.
@@ -17,4 +17,5 @@ Signalé, non reproduit : sous-total « None » d'un groupe tout en transit (`ra
 Laissé : Excel « Remplace » sans test ; lien vers un corrigé d'un autre site (S2) ; `essais.tsx` antidate ; tests retournés de M-25 hors dépôt ; `CHANGELOG.md` jamais créé (`docs/git.md`).
 À ouvrir aussi : recherche sans accents ; quantité vide à la création (T298) ; « Reste à livrer » compte des lignes ; palette : « Nouvelle commande » pour un archivé ; compte d'essai.
 À ne pas refaire : deux pytest sur une base ; commit sans `-c user.name` ; enfant qui écrit les fichiers d'état ; brief « accord dans ta session » (le porteur commite dans l'enfant).
-Décisions (porteur, 5) : A-31 puis E-39 ; « on laisse ça » (5 rouges) ; E-41 à E-44, palette sans dépendance, identifiant seul ; nuit : « tu tranches et tu notes », « commite et fusionne ».
+Décisions (porteur, 5) : 5 rouges laissés ; E-41 à E-44 ; PDF par le serveur, A4 ou A5 au choix, bon mis en forme, bon de livraison, 5 000 lignes, un seul bouton ; société dans Paramètres.
+Décisions (porteur, 5, suite) : magasin courant (S-14) : rien à choisir dans les écrans, plusieurs magasins mais un à la fois, tous les magasins au superutilisateur seul (le Chef aussi).
