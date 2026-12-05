@@ -42,7 +42,7 @@ from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
 from documents.bons import bon_d_operation
-from documents.pdf import FICHIER_PDF, reponse_pdf
+from documents.pdf import FICHIER_PDF, entete_de_la_societe, reponse_pdf
 from metier.dates import jour_a_bamako
 from metier.documents import controler_lignes_du_bon
 from metier.numeros import numero_commande, numero_operation
@@ -300,7 +300,7 @@ def bon_d_operation_pdf(request, operation_id: int, demande: Query[DemandeDeBon]
         demande.format,
         imprime_le=timezone.now(),
         noms_des_sites=noms_des_sites(request.user, detail),
-        entete=None,  # M-26 : la fiche de la société, quand elle sera dans main (ADR 0029)
+        entete=entete_de_la_societe(),  # sans fiche : l'en-tête s'en passe (ADR 0029)
     )
     return reponse_pdf(contenu, detail["numero"])
 

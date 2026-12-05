@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from io import BytesIO
 
 import pytest
+from images import png as png_de_structure
 from lire_pdf import pages, plat
 from PIL import Image
 from reportlab.pdfbase import pdfmetrics
@@ -16,7 +17,7 @@ from reportlab.platypus import Paragraph
 
 from documents.bons import BONS, MENTION_SIGNATURE, SANS_MOUVEMENT, bon_d_operation
 from documents.ecriture import date_longue, mouvement_lisible, quantite_lisible, sans_signe
-from documents.pdf import POLICE, POLICE_GRASSE, Document, EnTete, fabriquer
+from documents.pdf import POLICE, POLICE_GRASSE, SUSPENSION, Document, EnTete, fabriquer
 from metier.dates import FUSEAU
 from metier.quantites import PLAFOND
 from stock.models import Nature
@@ -278,7 +279,7 @@ def test_une_correction_garde_les_mots_de_l_ecran():
     assert "Motif : Sac percé" in texte
 
 
-def test_un_envoi_dit_le_site_de_chaque_ligne_et_le_transit():
+def test_un_envoi_dit_le_site_de_chaque_ligne_et_jamais_transit():
     lignes = [ligne(quantite="-3.000"), ligne(quantite="3.000", site_id=2, en_transit=True)]
 
     texte = texte_du_bon(
@@ -289,7 +290,8 @@ def test_un_envoi_dit_le_site_de_chaque_ligne_et_le_transit():
 
     assert "Article Code Site Mouvement Unité" in texte
     assert "ART-00001 Magasin Central (MAG-001) sort 3 sac" in texte
-    assert "ART-00001 Entrepôt Sud (DEP-002), en transit entre 3 sac" in texte
+    assert "ART-00001 Entrepôt Sud (DEP-002) ne change pas le stock entre 3 sac" in texte
+    assert "transit" not in texte  # E-48 : le mot ne s'écrit plus
 
 
 def test_une_annulation_dit_qu_elle_ne_deplace_aucune_marchandise():
@@ -360,4 +362,46 @@ def test_un_site_sans_nom_se_dit_comme_a_l_ecran():
 
     texte = texte_du_bon(detail(nature="envoi", lignes=lignes), "a4")
 
-    assert "Site n° 7, en transit entre 3 sac" in texte
+    assert "Site n° 7 ne change pas le stock entre 3 sac" in texte
+
+
+# En-tête de la société : logo qui ne se décode pas, textes très longs (M-26, T1212, T1213)
+
+
+def test_un_logo_qui_ne_se_decode_pas_laisse_sortir_le_bon_sans_lui():
+    """Un PNG dont la structure passe le contrôle de M-26 mais dont l'image ne se décode pas."""
+    societe = EnTete(nom="Bayala", logo=png_de_structure())
+
+    pdf = bon_d_operation(detail(), "a5", imprime_le=MOMENT, entete=societe)
+
+    assert b"/Subtype /Image" not in pdf
+    assert pages(pdf)[0].texte.splitlines()[:2] == ["Bayala", "Bon de livraison"]
+
+
+@pytest.mark.parametrize("format", ["a4", "a5"])
+def test_un_nom_et_une_adresse_tres_longs_sont_coupes_proprement(format):
+    """Au plus long que la fiche accepte (nom 200, adresse 300, NIF 30, RCCM 50) : chaque
+    texte de l'en-tête tient sur ses lignes et finit par « … » ; le tableau garde sa place."""
+    societe = EnTete(
+        nom=("Bayala Distribution " * 10)[:200],
+        adresse=("Rue 310, porte 12, Badalabougou " * 10)[:300],
+        telephone="7" * 30,
+        nif="N" * 30,
+        rccm="R" * 50,
+        logo=logo_png(),
+    )
+
+    pdf = bon_d_operation(detail(), format, imprime_le=MOMENT, entete=societe)
+    lues = pages(pdf)
+
+    assert len(lues) == 1
+    haut = lues[0].texte.split("Bon de livraison")[0]
+    assert haut.count(SUSPENSION) >= 2  # le nom et l'adresse
+    assert len(haut.splitlines()) <= 2 + 2 + 1 + 2  # nom, adresse, téléphone, NIF et RCCM
+    assert "Riz 50 kg ART-00001 12,5 sac" in plat(lues[0].texte)
+
+
+def test_un_texte_court_n_est_jamais_coupe():
+    texte = pages(bon_d_operation(detail(), "a5", imprime_le=MOMENT, entete=EnTete(nom="Bayala")))
+
+    assert SUSPENSION not in texte[0].texte
