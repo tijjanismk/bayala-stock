@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { Marque } from "@/components/Marque";
@@ -13,6 +13,7 @@ import {
   type EtatConnexion,
   type SessionOuverte,
 } from "@/coque/moi";
+import { viderDerniersOuverts } from "@/coque/palette/derniers";
 
 /**
  * Garde de session (E-1b, T265) : lit `/api/moi`, renvoie à `/connexion` sans
@@ -50,11 +51,18 @@ export function Session() {
         }
         // Rien de la personne précédente ne reste sur un poste partagé (T269).
         requetes.clear();
+        viderDerniersOuverts(); // E-44 : les derniers ouverts aussi
         await naviguer("/connexion", { replace: true });
         return null;
       },
     };
   }, [moi, requetes, naviguer]);
+
+  // Plus de session (expirée, fermée ailleurs) : la personne suivante sur ce
+  // poste ne voit pas les derniers ouverts de la précédente (E-44).
+  useEffect(() => {
+    if (moi === null) viderDerniersOuverts();
+  }, [moi]);
 
   if (moi === null) {
     const etat: EtatConnexion = { depuis: pathname + search };

@@ -16,15 +16,19 @@ import {
 } from "@/components/ui/dialog";
 import type { GroupeMenu } from "@/coque/menu";
 import {
+  gesteDeLaFiche,
   gestesArticle,
   gestesClient,
   gestesCommande,
+  gestesDeStock,
+  type FicheLue,
   type Geste,
 } from "@/coque/palette/gestes";
 import {
   useArticles,
   useClients,
   useCommandes,
+  useDerniersOuverts,
   type Trouves,
 } from "@/coque/palette/recherche";
 import { compter, MINIMUM_RECHERCHE } from "@/pages/referentiels/recherche";
@@ -34,7 +38,8 @@ import { cn } from "@/lib/utils";
 // de la barre du haut. Aller à un écran du menu, ou trouver un article, un
 // client, une commande et choisir son geste. Sans dépendance : la fenêtre de
 // Radix et une liste en combobox ARIA, parcourue par ↑ ↓ Entrée, fermée par
-// Échap. Fermée, elle ne monte rien et n'appelle rien.
+// Échap. Fermée, elle ne monte rien et n'appelle rien. E-44 : vide, elle
+// montre d'abord les derniers ouverts, relus au serveur.
 
 /** Attente après la dernière frappe avant d'interroger le serveur. */
 export const ATTENTE_FRAPPE = 250;
@@ -173,6 +178,8 @@ type Section = {
   erreur?: boolean;
   /** Résultats de la section, pour le compte annoncé. */
   nombre: number;
+  /** Une option par ligne, toute la ligne cliquable (écrans, derniers ouverts). */
+  uneOption?: boolean;
 };
 
 function sectionTrouvee<T>(
@@ -213,7 +220,9 @@ function Recherche({
   const idListe = `${ids}-liste`;
   const [terme, setTerme] = useState("");
   const [envoye, setEnvoye] = useState("");
-  const [rangActif, setRangActif] = useState(0);
+  // L'option active, par son identifiant : les derniers ouverts qui arrivent
+  // après une flèche (E-44) ne la déplacent pas. Absente : la première.
+  const [idActif, setIdActif] = useState<string | null>(null);
 
   // Le serveur est interrogé après une courte pause dans la frappe.
   useEffect(() => {
@@ -228,6 +237,7 @@ function Recherche({
   const articles = useArticles(envoye);
   const clients = useClients(envoye);
   const commandes = useCommandes(envoye);
+  const derniers = useDerniersOuverts();
 
   // Les écrans : le menu permis, trouvé par son nom (sans casse ni accent).
   // Ce n'est pas une donnée du serveur ; la palette vide les montre tous.
@@ -237,10 +247,28 @@ function Recherche({
     .filter((entree) => simplifier(entree.texte).includes(cherche));
 
   const sections: Section[] = [];
+  // Les derniers ouverts, en tête de la palette vide seulement (E-44).
+  if (!cherche && derniers.lues.length > 0) {
+    sections.push({
+      titre: "Derniers ouverts",
+      nombre: derniers.lues.length,
+      uneOption: true,
+      lignes: derniers.lues.map((fiche) => {
+        const geste = gesteDeLaFiche(fiche, droits);
+        const cle = `dernier-${fiche.sorte}-${idDeLaFiche(fiche)}`;
+        return {
+          cle,
+          contenu: <FicheDesDerniers fiche={fiche} geste={geste.texte} />,
+          options: [{ id: `${ids}-${cle}`, ...geste }],
+        };
+      }),
+    });
+  }
   if (ecrans.length > 0) {
     sections.push({
       titre: "Écrans",
       nombre: ecrans.length,
+      uneOption: true,
       lignes: ecrans.map((entree) => ({
         cle: `ecran-${entree.id}`,
         contenu: <EcranDuMenu icone={entree.icone} texte={entree.texte} />,
@@ -263,10 +291,10 @@ function Recherche({
           <span className="font-semibold">{article.code}</span> {article.nom}
         </>
       ),
-      options: lignesDeGestes(
-        `${ids}-article-${article.id}`,
-        gestesArticle(article),
-      ),
+      options: lignesDeGestes(`${ids}-article-${article.id}`, [
+        ...gestesArticle(article),
+        ...gestesDeStock(article, droits),
+      ]),
     })),
     sectionTrouvee("Clients", clients, (client) => ({
       cle: `client-${client.id}`,
@@ -309,13 +337,18 @@ function Recherche({
     /[0-9]/.test(envoye) ? commandes : null,
   ].filter((requete) => requete !== null);
   const enCours =
-    terme.trim() !== envoye || lancees.some((requete) => requete.isFetching);
+    terme.trim() !== envoye ||
+    lancees.some((requete) => requete.isFetching) ||
+    (!cherche && derniers.enCours);
   const enEchec = sections.some((section) => section.erreur);
 
   const options = sections.flatMap((section) =>
     section.lignes.flatMap((ligne) => ligne.options),
   );
-  const rang = Math.min(rangActif, Math.max(options.length - 1, 0));
+  const rang = Math.max(
+    options.findIndex((option) => option.id === idActif),
+    0,
+  );
   const active = options[rang];
 
   const aller = (option: Option) => {
@@ -327,10 +360,10 @@ function Recherche({
     if (options.length === 0) return;
     if (evenement.key === "ArrowDown") {
       evenement.preventDefault();
-      setRangActif((rang + 1) % options.length);
+      setIdActif(options[(rang + 1) % options.length].id);
     } else if (evenement.key === "ArrowUp") {
       evenement.preventDefault();
-      setRangActif((rang - 1 + options.length) % options.length);
+      setIdActif(options[(rang - 1 + options.length) % options.length].id);
     } else if (evenement.key === "Enter" && active) {
       evenement.preventDefault();
       aller(active);
@@ -371,7 +404,7 @@ function Recherche({
           value={terme}
           onChange={(evenement) => {
             setTerme(evenement.target.value);
-            setRangActif(0);
+            setIdActif(null);
           }}
           onKeyDown={surTouche}
           placeholder="Écran, article, client, n° de commande"
@@ -392,9 +425,7 @@ function Recherche({
             key={section.titre}
             section={section}
             idActive={active?.id}
-            survoler={(id) =>
-              setRangActif(options.findIndex((option) => option.id === id))
-            }
+            survoler={setIdActif}
             aller={aller}
           />
         ))}
@@ -405,6 +436,51 @@ function Recherche({
         </p>
       )}
     </div>
+  );
+}
+
+function idDeLaFiche(fiche: FicheLue): number {
+  if (fiche.sorte === "article") return fiche.article.id;
+  if (fiche.sorte === "client") return fiche.client.id;
+  return fiche.commande.id;
+}
+
+/** Une fiche des derniers ouverts : comme dans la recherche, et son geste à droite. */
+function FicheDesDerniers({
+  fiche,
+  geste,
+}: {
+  fiche: FicheLue;
+  geste: string;
+}) {
+  let texte: ReactNode;
+  if (fiche.sorte === "article") {
+    texte = (
+      <>
+        <span className="font-semibold">{fiche.article.code}</span>{" "}
+        {fiche.article.nom}
+      </>
+    );
+  } else if (fiche.sorte === "client") {
+    texte = (
+      <>
+        <span className="font-semibold">{fiche.client.nom}</span>
+        {fiche.client.quartier && <>, {fiche.client.quartier}</>}
+      </>
+    );
+  } else {
+    texte = (
+      <>
+        <span className="font-semibold">{fiche.commande.numero}</span>{" "}
+        {fiche.commande.client_nom}, {fiche.commande.magasin_nom}
+      </>
+    );
+  }
+  return (
+    <span className="flex w-full min-w-0 items-center gap-3">
+      <span className="min-w-0 flex-1 break-words">{texte}</span>
+      <span className="shrink-0 text-sm">{geste}</span>
+    </span>
   );
 }
 
@@ -429,7 +505,7 @@ function SectionDeResultats({
   aller: (option: Option) => void;
 }) {
   const idTitre = useId();
-  const ecrans = section.titre === "Écrans";
+  const uneOption = section.uneOption === true;
   return (
     <div role="group" aria-labelledby={idTitre} className="py-1">
       <p
@@ -445,13 +521,14 @@ function SectionDeResultats({
         </p>
       )}
       {section.lignes.map((ligne) =>
-        ecrans ? (
+        uneOption ? (
           ligne.options.map((option) => (
             <div
               key={option.id}
               id={option.id}
               role="option"
               aria-selected={option.id === idActive}
+              aria-label={option.nom}
               onMouseDown={(evenement) => evenement.preventDefault()}
               onMouseMove={() => survoler(option.id)}
               onClick={() => aller(option)}
