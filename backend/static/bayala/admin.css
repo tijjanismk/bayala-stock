@@ -46,6 +46,10 @@ html[data-theme="dark"] {
     --message-success-bg: #e2f3e9; /* succes-fond */
     --message-warning-bg: #fdf0d3; /* attention-fond */
     --message-error-bg: #fdeaea; /* refus-fond */
+    /* Texte et bord des messages, comme nos alertes (E-41, admin-ecrans.css) ;
+       l'erreur prend --error-fg, l'information --secondary. */
+    --etat-succes: #0b4f2f; /* succes */
+    --etat-attention: #6a3a00; /* attention */
     /* Aucune icône dans les messages (ADR 0021) : l'état se dit en mots, le fond le
        redouble. Que dark_mode.css les remplace ou non, elles restent vides. */
     --message-debug-icon: none;

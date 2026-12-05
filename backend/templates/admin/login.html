@@ -1,0 +1,82 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{% comment %}
+  E-41 : connexion de l'admin à l'allure de celle de l'application
+  (`frontend/src/pages/Connexion.tsx`, `PageSeule`) : une carte au milieu de la
+  page, la marque, le titre, deux champs, le bouton bleu, l'aide. Remplace
+  `admin/login.html` de Django 6.1 sans changer ce qu'il envoie : même formulaire
+  (`username`, `password`, `next`), mêmes messages d'erreur. Sans en-tête : la
+  marque passe dans la carte. La forme est dans `bayala/admin-ecrans.css` ;
+  `admin/css/login.css` de Django n'est plus chargée.
+{% endcomment %}
+
+{% block title %}{% if form.errors %}{% translate "Error:" %} {% endif %}{{ block.super }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}{% csp_nonce_attr form.media %}{% endblock %}
+
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block nav-sidebar %}{% endblock %}
+
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div id="content-main" class="carte-connexion">
+  <div class="carte-marque">
+    {% include "admin/bayala_marque.html" %}
+    <div id="site-name"><a href="{% url 'admin:index' %}">Bayala Stock</a></div>
+  </div>
+  <h1>Connexion</h1>
+
+  {% if form.errors and not form.non_field_errors %}
+  <p class="errornote">
+  {% blocktranslate count counter=form.errors.items|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}
+  </p>
+  {% endif %}
+
+  {% if form.non_field_errors %}
+  {% for error in form.non_field_errors %}
+  <p class="errornote">{{ error }}</p>
+  {% endfor %}
+  {% endif %}
+
+  {% if user.is_authenticated %}
+  <p class="errornote">
+  {% blocktranslate trimmed %}
+      You are authenticated as {{ username }}, but are not authorized to
+      access this page. Would you like to login to a different account?
+  {% endblocktranslate %}
+  </p>
+  {% endif %}
+
+  <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
+    <div class="form-row">
+      <label for="{{ form.username.id_for_label }}">Identifiant</label>
+      {{ form.username.errors }}
+      {{ form.username }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.password.id_for_label }}">Mot de passe</label>
+      {{ form.password.errors }}
+      {{ form.password }}
+      <input type="hidden" name="next" value="{{ next }}">
+    </div>
+    {% url 'admin_password_reset' as password_reset_url %}
+    {% if password_reset_url %}
+    <div class="password-reset-link">
+      <a href="{{ password_reset_url }}">{% translate 'Forgotten your login credentials?' %}</a>
+    </div>
+    {% endif %}
+    <div class="submit-row">
+      <input type="submit" value="Se connecter">
+    </div>
+  </form>
+
+  <p class="connexion-aide">Mot de passe oublié ? L'administrateur vous en donne un nouveau.</p>
+  <p class="connexion-retour"><a href="{{ site_url|default:'/' }}" class="retour-application">Retour à l'application</a></p>
+</div>
+{% endblock %}
