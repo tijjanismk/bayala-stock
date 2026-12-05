@@ -1,8 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "@/api/client";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Page } from "@/coque/Page";
+import { useSession } from "@/coque/moi";
+import {
+  CommandesALivrer,
+  CommandesSoldees,
+} from "@/pages/clients/CommandesDuClient";
+import { gestesPermis } from "@/pages/clients/gestes-du-client";
+import { InformationsDuClient } from "@/pages/clients/InformationsDuClient";
 import {
   FormulaireClient,
   type Client,
@@ -23,9 +31,18 @@ const FIL = [
 /**
  * Fiche d'un client déjà lu (E-2, `client.html`) : le modifier, l'archiver
  * après confirmation (geste caché tant qu'`ARCHIVAGE_A_L_ECRAN` est à faux,
- * E-37).
+ * E-37). `suite` (E-42) : ce que la route montre avant le formulaire ; sans
+ * le droit de modifier (`modifiable` à faux), ni formulaire ni archivage.
  */
-export function FicheClientContenu({ client }: { client: Client }) {
+export function FicheClientContenu({
+  client,
+  suite,
+  modifiable = true,
+}: {
+  client: Client;
+  suite?: ReactNode;
+  modifiable?: boolean;
+}) {
   const naviguer = useNavigate();
   const ici = useLocation();
   const requetes = useQueryClient();
@@ -38,20 +55,26 @@ export function FicheClientContenu({ client }: { client: Client }) {
           <p>Ce client est archivé.</p>
         </Alert>
       )}
-      <FormulaireClient
-        key={client.id}
-        client={client}
-        onEnregistre={(enregistre) =>
-          // Garde les filtres de l'adresse (`?site=…&depuis=…`).
-          naviguer(ici, {
-            replace: true,
-            state: {
-              succes: { titre: `Client ${enregistre.nom} enregistré.` },
-            },
-          })
-        }
-      />
-      {ARCHIVAGE_A_L_ECRAN && !client.archive && (
+      {suite}
+      {suite && modifiable && (
+        <h2 className="text-lg font-bold">Modifier la fiche</h2>
+      )}
+      {modifiable && (
+        <FormulaireClient
+          key={client.id}
+          client={client}
+          onEnregistre={(enregistre) =>
+            // Garde les filtres de l'adresse (`?site=…&depuis=…`).
+            naviguer(ici, {
+              replace: true,
+              state: {
+                succes: { titre: `Client ${enregistre.nom} enregistré.` },
+              },
+            })
+          }
+        />
+      )}
+      {modifiable && ARCHIVAGE_A_L_ECRAN && !client.archive && (
         <DialogueArchivage
           nom={client.nom}
           ouvrir="Archiver ce client…"
@@ -87,10 +110,13 @@ export function FicheClientContenu({ client }: { client: Client }) {
 /**
  * Route `/clients/:id` (E-2) : lit le client par `GET /api/clients/{id}`, archivé
  * compris, puis affiche sa fiche. La requête est sous `["clients", …]` : un
- * enregistrement ou un archivage la rafraîchit.
+ * enregistrement ou un archivage la rafraîchit. E-42 : avant le formulaire,
+ * ses informations, ses commandes à livrer et soldées, et ses gestes, chacun
+ * selon son droit.
  */
 export function FicheClient() {
   const id = entierPositif(useParams().id);
+  const gestes = gestesPermis(useSession()?.moi.droits ?? null);
   const lecture = useQuery({
     queryKey: ["clients", "fiche", id],
     queryFn: () =>
@@ -104,7 +130,22 @@ export function FicheClient() {
     retry: (essais, erreur) => enRefus(erreur).statut === null && essais < 3,
   });
 
-  if (lecture.data) return <FicheClientContenu client={lecture.data} />;
+  if (lecture.data) {
+    const client = lecture.data;
+    return (
+      <FicheClientContenu
+        client={client}
+        modifiable={gestes.modifier}
+        suite={
+          <>
+            <InformationsDuClient client={client} gestes={gestes} />
+            <CommandesALivrer client={client.id} gestes={gestes} />
+            <CommandesSoldees client={client.id} gestes={gestes} />
+          </>
+        }
+      />
+    );
+  }
   const introuvable =
     id === null || (lecture.error && enRefus(lecture.error).statut === 404);
   return (
