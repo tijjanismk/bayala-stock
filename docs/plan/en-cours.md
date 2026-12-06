@@ -1,6 +1,6 @@
 # En cours — 2026-12-06 (nuit)
-Tâche suivante : D-2, installer le serveur selon l'ADR 0030. D-1 faite (ADR 0030 accepté). Branche : main ; rien n'est commité ni poussé.
-Fait le 6 : ADR 0030 (compose sur 189.105.37.99 avec gi-formation, Caddy de l'hôte sur 80/443, `stock.gi-conseils.cloud`) ; H20 confirmée ; CONTEXT, index ADR, taches mis à jour.
+Tâche suivante : D-2, installer le serveur selon l'ADR 0030. But (porteur, le 6) : que le client essaie, données d'essai seules. D-1 faite, commitée (cf10834) ; rien n'est poussé.
+Fait le 6 : I-5 (jeux d'essai, fusion `ce06a9e`) ; ADR 0030 (compose sur 189.105.37.99, Caddy de l'hôte, `stock.gi-conseils.cloud`) ; H20 confirmée ; CONTEXT, index ADR, taches à jour.
 Serveur (lu le 6, SSH root par la clé du poste) : Ubuntu 26.04.1, 2 vCPU, 7,7 Gio, 94 Go libres, sans swap ; Docker 29.1.3 ; seul `gi-formation` (`/srv/gi-formation`), son Caddy tient 80/443.
 Pour D-2 : entrée de gi-formation (127.0.0.1:8080, `trusted_proxies`, coupure) avec accord ; gunicorn, `STATIC_ROOT`, swap, DNS A `stock` (porteur) ; `DOSSIER_IMPORTS` en volume (D-3).
 Vérification : main à 2644 verts serveur (le 5) ; navigateur 1151 sur 1156. Le 6, `verifier` arrêté après `migrate` : documents seuls changés, tailles et emoji OK.
