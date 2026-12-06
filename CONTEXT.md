@@ -9,7 +9,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 - Stack (ADR 0001) : Python 3.14, Django 6.1, django-ninja 1.7, PostgreSQL 18 ; React 19,
   TypeScript 5.9, Vite 8, Tailwind 4, shadcn/ui, TanStack Query 5. Node 26 construit, jamais
   en production. Un domaine derrière Caddy : `/api` et `/admin` vont à Django, le reste sert
-  l'application construite. Pas de Docker (décision du porteur).
+  l'application construite. Sans Docker en développement et en CI ; production en compose (ADR 0030).
 - Arborescence : `backend/config/` (réglages, routes, API racine `api.py`, erreurs,
   pagination ; pas de métier) ; `backend/metier/` (règles pures, sans Django ni horloge,
   testées sans base) ; `backend/<domaine>/` : `referentiels`, `stock`, `commandes`,

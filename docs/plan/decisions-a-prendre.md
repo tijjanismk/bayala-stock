@@ -19,8 +19,5 @@ du porteur » ; tâches nées de la séance : S-7, S-8, S-9, M-12, M-13
   d'E-1 ») ; il se choisit avec des essais de couleurs sous les yeux (skill
   `lisibilite`). Proposé : AA, plus 7:1 pour le texte, 44 px pour la saisie,
   animations réduites.
-- [pas fait] Docker en production : reporté à D-1 (« Reporter à D-1 ») ; il
-  se décide avec le serveur choisi, sa taille et son coût (ADR de
-  déploiement, H20).
 - [pas fait] Client IA du MCP (H41) : reporté après la V1 (« Reporter après
   la V1 ») ; A-9 et D-10 ; ne bloque rien de la V1.
