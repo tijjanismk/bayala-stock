@@ -625,8 +625,12 @@ async function groupesDuMenu(droits: string[]) {
   const barre = await screen.findByRole("navigation", {
     name: "Menu principal",
   });
+  const parametres = within(barre).queryByRole("button", { name: "Paramètres" });
+  if (parametres?.getAttribute("aria-expanded") === "false") {
+    fireEvent.click(parametres);
+  }
   const groupes = [...barre.children].map((groupe) => [
-    groupe.querySelector("p")?.textContent ?? null,
+    groupe.querySelector("p, button")?.textContent ?? null,
     ...within(groupe as HTMLElement)
       .getAllByRole("link")
       .map((lien) => lien.textContent),
