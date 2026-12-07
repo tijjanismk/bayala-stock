@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +10,9 @@ import {
 } from "@/components/ui/dialog";
 import { lienFichier, MESSAGE_RESEAU, messageErreur } from "@/stock/donnees";
 
+type Format = "a4" | "a5";
+type Apercu = { adresse: string; nom: string; format: Format };
+
 export function ImprimerPdf({
   chemin,
   requete,
@@ -20,20 +23,16 @@ export function ImprimerPdf({
   const [ouvert, setOuvert] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
+  const [apercu, setApercu] = useState<Apercu | null>(null);
   const envoi = useRef(false);
 
-  async function imprimer(format: "a4" | "a5") {
+  useEffect(() => {
+    if (apercu) return () => URL.revokeObjectURL(apercu.adresse);
+  }, [apercu]);
+
+  async function imprimer(format: Format) {
     if (envoi.current) return;
     setErreur("");
-    // L'ouverture doit rester dans le clic, avant la réponse du serveur.
-    const onglet = window.open("about:blank", "_blank");
-    if (!onglet) {
-      setErreur(
-        "Le navigateur a bloqué l'onglet. Autorisez son ouverture pour imprimer.",
-      );
-      return;
-    }
-    onglet.opener = null;
     envoi.current = true;
     setEnCours(true);
     try {
@@ -48,22 +47,19 @@ export function ImprimerPdf({
             ? messageErreur(corps)
             : `Le serveur a refusé l'impression (${reponse.status}).`,
         );
-        onglet.close();
         return;
       }
       if (!reponse.headers.get("Content-Type")?.startsWith("application/pdf")) {
         setErreur("Le serveur n'a pas renvoyé de fichier PDF.");
-        onglet.close();
         return;
       }
-      if (!onglet.closed) {
-        const adresse = URL.createObjectURL(await reponse.blob());
-        onglet.location.href = adresse;
-        window.setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
-      }
-      setOuvert(false);
+      const nom =
+        reponse.headers
+          .get("Content-Disposition")
+          ?.match(/filename="([^"]+)"/i)?.[1] ?? `bayala-${format}.pdf`;
+      const adresse = URL.createObjectURL(await reponse.blob());
+      setApercu({ adresse, nom, format });
     } catch {
-      onglet.close();
       setErreur(MESSAGE_RESEAU);
     } finally {
       envoi.current = false;
@@ -79,6 +75,7 @@ export function ImprimerPdf({
           if (envoi.current) return;
           setErreur("");
           setOuvert(choix);
+          if (!choix) setApercu(null);
         }}
       >
         <DialogTrigger asChild>
@@ -86,15 +83,20 @@ export function ImprimerPdf({
             Imprimer
           </Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent className={apercu ? "max-w-5xl" : undefined}>
           <DialogHeader>
             <DialogTitle>Imprimer</DialogTitle>
-            <DialogDescription>Choisissez le format du PDF.</DialogDescription>
+            <DialogDescription>
+              {apercu
+                ? "Utilisez le bouton d’impression de l’aperçu."
+                : "Choisissez le format du PDF."}
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               disabled={enCours}
+              aria-pressed={apercu?.format === "a4"}
               onClick={() => void imprimer("a4")}
             >
               A4
@@ -103,16 +105,31 @@ export function ImprimerPdf({
               type="button"
               variant="outline"
               disabled={enCours}
+              aria-pressed={apercu?.format === "a5"}
               onClick={() => void imprimer("a5")}
             >
               A5
             </Button>
+            {apercu && (
+              <Button asChild variant="outline">
+                <a href={apercu.adresse} download={apercu.nom}>
+                  Télécharger le PDF
+                </a>
+              </Button>
+            )}
           </div>
           {enCours && <p role="status">Préparation du PDF…</p>}
           {erreur && (
             <p role="alert" className="text-sm font-semibold text-refus">
               {erreur}
             </p>
+          )}
+          {apercu && (
+            <iframe
+              src={apercu.adresse}
+              title={`Aperçu PDF ${apercu.format.toUpperCase()}`}
+              className="h-[65dvh] w-full rounded-md border"
+            />
           )}
         </DialogContent>
       </Dialog>

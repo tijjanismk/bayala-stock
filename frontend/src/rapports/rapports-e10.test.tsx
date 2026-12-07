@@ -905,10 +905,6 @@ test.each([
       [api]: ok(pageAudit(0, [])),
       [`${api}.pdf`]: () => json(422, { detail: "Impression refusée." }),
     });
-    vi.stubGlobal(
-      "open",
-      vi.fn(() => ({ opener: null, close: vi.fn() })),
-    );
     afficher(chemin, AUDITEUR);
     fireEvent.click(await screen.findByRole("button", { name: "Imprimer" }));
     fireEvent.click(screen.getByRole("button", { name: "A4" }));

@@ -189,8 +189,9 @@ quantités et du reste à livrer. Sur une fiche de commande, **Journal des
 mouvements** ouvre l'historique filtré par le numéro de la commande.
 
 Sur une opération, une fiche de commande, de déplacement ou d'inventaire,
-et sur les rapports, **Imprimer** propose le format A4 ou A5. Le PDF s'ouvre
-dans un onglet. Il reprend les droits de lecture de l'écran. Les rapports
+et sur les rapports, **Imprimer** propose le format A4 ou A5. L'aperçu PDF
+s'affiche dans le même onglet. On peut imprimer depuis l'aperçu ou télécharger
+le fichier. Le PDF reprend les droits de lecture de l'écran. Les rapports
 impriment toutes les lignes de la sélection, dans l'ordre demandé, avec
 leurs sous-totaux si un regroupement est appliqué. Au-delà de 5 000 lignes,
 le dialogue invite à affiner les filtres ou à exporter en Excel.

@@ -917,11 +917,6 @@ test("« Imprimer » envoie le format et les filtres du rapport au serveur", asy
     "/api/rapports/client.pdf": () =>
       json(422, { detail: "Le PDF dépasse 5 000 lignes." }),
   });
-  const fermer = vi.fn();
-  vi.stubGlobal(
-    "open",
-    vi.fn(() => ({ opener: null, close: fermer })),
-  );
   afficher("/rapports/client?client=7");
   const bouton = await screen.findByRole("button", { name: "Imprimer" });
   fireEvent.click(bouton);
@@ -933,7 +928,55 @@ test("« Imprimer » envoie le format et les filtres du rapport au serveur", asy
   const parametres = reseau.vers("/api/rapports/client.pdf")[0]?.searchParams;
   expect(parametres?.get("format")).toBe("a5");
   expect(parametres?.get("client")).toBe("7");
-  expect(fermer).toHaveBeenCalledOnce();
+  expect(screen.queryByTitle(/Aperçu PDF/)).toBeNull();
+});
+
+test("l’aperçu A4 et A5 reste dans le même onglet", async () => {
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/clients/7": ok(SIDIBE),
+    "/api/rapports/client": ok(pageClient(1)),
+    "/api/rapports/client.pdf": () =>
+      new Response("%PDF-1.4", {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'inline; filename="rapport-client.pdf"',
+        },
+      }),
+  });
+  const ouvrir = vi.fn();
+  const liberer = vi.fn();
+  const creer = vi
+    .fn()
+    .mockReturnValueOnce("blob:a4")
+    .mockReturnValueOnce("blob:a5");
+  vi.stubGlobal("open", ouvrir);
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = creer;
+      static revokeObjectURL = liberer;
+    },
+  );
+  afficher("/rapports/client?client=7");
+  fireEvent.click(await screen.findByRole("button", { name: "Imprimer" }));
+  fireEvent.click(screen.getByRole("button", { name: "A4" }));
+  expect((await screen.findByTitle("Aperçu PDF A4")).getAttribute("src")).toBe(
+    "blob:a4",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "A5" }));
+  expect((await screen.findByTitle("Aperçu PDF A5")).getAttribute("src")).toBe(
+    "blob:a5",
+  );
+  expect(
+    screen
+      .getByRole("link", { name: "Télécharger le PDF" })
+      .getAttribute("download"),
+  ).toBe("rapport-client.pdf");
+  expect(ouvrir).not.toHaveBeenCalled();
+  expect(liberer).toHaveBeenCalledWith("blob:a4");
+  fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+  expect(liberer).toHaveBeenCalledWith("blob:a5");
 });
 
 test("le rapport d'un client archivé s'affiche comme les autres", async () => {
