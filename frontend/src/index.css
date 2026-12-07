@@ -129,10 +129,15 @@
     outline-offset: 2px;
   }
 
-  /* Barre de validation collée au bas de la fenêtre (E-21) : le champ qui
-     prend le focus s'arrête au-dessus d'elle, jamais dessous (2.4.11). */
+  /* Le champ qui prend le focus reste visible au-dessus des éléments fixes. */
   html:has([data-barre-validation="collee"]) {
-    scroll-padding-bottom: calc(var(--hauteur-barre, 4.5rem) + 1rem);
+    --hauteur-barre: 4.5rem;
+  }
+
+  html:has([data-barre-validation="collee"], .notification-succes) {
+    scroll-padding-bottom: calc(
+      var(--hauteur-barre, 0px) + var(--hauteur-notifications, 0px) + 1rem
+    );
   }
 
   /* Sur le bleu nuit (menu, en-tête du téléphone), le focus est blanc. */
@@ -156,6 +161,96 @@
 
 .tiroir[data-state="open"] {
   animation: entree-tiroir 0.2s ease-out;
+}
+
+.chargement-application {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 1rem;
+  background-color: var(--fond);
+  background-image: radial-gradient(
+    ellipse at 50% 25%,
+    var(--bleu-pale),
+    var(--fond) 70%
+  );
+}
+
+.carte-chargement {
+  display: grid;
+  width: min(100%, 25rem);
+  justify-items: center;
+  gap: 0.65rem;
+  padding: clamp(1.5rem, 7vw, 2.5rem);
+  border: 1px solid var(--trait);
+  border-radius: 1.25rem;
+  background: var(--carte);
+  text-align: center;
+  @apply shadow-sm;
+}
+
+.marque-chargement {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.3rem;
+}
+
+.carte-chargement h1 {
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.carte-chargement p {
+  color: var(--encre-douce);
+}
+
+.barre-chargement {
+  width: min(100%, 11rem);
+  height: 0.3rem;
+  margin-top: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bleu-ciel);
+}
+
+.barre-chargement::after {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bleu);
+  content: "";
+  transform: translateX(82%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .barre-chargement::after {
+    animation: chargement-application 1.35s ease-in-out infinite;
+  }
+}
+
+@keyframes chargement-application {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(270%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notification-succes[data-state="open"] {
+    animation: entree-notification 160ms ease-out;
+  }
+}
+
+@keyframes entree-notification {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

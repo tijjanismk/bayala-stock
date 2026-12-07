@@ -53,6 +53,27 @@ function tuiles() {
     .map((lien) => lien.querySelector(".font-bold")?.textContent);
 }
 
+test("le chargement reste visible jusqu'à la réponse de session", async () => {
+  let repondre: (reponse: Response) => void = () => {};
+  const reseau = simuler({
+    "GET /api/moi": () =>
+      new Promise<Response>((resolve) => {
+        repondre = resolve;
+      }),
+  });
+  monter("/");
+
+  expect(screen.getByRole("status").textContent).toBe("Chargement…");
+  expect(
+    screen.queryByRole("navigation", { name: "Menu principal" }),
+  ).toBeNull();
+
+  await waitFor(() => expect(reseau.pour("GET /api/moi")).toHaveLength(1));
+  repondre(json(200, magasin));
+  await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+  expect(screen.queryByText("Chargement…")).toBeNull();
+});
+
 test("sans session, l'application renvoie à l'écran de connexion", async () => {
   simuler({ "GET /api/moi": nonConnecte });
   const { routeur } = monter("/stock");

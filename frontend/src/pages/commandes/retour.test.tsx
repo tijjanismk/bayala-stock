@@ -311,7 +311,7 @@ describe("partir d'une livraison", () => {
   test("le bouton de la fiche suit le droit et le livré lu du serveur", async () => {
     fauxServeur();
     afficher("/commandes/42", SANS_RETOUR);
-    await screen.findByText("Soldée");
+    await screen.findByText("Terminée");
     expect(
       screen.queryByRole("link", { name: "Enregistrer un retour" }),
     ).toBeNull();

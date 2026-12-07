@@ -55,7 +55,7 @@ def commande_pdf(detail: dict, format: Format):
             ("Date de la commande", _date(detail["date_reelle"])),
             ("Date de saisie", _date(detail["date_saisie"])),
             ("Référence", detail["reference"]),
-            ("État", "Soldée" if detail["soldee_le"] else "Ouverte"),
+            ("État", "Terminée" if detail["soldee_le"] else "Ouverte"),
         ],
         profil="fiche_commande",
     )

@@ -527,7 +527,7 @@ test("commandes filtrées : filtres envoyés au serveur, export avec les mêmes"
   afficher(
     "/rapports/commandes?site=3&client=7&etat=soldees&depuis=2026-11-01",
   );
-  expect(await screen.findByText("Soldée")).toBeDefined();
+  expect(await screen.findByText("Terminée")).toBeDefined();
   expect(
     Object.fromEntries(reseau.vers("/api/rapports/commandes")[0].searchParams),
   ).toEqual({
@@ -540,7 +540,7 @@ test("commandes filtrées : filtres envoyés au serveur, export avec les mêmes"
   });
   expect(
     await screen.findByText(
-      "Commandes soldées, depuis le 01/11/2026, Magasin Médine, Boutique Sidibé",
+      "Commandes terminées, depuis le 01/11/2026, Magasin Médine, Boutique Sidibé",
     ),
   ).toBeDefined();
   expect((screen.getByLabelText("Commandes") as HTMLSelectElement).value).toBe(

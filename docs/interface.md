@@ -200,6 +200,20 @@ Le journal d'audit suit ce parcours PDF, avec ses filtres et son droit
 de lecture. Le stock, la fiche des mouvements d'un article et les rapports
 d'import utilisent l'impression du navigateur.
 
+## Chargement et confirmations
+
+Au démarrage et au rechargement d'un écran, Bayala affiche son écran de
+chargement jusqu'à la réponse de session. L'animation suit la préférence
+de mouvement réduit du poste.
+
+Les confirmations courtes d'entrée, de correction, de commande et de
+déplacement s'affichent en notification temporaire. Les refus de saisie,
+les alertes de stock et les bilans de validation restent visibles dans
+l'écran où l'utilisateur peut les examiner ou agir.
+
+Une commande est **terminée** lorsque tout est livré ou que le reste a été
+annulé. Ce libellé vaut aussi dans les rapports et les impressions.
+
 ## Ce qui n'est pas dessiné
 
 - Modifier une commande tant que rien n'est livré : c'est l'écran de

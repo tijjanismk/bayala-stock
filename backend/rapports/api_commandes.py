@@ -188,8 +188,9 @@ def commandes_xlsx(request, filtres: Query[ParametresCommandes]):
 
 def _commandes_export(request, filtres, exporter):
     requete, depuis, jusqua, etat, totaux = lignes_des_commandes(request, filtres)
+    etat_du_fichier = "terminees" if etat == "soldees" else etat
     return exporter(
-        nom_de_fichier(f"commandes_{etat}", depuis, jusqua),
+        nom_de_fichier(f"commandes_{etat_du_fichier}", depuis, jusqua),
         "Commandes et reste à livrer",
         COLONNES_COMMANDES,
         requete,

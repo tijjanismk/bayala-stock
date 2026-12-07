@@ -89,13 +89,18 @@ export function Session() {
     );
   }
   return (
-    <PageSeule titre="Chargement">
-      <p role="status">Chargement…</p>
-    </PageSeule>
+    <main id="contenu" className="chargement-application">
+      <div className="carte-chargement">
+        <Marque className="marque-chargement" />
+        <h1>Bayala Stock</h1>
+        <p role="status">Chargement…</p>
+        <div className="barre-chargement" aria-hidden="true" />
+      </div>
+    </main>
   );
 }
 
-/** Page hors de la coque (connexion, chargement) : marque, titre, une carte. */
+/** Page hors de la coque pour la connexion et ses erreurs. */
 export function PageSeule({
   titre,
   children,

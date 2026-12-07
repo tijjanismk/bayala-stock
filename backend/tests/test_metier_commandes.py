@@ -191,7 +191,7 @@ def test_la_derniere_ligne_ne_se_retire_pas():
 
 def test_un_client_qui_a_une_commande_non_soldee_ne_s_archive_pas():
     controler_client_archivable("Awa Traoré", False)
-    with pytest.raises(RefusMetier, match="non soldée"):
+    with pytest.raises(RefusMetier, match="commande ouverte"):
         controler_client_archivable("Awa Traoré", True)
 
 
@@ -288,7 +288,7 @@ def test_un_article_qui_a_un_reste_ou_un_magasin_qui_a_une_commande_ouverte_ne_s
     with pytest.raises(RefusMetier, match="reste à livrer"):
         controler_article_sans_reste("Riz brisé 50 kg", True)
     controler_magasin_sans_commande_ouverte("Magasin du marché", False)
-    with pytest.raises(RefusMetier, match="commande non soldée"):
+    with pytest.raises(RefusMetier, match="commande ouverte"):
         controler_magasin_sans_commande_ouverte("Magasin du marché", True)
 
 

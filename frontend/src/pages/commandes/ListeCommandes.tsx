@@ -102,7 +102,7 @@ function LigneCommande({ commande }: { commande: Commande }) {
         {commande.reference || "—"}
       </Case>
       <Case libelle="État" className={DEMI}>
-        {commande.soldee_le ? "Soldée" : "Ouverte"}
+        {commande.soldee_le ? "Terminée" : "Ouverte"}
       </Case>
     </TableRow>
   );
@@ -221,7 +221,7 @@ export function ListeCommandes() {
               >
                 <option value="toutes">Toutes</option>
                 <option value="ouvertes">Ouvertes</option>
-                <option value="soldees">Soldées</option>
+                <option value="soldees">Terminées</option>
               </select>
             )}
           </Champ>

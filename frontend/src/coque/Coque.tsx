@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Icone } from "@/components/Icone";
 import { Marque } from "@/components/Marque";
+import { Notifications } from "@/components/Notifications";
 import {
   Sheet,
   SheetClose,
@@ -261,7 +262,9 @@ export function Coque(proprietes: ProprietesCoque) {
         tabIndex={-1}
         className="min-w-0 space-y-4 p-3 outline-none lg:col-start-2 lg:p-5"
       >
-        <Outlet />
+        <Notifications>
+          <Outlet />
+        </Notifications>
       </main>
     </div>
   );

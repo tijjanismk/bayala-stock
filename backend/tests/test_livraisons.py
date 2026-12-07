@@ -598,7 +598,7 @@ def test_un_magasin_qui_a_une_commande_non_soldee_ne_s_archive_pas(
         motif="commande non soldée",
     )
     magasin.archive = True
-    with pytest.raises(ValidationError, match="commande non soldée"):
+    with pytest.raises(ValidationError, match="commande ouverte"):
         magasin.full_clean()
 
     entree(chef, magasin, (riz, "10"))

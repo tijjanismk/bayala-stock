@@ -331,7 +331,7 @@ def _avec_une_commande_non_soldee():
     [
         (_avec_un_solde, "a encore du stock"),
         (_avec_du_transit, "a de la marchandise en transit"),
-        (_avec_une_commande_non_soldee, "a une commande non soldée"),
+        (_avec_une_commande_non_soldee, "a une commande ouverte"),
     ],
 )
 def test_archiver_un_site_qui_a_un_solde_du_transit_ou_une_commande_est_refuse_avec_la_raison(

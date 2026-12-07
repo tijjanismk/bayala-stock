@@ -8,7 +8,7 @@ import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
 import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import type { Colonne } from "@/components/formulaire/TableLignes";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { NotificationSucces } from "@/components/Notifications";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -143,15 +143,12 @@ export function Correction() {
         className="space-y-4"
       >
         {geste.enregistree && (
-          <Alert variant="succes">
-            <AlertTitle>Correction enregistrée</AlertTitle>
-            <AlertDescription>
-              Opération {geste.enregistree.numero},{" "}
-              {geste.enregistree.lignes.length}{" "}
-              {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
-              {auSite(phraseDuSite(sites.data, geste.enregistree))}.
-            </AlertDescription>
-          </Alert>
+          <NotificationSucces titre="Correction enregistrée">
+            Opération {geste.enregistree.numero},{" "}
+            {geste.enregistree.lignes.length}{" "}
+            {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
+            {auSite(phraseDuSite(sites.data, geste.enregistree))}.
+          </NotificationSucces>
         )}
         {geste.enregistree && (
           // Le serveur dit le stock écrit quand il est sous zéro (ADR 0027).

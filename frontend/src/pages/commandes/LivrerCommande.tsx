@@ -189,7 +189,7 @@ export function LivrerCommande() {
             <AlertTitle>{annonce}</AlertTitle>
             <AlertDescription>
               {lue.soldee_le
-                ? "La commande est soldée : plus rien n'est à livrer."
+                ? "La commande est terminée : plus rien n'est à livrer."
                 : "Le reste à livrer ci-dessous est relu du serveur."}
             </AlertDescription>
           </Alert>

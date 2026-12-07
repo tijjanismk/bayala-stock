@@ -49,7 +49,7 @@ def imprimer_rapport(
         ]
     choix = filtres.model_dump(exclude_none=True, exclude_defaults=True)
     if etat_applique is not None:
-        choix["etat"] = {"ouvertes": "Ouvertes", "soldees": "Soldées", "toutes": "Toutes"}[
+        choix["etat"] = {"ouvertes": "Ouvertes", "soldees": "Terminées", "toutes": "Toutes"}[
             etat_applique
         ]
     depuis, jusqua = periode_appliquee

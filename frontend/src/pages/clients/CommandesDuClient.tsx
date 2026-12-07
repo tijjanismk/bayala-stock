@@ -311,7 +311,7 @@ export function CommandesALivrer({
   );
 }
 
-/** Les dernières commandes soldées d'un client, les plus récentes d'abord. */
+/** Les dernières commandes terminées d'un client, les plus récentes d'abord. */
 export function CommandesSoldees({
   client,
   gestes,
@@ -324,14 +324,14 @@ export function CommandesSoldees({
   return (
     <Card aria-labelledby="titre-commandes-soldees">
       <h2 id="titre-commandes-soldees" className="text-lg font-bold">
-        Dernières commandes soldées
+        Dernières commandes terminées
       </h2>
       {lecture.isError && !lue ? (
         <LectureRatee erreur={lecture.error} />
       ) : !lue ? (
         <p role="status">Chargement des commandes…</p>
       ) : lue.elements.length === 0 ? (
-        <p>Aucune commande soldée pour ce client.</p>
+        <p>Aucune commande terminée pour ce client.</p>
       ) : (
         <>
           {lue.total > lue.elements.length && (

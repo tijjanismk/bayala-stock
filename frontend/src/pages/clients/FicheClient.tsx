@@ -112,7 +112,7 @@ export function FicheClientContenu({
  * Route `/clients/:id` (E-2) : lit le client par `GET /api/clients/{id}`, archivé
  * compris, puis affiche sa fiche. La requête est sous `["clients", …]` : un
  * enregistrement ou un archivage la rafraîchit. E-42 : avant le formulaire,
- * ses informations, ses commandes à livrer et soldées, et ses gestes, chacun
+ * ses informations, ses commandes à livrer et terminées, et ses gestes, chacun
  * selon son droit.
  */
 export function FicheClient() {

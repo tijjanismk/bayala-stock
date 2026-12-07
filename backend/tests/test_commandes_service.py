@@ -609,7 +609,7 @@ def test_une_erreur_au_milieu_de_la_creation_ne_laisse_pas_le_reglage_pose(
 def test_clean_refuse_d_archiver_un_client_qui_a_une_commande_non_soldee(commande, client_awa):
     client_awa.archive = True
 
-    with pytest.raises(ValidationError, match="non soldée"):
+    with pytest.raises(ValidationError, match="commande ouverte"):
         client_awa.full_clean()
 
 

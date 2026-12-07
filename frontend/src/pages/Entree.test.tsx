@@ -773,8 +773,16 @@ test("stock encore négatif après l'entrée : enregistrée, et l'avertissement 
 
   await valider();
 
-  // Rien n'est bloqué : le succès se dit, la saisie est vidée.
-  await screen.findByText("Entrée enregistrée");
+  const notification = screen.getByRole("region", { name: /^Notifications/ });
+  await within(notification).findByText("Entrée enregistrée");
+  fireEvent.click(
+    within(notification).getByRole("button", {
+      name: "Fermer la notification",
+    }),
+  );
+  await waitFor(() =>
+    expect(within(notification).queryByText("Entrée enregistrée")).toBeNull(),
+  );
   expect(envois).toHaveLength(1);
   expect(
     screen.queryByLabelText(/^Quantité de/, { selector: "input" }),

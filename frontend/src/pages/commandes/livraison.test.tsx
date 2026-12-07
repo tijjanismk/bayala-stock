@@ -358,7 +358,7 @@ describe("livrer", () => {
     await enregistrer();
     await screen.findByText("Livraison enregistrée : 2 articles livrés.");
     expect(routeur.state.location.pathname).toBe("/commandes/42");
-    expect(screen.getByText("Soldée")).toBeTruthy();
+    expect(screen.getByText("Terminée")).toBeTruthy();
     const [appel] = serveur.livraisons();
     expect(appel.cle).toMatch(/^[0-9a-f-]{36}$/);
     expect(appel.corps).toEqual({
@@ -449,7 +449,7 @@ describe("livrer", () => {
     expect(within(barre as HTMLElement).getAllByRole("button")).toHaveLength(1);
   });
 
-  test("commande soldée : plus rien à livrer, aucun bouton d'envoi", async () => {
+  test("commande terminée : plus rien à livrer, aucun bouton d'envoi", async () => {
     fauxServeur({ lue: () => SOLDEE });
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByText("Plus rien n'est à livrer.");
@@ -671,7 +671,7 @@ describe("annuler le non-livré", () => {
       motif: "Commande saisie deux fois.",
       toute_la_commande: true,
     });
-    // La commande relue est soldée : plus rien à livrer.
+    // La commande relue est terminée : plus rien à livrer.
     expect(screen.getByText("Plus rien n'est à livrer.")).toBeTruthy();
   });
 
@@ -981,10 +981,10 @@ describe("liste et fiche", () => {
     await screen.findByText(/La connexion a coupé : la liste ne s'est pas lue/);
   });
 
-  test("fiche : pas de « Livrer » pour une commande soldée ni sans le droit de livrer", async () => {
+  test("fiche : pas de « Livrer » pour une commande terminée ni sans le droit de livrer", async () => {
     fauxServeur({ lue: () => SOLDEE });
     afficher("/commandes/42", CHEF);
-    await screen.findByText("Soldée");
+    await screen.findByText("Terminée");
     expect(
       screen.queryByRole("link", { name: "Livrer cette commande" }),
     ).toBeNull();

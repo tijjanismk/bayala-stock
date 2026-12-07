@@ -23,7 +23,7 @@ export const ARCHIVAGE_A_L_ECRAN: boolean = false;
 /**
  * Archivage confirmé avant d'être envoyé (E-2, `client.html`) : le premier
  * bouton n'ouvre que la fenêtre ; seul « Archiver… » de la fenêtre envoie.
- * Un refus du serveur (stock restant, commande non soldée) s'y affiche.
+ * Un refus du serveur (stock restant, commande ouverte) s'y affiche.
  */
 export function DialogueArchivage({
   nom,

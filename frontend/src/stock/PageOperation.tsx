@@ -1,5 +1,12 @@
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import type { components } from "@/api/schema";
+import { NotificationSucces } from "@/components/Notifications";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,7 +80,8 @@ const LIEN =
 export function PageOperation() {
   const { operationId } = useParams();
   const [parametres] = useSearchParams();
-  const { state } = useLocation();
+  const { state, key } = useLocation();
+  const navigation = useNavigationType();
   const id = entierPositif(operationId);
   const articleId = entierPositif(parametres.get("article"));
   const sites = useSites();
@@ -122,11 +130,10 @@ export function PageOperation() {
             : ""}
         </p>
 
-        {op && annonce && (
-          <Alert variant="succes">
-            <AlertTitle>Modification enregistrée</AlertTitle>
-            <AlertDescription>{annonce}.</AlertDescription>
-          </Alert>
+        {op && annonce && navigation !== "POP" && (
+          <NotificationSucces key={key} titre="Modification enregistrée">
+            {annonce}.
+          </NotificationSucces>
         )}
         {op && <AvertissementStockNegatif negatifs={negatifsRecus(state)} />}
         {op && (

@@ -91,7 +91,7 @@ const GROUPES = {
 
 const ETATS = {
   ouvertes: "Commandes ouvertes",
-  soldees: "Commandes soldées",
+  soldees: "Commandes terminées",
   toutes: "Toutes les commandes",
 } as const;
 
@@ -277,7 +277,7 @@ export function RapportCommandes() {
                   <TableCell className="text-right font-semibold whitespace-nowrap">
                     {quantiteLisible(ligne.reste)}
                   </TableCell>
-                  <TableCell>{ligne.soldee ? "Soldée" : "Ouverte"}</TableCell>
+                  <TableCell>{ligne.soldee ? "Terminée" : "Ouverte"}</TableCell>
                 </TableRow>
               )}
             />
@@ -360,7 +360,7 @@ function FiltresCommandes({
           onChange={(e) => changer({ etat: e.target.value as Etat })}
         >
           <option value="ouvertes">Ouvertes</option>
-          <option value="soldees">Soldées</option>
+          <option value="soldees">Terminées</option>
           <option value="toutes">Toutes</option>
         </select>
       </div>

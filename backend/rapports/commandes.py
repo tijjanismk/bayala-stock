@@ -290,7 +290,7 @@ COLONNES_COMMANDES = [
     Colonne("site_code", "Site de la ligne", "texte", 16),
     *COLONNES_QUANTITES,
     Colonne("sites_livraison", "Livré depuis", "texte", 16),
-    Colonne("soldee", "Soldée", "oui_non", 8),
+    Colonne("soldee", "Terminée", "oui_non", 8),
 ]
 
 COLONNES_CLIENT = [

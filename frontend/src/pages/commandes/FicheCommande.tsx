@@ -1,7 +1,8 @@
 import { ImprimerPdf } from "@/components/ImprimerPdf";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigationType, useParams } from "react-router";
+import { NotificationSucces } from "@/components/Notifications";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -43,7 +44,7 @@ const FIL = [{ texte: "Accueil", chemin: "/" }];
 /** L'état de la commande en mots (règle 7), lu des dates posées par le serveur. */
 function etat(commande: Commande): { titre: string; texte: string } {
   if (commande.soldee_le) {
-    return { titre: "Soldée", texte: "Plus rien n'est à livrer." };
+    return { titre: "Terminée", texte: "Plus rien n'est à livrer." };
   }
   if (commande.figee_le) {
     return {
@@ -68,7 +69,9 @@ function etat(commande: Commande): { titre: string; texte: string } {
 export function FicheCommande() {
   const { commandeId } = useParams();
   const id = Number(commandeId);
-  const { state } = useLocation() as { state: { message?: string } | null };
+  const emplacement = useLocation();
+  const state = emplacement.state as { message?: string } | null;
+  const navigation = useNavigationType();
   const commande = useCommande(id);
   const droits = useDroits();
   const livrer = peutLivrer(droits);
@@ -112,15 +115,8 @@ export function FicheCommande() {
       fil={FIL}
       sousTitre={`${lue.client_nom}. ${nomAvecNature(lue.magasin_nom, "magasin")}, ${dateHeureLongue(lue.date_reelle)}.`}
     >
-      {state?.message && (
-        <Alert variant="succes">
-          <AlertTitle>{state.message}</AlertTitle>
-          <AlertDescription>
-            {lue.figee_le
-              ? texte
-              : "Rien n'est encore livré : elle se modifie tant que c'est le cas."}
-          </AlertDescription>
-        </Alert>
+      {state?.message && navigation !== "POP" && (
+        <NotificationSucces key={emplacement.key} titre={state.message} />
       )}
       {/* Après une livraison ou un retour : ce que le serveur a constaté (ADR 0027). */}
       <AvertissementStockNegatif negatifs={negatifsRecus(state)} />
@@ -145,7 +141,7 @@ export function FicheCommande() {
             {lue.soldee_le ? "" : ` · À livrer : ${articles(aLivrer)}`}
           </p>
         </div>
-        {!state?.message && <p className="text-muted-foreground">{texte}</p>}
+        <p className="text-muted-foreground">{texte}</p>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>

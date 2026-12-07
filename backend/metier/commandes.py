@@ -233,7 +233,7 @@ def controler_retrait_de_ligne(nombre_de_lignes: int) -> None:
     if nombre_de_lignes <= 1:
         raise RefusMetier(
             "La dernière ligne d'une commande ne se retire pas : "
-            "annulez le non-livré pour solder la commande (H51)."
+            "annulez ce qui reste à livrer (H51)."
         )
 
 

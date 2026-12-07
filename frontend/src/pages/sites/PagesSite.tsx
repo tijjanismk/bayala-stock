@@ -139,7 +139,7 @@ export function FicheSiteContenu({
         <DialogueArchivage
           nom={site.nom}
           ouvrir="Archiver ce site…"
-          explication="On n'y saisira plus rien. Son historique et ses rapports restent. Le serveur refuse s'il reste du stock ou une commande non soldée."
+          explication="On n'y saisira plus rien. Son historique et ses rapports restent. Le serveur refuse s'il reste du stock ou une commande ouverte."
           garder="Garder le site"
           confirmer="Archiver le site"
           archiver={() =>

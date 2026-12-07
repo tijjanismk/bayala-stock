@@ -92,7 +92,7 @@ test("le menu ouvre la liste de tout le périmètre et chaque état mène à sa 
   const soldee = screen.getByRole("link", { name: "CMD-41" });
   expect(ouverte.getAttribute("href")).toBe("/commandes/42");
   expect(within(ouverte.closest("tr")!).getByText("Ouverte")).toBeTruthy();
-  expect(within(soldee.closest("tr")!).getByText("Soldée")).toBeTruthy();
+  expect(within(soldee.closest("tr")!).getByText("Terminée")).toBeTruthy();
   expect(within(soldee.closest("tr")!).getByText("Faladié")).toBeTruthy();
   expect(
     screen

@@ -7,7 +7,7 @@ import { SiteDuGeste } from "@/components/formulaire/ChoixSite";
 import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { NotificationSucces } from "@/components/Notifications";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -111,15 +111,12 @@ export function Entree() {
         className="space-y-4"
       >
         {geste.enregistree && (
-          <Alert variant="succes">
-            <AlertTitle>Entrée enregistrée</AlertTitle>
-            <AlertDescription>
-              Opération {geste.enregistree.numero},{" "}
-              {geste.enregistree.lignes.length}{" "}
-              {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
-              {auSite(phraseDuSite(sites.data, geste.enregistree))}.
-            </AlertDescription>
-          </Alert>
+          <NotificationSucces titre="Entrée enregistrée">
+            Opération {geste.enregistree.numero},{" "}
+            {geste.enregistree.lignes.length}{" "}
+            {geste.enregistree.lignes.length > 1 ? "articles" : "article"}{" "}
+            {auSite(phraseDuSite(sites.data, geste.enregistree))}.
+          </NotificationSucces>
         )}
         {geste.enregistree && (
           // Une entrée peut laisser un stock sous zéro : le serveur le dit (ADR 0027).

@@ -14,7 +14,7 @@ import type { components } from "@/api/schema";
 import { ContexteSession, type SessionOuverte } from "@/coque/moi";
 
 // E-42 : la fiche d'un client montre ses informations, ses commandes à livrer
-// et soldées, et ses gestes, chacun selon son droit. Chaque geste mène à
+// et terminées, et ses gestes, chacun selon son droit. Chaque geste mène à
 // l'écran qui existe déjà, client ou commande déjà choisis.
 
 type CommandeResume = components["schemas"]["CommandeResume"];
@@ -239,7 +239,7 @@ describe("blocs de la fiche", () => {
     expect(within(seconde).getByText("1")).toBeDefined();
   });
 
-  test("ses dernières commandes soldées : les cinq plus récentes, le total dit", async () => {
+  test("ses dernières commandes terminées : les cinq plus récentes, le total dit", async () => {
     const serveur = fauxServeur();
     afficher(TOUS_LES_DROITS);
 
@@ -247,7 +247,7 @@ describe("blocs de la fiche", () => {
     const soldees = serveur.listes.find((q) => q.get("etat") === "soldees")!;
     expect(soldees.get("client")).toBe("12");
     expect(soldees.get("par_page")).toBe("5");
-    const [seule] = lignes(bloc("Dernières commandes soldées"));
+    const [seule] = lignes(bloc("Dernières commandes terminées"));
     expect(within(seule).getByRole("link", { name: "CMD-30" })).toBeDefined();
   });
 
@@ -261,7 +261,7 @@ describe("blocs de la fiche", () => {
       ),
     ).toBeDefined();
     expect(
-      await screen.findByText("Aucune commande soldée pour ce client."),
+      await screen.findByText("Aucune commande terminée pour ce client."),
     ).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -304,7 +304,7 @@ describe("gestes de la fiche", () => {
     expect(lien("Retour, commande CMD-43")).toBe("/commandes/43/retours");
     await screen.findByRole("link", { name: "CMD-30" });
     expect(lien("Retour, commande CMD-30")).toBe("/commandes/30/retours");
-    // Rien n'est livré sur CMD-41 : pas de retour ; une soldée ne se livre plus.
+    // Rien n'est livré sur CMD-41 : pas de retour ; une terminée ne se livre plus.
     expect(
       screen.queryByRole("link", { name: "Retour, commande CMD-41" }),
     ).toBeNull();

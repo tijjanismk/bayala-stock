@@ -4,9 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bayala Stock</title>
+    <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body>
-    <div id="racine"></div>
+    <div id="racine">
+      <main id="contenu" class="chargement-application">
+        <div class="carte-chargement">
+          <svg viewBox="0 0 32 32" aria-hidden="true" class="marque-chargement">
+            <rect width="32" height="32" rx="8" class="fill-bleu" />
+            <path
+              d="M8 21h16M8 16h16M12 11h8"
+              class="fill-none stroke-blanc"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+            <circle cx="24" cy="9" r="3" class="fill-ocre" />
+          </svg>
+          <h1>Bayala Stock</h1>
+          <p role="status">Chargement…</p>
+          <div class="barre-chargement" aria-hidden="true"></div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

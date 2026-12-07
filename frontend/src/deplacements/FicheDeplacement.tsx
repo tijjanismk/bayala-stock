@@ -1,7 +1,8 @@
 import { ImprimerPdf } from "@/components/ImprimerPdf";
+import { NotificationSucces } from "@/components/Notifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigationType, useParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
@@ -92,6 +93,7 @@ export function FicheDeplacement() {
   const { deplacementId } = useParams();
   const id = idDeLAdresse(deplacementId);
   const { state } = useLocation() as { state: Annonce };
+  const navigation = useNavigationType();
   const deplacement = useDeplacement(id);
   const lu = deplacement.data;
   const titre = lu ? `Déplacement ${lu.numero}` : "Déplacement";
@@ -127,7 +129,11 @@ export function FicheDeplacement() {
       sousTitre={`De ${lu.origine_nom} vers ${lu.destination_nom}`}
     >
       <ImprimerPdf chemin={`/api/deplacements/${lu.id}`} />
-      <Fiche key={lu.id} lu={lu} annonce={state?.message} />
+      <Fiche
+        key={lu.id}
+        lu={lu}
+        annonce={navigation !== "POP" ? state?.message : undefined}
+      />
     </Page>
   );
 }
@@ -213,30 +219,23 @@ function Fiche({ lu, annonce }: { lu: DeplacementDetail; annonce?: string }) {
   return (
     <>
       {fait === "valide" && lu.etat === "valide" && (
-        <Alert variant="succes">
-          <AlertTitle>Déplacement validé</AlertTitle>
-          <AlertDescription>
-            {articles(nombre)} : sortie de {lu.origine_nom}, entrée à{" "}
-            {lu.destination_nom}.
-          </AlertDescription>
-        </Alert>
+        <NotificationSucces titre="Déplacement validé">
+          {articles(nombre)} : sortie de {lu.origine_nom}, entrée à{" "}
+          {lu.destination_nom}.
+        </NotificationSucces>
       )}
       {fait === "valide" && lu.etat === "valide" && (
         <AvertissementStockNegatif negatifs={negatifs} />
       )}
       {fait === "rejete" && lu.etat === "rejete" && (
-        <Alert variant="succes">
-          <AlertTitle>Déplacement rejeté</AlertTitle>
-          <AlertDescription>Aucun stock n'a bougé.</AlertDescription>
-        </Alert>
+        <NotificationSucces titre="Déplacement rejeté">
+          Aucun stock n'a bougé.
+        </NotificationSucces>
       )}
       {annonce && !fait && brouillon && !geste.refus && !geste.abandonnee && (
-        <Alert variant="succes">
-          <AlertTitle>{annonce}</AlertTitle>
-          <AlertDescription>
-            Aucun stock n'a bougé : il attend sa validation.
-          </AlertDescription>
-        </Alert>
+        <NotificationSucces titre={annonce}>
+          Aucun stock n'a bougé : il attend sa validation.
+        </NotificationSucces>
       )}
       {brouillon && (
         <MessageEnvoi
