@@ -629,6 +629,36 @@ test("pages : « Afficher les suivants » demande la page 2 avec les mêmes filt
   ).toBeNull();
 });
 
+test("les PDF A4 et A5 reprennent les colonnes masquées ainsi que les filtres", async () => {
+  window.localStorage.setItem(
+    "bayala.colonnes.retours.awa",
+    "motif,client_nom",
+  );
+  const reseau = reseauDesRetours([ligne(1)], {
+    [`${API}.pdf`]: () =>
+      new Response("%PDF-1.4", {
+        headers: { "Content-Type": "application/pdf" },
+      }),
+  });
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = vi.fn(() => "blob:retours");
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  afficher("/retours?commande=CMD-2", []);
+  fireEvent.click(await screen.findByRole("button", { name: "Imprimer" }));
+  for (const format of ["a4", "a5"]) {
+    fireEvent.click(screen.getByRole("button", { name: format.toUpperCase() }));
+    await screen.findByTitle(`Aperçu PDF ${format.toUpperCase()}`);
+  }
+  expect(reseau.vers(`${API}.pdf`).map(parametres)).toEqual([
+    { commande: "CMD-2", format: "a4", colonnes_masquees: "client_nom,motif" },
+    { commande: "CMD-2", format: "a5", colonnes_masquees: "client_nom,motif" },
+  ]);
+});
+
 test("l'export Excel demande la même liste en .xlsx : mêmes filtres, même tri, sans pagination", async () => {
   const reseau = reseauDesRetours([ligne(1)], {
     [`${API}.xlsx`]: () =>

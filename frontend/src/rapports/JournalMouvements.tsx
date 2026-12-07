@@ -142,7 +142,7 @@ function sommeDuJournal(valeur: string, cle: string): string {
  * filtres d'avant, sans le filtre du geste, avec le motif.
  */
 export function JournalMouvements({ corrections }: { corrections: boolean }) {
-  const { visible } = useColonnes("mouvements");
+  const { visible, masquees } = useColonnes("mouvements");
   const filtres = useFiltresDeLAdresse();
   const { site, articleId, auteurId, depuis, jusqua } = filtres;
   const nature = corrections
@@ -251,6 +251,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
           <div className="flex flex-wrap items-start gap-2">
             <ImprimerPdf
               chemin={chemin}
+              colonnesMasquees={corrections ? undefined : masquees}
               requete={{
                 ...requete,
                 apres_coup: apresCoup ? "true" : undefined,

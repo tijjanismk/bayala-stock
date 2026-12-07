@@ -19,7 +19,7 @@ from commandes.models import Retour
 from comptes.portes import porte
 from config.pagination import Pagination, paginer
 from documents.pdf import FICHIER_PDF, Format
-from documents.rapports import exporter_rapport_excel, imprimer_rapport
+from documents.rapports import ColonnesMasquees, exporter_rapport_excel, imprimer_rapport
 
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
 from .export import en_json
@@ -141,8 +141,19 @@ def retours(request, filtres: Query[PageRetoursFiltres]):
     operation_id="rapport_retours_pdf",
     summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
 )
-def retours_pdf(request, filtres: Query[ParametresRetours], format: Format = "a4"):
-    exporter = partial(imprimer_rapport, format=format, profil="retours", filtres=filtres)
+def retours_pdf(
+    request,
+    filtres: Query[ParametresRetours],
+    format: Format = "a4",
+    colonnes_masquees: ColonnesMasquees = "",
+):
+    exporter = partial(
+        imprimer_rapport,
+        format=format,
+        profil="retours",
+        filtres=filtres,
+        colonnes_masquees=colonnes_masquees,
+    )
     return _retours_export(request, filtres, exporter)
 
 

@@ -76,7 +76,7 @@ const LIEN =
  */
 export function JournalAudit() {
   const session = useSession();
-  const { visible } = useColonnes("audit");
+  const { visible, masquees } = useColonnes("audit");
   const permis = session?.moi.droits.includes(DROIT_AUDIT) ?? false;
   const filtres = useFiltresDeLAdresse();
   const { auteurId, depuis, jusqua } = filtres;
@@ -140,7 +140,11 @@ export function JournalAudit() {
       <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
-            <ImprimerPdf chemin="/api/rapports/audit" requete={requete} />
+            <ImprimerPdf
+              chemin="/api/rapports/audit"
+              requete={requete}
+              colonnesMasquees={masquees}
+            />
             <ExportExcel href={lienExcel("/api/rapports/audit", requete)} />
           </div>
         )}

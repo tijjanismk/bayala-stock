@@ -84,6 +84,7 @@ export function useColonnes(tableau: ListePersonnalisable) {
   const masquees = lireMasquees(masque);
   return {
     options,
+    masquees,
     visible: (id: string) => !masquees.includes(id),
     masquer(id: string, cacher: boolean) {
       const prochaines = new Set(lireMasquees(lire(cle)));

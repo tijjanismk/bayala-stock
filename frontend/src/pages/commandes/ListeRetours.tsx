@@ -279,7 +279,7 @@ function LigneDeRetour({
 export function ListeRetours() {
   const [parametres, setParametres] = useSearchParams();
   const session = useSession();
-  const { visible } = useColonnes("retours");
+  const { visible, masquees } = useColonnes("retours");
   const sites = useSites();
   const site = magasinDeLAdresse(parametres.get("site"));
   const magasinId = entierPositif(parametres.get("magasin"));
@@ -366,7 +366,11 @@ export function ListeRetours() {
           )}
           {premiere && (
             <>
-              <ImprimerPdf chemin="/api/rapports/retours" requete={requete} />
+              <ImprimerPdf
+                chemin="/api/rapports/retours"
+                requete={requete}
+                colonnesMasquees={masquees}
+              />
               <ExportExcel href={lienExcel("/api/rapports/retours", requete)} />
             </>
           )}

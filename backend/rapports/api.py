@@ -19,7 +19,7 @@ from ninja import Field, Query, Router, Schema
 from comptes.portes import PERIMETRE, porte
 from config.pagination import Pagination, paginer
 from documents.pdf import FICHIER_PDF, Format
-from documents.rapports import exporter_rapport_excel, imprimer_rapport
+from documents.rapports import ColonnesMasquees, exporter_rapport_excel, imprimer_rapport
 from stock.models import Nature
 
 from .bilan import (
@@ -296,8 +296,19 @@ def auteurs_du_journal(request, filtres: Query[Pagination]):
     operation_id="rapport_mouvements_pdf",
     summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
 )
-def journal_pdf(request, filtres: Query[ParametresJournal], format: Format = "a4"):
-    exporter = partial(imprimer_rapport, format=format, profil="mouvements", filtres=filtres)
+def journal_pdf(
+    request,
+    filtres: Query[ParametresJournal],
+    format: Format = "a4",
+    colonnes_masquees: ColonnesMasquees = "",
+):
+    exporter = partial(
+        imprimer_rapport,
+        format=format,
+        profil="mouvements",
+        filtres=filtres,
+        colonnes_masquees=colonnes_masquees,
+    )
     return _journal_export(request, filtres, exporter)
 
 

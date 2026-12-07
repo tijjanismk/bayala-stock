@@ -16,9 +16,11 @@ type Apercu = { adresse: string; nom: string; format: Format };
 export function ImprimerPdf({
   chemin,
   requete,
+  colonnesMasquees,
 }: {
   chemin: string;
   requete?: Parameters<typeof lienFichier>[1];
+  colonnesMasquees?: readonly string[];
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -37,7 +39,15 @@ export function ImprimerPdf({
     setEnCours(true);
     try {
       const reponse = await fetch(
-        lienFichier(chemin, { ...requete, format }, "pdf"),
+        lienFichier(
+          chemin,
+          {
+            ...requete,
+            format,
+            colonnes_masquees: colonnesMasquees?.join(","),
+          },
+          "pdf",
+        ),
         { credentials: "same-origin" },
       );
       if (!reponse.ok) {

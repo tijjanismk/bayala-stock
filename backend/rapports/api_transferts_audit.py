@@ -16,7 +16,7 @@ from ninja import Query, Router, Schema
 from comptes.portes import GLOBALE, porte
 from config.pagination import Pagination, paginer
 from documents.pdf import FICHIER_PDF, Format
-from documents.rapports import exporter_rapport_excel, imprimer_rapport
+from documents.rapports import ColonnesMasquees, exporter_rapport_excel, imprimer_rapport
 
 from .audit import COLONNES_AUDIT, ORDRE_AUDIT, TABLES, journal_d_audit
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
@@ -117,8 +117,19 @@ def rapport_audit(request, filtres: Query[PageAuditFiltres]):
     operation_id="rapport_audit_pdf",
     summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
 )
-def rapport_audit_pdf(request, filtres: Query[ParametresAudit], format: Format = "a4"):
-    exporter = partial(imprimer_rapport, format=format, profil="audit", filtres=filtres)
+def rapport_audit_pdf(
+    request,
+    filtres: Query[ParametresAudit],
+    format: Format = "a4",
+    colonnes_masquees: ColonnesMasquees = "",
+):
+    exporter = partial(
+        imprimer_rapport,
+        format=format,
+        profil="audit",
+        filtres=filtres,
+        colonnes_masquees=colonnes_masquees,
+    )
     return _rapport_audit_export(request, filtres, exporter)
 
 

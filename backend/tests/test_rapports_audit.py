@@ -140,6 +140,24 @@ def test_le_pdf_audit_continue_un_instantane_sur_la_page_suivante(lecteur):
     assert "Fin de l'instantané" in plat(feuilles[-1].texte)
 
 
+def test_le_pdf_audit_masque_l_instantane_avant(lecteur):
+    entree = JournalAudit.objects.create(
+        table_suivie="referentiels_article",
+        objet_id=35,
+        action=JournalAudit.Action.MODIFICATION,
+        avant={"nom": "Ancien libellé"},
+        apres={"nom": "Nouveau libellé"},
+    )
+    reponse = lire(
+        lecteur,
+        f"/rapports/audit.pdf?format=a5&table={entree.table_suivie}&objet=35&colonnes_masquees=avant",
+    )
+    assert reponse.status_code == 200
+    texte = plat(" ".join(p.texte for p in pages(reponse.content)))
+    assert "Avant" not in texte and "Ancien libellé" not in texte
+    assert "Après" in texte and "Nouveau libellé" in texte
+
+
 # Jamais de mot de passe
 
 

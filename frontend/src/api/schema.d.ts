@@ -8346,6 +8346,7 @@ export interface operations {
                 apres_coup?: boolean | null;
                 magasin?: number | null;
                 format?: "a4" | "a5";
+                colonnes_masquees?: string;
             };
             header?: never;
             path?: never;
@@ -9557,6 +9558,7 @@ export interface operations {
                 cause?: ("client" | "erreur_saisie") | null;
                 auteur?: number | null;
                 format?: "a4" | "a5";
+                colonnes_masquees?: string;
             };
             header?: never;
             path?: never;
@@ -9729,6 +9731,7 @@ export interface operations {
                 objet?: number | null;
                 auteur?: number | null;
                 format?: "a4" | "a5";
+                colonnes_masquees?: string;
             };
             header?: never;
             path?: never;

@@ -121,8 +121,9 @@ livraison et annonce aussi le numéro de commande.
 facultatives de « À livrer », « Retours », « Journal des mouvements » et
 « Journal d'audit ». Le choix est enregistré par compte et par tableau dans
 le navigateur. Les colonnes nécessaires pour identifier et ouvrir les lignes
-restent visibles. Excel et PDF utilisent les colonnes habituelles du rapport
-ainsi que ses filtres et son tri.
+restent visibles. Les impressions PDF appliquent aussi ces choix. Les exports
+Excel gardent les colonnes habituelles du rapport. Filtres et tri s'appliquent
+aux deux formats.
 
 ## Le compte des clics
 

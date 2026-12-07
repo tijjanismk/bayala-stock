@@ -6226,6 +6226,17 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "colonnes_masquees",
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Colonnes Masquees",
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -10786,6 +10797,17 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "colonnes_masquees",
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Colonnes Masquees",
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -11508,6 +11530,17 @@
                 "a5"
               ],
               "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "colonnes_masquees",
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Colonnes Masquees",
               "type": "string"
             },
             "required": false

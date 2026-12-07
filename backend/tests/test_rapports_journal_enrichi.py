@@ -179,6 +179,34 @@ def test_pdf_refuse_5001_lignes_et_un_format_inconnu(chef, monkeypatch):
     assert lire(chef, "/rapports/retours.pdf?format=a3").status_code == 422
 
 
+@pytest.mark.parametrize("format", ["a4", "a5"])
+def test_pdf_retours_masque_les_champs_associes_et_garde_l_identifiant(chef, scenario, format):
+    reponse = lire(
+        chef,
+        f"/rapports/retours.pdf?{TOUT}&format={format}"
+        "&colonnes_masquees=motif,client_nom,site_nom,numero",
+    )
+    assert reponse.status_code == 200
+    texte = plat(" ".join(p.texte for p in pages(reponse.content)))
+    assert "RET-" in texte and "LIV-" in texte and "Quantité rendue" in texte
+    for absent in ("Motif", "Sac déchiré", "Boutique Koné", "Bagadadji", "Entrepôt 1", "DEP1"):
+        assert absent not in texte
+
+
+def test_pdf_journal_masque_une_colonne_chiffree_y_compris_dans_les_sous_totaux(
+    chef, scenario, riz
+):
+    reponse = lire(
+        chef,
+        f"/rapports/mouvements.pdf?{TOUT}&article={riz.pk}&groupe=jour&format=a5"
+        "&colonnes_masquees=sortie",
+    )
+    assert reponse.status_code == 200
+    texte = plat(" ".join(p.texte for p in pages(reponse.content)))
+    assert "Sous-totaux" in texte and "Entrée" in texte and "Riz 50 kg" in texte
+    assert "Sortie" not in texte
+
+
 # A-26 : chaque nature rend son document d'origine
 
 
