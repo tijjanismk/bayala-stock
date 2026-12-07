@@ -2,7 +2,7 @@
 // règle : chaque mot vient de la réponse du serveur ; l'écran ne juge ni ne
 // calcule (ni signe, ni somme, ni « après coup »).
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { components } from "@/api/schema";
 import { LienDeLigne } from "@/components/LienDeLigne";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -121,40 +121,59 @@ function DetailDuGeste({ ligne }: { ligne: LigneJournal }) {
  * l'article, l'entrée et la sortie telles que le serveur les rend (la sortie
  * avec son signe, T891, T915), le stock après si le serveur le rend, l'auteur.
  */
-export function LigneDuJournal({
-  ligne,
-  avecStockApres,
-}: {
-  ligne: LigneJournal;
-  avecStockApres: boolean;
-}) {
-  return (
-    <TableRow>
+function cellulesDuJournal(ligne: LigneJournal) {
+  return {
+    nature_libelle: (
       <TableCell className="min-w-64">
         <DetailDuGeste ligne={ligne} />
       </TableCell>
+    ),
+    date_reelle: (
       <TableCell className="whitespace-nowrap">
         {dateHeureCourte(ligne.date_reelle)}
       </TableCell>
-      <TableCell>{ligne.site_nom}</TableCell>
+    ),
+    site_nom: <TableCell>{ligne.site_nom}</TableCell>,
+    article_nom: (
       <TableCell className="min-w-44">
         {ligne.article_nom}
         <span className="block text-sm text-muted-foreground">
           {ligne.article_code}
         </span>
       </TableCell>
+    ),
+    entree: (
       <TableCell className="text-right whitespace-nowrap tabular-nums">
         {quantiteOuVide(ligne.entree)}
       </TableCell>
+    ),
+    sortie: (
       <TableCell className="text-right whitespace-nowrap tabular-nums">
         {quantiteOuVide(ligne.sortie)}
       </TableCell>
-      {avecStockApres && (
-        <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
-          {quantiteOuVide(ligne.stock_apres)}
-        </TableCell>
-      )}
-      <TableCell>{ligne.auteur}</TableCell>
+    ),
+    stock_apres: (
+      <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+        {quantiteOuVide(ligne.stock_apres)}
+      </TableCell>
+    ),
+    auteur: <TableCell>{ligne.auteur}</TableCell>,
+  };
+}
+
+export function LigneDuJournal({
+  ligne,
+  colonnes,
+}: {
+  ligne: LigneJournal;
+  colonnes: readonly (keyof ReturnType<typeof cellulesDuJournal>)[];
+}) {
+  const cellules = cellulesDuJournal(ligne);
+  return (
+    <TableRow>
+      {colonnes.map((colonne) => (
+        <Fragment key={colonne}>{cellules[colonne]}</Fragment>
+      ))}
     </TableRow>
   );
 }

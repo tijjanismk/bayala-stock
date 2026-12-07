@@ -146,6 +146,12 @@ export const MENU: GroupeMenu[] = [
     pliable: true,
     entrees: [
       {
+        id: "colonnes",
+        texte: "Colonnes des listes",
+        chemin: "/parametres/colonnes",
+        icone: "reglages",
+      },
+      {
         id: "sites",
         texte: "Sites",
         chemin: "/sites",

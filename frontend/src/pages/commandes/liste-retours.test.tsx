@@ -198,6 +198,7 @@ function afficher(chemin: string, droits?: string[]) {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem("bayala.colonnes.retours.awa");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -281,6 +282,36 @@ test("/retours montre la liste : chaque colonne telle que le serveur la rend, et
       .getByRole("columnheader", { name: "Date" })
       .getAttribute("aria-sort"),
   ).toBe("descending");
+});
+
+test("les paramètres masquent l'en-tête et la valeur d'une colonne, puis les réaffichent", async () => {
+  reseauDesRetours();
+  const routeur = afficher("/parametres/colonnes", []);
+  const choix = await screen.findByRole("group", { name: "Retours" });
+  expect(screen.queryByRole("group", { name: "À livrer" })).toBeNull();
+  fireEvent.click(within(choix).getByRole("checkbox", { name: "Motif" }));
+
+  await routeur.navigate("/retours");
+  await screen.findByText("1 retour affiché sur 1.");
+  expect(entetes()).not.toContain("Motif");
+  expect(screen.queryByText("Sacs percés")).toBeNull();
+  expect(screen.getByRole("link", { name: "RET-901" })).toBeTruthy();
+
+  await routeur.navigate("/parametres/colonnes");
+  expect(
+    await screen.findByRole("checkbox", { name: "Motif", checked: false }),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Retours" })).getByRole("button", {
+      name: "Réafficher toutes les colonnes",
+    }),
+  );
+
+  await routeur.navigate("/retours");
+  expect(
+    await screen.findByRole("columnheader", { name: "Motif" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Sacs percés")).toBeTruthy();
 });
 
 test("une ligne ouvre la fiche du retour, et le numéro de la commande ouvre la commande", async () => {

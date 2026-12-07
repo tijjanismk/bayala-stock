@@ -34,6 +34,7 @@ import { FicheSite, NouveauSite } from "@/pages/sites/PagesSite";
 import { ImportArticles } from "@/pages/imports/ImportArticles";
 import { ImportClients } from "@/pages/imports/ImportClients";
 import { ImportStockInitial } from "@/pages/imports/ImportStockInitial";
+import { PageColonnes } from "@/pages/parametres/PageColonnes";
 import { BilanPeriode } from "@/rapports/BilanPeriode";
 import { JournalAudit } from "@/rapports/JournalAudit";
 import { JournalMouvements } from "@/rapports/JournalMouvements";
@@ -106,6 +107,7 @@ const ECRANS: RouteObject[] = [
   { path: "/imports/articles", element: <ImportArticles /> }, // I-1
   { path: "/imports/clients", element: <ImportClients /> }, // I-2
   { path: "/imports/stock-initial", element: <ImportStockInitial /> }, // I-3
+  { path: "/parametres/colonnes", element: <PageColonnes /> },
 ];
 
 const FAITS = new Set(["/", ...ECRANS.map((ecran) => ecran.path)]);

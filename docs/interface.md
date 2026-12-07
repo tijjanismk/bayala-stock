@@ -112,6 +112,18 @@ seul écran, le formulaire et son aperçu, les lignes ajoutées sur place, un
 message de fin. Non reprises : le vert, les prix et totaux (H3),
 « enregistrer en brouillon », les deux colonnes sur téléphone.
 
+Sur « Livrer », la liste présente d'abord le client, le nombre de lignes
+qui restent à livrer et l'état de la commande. Au format étroit, le numéro
+et la date passent sur la ligne suivante. Le lien du client ouvre la
+livraison et annonce aussi le numéro de commande.
+
+« Paramètres » → « Colonnes des listes » permet de masquer les colonnes
+facultatives de « À livrer », « Retours », « Journal des mouvements » et
+« Journal d'audit ». Le choix est enregistré par compte et par tableau dans
+le navigateur. Les colonnes nécessaires pour identifier et ouvrir les lignes
+restent visibles. Excel et PDF utilisent les colonnes habituelles du rapport
+ainsi que ses filtres et son tri.
+
 ## Le compte des clics
 
 « 3 clic c'est pas forcé » (porteur, 2026-11-26) : trois clics sont un

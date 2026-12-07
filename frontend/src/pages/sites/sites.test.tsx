@@ -654,13 +654,14 @@ test("l'entrée « Sites » est absente du menu sans le droit", async () => {
   expect(avec).toContain("Sites");
 });
 
-test("« Paramètres » vient en dernier : les sites et les trois imports", async () => {
+test("« Paramètres » vient en dernier : colonnes, sites et imports", async () => {
   const groupes = await groupesDuMenu([
     ...chef.droits,
     ...DROITS_DES_PARAMETRES,
   ]);
   expect(groupes.at(-1)).toEqual([
     "Paramètres",
+    "Colonnes des listes",
     "Sites",
     "Import des articles",
     "Import des clients",
@@ -671,14 +672,18 @@ test("« Paramètres » vient en dernier : les sites et les trois imports", asyn
   expect(ailleurs.filter((t) => t?.startsWith("Import"))).toEqual([]);
 });
 
-test("« Paramètres » disparaît sans aucun de ses droits ; chaque entrée garde le sien", async () => {
-  const sans = (await groupesDuMenu(chef.droits)).flat();
-  expect(sans).not.toContain("Paramètres");
+test("« Paramètres » garde les préférences de colonnes et filtre les autres entrées", async () => {
+  const sans = await groupesDuMenu(chef.droits);
+  expect(sans.at(-1)).toEqual(["Paramètres", "Colonnes des listes"]);
   const seulImport = await groupesDuMenu([
     ...chef.droits,
     "stock.importer_stock_initial",
   ]);
-  expect(seulImport.at(-1)).toEqual(["Paramètres", "Import du stock initial"]);
+  expect(seulImport.at(-1)).toEqual([
+    "Paramètres",
+    "Colonnes des listes",
+    "Import du stock initial",
+  ]);
 });
 
 test("un site archivé reste dans la liste, avec son état en mots", async () => {

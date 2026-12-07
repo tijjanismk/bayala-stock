@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { ImprimerPdf } from "@/components/ImprimerPdf";
+import { useColonnes } from "@/pages/parametres/colonnes";
 import {
   appelerApi,
   lienExcel,
@@ -92,6 +93,16 @@ const COLONNES_JOURNAL = {
   entree: { libelle: "Entrée", genre: "nombre" },
   sortie: { libelle: "Sortie", genre: "nombre" },
 } as const satisfies Partial<Record<Colonne, SpecColonne>>;
+const ENTETES_JOURNAL = [
+  "nature_libelle",
+  "date_reelle",
+  "site_nom",
+  "article_nom",
+  "entree",
+  "sortie",
+  "stock_apres",
+  "auteur",
+] as const;
 const COLONNES_CORRECTIONS = {
   ...COLONNES_COMMUNES,
   numero: { libelle: "Geste", genre: "numero" },
@@ -131,6 +142,7 @@ function sommeDuJournal(valeur: string, cle: string): string {
  * filtres d'avant, sans le filtre du geste, avec le motif.
  */
 export function JournalMouvements({ corrections }: { corrections: boolean }) {
+  const { visible } = useColonnes("mouvements");
   const filtres = useFiltresDeLAdresse();
   const { site, articleId, auteurId, depuis, jusqua } = filtres;
   const nature = corrections
@@ -200,6 +212,10 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
   // « Stock après » et totaux : montrés quand le serveur les rend (un site et
   // un article filtrés, T891 ; un article, T893), jamais déduits de l'adresse.
   const avecStockApres = lignes.some((ligne) => ligne.stock_apres != null);
+  const entetes = ENTETES_JOURNAL.filter(
+    (colonne) =>
+      visible(colonne) && (colonne !== "stock_apres" || avecStockApres),
+  );
   const totaux = corrections ? null : premiere?.totaux;
   const titre = corrections ? "Corrections" : "Journal des mouvements";
   const auteurChoisi = auteurs.data?.elements.find((a) => a.id === auteurId);
@@ -358,17 +374,20 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                 </TableRow>
               ) : (
                 <TableRow>
-                  <EnteteTri tri={tri} colonne="nature_libelle" />
-                  <EnteteTri tri={tri} colonne="date_reelle" />
-                  <EnteteTri tri={tri} colonne="site_nom" />
-                  <EnteteTri tri={tri} colonne="article_nom" />
-                  <EnteteTri tri={tri} colonne="entree" droite />
-                  <EnteteTri tri={tri} colonne="sortie" droite />
-                  {avecStockApres && (
-                    // Ne se trie pas : il se lit ligne à ligne (T891).
-                    <TableHead className="text-right">Stock après</TableHead>
+                  {entetes.map((colonne) =>
+                    colonne === "stock_apres" ? (
+                      <TableHead key={colonne} className="text-right">
+                        Stock après
+                      </TableHead>
+                    ) : (
+                      <EnteteTri
+                        key={colonne}
+                        tri={tri}
+                        colonne={colonne}
+                        droite={COLONNES_JOURNAL[colonne].genre === "nombre"}
+                      />
+                    ),
                   )}
-                  <EnteteTri tri={tri} colonne="auteur" />
                 </TableRow>
               )}
             </TableHeader>
@@ -376,7 +395,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
               lignes={lignes}
               page={premiere}
               tri={tri}
-              colonnes={avecStockApres && !corrections ? 8 : 7}
+              colonnes={corrections ? 7 : entetes.length}
               formaterQuantite={corrections ? mouvementLisible : sommeDuJournal}
               ligne={(ligne) =>
                 corrections ? (
@@ -416,7 +435,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
                   <LigneDuJournal
                     key={ligne.mouvement_id}
                     ligne={ligne}
-                    avecStockApres={avecStockApres}
+                    colonnes={entetes}
                   />
                 )
               }

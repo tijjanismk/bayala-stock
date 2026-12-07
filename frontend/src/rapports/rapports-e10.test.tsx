@@ -106,6 +106,12 @@ function afficher(chemin: string, moi: Moi | null = null) {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem(
+    `bayala.colonnes.mouvements.${AUDITEUR.identifiant}`,
+  );
+  window.localStorage.removeItem(
+    `bayala.colonnes.audit.${AUDITEUR.identifiant}`,
+  );
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -527,6 +533,53 @@ function changement() {
 function pageAudit(total: number, elements: unknown[]) {
   return { depuis: "2026-08-28", jusqua: "2026-11-26", total, elements };
 }
+
+test("les colonnes des journaux masquent les cellules et conservent les liens et les groupes", async () => {
+  const mouvements = {
+    ...pageJournal(1, [
+      { ...mouvement(1), stock_apres: "20", groupe: "2026-11-26" },
+    ]),
+    groupe: "jour",
+  };
+  simuler({
+    "/api/sites": ok(SITES),
+    "/api/rapports/mouvements": ok(mouvements),
+    "/api/rapports/audit": ok(pageAudit(1, [changement()])),
+  });
+  const routeur = afficher("/parametres/colonnes", AUDITEUR);
+  const journal = within(
+    await screen.findByRole("group", { name: "Journal des mouvements" }),
+  );
+  fireEvent.click(journal.getByRole("checkbox", { name: "Sortie" }));
+  fireEvent.click(journal.getByRole("checkbox", { name: "Stock après" }));
+  const audit = within(screen.getByRole("group", { name: "Journal d'audit" }));
+  fireEvent.click(audit.getByRole("checkbox", { name: "Avant" }));
+
+  await routeur.navigate("/rapports/mouvements");
+  expect(
+    (
+      await screen.findByRole("link", { name: "Livraison LIV-901" })
+    ).getAttribute("href"),
+  ).toBe("/operations/901");
+  expect(screen.queryByRole("columnheader", { name: "Sortie" })).toBeNull();
+  expect(
+    screen.queryByRole("columnheader", { name: "Stock après" }),
+  ).toBeNull();
+  const colonnes = screen.getAllByRole("columnheader").length;
+  expect(screen.getAllByRole("cell")).toHaveLength(colonnes);
+  expect(
+    document.querySelector('th[scope="rowgroup"]')?.getAttribute("colspan"),
+  ).toBe(String(colonnes));
+
+  await routeur.navigate("/rapports/audit");
+  expect(
+    await screen.findByRole("link", { name: "articles, n° 12" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("columnheader", { name: "Avant" })).toBeNull();
+  expect(screen.getByRole("columnheader", { name: "Après" })).toBeTruthy();
+  expect(screen.queryByText("Riz 50 kg")).toBeNull();
+  expect(screen.getByText("Riz brisé 50 kg")).toBeTruthy();
+});
 
 test("audit : sans le droit, l'écran le dit et ne demande rien au serveur", async () => {
   const reseau = simuler({ "/api/rapports/audit": ok(pageAudit(0, [])) });

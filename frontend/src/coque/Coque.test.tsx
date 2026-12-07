@@ -305,7 +305,8 @@ describe("« Paramètres » se plie (E-40)", () => {
 
     fireEvent.click(titre());
     expect(titre().getAttribute("aria-expanded")).toBe("true");
-    expect(liens().slice(-4)).toEqual([
+    expect(liens().slice(-5)).toEqual([
+      "Colonnes des listes",
       "Sites",
       "Import des articles",
       "Import des clients",
@@ -315,7 +316,7 @@ describe("« Paramètres » se plie (E-40)", () => {
     const liste = document.getElementById(
       titre().getAttribute("aria-controls")!,
     )!;
-    expect(within(liste).getAllByRole("link")).toHaveLength(4);
+    expect(within(liste).getAllByRole("link")).toHaveLength(5);
 
     fireEvent.click(titre());
     expect(titre().getAttribute("aria-expanded")).toBe("false");

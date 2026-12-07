@@ -224,10 +224,28 @@ const chercher = () =>
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem("bayala.colonnes.livraisons.awa");
   vi.unstubAllGlobals();
 });
 
 describe("E-39 /livrer : le tableau", () => {
+  test("les colonnes masquées dans Paramètres retirent aussi les valeurs des lignes", async () => {
+    fauxServeur(() => json(200, page(TROIS)));
+    const routeur = afficher("/parametres/colonnes");
+    const choix = await screen.findByRole("group", { name: "À livrer" });
+    fireEvent.click(within(choix).getByRole("checkbox", { name: "Référence" }));
+    await routeur.navigate("/livrer");
+    await screen.findByText("Commandes à livrer du magasin Médine : 3");
+    expect(entetes()).not.toContain("Référence");
+    expect(screen.queryByText("FAC-2026-118")).toBeNull();
+    expect(within(lignes()[0]).getAllByRole("cell")).toHaveLength(
+      entetes().length,
+    );
+    expect(within(lignes()[0]).getByRole("link").getAttribute("href")).toBe(
+      "/commandes/50/livraison",
+    );
+  });
+
   test("chaque colonne s'affiche, dans l'ordre de la réponse : l'écran ne trie rien", async () => {
     const serveur = fauxServeur(() => json(200, page(TROIS)));
     afficher("/livrer");
@@ -235,46 +253,46 @@ describe("E-39 /livrer : le tableau", () => {
 
     // Le magasin courant est choisi : pas de colonne « Magasin ».
     expect(entetes()).toEqual([
-      "Commande",
-      "Date",
       "Client",
-      "Référence",
-      "Lignes",
       "Reste à livrer",
       "État",
+      "Commande",
+      "Date",
+      "Référence",
+      "Lignes au total",
     ]);
     // L'ordre rendu par le serveur, que rien n'explique : il est gardé.
     expect(lignes().map(cases)).toEqual([
       [
-        "CMD-50, Kiosque Coulibaly",
+        "Kiosque Coulibaly, commande CMD-50",
+        "4 lignes",
+        "Livrée en partie",
+        "CMD-50",
         "28/11/2026 08 h 30",
-        "Kiosque Coulibaly",
         "FAC-2026-118",
         "12",
-        "4",
-        "Livrée en partie",
       ],
       [
-        "CMD-7, Alimentation Traoré",
+        "Alimentation Traoré, commande CMD-7Badalabougou",
+        "1 ligne",
+        "Jamais livrée",
+        "CMD-7",
         "30/11/2026 16 h 45",
-        "Alimentation TraoréBadalabougou",
         "",
         "1",
-        "1",
-        "Jamais livrée",
       ],
       [
-        "CMD-42, Boutique Sidibé",
+        "Boutique Sidibé, commande CMD-42Médina Coura",
+        "3 lignes",
+        "Jamais livrée",
+        "CMD-42",
         "27/11/2026 10 h 00",
-        "Boutique SidibéMédina Coura",
         "",
         "3",
-        "3",
-        "Jamais livrée",
       ],
     ]);
     // Les nombres s'alignent à droite.
-    const [, , , , nombre, reste] = within(lignes()[0]).getAllByRole("cell");
+    const [, reste, , , , , nombre] = within(lignes()[0]).getAllByRole("cell");
     expect(nombre.className).toContain("text-right");
     expect(reste.className).toContain("text-right");
 
@@ -294,16 +312,16 @@ describe("E-39 /livrer : le tableau", () => {
     afficher("/livrer", { site: ENTREPOT });
     await screen.findByText("Commandes à livrer : 1");
     expect(entetes()).toEqual([
-      "Commande",
-      "Date",
       "Client",
-      "Magasin",
-      "Référence",
-      "Lignes",
       "Reste à livrer",
       "État",
+      "Commande",
+      "Date",
+      "Magasin",
+      "Référence",
+      "Lignes au total",
     ]);
-    expect(cases(lignes()[0])[3]).toBe("Kalaban");
+    expect(cases(lignes()[0])[5]).toBe("Kalaban");
     expect(serveur.lectures[0]).not.toHaveProperty("magasin");
   });
 
@@ -311,7 +329,7 @@ describe("E-39 /livrer : le tableau", () => {
     fauxServeur(() => json(200, page(TROIS)));
     const routeur = afficher("/livrer");
     const lien = await screen.findByRole("link", {
-      name: "CMD-7, Alimentation Traoré",
+      name: "Alimentation Traoré, commande CMD-7",
     });
     expect(lien.getAttribute("href")).toBe("/commandes/7/livraison");
     // Un seul lien par ligne, étiré sur elle (la ligne est son repère).
@@ -341,7 +359,7 @@ describe("E-39 /livrer : le tableau", () => {
     );
     afficher("/livrer");
     await screen.findByText("Commandes à livrer du magasin Médine : 2");
-    expect(lignes().map((l) => cases(l).at(-1))).toEqual([
+    expect(lignes().map((l) => cases(l)[2])).toEqual([
       "Jamais livrée",
       "Livrée en partie",
     ]);
@@ -397,9 +415,9 @@ describe("E-39 /livrer : le tri", () => {
     await screen.findByText("Commandes à livrer : 3");
     const boutons = within(tableau()).getAllByRole("button");
     expect(boutons.map((b) => b.textContent)).toEqual([
+      "Client",
       "Commande",
       "Date",
-      "Client",
     ]);
     for (const bouton of boutons) {
       expect(bouton.tagName).toBe("BUTTON");
@@ -443,10 +461,10 @@ describe("E-39 /livrer : le tri", () => {
     expect(screen.getByRole("button", { name: "Client" })).toBe(client);
     expect(document.activeElement).toBe(client);
     // L'ordre affiché reste celui de la réponse : l'écran n'a rien trié.
-    expect(lignes().map((l) => cases(l)[0])).toEqual([
-      "CMD-50, Kiosque Coulibaly",
-      "CMD-7, Alimentation Traoré",
-      "CMD-42, Boutique Sidibé",
+    expect(lignes().map((l) => cases(l)[3])).toEqual([
+      "CMD-50",
+      "CMD-7",
+      "CMD-42",
     ]);
 
     // Sur la colonne appliquée : le sens s'inverse.

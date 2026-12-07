@@ -214,7 +214,7 @@ def test_la_feuille_des_ecrans_n_ecrit_aucune_couleur():
 
 
 def test_les_messages_n_ont_pas_de_signe_dessine():
-    assert "url(" not in CSS
+    assert all("url(" not in corps for corps in corps_de(".messagelist"))
     assert any("background-image: none" in corps for corps in corps_de("ul.messagelist li"))
 
 
@@ -293,3 +293,5 @@ def test_collectstatic_sert_la_feuille_des_ecrans(tmp_path):
     with override_settings(STATIC_ROOT=tmp_path):
         call_command("collectstatic", interactive=False, verbosity=0)
     assert (tmp_path / "bayala" / "admin-ecrans.css").read_bytes() == FEUILLE.read_bytes()
+    for chemin in re.findall(r'mask-image: url\("([^\"]+)"\)', CSS):
+        assert (tmp_path / "bayala" / chemin).is_file()

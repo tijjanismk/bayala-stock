@@ -372,10 +372,45 @@ input[type="submit"].default,
     text-transform: none;
 }
 
-/* Place du « + » que Django dessine à droite de « Ajouter … ». */
-.object-tools a.addlink:link,
-.object-tools a.addlink:visited {
-    padding-right: 2.25rem;
+/* Les actions gardent leurs libellés. Les pictogrammes suivent la couleur du lien. */
+a:is(.addlink, .changelink, .inlinechangelink, .viewlink, .inlineviewlink, .viewsitelink, .deletelink) {
+    background-image: none;
+    padding-inline-start: 0;
+}
+
+.object-tools a:is(.addlink, .viewsitelink) {
+    background-image: none;
+    padding-inline: 1rem;
+}
+
+a:is(.addlink, .changelink, .inlinechangelink, .viewlink, .inlineviewlink, .viewsitelink, .deletelink)::before {
+    content: "";
+    display: inline-block;
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex: none;
+    margin-inline-end: 0.25rem;
+    vertical-align: -0.1875em;
+    background-color: currentColor;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}
+
+a.addlink::before {
+    mask-image: url("icones/ajouter.svg");
+}
+
+a:is(.changelink, .inlinechangelink)::before {
+    mask-image: url("icones/modifier.svg");
+}
+
+a:is(.viewlink, .inlineviewlink, .viewsitelink)::before {
+    mask-image: url("icones/afficher.svg");
+}
+
+a.deletelink::before {
+    mask-image: url("icones/supprimer.svg");
 }
 
 /* Recherche d'une liste : champ et bouton de 44 px, texte de 1 rem. */

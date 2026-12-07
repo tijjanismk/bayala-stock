@@ -24,6 +24,7 @@ import {
   type LigneRetour,
 } from "@/pages/commandes/liste-retours";
 import { peutRetourner } from "@/pages/commandes/retour";
+import { useColonnes } from "@/pages/parametres/colonnes";
 import { RefusLu } from "@/pages/saisie";
 import {
   choixDeLAdresse,
@@ -148,62 +149,88 @@ function Case({
  * remplacé se dit en mots, avec le lien de son remplaçant, et le corrigé dit
  * ce qu'il remplace (ADR 0020, ADR 0021).
  */
-function LigneDeRetour({ ligne }: { ligne: LigneRetour }) {
+function LigneDeRetour({
+  ligne,
+  visible,
+}: {
+  ligne: LigneRetour;
+  visible: (id: string) => boolean;
+}) {
   const remplace =
     ligne.remplace_operation_id != null && ligne.remplace_numero != null;
   return (
     <TableRow role="row" className={REPLI_LIGNE}>
-      <TableCell
-        role="cell"
-        className={cn(
-          "@max-[40rem]:self-center @min-[40rem]:whitespace-nowrap",
-          DEMI,
-        )}
-      >
-        <DateEtHeure iso={ligne.date_reelle} />
-      </TableCell>
+      {visible("date_reelle") && (
+        <TableCell
+          role="cell"
+          className={cn(
+            "@max-[40rem]:self-center @min-[40rem]:whitespace-nowrap",
+            DEMI,
+          )}
+        >
+          <DateEtHeure iso={ligne.date_reelle} />
+        </TableCell>
+      )}
       <TableCell role="cell" className={DEMI}>
         <LienDeLigne to={`/operations/${ligne.operation_id}`}>
           {ligne.numero}
         </LienDeLigne>
       </TableCell>
-      <TableCell role="cell" className={cn("min-w-40", ENTIER)}>
-        {ligne.client_nom}
-        {ligne.client_quartier && (
-          <span className="block text-sm text-muted-foreground">
-            {ligne.client_quartier}
+      {visible("client_nom") && (
+        <TableCell role="cell" className={cn("min-w-40", ENTIER)}>
+          {ligne.client_nom}
+          {ligne.client_quartier && (
+            <span className="block text-sm text-muted-foreground">
+              {ligne.client_quartier}
+            </span>
+          )}
+        </TableCell>
+      )}
+      {visible("commande_numero") && (
+        <Case colonne="commande_numero" className={DEMI}>
+          <LienDeLigne to={`/commandes/${ligne.commande_id}`}>
+            {ligne.commande_numero}
+          </LienDeLigne>
+        </Case>
+      )}
+      {visible("livraison_numero") && (
+        <Case colonne="livraison_numero" className={DEMI}>
+          {/* Repliée, à la hauteur du lien de la commande, sa voisine. */}
+          <span className="@max-[40rem]:inline-flex @max-[40rem]:min-h-11 @max-[40rem]:items-center">
+            {ligne.livraison_numero}
           </span>
-        )}
-      </TableCell>
-      <Case colonne="commande_numero" className={DEMI}>
-        <LienDeLigne to={`/commandes/${ligne.commande_id}`}>
-          {ligne.commande_numero}
-        </LienDeLigne>
-      </Case>
-      <Case colonne="livraison_numero" className={DEMI}>
-        {/* Repliée, à la hauteur du lien de la commande, sa voisine. */}
-        <span className="@max-[40rem]:inline-flex @max-[40rem]:min-h-11 @max-[40rem]:items-center">
-          {ligne.livraison_numero}
-        </span>
-      </Case>
-      <Case colonne="site_nom" className={cn("min-w-32", ENTIER)}>
-        {ligne.site_nom}
-      </Case>
-      <Case colonne="articles" className={CHIFFRE}>
-        {nombreLisible(ligne.articles)}
-      </Case>
-      <Case colonne="quantite" className={CHIFFRE}>
-        {quantiteLisible(ligne.quantite)}
-      </Case>
-      <Case colonne="cause_libelle" className={ENTIER}>
-        {ligne.cause_libelle}
-      </Case>
-      <Case colonne="motif" className={cn("min-w-44 break-words", ENTIER)}>
-        {ligne.motif}
-      </Case>
-      <Case colonne="auteur" className={ENTIER}>
-        {ligne.auteur}
-      </Case>
+        </Case>
+      )}
+      {visible("site_nom") && (
+        <Case colonne="site_nom" className={cn("min-w-32", ENTIER)}>
+          {ligne.site_nom}
+        </Case>
+      )}
+      {visible("articles") && (
+        <Case colonne="articles" className={CHIFFRE}>
+          {nombreLisible(ligne.articles)}
+        </Case>
+      )}
+      {visible("quantite") && (
+        <Case colonne="quantite" className={CHIFFRE}>
+          {quantiteLisible(ligne.quantite)}
+        </Case>
+      )}
+      {visible("cause_libelle") && (
+        <Case colonne="cause_libelle" className={ENTIER}>
+          {ligne.cause_libelle}
+        </Case>
+      )}
+      {visible("motif") && (
+        <Case colonne="motif" className={cn("min-w-44 break-words", ENTIER)}>
+          {ligne.motif}
+        </Case>
+      )}
+      {visible("auteur") && (
+        <Case colonne="auteur" className={ENTIER}>
+          {ligne.auteur}
+        </Case>
+      )}
       <Case
         colonne="document_etat"
         className={cn(
@@ -252,6 +279,7 @@ function LigneDeRetour({ ligne }: { ligne: LigneRetour }) {
 export function ListeRetours() {
   const [parametres, setParametres] = useSearchParams();
   const session = useSession();
+  const { visible } = useColonnes("retours");
   const sites = useSites();
   const site = magasinDeLAdresse(parametres.get("site"));
   const magasinId = entierPositif(parametres.get("magasin"));
@@ -411,8 +439,9 @@ export function ListeRetours() {
             </TableCaption>
             <TableHeader role="rowgroup">
               <TableRow role="row" className={REPLI_ENTETES}>
-                {(Object.keys(COLONNES) as (keyof typeof COLONNES)[]).map(
-                  (colonne) => (
+                {(Object.keys(COLONNES) as (keyof typeof COLONNES)[])
+                  .filter(visible)
+                  .map((colonne) => (
                     <EnteteTri
                       key={colonne}
                       tri={tri}
@@ -420,13 +449,16 @@ export function ListeRetours() {
                       droite={COLONNES[colonne].genre === "nombre"}
                       className={REPLI_ENTETE}
                     />
-                  ),
-                )}
+                  ))}
               </TableRow>
             </TableHeader>
             <TableBody role="rowgroup">
               {lignes.map((ligne) => (
-                <LigneDeRetour key={ligne.operation_id} ligne={ligne} />
+                <LigneDeRetour
+                  key={ligne.operation_id}
+                  ligne={ligne}
+                  visible={visible}
+                />
               ))}
             </TableBody>
           </Table>

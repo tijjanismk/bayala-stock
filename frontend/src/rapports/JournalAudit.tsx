@@ -15,6 +15,7 @@ import {
 import { useSession } from "@/coque/moi";
 import { Page } from "@/coque/Page";
 import { ImprimerPdf } from "@/components/ImprimerPdf";
+import { useColonnes } from "@/pages/parametres/colonnes";
 import {
   appelerApi,
   CLASSES_CHOIX,
@@ -75,6 +76,7 @@ const LIEN =
  */
 export function JournalAudit() {
   const session = useSession();
+  const { visible } = useColonnes("audit");
   const permis = session?.moi.droits.includes(DROIT_AUDIT) ?? false;
   const filtres = useFiltresDeLAdresse();
   const { auteurId, depuis, jusqua } = filtres;
@@ -176,9 +178,11 @@ export function JournalAudit() {
                 <EnteteTri tri={tri} colonne="quand" />
                 <EnteteTri tri={tri} colonne="table_libelle" />
                 <EnteteTri tri={tri} colonne="action_libelle" />
-                <EnteteTri tri={tri} colonne="auteur_nom" />
-                <TableHead>Avant</TableHead>
-                <TableHead>Après</TableHead>
+                {visible("auteur_nom") && (
+                  <EnteteTri tri={tri} colonne="auteur_nom" />
+                )}
+                {visible("avant") && <TableHead>Avant</TableHead>}
+                {visible("apres") && <TableHead>Après</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -203,27 +207,33 @@ export function JournalAudit() {
                     )}
                   </TableCell>
                   <TableCell>{ligne.action_libelle}</TableCell>
-                  <TableCell>
-                    {ligne.auteur_id !== null &&
-                    ligne.auteur_id !== undefined ? (
-                      <Link
-                        to={avec(filtres.parametres, {
-                          auteur: String(ligne.auteur_id),
-                        })}
-                        className={LIEN}
-                      >
-                        {ligne.auteur_nom}
-                      </Link>
-                    ) : (
-                      ligne.auteur_nom || "Hors de l'application"
-                    )}
-                  </TableCell>
-                  <TableCell className="min-w-48">
-                    <Instantane valeurs={ligne.avant_lisible} />
-                  </TableCell>
-                  <TableCell className="min-w-48">
-                    <Instantane valeurs={ligne.apres_lisible} />
-                  </TableCell>
+                  {visible("auteur_nom") && (
+                    <TableCell>
+                      {ligne.auteur_id !== null &&
+                      ligne.auteur_id !== undefined ? (
+                        <Link
+                          to={avec(filtres.parametres, {
+                            auteur: String(ligne.auteur_id),
+                          })}
+                          className={LIEN}
+                        >
+                          {ligne.auteur_nom}
+                        </Link>
+                      ) : (
+                        ligne.auteur_nom || "Hors de l'application"
+                      )}
+                    </TableCell>
+                  )}
+                  {visible("avant") && (
+                    <TableCell className="min-w-48">
+                      <Instantane valeurs={ligne.avant_lisible} />
+                    </TableCell>
+                  )}
+                  {visible("apres") && (
+                    <TableCell className="min-w-48">
+                      <Instantane valeurs={ligne.apres_lisible} />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

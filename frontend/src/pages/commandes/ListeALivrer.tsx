@@ -28,6 +28,7 @@ import {
 } from "@/pages/commandes/liste-a-livrer";
 import { DateEtHeure } from "@/pages/commandes/ListeRetours";
 import { cheminLivraison } from "@/pages/commandes/livraison";
+import { useColonnes } from "@/pages/parametres/colonnes";
 import { lireRefus, RefusLu, type Refus } from "@/pages/saisie";
 import { EnteteTri } from "@/rapports/ComposantsTri";
 import {
@@ -55,8 +56,8 @@ const TRIS = {
 // Sous 640 px de cadre (`Table` est un conteneur de requêtes), la table se
 // replie sans défilement horizontal, comme la table des lignes d'un geste
 // (E-21) et la liste des retours (E-34) : chaque commande devient une grille
-// de six colonnes. En tête, le numéro et la date, puis le client ; dessous,
-// chaque autre case avec son petit libellé. Seuls les trois boutons de tri
+// de six colonnes. Le client, le reste et l'état se lisent avant le numéro,
+// la date et les autres détails. Seuls les trois boutons de tri
 // restent au-dessus des commandes. Les rôles sont écrits : la table repliée
 // garde sa sémantique.
 export const REPLI_LIGNE =
@@ -100,65 +101,88 @@ export function Case({
 /**
  * Une commande à livrer : chaque mot et chaque nombre vient de la réponse du
  * serveur. La ligne entière mène à l'écran de la livraison ; son lien dit le
- * numéro et le client.
+ * client et le numéro.
  */
 function LigneALivrer({
   commande,
   avecMagasin,
+  visible,
 }: {
   commande: CommandeALivrer;
   avecMagasin: boolean;
+  visible: (id: string) => boolean;
 }) {
   return (
     <TableRow role="row" className={cn("relative", REPLI_LIGNE)}>
       <TableCell
         role="cell"
-        className={cn("py-0 @min-[40rem]:whitespace-nowrap", DEMI)}
+        className={cn("min-w-0 @min-[40rem]:min-w-40", ENTIER)}
       >
-        <LienDeLigne to={cheminLivraison(commande.id)} etire>
-          {commande.numero}
-          <span className="sr-only">, {commande.client_nom}</span>
+        <LienDeLigne
+          to={cheminLivraison(commande.id)}
+          etire
+          className="max-w-full [overflow-wrap:anywhere]"
+        >
+          {commande.client_nom}
+          <span className="sr-only">, commande {commande.numero}</span>
         </LienDeLigne>
-      </TableCell>
-      <TableCell role="cell" className={cn("@max-[40rem]:self-center", DEMI)}>
-        {/* À l'étroit, la date se coupe entre le jour et l'heure. */}
-        <DateEtHeure iso={commande.date_reelle} />
-      </TableCell>
-      <TableCell role="cell" className={cn("min-w-40", ENTIER)}>
-        {commande.client_nom}
         {commande.client_quartier && (
-          <span className="block text-sm text-muted-foreground">
+          <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {commande.client_quartier}
           </span>
         )}
       </TableCell>
+      <Case libelle="Reste à livrer" className={cn(CHIFFRE, "font-semibold")}>
+        {nombreLisible(commande.lignes_a_livrer)}{" "}
+        {commande.lignes_a_livrer === 1 ? "ligne" : "lignes"}
+      </Case>
+      <Case
+        libelle="État"
+        className={cn("@min-[40rem]:whitespace-nowrap", DEMI)}
+      >
+        {commande.livraison_commencee ? "Livrée en partie" : "Jamais livrée"}
+      </Case>
+      {visible("numero") && (
+        <Case
+          libelle="Commande"
+          className={cn(
+            "text-sm text-muted-foreground [overflow-wrap:anywhere]",
+            DEMI,
+          )}
+        >
+          {commande.numero}
+        </Case>
+      )}
+      {visible("date_reelle") && (
+        <Case
+          libelle="Date"
+          className={cn("text-sm text-muted-foreground", DEMI)}
+        >
+          <DateEtHeure iso={commande.date_reelle} />
+        </Case>
+      )}
       {avecMagasin && (
         <Case libelle="Magasin" className={ENTIER}>
           {commande.magasin_nom}
         </Case>
       )}
-      <Case
-        libelle="Référence"
-        className={cn(
-          "break-words",
-          ENTIER,
-          !commande.reference && "@max-[40rem]:hidden",
-        )}
-      >
-        {commande.reference}
-      </Case>
-      <Case libelle="Lignes" className={CHIFFRE}>
-        {nombreLisible(commande.nombre_lignes)}
-      </Case>
-      <Case libelle="Reste à livrer" className={CHIFFRE}>
-        {nombreLisible(commande.lignes_a_livrer)}
-      </Case>
-      <Case
-        libelle="État"
-        className={cn("@min-[40rem]:whitespace-nowrap", ENTIER)}
-      >
-        {commande.livraison_commencee ? "Livrée en partie" : "Jamais livrée"}
-      </Case>
+      {visible("reference") && (
+        <Case
+          libelle="Référence"
+          className={cn(
+            "break-words",
+            ENTIER,
+            !commande.reference && "@max-[40rem]:hidden",
+          )}
+        >
+          {commande.reference}
+        </Case>
+      )}
+      {visible("nombre_lignes") && (
+        <Case libelle="Lignes au total" className={CHIFFRE}>
+          {nombreLisible(commande.nombre_lignes)}
+        </Case>
+      )}
     </TableRow>
   );
 }
@@ -175,6 +199,8 @@ function LigneALivrer({
 export function ListeALivrer() {
   const site = useSession()?.site ?? null;
   const magasin = site?.nature === "magasin" ? site : null;
+  const { visible } = useColonnes("livraisons");
+  const avecMagasin = !magasin && visible("magasin");
   const [page, setPage] = useState(1);
   const [filtres, setFiltres] = useState(SANS_FILTRE);
   const reglage = useReglage<Colonne, never>(TRIS, {});
@@ -316,33 +342,9 @@ export function ListeALivrer() {
               <TableRow role="row" className={REPLI_ENTETES}>
                 <EnteteTri
                   tri={tri}
-                  colonne="numero"
-                  className={REPLI_ENTETE}
-                />
-                <EnteteTri
-                  tri={tri}
-                  colonne="date_reelle"
-                  className={REPLI_ENTETE}
-                />
-                <EnteteTri
-                  tri={tri}
                   colonne="client_nom"
                   className={REPLI_ENTETE}
                 />
-                {!magasin && (
-                  <TableHead role="columnheader" className={SANS_TRI}>
-                    Magasin
-                  </TableHead>
-                )}
-                <TableHead role="columnheader" className={SANS_TRI}>
-                  Référence
-                </TableHead>
-                <TableHead
-                  role="columnheader"
-                  className={cn("text-right", SANS_TRI)}
-                >
-                  Lignes
-                </TableHead>
                 <TableHead
                   role="columnheader"
                   className={cn("text-right", SANS_TRI)}
@@ -352,6 +354,38 @@ export function ListeALivrer() {
                 <TableHead role="columnheader" className={SANS_TRI}>
                   État
                 </TableHead>
+                {visible("numero") && (
+                  <EnteteTri
+                    tri={tri}
+                    colonne="numero"
+                    className={REPLI_ENTETE}
+                  />
+                )}
+                {visible("date_reelle") && (
+                  <EnteteTri
+                    tri={tri}
+                    colonne="date_reelle"
+                    className={REPLI_ENTETE}
+                  />
+                )}
+                {avecMagasin && (
+                  <TableHead role="columnheader" className={SANS_TRI}>
+                    Magasin
+                  </TableHead>
+                )}
+                {visible("reference") && (
+                  <TableHead role="columnheader" className={SANS_TRI}>
+                    Référence
+                  </TableHead>
+                )}
+                {visible("nombre_lignes") && (
+                  <TableHead
+                    role="columnheader"
+                    className={cn("text-right", SANS_TRI)}
+                  >
+                    Lignes au total
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody role="rowgroup">
@@ -359,7 +393,8 @@ export function ListeALivrer() {
                 <LigneALivrer
                   key={commande.id}
                   commande={commande}
-                  avecMagasin={!magasin}
+                  avecMagasin={avecMagasin}
+                  visible={visible}
                 />
               ))}
             </TableBody>
