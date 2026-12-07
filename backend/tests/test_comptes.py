@@ -143,6 +143,72 @@ def test_un_superutilisateur_desactive_n_entre_plus(client):
     assert reponse.status_code == 302  # renvoyé à la page de connexion
 
 
+def test_creation_du_compte_attribue_les_roles_et_le_site_en_un_enregistrement(client):
+    client.force_login(superutilisateur())
+    site = magasin()
+    groupe = Group.objects.create(name="Gestionnaire de magasin")
+    autre_groupe = Group.objects.create(name="Lecture locale")
+    droit = Permission.objects.get(content_type__app_label="commandes", codename="livrer")
+    groupe.permissions.add(droit)
+
+    adresse = "/admin/comptes/utilisateur/add/"
+    page = client.get(adresse)
+    assert page.status_code == 200
+    formulaire = page.context["adminform"].form
+    assert formulaire.fields["groups"].label == "Rôles attribués"
+    assert "is_superuser" not in formulaire.fields
+    [en_ligne] = page.context["inline_admin_formsets"]
+    prefixe = en_ligne.formset.prefix
+    assert en_ligne.formset.total_form_count() == 1
+
+    reponse = client.post(
+        adresse,
+        {
+            "username": "awa",
+            "first_name": "Awa",
+            "last_name": "Traoré",
+            "groups": [groupe.pk, autre_groupe.pk],
+            "usable_password": "true",
+            "password1": MOT_DE_PASSE,
+            "password2": MOT_DE_PASSE,
+            f"{prefixe}-TOTAL_FORMS": "1",
+            f"{prefixe}-INITIAL_FORMS": "0",
+            f"{prefixe}-0-site": site.pk,
+        },
+    )
+    assert reponse.status_code == 302, reponse.context and reponse.context["errors"]
+    utilisateur = Utilisateur.objects.get(username="awa")
+    assert utilisateur.check_password(MOT_DE_PASSE)
+    assert set(utilisateur.groups.all()) == {groupe, autre_groupe}
+    assert utilisateur.has_perm("commandes.livrer")
+    assert SiteAutorise.objects.get(utilisateur=utilisateur).site == site
+    assert utilisateur.is_active and not utilisateur.is_staff and not utilisateur.is_superuser
+
+
+def test_liste_des_comptes_filtre_par_role_et_montre_les_affectations(client):
+    site = magasin()
+    awa = compte("awa", site, first_name="Awa", last_name="Traoré")
+    role = Group.objects.create(name="Gestionnaire de magasin")
+    awa.groups.add(role)
+    compte("binta", is_active=False)
+    client.force_login(superutilisateur())
+
+    page = client.get("/admin/comptes/utilisateur/", {"groups__id__exact": role.pk})
+    assert list(page.context["cl"].result_list) == [awa]
+    texte = page.content.decode()
+    for libelle in ("Gérer les rôles", "Awa Traoré", role.name, "Sites rattachés", site.code):
+        assert libelle in texte
+
+    liste_roles = client.get("/admin/auth/group/")
+    assert liste_roles.context["title"] == "Rôles"
+    [groupe] = liste_roles.context["cl"].result_list
+    assert groupe == role and groupe.nombre_membres == 1
+    assert (
+        f'href="/admin/comptes/utilisateur/?groups__id__exact={role.pk}"'
+        in liste_roles.content.decode()
+    )
+
+
 # Identifiant sans la casse (T129)
 
 

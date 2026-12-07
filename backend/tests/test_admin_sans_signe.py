@@ -60,7 +60,7 @@ def riz():
         ("/admin/referentiels/article/", "Archivé"),
         ("/admin/referentiels/client/", "Archivé"),
         ("/admin/referentiels/unite/", "Archivé"),
-        ("/admin/comptes/utilisateur/", "Statut équipe"),
+        ("/admin/comptes/utilisateur/", "Actif"),
     ],
 )
 def test_une_colonne_oui_non_est_dite_en_mots(admin_client, magasin, riz, adresse, colonne):

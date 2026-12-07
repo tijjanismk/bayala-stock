@@ -239,7 +239,11 @@ annulé. Ce libellé vaut aussi dans les rapports et les impressions.
   Le lien « Administration » est accessible depuis leur compte. L'administration
   reprend la marque, le fond clair et les cartes de Bayala, avec un lien de retour
   à l'application.
-- Les comptes, groupes, droits et sites se gèrent dans l'administration (H38).
+- La liste des utilisateurs de l'administration affiche les rôles, les sites
+  rattachés et l'état de chaque compte. La création attribue les rôles et les
+  sites dans le même formulaire. « Gérer les rôles » ouvre les groupes et leurs
+  permissions. La fiche d'un utilisateur place les droits individuels et le
+  statut de superutilisateur dans « Accès avancé » (H38).
 - L'inventaire part d'un comptage physique par site. Les écarts sont appliqués
   au stock à la date de validation. La correction ajuste directement la quantité
   des articles saisis et exige un motif. Elle relève des superutilisateurs (H9).
