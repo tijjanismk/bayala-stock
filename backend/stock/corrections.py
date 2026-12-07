@@ -1,9 +1,7 @@
 """Geste « correction » : ajustement du stock d'un site (H9, M-4, T75).
 
-Ordre (`stock/gestes.py`) : clé déjà connue (rejeu rendu tel quel, avant le
-droit, T72) ; droit `stock.corriger_stock` (T77 ; un utilisateur inactif reçoit
-ce refus, pas `SiteNonAutorise`) ; lignes et quantités signées
-(`lire_quantite_signee`, T76) ; motif obligatoire ; puis un seul appel au
+Ordre : superutilisateur actif, clé déjà connue (`stock/gestes.py`), puis lignes et quantités
+signées (`lire_quantite_signee`, T76) et motif obligatoire ; puis un seul appel au
 service de M-3, qui ne refuse rien faute de stock : une correction peut laisser un
 stock négatif, même à une date passée (ADR 0027).
 Une correction qui répare un geste en cite le numéro dans son motif (ADR 0003,
@@ -14,15 +12,14 @@ from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
+from comptes.portes import DROIT_SUPERUTILISATEUR, MESSAGE_SUPERUTILISATEUR
 from metier.erreurs import RefusMetier
 from metier.quantites import lire_quantite_signee
 from referentiels.models import Site
 
-from .gestes import exiger_droit, lire_lignes, rejeu
+from .gestes import lire_lignes, rejeu
 from .models import Nature
 from .services import Enregistrement, enregistrer_operation
-
-DROIT = "stock.corriger_stock"
 
 
 def corriger_stock(
@@ -36,10 +33,11 @@ def corriger_stock(
     maintenant: datetime | None = None,
 ) -> Enregistrement:
     """Enregistre une correction, ou lève `RefusMetier`, `SiteNonAutorise`, `CleDejaUtilisee`."""
+    if not (utilisateur.is_active and utilisateur.is_superuser):
+        raise RefusMetier(MESSAGE_SUPERUTILISATEUR, droit=DROIT_SUPERUTILISATEUR)
     deja = rejeu(utilisateur, cle, Nature.CORRECTION)
     if deja is not None:
         return deja
-    exiger_droit(utilisateur, DROIT, "de corriger le stock")
     lues = lire_lignes(
         lignes, lire_quantite_signee, "Une correction porte au moins un article.", site
     )

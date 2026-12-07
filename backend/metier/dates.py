@@ -1,4 +1,4 @@
-"""Dates réelles : jamais de futur, antidatage borné par deux droits, ordre des gestes liés.
+"""Dates réelles : jamais de futur, antidatage par le superutilisateur, ordre des gestes liés.
 
 Les jours se comptent en jours du calendrier à Bamako (T23, T41) ; l'heure
 présente est donnée par l'appelant.
@@ -10,8 +10,7 @@ from zoneinfo import ZoneInfo
 from .erreurs import RefusMetier
 
 FUSEAU = ZoneInfo("Africa/Bamako")
-JOURS_ANTIDATER = 2  # droit stock.antidater : veille et avant-veille (H35)
-JOURS_ANTIDATER_LONG = 7  # droit stock.antidater_long : sept jours (H35, T34)
+JOURS_ANTIDATER_LONG = 7  # les gestes ordinaires restent bornés à sept jours (H35)
 
 
 def _exiger_fuseau(moment: datetime, nom: str) -> None:
@@ -32,11 +31,10 @@ def controler_date_reelle(
     date_reelle: datetime,
     maintenant: datetime,
     *,
-    antidater: bool,
-    antidater_long: bool,
+    superutilisateur: bool,
     libre: bool = False,
 ) -> None:
-    """Refuse le futur et l'antidatage que les droits de l'utilisateur ne couvrent pas.
+    """Refuse le futur et réserve l'antidatage au superutilisateur.
 
     `libre` : aucun plafond d'antidatage, seul le futur est refusé. Réservé par l'appelant à
     « annuler et remplacer » du superutilisateur (ADR 0020, M-18)."""
@@ -44,28 +42,19 @@ def controler_date_reelle(
     _exiger_fuseau(maintenant, "maintenant")
     if date_reelle > maintenant:
         raise RefusMetier("La date réelle ne peut pas être dans le futur.")
-    if libre:
+    if libre and superutilisateur:
         return
 
     jours = (jour_a_bamako(maintenant) - jour_a_bamako(date_reelle)).days
     if jours == 0:
         return
+    if not superutilisateur:
+        raise RefusMetier(
+            "Seul un superutilisateur peut dater une opération d'un jour précédent.", jours=jours
+        )
     if jours > JOURS_ANTIDATER_LONG:
         raise RefusMetier(
             f"La date réelle ne remonte pas à plus de {JOURS_ANTIDATER_LONG} jours.",
-            jours=jours,
-        )
-    if jours > JOURS_ANTIDATER:
-        if not antidater_long:
-            raise RefusMetier(
-                f"Dater de plus de {JOURS_ANTIDATER} jours en arrière demande le droit "
-                "« antidater long ».",
-                jours=jours,
-            )
-        return
-    if not (antidater or antidater_long):
-        raise RefusMetier(
-            "Dater un jour précédent demande le droit « antidater ».",
             jours=jours,
         )
 

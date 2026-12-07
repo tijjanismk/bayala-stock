@@ -233,10 +233,10 @@ def test_les_livraisons_d_une_commande_d_un_autre_site_rendent_404(
     assert reponse.json() == {"detail": "Commande inconnue."}
 
 
-def test_une_reprise_datee_de_la_livraison_relue_par_l_api(livraison, magasin, riz):
+def test_une_reprise_datee_de_la_livraison_relue_par_l_api(chef, livraison, magasin, riz):
     """T117, T204 : la date de la livraison, lue par l'API puis renvoyée telle quelle pour
     une reprise, n'est pas refusée comme antérieure à la livraison."""
-    chef_ = connecte(compte(magasin, droits=[RETOUR, "stock.antidater"]))
+    chef_ = connecte(chef)
     lue = lire(chef_, f"/commandes/{livraison.commande_id}/livraisons").json()
     date_livraison = lue["elements"][0]["date_reelle"]
     assert date_livraison.endswith("Z")  # UTC, comme avant

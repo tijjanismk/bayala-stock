@@ -1,4 +1,4 @@
-"""Dates réelles : pas de futur, antidatage à deux droits (H35, T34, T41), ordre (H45, B7)."""
+"""Dates réelles : pas de futur, antidatage par le superutilisateur (H35), ordre (H45)."""
 
 from datetime import UTC, datetime, timedelta, timezone
 
@@ -14,9 +14,8 @@ from metier.dates import (
 from metier.erreurs import RefusMetier
 
 MAINTENANT = datetime(2026, 11, 23, 10, 0, tzinfo=FUSEAU)
-SANS_DROIT = {"antidater": False, "antidater_long": False}
-ANTIDATER = {"antidater": True, "antidater_long": False}
-ANTIDATER_LONG = {"antidater": False, "antidater_long": True}
+SANS_DROIT = {"superutilisateur": False}
+SUPERUTILISATEUR = {"superutilisateur": True}
 
 
 def il_y_a(jours: int, heure: int = 9) -> datetime:
@@ -34,13 +33,12 @@ def test_le_futur_est_refuse_meme_avec_tous_les_droits():
         controler_date_reelle(
             MAINTENANT + timedelta(seconds=1),
             MAINTENANT,
-            antidater=True,
-            antidater_long=True,
+            **SUPERUTILISATEUR,
         )
 
 
 def test_la_veille_est_refusee_sans_le_droit():
-    with pytest.raises(RefusMetier, match="« antidater »"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         controler_date_reelle(il_y_a(1, heure=23), MAINTENANT, **SANS_DROIT)
 
 
@@ -54,31 +52,19 @@ def test_les_jours_se_comptent_au_calendrier_pas_par_24_heures():
         )
 
 
-@pytest.mark.parametrize("jours", [1, 2])
-def test_avec_antidater_la_veille_et_l_avant_veille_passent(jours):
-    controler_date_reelle(il_y_a(jours, heure=0), MAINTENANT, **ANTIDATER)
-
-
-@pytest.mark.parametrize("jours", [3, 7, 8])
-def test_avec_antidater_trois_jours_et_plus_sont_refuses(jours):
-    with pytest.raises(RefusMetier):
-        controler_date_reelle(il_y_a(jours), MAINTENANT, **ANTIDATER)
-
-
 @pytest.mark.parametrize("jours", [1, 2, 3, 7])
-def test_avec_antidater_long_sept_jours_passent(jours):
-    controler_date_reelle(il_y_a(jours, heure=0), MAINTENANT, **ANTIDATER_LONG)
+def test_le_superutilisateur_antidate_jusqu_a_sept_jours(jours):
+    controler_date_reelle(il_y_a(jours, heure=0), MAINTENANT, **SUPERUTILISATEUR)
 
 
-@pytest.mark.parametrize("droits", [ANTIDATER_LONG, {"antidater": True, "antidater_long": True}])
-def test_avec_antidater_long_huit_jours_sont_refuses(droits):
+def test_huit_jours_sont_refuses_pour_une_operation_ordinaire():
     with pytest.raises(RefusMetier, match="plus de 7 jours"):
-        controler_date_reelle(il_y_a(8, heure=23), MAINTENANT, **droits)
+        controler_date_reelle(il_y_a(8, heure=23), MAINTENANT, **SUPERUTILISATEUR)
 
 
-def test_trois_jours_demandent_antidater_long():
-    with pytest.raises(RefusMetier, match="« antidater long »") as refus:
-        controler_date_reelle(il_y_a(3), MAINTENANT, **ANTIDATER)
+def test_trois_jours_demandent_le_superutilisateur():
+    with pytest.raises(RefusMetier, match="superutilisateur") as refus:
+        controler_date_reelle(il_y_a(3), MAINTENANT, **SANS_DROIT)
     assert refus.value.details == {"jours": 3}
 
 
@@ -94,7 +80,7 @@ def test_une_date_d_un_autre_fuseau_compte_au_jour_de_bamako():
     plus_deux = timezone(timedelta(hours=2))
     date_reelle = datetime(2026, 11, 23, 0, 30, tzinfo=plus_deux)
     assert jour_a_bamako(date_reelle).isoformat() == "2026-11-22"
-    with pytest.raises(RefusMetier, match="« antidater »"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         controler_date_reelle(date_reelle, MAINTENANT, **SANS_DROIT)
 
 
@@ -136,15 +122,6 @@ def test_aucun_geste_avant_le_stock_initial_du_site():
 def test_l_ordre_compare_les_instants_quel_que_soit_le_fuseau():
     parent = datetime(2026, 11, 20, 10, 0, tzinfo=FUSEAU)
     controler_ordre(parent.astimezone(UTC), parent, geste="retour", parent="livraison")
-
-
-def test_borne_d_antidater_j_moins_2_a_23_h_59_acceptee():
-    controler_date_reelle(datetime(2026, 11, 21, 23, 59, tzinfo=FUSEAU), MAINTENANT, **ANTIDATER)
-
-
-def test_borne_d_antidater_j_moins_3_a_00_h_00_refusee():
-    with pytest.raises(RefusMetier, match="« antidater long »"):
-        controler_date_reelle(datetime(2026, 11, 20, 0, 0, tzinfo=FUSEAU), MAINTENANT, **ANTIDATER)
 
 
 # Début d'un jour à Bamako (M-11, T23)
@@ -199,7 +176,7 @@ def test_une_date_hors_du_calendrier_est_un_refus_pas_une_erreur():
     with pytest.raises(RefusMetier, match="hors du calendrier"):
         jour_a_bamako(extreme)
     with pytest.raises(RefusMetier, match="hors du calendrier"):
-        controler_date_reelle(extreme, MAINTENANT, antidater=True, antidater_long=True)
+        controler_date_reelle(extreme, MAINTENANT, **SUPERUTILISATEUR)
 
 
 # Date libre : « annuler et remplacer » du superutilisateur, sans plafond (ADR 0020, M-18)
@@ -207,13 +184,18 @@ def test_une_date_hors_du_calendrier_est_un_refus_pas_une_erreur():
 
 def test_une_date_libre_n_a_pas_de_plafond_d_antidatage():
     for jours in (3, 8, 400):
-        controler_date_reelle(il_y_a(jours), MAINTENANT, libre=True, **SANS_DROIT)
+        controler_date_reelle(il_y_a(jours), MAINTENANT, libre=True, **SUPERUTILISATEUR)
+
+
+def test_la_date_libre_ne_donne_pas_le_droit_d_antidater():
+    with pytest.raises(RefusMetier, match="superutilisateur"):
+        controler_date_reelle(il_y_a(1), MAINTENANT, libre=True, **SANS_DROIT)
 
 
 def test_une_date_libre_refuse_encore_le_futur_et_l_absence_de_fuseau():
     with pytest.raises(RefusMetier, match="futur"):
         controler_date_reelle(
-            MAINTENANT + timedelta(seconds=1), MAINTENANT, libre=True, **SANS_DROIT
+            MAINTENANT + timedelta(seconds=1), MAINTENANT, libre=True, **SUPERUTILISATEUR
         )
     with pytest.raises(RefusMetier, match="fuseau"):
-        controler_date_reelle(datetime(2026, 1, 1), MAINTENANT, libre=True, **SANS_DROIT)
+        controler_date_reelle(datetime(2026, 1, 1), MAINTENANT, libre=True, **SUPERUTILISATEUR)

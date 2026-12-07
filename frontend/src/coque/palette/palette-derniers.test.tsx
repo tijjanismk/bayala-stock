@@ -10,7 +10,6 @@ import {
   chef,
   depot,
   json,
-  magasin,
   monter,
   nonConnecte,
   poserCookieCsrf,
@@ -342,7 +341,10 @@ describe("gestes Entrée et Correction sur un article trouvé", () => {
     ["Entrée de SUC-001 Sucre 50 kg", "/entree?article=3"],
     ["Correction de SUC-001 Sucre 50 kg", "/correction?article=3"],
   ])("« %s » mène à %s", async (nom, chemin) => {
-    reseau(chef, { "GET /api/sites": () => json(200, []) });
+    reseau(
+      { ...chef, superutilisateur: true },
+      { "GET /api/sites": () => json(200, []) },
+    );
     const { routeur } = monter("/");
     await ouvrirLaPalette();
     fireEvent.change(screen.getByRole("combobox", { name: "Rechercher" }), {
@@ -356,8 +358,8 @@ describe("gestes Entrée et Correction sur un article trouvé", () => {
     );
   });
 
-  test("chacun selon son droit : sans la correction, l'entrée seule", async () => {
-    reseau(magasin);
+  test("le chef peut saisir une entrée, la correction requiert un superutilisateur", async () => {
+    reseau(chef);
     monter("/");
     await ouvrirLaPalette();
     fireEvent.change(screen.getByRole("combobox", { name: "Rechercher" }), {

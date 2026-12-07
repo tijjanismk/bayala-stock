@@ -348,7 +348,7 @@ def _relever(site: int, article: int) -> tuple[Decimal, datetime]:
 
 
 def _controler_heure(utilisateur, compte_le: object, maintenant: datetime) -> None:
-    """Jamais future ; antidatée selon les droits `antidater` (H35, T841)."""
+    """Jamais future ; antidatée par le superutilisateur seul (H35, T841)."""
     if not isinstance(compte_le, datetime):
         message = "L'heure du comptage est une date et une heure."
         raise RefusMetier(message, champs={"compte_le": message})
@@ -356,8 +356,7 @@ def _controler_heure(utilisateur, compte_le: object, maintenant: datetime) -> No
         controler_date_reelle(
             compte_le,
             maintenant,
-            antidater=utilisateur.has_perm("stock.antidater"),
-            antidater_long=utilisateur.has_perm("stock.antidater_long"),
+            superutilisateur=utilisateur.is_active and utilisateur.is_superuser,
         )
     except RefusMetier as refus:
         message = refus.message.replace("La date réelle", "L'heure du comptage")

@@ -21,7 +21,6 @@ from comptes.perimetre import (
     sites_de_livraison,
 )
 from referentiels.models import Article, Client, Site
-from stock.corrections import DROIT as DROIT_CORRECTION
 from stock.entrees import DROIT as DROIT_ENTREE
 from stock.entrees import saisir_entree
 from stock.models import Mouvement, Nature, Operation, Solde
@@ -294,7 +293,7 @@ def test_le_compte_du_magasin_reste_refuse_sur_son_depot_pour_les_autres_gestes(
     chef, magasin, depot, riz
 ):
     entree(chef, depot, (riz, "10"))
-    vendeur = compte(magasin, droits=(*MAGASIN, DROIT_ENTREE, DROIT_CORRECTION, DROIT_ENVOI))
+    vendeur = compte(magasin, droits=(*MAGASIN, DROIT_ENTREE, "stock.corriger_stock", DROIT_ENVOI))
     navigateur = connecte(vendeur)
     lignes = [{"article": riz.pk, "quantite": "1"}]
 

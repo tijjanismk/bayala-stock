@@ -298,6 +298,7 @@ function afficher(
           droits,
           sites: [site],
           superutilisateur: droits.includes(SUPER_UTILISATEUR),
+          administration: false,
         },
         site,
         deconnecter: async () => null,

@@ -1,5 +1,4 @@
-"""Date du jour obligatoire (H35 révisée le 2026-12-03) : aucun groupe proposé n'antidate ;
-plus tôt le même jour reste libre ; le droit donné à la main dans l'admin vaut encore."""
+"""Date du jour pour les comptes ordinaires (H35), même avec les anciens droits."""
 
 import io
 import uuid
@@ -71,9 +70,9 @@ def test_un_membre_d_un_groupe_propose_ne_date_ni_de_la_veille_ni_d_avant(
     awa = membre(django_user_model, groupe, magasin)
     assert awa.has_perm("stock.saisir_entree")
 
-    with pytest.raises(RefusMetier, match="droit « antidater »"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         entree(awa, magasin, riz, il_y_a(1))
-    with pytest.raises(RefusMetier, match="droit « antidater long »"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         entree(awa, magasin, riz, il_y_a(3))
     assert not Operation.objects.exists()
 
@@ -90,21 +89,16 @@ def test_plus_tot_le_meme_jour_reste_libre_pour_un_membre_d_un_groupe_propose(
     assert Operation.objects.get().date_reelle == minuit
 
 
-def test_le_droit_antidater_donne_a_la_main_permet_la_veille_et_l_avant_veille(
-    django_user_model, magasin, riz
-):
-    awa = avec_droit(membre(django_user_model, "Gestionnaire de magasin", magasin), "antidater")
-
-    entree(awa, magasin, riz, il_y_a(1))
-    entree(awa, magasin, riz, il_y_a(2))
-    with pytest.raises(RefusMetier, match="droit « antidater long »"):
-        entree(awa, magasin, riz, il_y_a(3))
-    assert Operation.objects.count() == 2
+@pytest.mark.parametrize("droit", ["antidater", "antidater_long"])
+def test_un_ancien_droit_d_antidater_ne_suffit_plus(django_user_model, magasin, riz, droit):
+    chef = avec_droit(membre(django_user_model, "Chef", magasin), droit)
+    with pytest.raises(RefusMetier, match="superutilisateur"):
+        entree(chef, magasin, riz, il_y_a(1))
+    assert not Operation.objects.exists()
 
 
-def test_le_droit_antidater_long_donne_a_la_main_permet_sept_jours(django_user_model, magasin, riz):
-    chef = avec_droit(membre(django_user_model, "Chef", magasin), "antidater_long")
-
+def test_seul_le_superutilisateur_antidate_jusqu_a_sept_jours(django_user_model, magasin, riz):
+    chef = django_user_model.objects.create_superuser("chef")
     entree(chef, magasin, riz, il_y_a(7))
     with pytest.raises(RefusMetier, match="plus de 7 jours"):
         entree(chef, magasin, riz, il_y_a(8))

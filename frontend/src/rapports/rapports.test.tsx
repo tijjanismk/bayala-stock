@@ -974,9 +974,9 @@ test("l’aperçu A4 et A5 reste dans le même onglet", async () => {
       .getAttribute("download"),
   ).toBe("rapport-client.pdf");
   expect(ouvrir).not.toHaveBeenCalled();
-  expect(liberer).toHaveBeenCalledWith("blob:a4");
+  await waitFor(() => expect(liberer).toHaveBeenCalledWith("blob:a4"));
   fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-  expect(liberer).toHaveBeenCalledWith("blob:a5");
+  await waitFor(() => expect(liberer).toHaveBeenCalledWith("blob:a5"));
 });
 
 test("le rapport d'un client archivé s'affiche comme les autres", async () => {

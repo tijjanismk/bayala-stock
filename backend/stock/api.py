@@ -36,7 +36,7 @@ from pydantic import BeforeValidator, StrictInt, StrictStr
 from pydantic_core import PydanticCustomError
 
 from comptes.perimetre import sites_en_lecture
-from comptes.portes import GLOBALE, OBJET, PERIMETRE, porte
+from comptes.portes import GLOBALE, OBJET, PERIMETRE, porte, porte_superutilisateur
 from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
@@ -53,7 +53,6 @@ from referentiels.api import MESSAGE_ARTICLE_INCONNU
 from referentiels.models import Article, Site
 
 from .avertissement import LigneAvertie, Negatifs, stock_negatif, stocks_negatifs
-from .corrections import DROIT as DROIT_CORRECTION
 from .corrections import corriger_stock
 from .entrees import DROIT as DROIT_ENTREE
 from .entrees import saisir_entree
@@ -386,7 +385,7 @@ def creer_entree(request, saisie: EntreeSaisie):
 
 @router.post(
     "/stock/corrections",
-    auth=porte(DROIT_CORRECTION, site="site"),
+    auth=porte_superutilisateur(),
     response={201: OperationSortie, **ERREURS_ECRITURE},
     operation_id="corriger_stock",
     summary="Enregistre une correction (quantités signées, motif) ; Idempotency-Key obligatoire",

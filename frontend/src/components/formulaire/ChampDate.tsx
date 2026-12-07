@@ -1,5 +1,6 @@
 import { Champ } from "@/components/formulaire/Champ";
 import { Input } from "@/components/ui/input";
+import { usePeutAntidater } from "@/coque/moi";
 import { jourEnMots } from "@/pages/saisie";
 
 /**
@@ -22,7 +23,8 @@ export function ChampDate({
   aujourdhui: string;
   onChange: (jour: string | null) => void;
 }) {
-  const affiche = jour ?? aujourdhui;
+  const modifiable = usePeutAntidater();
+  const affiche = modifiable ? (jour ?? aujourdhui) : aujourdhui;
   return (
     <Champ
       id={id}
@@ -35,7 +37,9 @@ export function ChampDate({
           type="date"
           value={affiche}
           max={aujourdhui}
+          readOnly={!modifiable}
           onChange={(evenement) => {
+            if (!modifiable) return;
             const choisi = evenement.target.value;
             onChange(!choisi || choisi === aujourdhui ? null : choisi);
           }}

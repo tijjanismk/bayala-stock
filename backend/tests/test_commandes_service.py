@@ -314,7 +314,7 @@ def test_la_date_suit_h35_futur_et_antidatage_sans_droit_refuses(
         commander(
             gestionnaire, client_awa, magasin, (riz, "1"), date=timezone.now() + timedelta(hours=1)
         )
-    with pytest.raises(RefusMetier, match="antidater"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         commander(
             gestionnaire, client_awa, magasin, (riz, "1"), date=timezone.now() - timedelta(days=1)
         )

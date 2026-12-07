@@ -183,6 +183,7 @@ function afficher(
       droits: GESTIONNAIRE,
       sites: [MAGASIN, ENTREPOT],
       superutilisateur,
+      administration: false,
     },
     site,
     deconnecter: async () => null,

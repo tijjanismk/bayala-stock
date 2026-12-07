@@ -65,6 +65,7 @@ def test_l_en_tete_montre_la_marque_le_nom_du_compte_et_son_identifiant(connecte
 
     assert re.search(r'<svg class="marque"[^>]*aria-hidden="true"', tete)
     assert '<div id="site-name"><a href="/admin/">Bayala Stock</a></div>' in tete
+    assert '<span class="libelle-administration">Administration</span>' in tete
     assert "<strong>Awa Traoré</strong>" in tete
     assert '<span class="compte-identifiant">awa</span>' in tete
     assert "Bienvenue" not in tete

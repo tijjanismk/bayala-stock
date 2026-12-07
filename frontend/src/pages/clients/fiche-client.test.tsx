@@ -146,6 +146,7 @@ function afficher(droits?: string[], adresse = "/clients/12") {
           droits,
           sites: [MAGASIN],
           superutilisateur: false,
+          administration: false,
         },
         site: MAGASIN,
         deconnecter: async () => null,

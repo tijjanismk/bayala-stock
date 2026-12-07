@@ -11,6 +11,7 @@ export type EntreeMenu = {
    * tous. Plusieurs droits : l'un d'eux suffit (l'inventaire, E-33).
    */
   droit?: string | readonly string[];
+  superutilisateur?: boolean;
 };
 
 /** Un groupe du menu, avec son titre (sauf l'accueil). `pliable` : ses entrées
@@ -96,7 +97,7 @@ export const MENU: GroupeMenu[] = [
         texte: "Correction",
         chemin: "/correction",
         icone: "correction",
-        droit: "stock.corriger_stock",
+        superutilisateur: true,
       },
       // ADR 0025 (E-33) : l'écran sert à qui compte ou à qui valide ; l'un des
       // deux droits suffit (T840). La liste elle-même se lit sans droit.
@@ -177,11 +178,15 @@ export const MENU: GroupeMenu[] = [
 ];
 
 /** Vrai si l'entrée `id` du menu est permise avec ces droits (T268). */
-export function estPermise(id: string, droits: readonly string[]): boolean {
+export function estPermise(
+  id: string,
+  droits: readonly string[],
+  superutilisateur = false,
+): boolean {
   const entree = MENU.flatMap((groupe) => groupe.entrees).find(
     (e) => e.id === id,
   );
-  if (!entree) return false;
+  if (!entree || (entree.superutilisateur && !superutilisateur)) return false;
   if (!entree.droit) return true;
   const exiges =
     typeof entree.droit === "string" ? [entree.droit] : entree.droit;
@@ -189,9 +194,14 @@ export function estPermise(id: string, droits: readonly string[]): boolean {
 }
 
 /** Le menu sans les entrées non permises, ni les groupes vidés. */
-export function menuPermis(droits: readonly string[]): GroupeMenu[] {
+export function menuPermis(
+  droits: readonly string[],
+  superutilisateur = false,
+): GroupeMenu[] {
   return MENU.map((groupe) => ({
     ...groupe,
-    entrees: groupe.entrees.filter((e) => estPermise(e.id, droits)),
+    entrees: groupe.entrees.filter((e) =>
+      estPermise(e.id, droits, superutilisateur),
+    ),
   })).filter((groupe) => groupe.entrees.length > 0);
 }

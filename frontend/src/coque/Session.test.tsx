@@ -184,8 +184,18 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
     expect(principale?.textContent).toMatch(/^Entrée/);
   });
 
-  test("chef : Correction dans le menu et en tuile, avec le droit (T244)", async () => {
+  test("un chef ne peut pas saisir de correction même avec l'ancien droit", async () => {
     await accueilDe(chef);
+    expect(entreesDuMenu()).not.toContain("Correction");
+    expect(tuiles()).not.toContain("Correction");
+    expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  });
+
+  test("un superutilisateur peut ouvrir l'administration et saisir une correction", async () => {
+    await accueilDe({ ...chef, superutilisateur: true, administration: true });
+    expect(
+      screen.getByRole("link", { name: "Administration" }).getAttribute("href"),
+    ).toBe("/admin/");
 
     expect(entreesDuMenu()).toContain("Correction");
     expect(tuiles()).toEqual([
@@ -200,6 +210,21 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Rapports",
     ]);
   });
+
+  test("un superutilisateur sans statut équipe peut corriger le stock", async () => {
+    await accueilDe({ ...chef, superutilisateur: true });
+    expect(tuiles()).toContain("Correction");
+    expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  });
+});
+
+test("une correction appelée directement reste réservée au superutilisateur", async () => {
+  const reseau = simuler({ "GET /api/moi": () => json(200, chef) });
+  monter("/correction");
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /réservée aux superutilisateurs/,
+  );
+  expect(reseau.pour("GET /api/sites")).toHaveLength(0);
 });
 
 test("la déconnexion ferme la session, vide le cache et ramène à l'écran de connexion", async () => {

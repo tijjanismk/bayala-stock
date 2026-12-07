@@ -217,8 +217,7 @@ def creer_commande(
     controler_date_reelle(
         date_reelle,
         instant,
-        antidater=utilisateur.has_perm("stock.antidater"),
-        antidater_long=utilisateur.has_perm("stock.antidater_long"),
+        superutilisateur=utilisateur.is_superuser,
     )
     if date_saisie is not None:
         if not utilisateur.is_superuser:  # inactif : refusé plus haut

@@ -114,6 +114,7 @@ function afficher(droits: string[] = TOUS_LES_DROITS) {
     droits,
     sites: [],
     superutilisateur: false,
+    administration: false,
   };
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

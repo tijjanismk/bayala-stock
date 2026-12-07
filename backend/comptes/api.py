@@ -47,6 +47,7 @@ class Moi(Schema):
     # Superutilisateur actif (ADR 0020) : l'écran ne montre que ce qui lui est réservé ;
     # le serveur juge chaque geste.
     superutilisateur: bool
+    administration: bool  # superutilisateur actif avec le statut équipe Django
 
 
 def sites_du_perimetre(utilisateur) -> list[dict]:
@@ -73,12 +74,14 @@ def sites_du_perimetre(utilisateur) -> list[dict]:
 
 def decrire(utilisateur) -> dict:
     """Nom, droits (`app.codename`, triés) et sites du périmètre (T69)."""
+    superutilisateur = bool(utilisateur.is_superuser and utilisateur.is_active)
     return {
         "identifiant": utilisateur.get_username(),
         "nom": utilisateur.get_full_name() or utilisateur.get_username(),
         "droits": sorted(utilisateur.get_all_permissions()),
         "sites": sites_du_perimetre(utilisateur),
-        "superutilisateur": bool(utilisateur.is_superuser and utilisateur.is_active),
+        "superutilisateur": superutilisateur,
+        "administration": superutilisateur and utilisateur.is_staff,
     }
 
 

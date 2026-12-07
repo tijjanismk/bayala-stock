@@ -215,6 +215,7 @@ export function moiAvec(...droits: string[]): Moi {
     droits: [...droits].sort(),
     sites: [MEDINE, ENTREPOT, SOGONIKO] as Moi["sites"],
     superutilisateur: false,
+    administration: false,
   };
 }
 

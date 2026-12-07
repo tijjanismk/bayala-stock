@@ -1,4 +1,5 @@
 import { useId, useState, type RefObject } from "react";
+import { ChampDate } from "@/components/formulaire/ChampDate";
 import {
   BoutonsFiges,
   MessageEnvoi,
@@ -16,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { usePeutAntidater } from "@/coque/moi";
 import {
   nomDuSiteDeLaLigne,
   type Commande,
@@ -31,7 +33,12 @@ import {
   type CorpsAnnulation,
   type DetailRefus,
 } from "@/pages/commandes/livraison";
-import { avecUnite, retenirEntree } from "@/pages/saisie";
+import {
+  avecUnite,
+  dateReelle,
+  jourABamako,
+  retenirEntree,
+} from "@/pages/saisie";
 import type { useGeste } from "@/pages/useGeste";
 import { quantiteLisible } from "@/stock/formats";
 
@@ -86,6 +93,9 @@ export function AnnulerNonLivre({
   retour: RefObject<HTMLButtonElement | null>;
 }) {
   const id = useId();
+  const peutAntidater = usePeutAntidater();
+  const aujourdhui = jourABamako();
+  const [jour, setJour] = useState<string | null>(null);
   // Ni portée, ni cause, ni quantité d'avance (E-25, T154) : le serveur ne
   // refuse plus faute de stock, plus rien n'est proposé d'après un manque
   // (ADR 0027, E-36).
@@ -135,6 +145,9 @@ export function AnnulerNonLivre({
     const corps = {
       ...(cause ? { cause } : {}),
       motif,
+      ...(peutAntidater && jour !== null
+        ? { date_reelle: dateReelle(jour) }
+        : {}),
       ...(quoi === "tout"
         ? { toute_la_commande: true }
         : { lignes: choisies.lignes }),
@@ -177,6 +190,17 @@ export function AnnulerNonLivre({
           onKeyDown={retenirEntree}
           onSubmit={(evenement) => evenement.preventDefault()}
         >
+          {peutAntidater && (
+            <fieldset disabled={geste.figee}>
+              <ChampDate
+                id={`${id}-date`}
+                libelle="Date de l'annulation"
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
+            </fieldset>
+          )}
           <fieldset className="space-y-1" disabled={geste.figee}>
             <legend className="font-semibold">Quoi annuler</legend>
             <label className="flex min-h-11 cursor-pointer items-center gap-2">

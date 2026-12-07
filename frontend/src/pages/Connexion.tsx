@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api, lireJetonCsrf } from "@/api/client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,7 +56,20 @@ export function Connexion() {
     queryFn: lireMoi,
     staleTime: Infinity,
   });
+  const administration = moi?.administration === true;
+  useEffect(() => {
+    if (administration) window.location.replace("/admin/");
+  }, [administration]);
 
+  if (administration) {
+    return (
+      <PageSeule titre="Administration">
+        <Button asChild>
+          <a href="/admin/">Ouvrir l’administration</a>
+        </Button>
+      </PageSeule>
+    );
+  }
   if (moi) return <Navigate to={depuis} replace />;
 
   const seConnecter = async (evenement: FormEvent<HTMLFormElement>) => {
@@ -74,7 +87,7 @@ export function Connexion() {
         // même arrivée tout droit sur cette page (E-44).
         viderDerniersOuverts();
         requetes.setQueryData(CLE_MOI, data);
-        await naviguer(depuis, { replace: true });
+        if (!data.administration) await naviguer(depuis, { replace: true });
         return;
       }
       if (response.status === 403) {

@@ -588,9 +588,9 @@ def test_l_heure_du_comptage_n_est_jamais_future(kadi, magasin, riz):
     assert "compte_le" in refus.value.details["champs"]
 
 
-def test_antidater_le_comptage_demande_le_droit(awa, magasin, riz):
+def test_antidater_le_comptage_demande_le_superutilisateur(awa, magasin, riz):
     inventaire = ouvrir(awa, magasin)
-    with pytest.raises(RefusMetier, match="antidater"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         compter(awa, inventaire, riz, "1", compte_le=timezone.now() - timedelta(days=2))
 
 

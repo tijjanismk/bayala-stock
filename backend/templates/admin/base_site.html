@@ -23,6 +23,9 @@
 {% block branding %}
 {% include "admin/bayala_marque.html" %}
 <div id="site-name"><a href="{% url 'admin:index' %}">Bayala Stock</a></div>
+{% if user.is_authenticated %}
+<span class="libelle-administration">Administration</span>
+{% endif %}
 {% if user.is_anonymous %}
   {% include "admin/color_theme_toggle.html" %}
 {% endif %}

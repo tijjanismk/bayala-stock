@@ -383,6 +383,7 @@ function afficher(adresse: string, superutilisateur: boolean | null = true) {
             droits: ["stock.saisir_entree", "stock.corriger_stock"],
             sites: SITES,
             superutilisateur,
+            administration: false,
           },
           site: SITES[0],
           deconnecter: async () => null,

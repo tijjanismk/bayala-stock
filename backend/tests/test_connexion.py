@@ -216,6 +216,7 @@ def test_moi_d_un_gestionnaire_donne_ses_droits_et_ses_sites_exacts(navigateur):
         "droits": ["referentiels.gerer_clients"],
         "sites": [resume(d1, True), resume(ancien, False), resume(m1, True)],
         "superutilisateur": False,
+        "administration": False,
     }
 
 
@@ -233,9 +234,10 @@ def test_moi_du_chef_donne_tous_les_sites_sans_rattachement(navigateur):
     assert corps["sites"] == [resume(ancien, False), resume(m1, True), resume(m2, True)]
 
 
-def test_moi_d_un_superutilisateur_donne_tous_les_droits_et_tous_les_sites(navigateur):
+@pytest.mark.parametrize("equipe", [True, False])
+def test_moi_d_un_superutilisateur_donne_tous_les_droits_et_tous_les_sites(navigateur, equipe):
     m1 = site("M1")
-    Utilisateur.objects.create_superuser("admin", password=MOT_DE_PASSE)
+    compte("admin", is_superuser=True, is_staff=equipe)
 
     connecter(navigateur, identifiant="admin")
     corps = navigateur.get("/api/moi").json()
@@ -244,6 +246,7 @@ def test_moi_d_un_superutilisateur_donne_tous_les_droits_et_tous_les_sites(navig
     assert "comptes.acces_tous_sites" in corps["droits"]
     assert corps["sites"] == [resume(m1, True)]
     assert corps["superutilisateur"] is True
+    assert corps["administration"] is equipe
 
 
 def test_moi_ne_dit_superutilisateur_ni_au_chef_ni_a_qui_a_tous_les_droits(navigateur):

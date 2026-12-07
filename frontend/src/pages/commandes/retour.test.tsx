@@ -198,7 +198,11 @@ const MAGASINIER = ["commandes.livrer", "commandes.recevoir_retour"];
 const SANS_RETOUR = ["commandes.livrer"];
 
 /** Affiche l'adresse ; `droits` absent : pas de session (tests des écrans, T265). */
-function afficher(adresse: string, droits?: string[]) {
+function afficher(
+  adresse: string,
+  droits?: string[],
+  superutilisateur = false,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -210,7 +214,8 @@ function afficher(adresse: string, droits?: string[]) {
           nom: "Awa",
           droits,
           sites: [MAGASIN],
-          superutilisateur: false,
+          superutilisateur,
+          administration: false,
         },
         site: MAGASIN,
         deconnecter: async () => null,
@@ -499,25 +504,37 @@ describe("enregistrer un retour", () => {
     ).toBeTruthy();
   });
 
-  test("reprise pour erreur : la date de la livraison est proposée et part exacte", async () => {
-    const serveur = fauxServeur({ retours: ["ok"] });
-    afficher(FORMULAIRE, MAGASINIER);
-    await ouvrirFormulaire();
-    fireEvent.click(screen.getByLabelText("Erreur de saisie de la livraison"));
-    expect(
-      (screen.getByLabelText("Date du retour") as HTMLInputElement).value,
-    ).toBe("2026-11-26");
-    fireEvent.change(champ(RIZ), { target: { value: "2" } });
-    fireEvent.change(screen.getByLabelText("Motif"), {
-      target: { value: "Deux sacs saisis en trop" },
-    });
-    await enregistrer();
-    await screen.findByText("Retour enregistré : 1 article rendu.");
-    expect(serveur.appels[0].corps).toMatchObject({
-      cause: "erreur_saisie",
-      date_reelle: DATE_LIVRAISON,
-    });
-  });
+  test.each([
+    {
+      superutilisateur: true,
+      dateAffichee: "2026-11-26",
+      dateEnvoyee: DATE_LIVRAISON,
+    },
+    { superutilisateur: false, dateAffichee: "2026-11-28", dateEnvoyee: null },
+  ])(
+    "reprise pour erreur, avec superutilisateur à $superutilisateur",
+    async ({ superutilisateur, dateAffichee, dateEnvoyee }) => {
+      const serveur = fauxServeur({ retours: ["ok"] });
+      afficher(FORMULAIRE, MAGASINIER, superutilisateur);
+      await ouvrirFormulaire();
+      fireEvent.click(
+        screen.getByLabelText("Erreur de saisie de la livraison"),
+      );
+      const date = screen.getByLabelText("Date du retour") as HTMLInputElement;
+      expect(date.value).toBe(dateAffichee);
+      expect(date.readOnly).toBe(!superutilisateur);
+      fireEvent.change(champ(RIZ), { target: { value: "2" } });
+      fireEvent.change(screen.getByLabelText("Motif"), {
+        target: { value: "Deux sacs saisis en trop" },
+      });
+      await enregistrer();
+      await screen.findByText("Retour enregistré : 1 article rendu.");
+      expect(serveur.appels[0].corps).toMatchObject({
+        cause: "erreur_saisie",
+        date_reelle: dateEnvoyee,
+      });
+    },
+  );
 
   test("les colonnes N°, Article, Livré, Déjà rendu, Rendu ; le récapitulatif est retiré (E-23)", async () => {
     fauxServeur();

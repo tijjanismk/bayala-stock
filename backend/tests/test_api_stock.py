@@ -166,7 +166,7 @@ def test_une_chaine_qui_n_est_pas_une_quantite_est_refusee_par_ligne(magasin, ri
 def test_une_correction_au_dela_du_stock_passe_et_laisse_un_stock_negatif(chef, magasin, riz):
     """Avant M-25 : 422 avec l'article, le disponible et le manque."""
     entree(chef, magasin, timezone.now() - timedelta(minutes=5), riz, "3")
-    navigateur = connecte(compte(magasin, droits=[CORRECTION]))
+    navigateur = connecte(chef)
 
     reponse = poster(
         navigateur,
@@ -181,7 +181,7 @@ def test_une_correction_au_dela_du_stock_passe_et_laisse_un_stock_negatif(chef, 
 def test_un_refus_de_ligne_repond_422_avec_l_article_et_son_rang(chef, magasin, riz):
     entree(chef, magasin, timezone.now() - timedelta(minutes=5), riz, "3")
     creuser(chef, magasin, riz)
-    navigateur = connecte(compte(magasin, droits=[CORRECTION]))
+    navigateur = connecte(chef)
 
     reponse = poster(
         navigateur,
@@ -196,8 +196,20 @@ def test_un_refus_de_ligne_repond_422_avec_l_article_et_son_rang(chef, magasin, 
     assert ligne["manque"] is None and ligne["disponible"] is None
 
 
-def test_une_correction_sans_motif_est_refusee(magasin, riz):
+def test_une_correction_est_refusee_meme_avec_l_ancien_droit(magasin, riz):
     navigateur = connecte(compte(magasin, droits=[CORRECTION]))
+    reponse = poster(
+        navigateur,
+        "/stock/corrections",
+        {"site": magasin.pk, "lignes": [{"article": riz.pk, "quantite": "1"}], "motif": "Casse"},
+    )
+    assert reponse.status_code == 403
+    assert reponse.json()["droit"] == "superutilisateur"
+    assert not Operation.objects.exists()
+
+
+def test_une_correction_sans_motif_est_refusee(chef, magasin, riz):
+    navigateur = connecte(chef)
 
     reponse = poster(
         navigateur,
@@ -309,9 +321,8 @@ def test_une_date_reelle_hors_du_calendrier_est_refusee_en_422(magasin, riz):
     assert not Operation.objects.exists()
 
 
-def test_une_date_reelle_donnee_est_gardee(magasin, riz):
-    # `antidater` : de 00 h 00 à 00 h 30 à Bamako, « il y a 30 minutes » est la veille.
-    navigateur = connecte(compte(magasin, droits=[ENTREE, "stock.antidater"]))
+def test_une_date_reelle_donnee_par_le_superutilisateur_est_gardee(chef, magasin, riz):
+    navigateur = connecte(chef)
     moment = (timezone.now() - timedelta(minutes=30)).replace(microsecond=0)
 
     reponse = poster(

@@ -513,12 +513,15 @@ describe("fiche d'un déplacement : valider, rejeter", () => {
     expect(liensAnciens()).toEqual([]);
   });
 
-  test("la date du déplacement choisie part avec la validation", async () => {
+  test("la date choisie par un superutilisateur part avec la validation", async () => {
     const serveur = fauxServeur({
       [LECTURE]: () => json(200, brouillon()),
       [VALIDATION]: () => json(201, valide()),
     });
-    afficher("/deplacements/7");
+    afficher("/deplacements/7", {
+      ...moiAvec(DROIT_VALIDER),
+      superutilisateur: true,
+    });
 
     fireEvent.change(await screen.findByLabelText("Date du déplacement"), {
       target: { value: "2026-01-05" },

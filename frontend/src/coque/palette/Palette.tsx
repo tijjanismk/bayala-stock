@@ -72,10 +72,11 @@ type ProprietesPalette = {
   menu: GroupeMenu[];
   /** Droits de la session ; null hors de la garde (tout s'affiche). */
   droits: readonly string[] | null;
+  superutilisateur?: boolean;
 };
 
 /** Le bouton « Rechercher » de la barre du haut, le raccourci et la fenêtre. */
-export function Palette({ menu, droits }: ProprietesPalette) {
+export function Palette({ menu, droits, superutilisateur }: ProprietesPalette) {
   const [ouverte, setOuverte] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   // Ouverte au clavier, la palette rend le focus là où il était ; ouverte par
@@ -150,6 +151,7 @@ export function Palette({ menu, droits }: ProprietesPalette) {
           <Recherche
             menu={menu}
             droits={droits}
+            superutilisateur={superutilisateur}
             choisir={() => {
               gesteChoisi.current = true;
               setOuverte(false);
@@ -213,6 +215,7 @@ function lignesDeGestes(prefixe: string, gestes: Geste[]) {
 function Recherche({
   menu,
   droits,
+  superutilisateur,
   choisir,
 }: ProprietesPalette & { choisir: () => void }) {
   const navigate = useNavigate();
@@ -293,7 +296,7 @@ function Recherche({
       ),
       options: lignesDeGestes(`${ids}-article-${article.id}`, [
         ...gestesArticle(article),
-        ...gestesDeStock(article, droits),
+        ...gestesDeStock(article, droits, superutilisateur),
       ]),
     })),
     sectionTrouvee("Clients", clients, (client) => ({

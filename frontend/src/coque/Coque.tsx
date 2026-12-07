@@ -65,7 +65,10 @@ export function Coque(proprietes: ProprietesCoque) {
       : undefined);
   const site = proprietes.site ?? session?.site?.nom;
   const menu =
-    proprietes.menu ?? (session ? menuPermis(session.moi.droits) : MENU);
+    proprietes.menu ??
+    (session
+      ? menuPermis(session.moi.droits, session.moi.superutilisateur)
+      : MENU);
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
   // À partir de 1024 px, la barre latérale se replie sur ses icônes (E-38).
   const [replie, setReplie] = useState(lireMenuReplie);
@@ -175,6 +178,7 @@ export function Coque(proprietes: ProprietesCoque) {
             {utilisateur && (
               <Compte
                 utilisateur={utilisateur}
+                administrateur={session?.moi.administration}
                 deconnecter={session?.deconnecter}
               />
             )}
@@ -187,7 +191,11 @@ export function Coque(proprietes: ProprietesCoque) {
 
         {/* La palette de commandes (E-43) : au milieu de la barre du haut. */}
         <div className="flex min-w-0 flex-1 justify-center">
-          <Palette menu={menu} droits={session?.moi.droits ?? null} />
+          <Palette
+            menu={menu}
+            droits={session?.moi.droits ?? null}
+            superutilisateur={session?.moi.superutilisateur}
+          />
         </div>
 
         {site && (
@@ -250,6 +258,7 @@ export function Coque(proprietes: ProprietesCoque) {
         {utilisateur && (
           <Compte
             utilisateur={utilisateur}
+            administrateur={session?.moi.administration}
             deconnecter={session?.deconnecter}
             replie={replie}
           />
@@ -273,10 +282,12 @@ export function Coque(proprietes: ProprietesCoque) {
 // Bas du menu, comme les maquettes : la personne et « Se déconnecter ».
 function Compte({
   utilisateur,
+  administrateur = false,
   deconnecter,
   replie = false,
 }: {
   utilisateur: Utilisateur;
+  administrateur?: boolean;
   deconnecter?: () => Promise<string | null>;
   /** Barre repliée : l'icône seule, le nom reste pour le lecteur d'écran. */
   replie?: boolean;
@@ -314,6 +325,19 @@ function Compte({
           </p>
         </div>
       </div>
+      {administrateur && (
+        <a
+          href="/admin/"
+          title={replie ? "Administration" : undefined}
+          className={cn(
+            "mt-3 flex min-h-11 items-center justify-center gap-2 rounded-md border border-bleu-ciel font-semibold text-blanc no-underline hover:bg-bleu-fonce",
+            replie ? "mx-auto size-11" : "w-full px-3 py-1.5",
+          )}
+        >
+          <Icone nom="reglages" />
+          <span className={cn(replie && "sr-only")}>Administration</span>
+        </a>
+      )}
       {deconnecter && (
         <button
           type="button"

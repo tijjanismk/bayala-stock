@@ -201,8 +201,7 @@ def enregistrer_operation(
     controler_date_reelle(
         date_reelle,
         maintenant,
-        antidater=utilisateur.has_perm("stock.antidater"),
-        antidater_long=utilisateur.has_perm("stock.antidater_long"),
+        superutilisateur=utilisateur.is_superuser,
         libre=date_libre,
     )
     if date_saisie is not None:

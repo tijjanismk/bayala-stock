@@ -1597,6 +1597,8 @@ export interface components {
             sites: components["schemas"]["SiteDuPerimetre"][];
             /** Superutilisateur */
             superutilisateur: boolean;
+            /** Administration */
+            administration: boolean;
         };
         /** SiteDuPerimetre */
         SiteDuPerimetre: {

@@ -8,6 +8,7 @@ import {
 } from "@/components/formulaire/BandeauPoints";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Champ, ValeurLue } from "@/components/formulaire/Champ";
+import { ChampDate } from "@/components/formulaire/ChampDate";
 import {
   BoutonsFiges,
   MessageEnvoi,
@@ -23,7 +24,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
 import {
@@ -47,7 +47,6 @@ import { EtatDesSites } from "@/pages/EtatDesSites";
 import {
   dateReelle,
   jourABamako,
-  jourEnMots,
   quantitePourEnvoi,
   retenirEntree,
   useSitesEnEcriture,
@@ -299,7 +298,6 @@ export function NouvelleCommande() {
       (ligne) => sitesRefuses.get(ligne.cle) ?? ligne.nomDuSite,
     ),
   ];
-  const jourAffiche = jour ?? aujourdhui;
   return (
     <Page titre="Nouvelle commande" fil={FIL}>
       {lienListe}
@@ -409,28 +407,13 @@ export function NouvelleCommande() {
                   <p>{magasin.nom}</p>
                 </ValeurLue>
               )}
-              <Champ
+              <ChampDate
                 id="commande-date"
                 libelle="Date de la commande"
-                aide={
-                  jourAffiche === aujourdhui
-                    ? "aujourd'hui"
-                    : jourEnMots(jourAffiche)
-                }
-              >
-                {(attributs) => (
-                  <Input
-                    {...attributs}
-                    type="date"
-                    value={jourAffiche}
-                    max={aujourdhui}
-                    onChange={(evenement) => {
-                      const choisi = evenement.target.value;
-                      setJour(!choisi || choisi === aujourdhui ? null : choisi);
-                    }}
-                  />
-                )}
-              </Champ>
+                jour={jour}
+                aujourdhui={aujourdhui}
+                onChange={setJour}
+              />
             </div>
             <ChampReference
               valeur={reference}

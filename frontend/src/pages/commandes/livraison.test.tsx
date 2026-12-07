@@ -286,6 +286,7 @@ function afficher(
           droits,
           sites: [MAGASIN],
           superutilisateur,
+          administration: false,
         },
         site: MAGASIN,
         deconnecter: async () => null,
@@ -598,6 +599,9 @@ describe("annuler le non-livré", () => {
     afficher("/commandes/42/livraison", CHEF);
     await screen.findByDisplayValue("20");
     const dialogue = await ouvrirAnnulation();
+    expect(
+      within(dialogue).queryByLabelText("Date de l'annulation"),
+    ).toBeNull();
     choisirPortee(dialogue, "lignes");
     fireEvent.change(
       within(dialogue).getByLabelText(
@@ -673,6 +677,30 @@ describe("annuler le non-livré", () => {
     });
     // La commande relue est terminée : plus rien à livrer.
     expect(screen.getByText("Plus rien n'est à livrer.")).toBeTruthy();
+  });
+
+  test("le superutilisateur peut dater une annulation d'un jour antérieur", async () => {
+    const serveur = fauxServeur({ annulations: ["ok"] });
+    afficher("/commandes/42/livraison", CHEF, true);
+    await screen.findByDisplayValue("20");
+    const dialogue = within(await ouvrirAnnulation());
+    fireEvent.change(dialogue.getByLabelText("Date de l'annulation"), {
+      target: { value: "2026-11-27" },
+    });
+    fireEvent.click(
+      dialogue.getByRole("radio", { name: "Tout le reste de la commande" }),
+    );
+    fireEvent.click(dialogue.getByRole("radio", { name: "Erreur de saisie" }));
+    fireEvent.change(dialogue.getByLabelText("Motif"), {
+      target: { value: "Commande en double" },
+    });
+    fireEvent.click(
+      dialogue.getByRole("button", { name: "Confirmer l'annulation" }),
+    );
+    await screen.findByText(/Annulation enregistrée/);
+    expect(serveur.annulations()[0].corps).toMatchObject({
+      date_reelle: "2026-11-27T12:00:00+00:00",
+    });
   });
 
   test("double appui sur « Confirmer l'annulation » : un seul envoi", async () => {
@@ -894,11 +922,15 @@ describe("liste et fiche", () => {
         json(200, {
           elements: [
             commande(),
-            commande({
-              id: 43,
-              client_nom: "Kiosque Coulibaly",
-              figee_le: "2026-11-27T12:00:00Z",
-            }),
+            {
+              ...commande({
+                id: 43,
+                numero: "CMD-43",
+                client_nom: "Kiosque Coulibaly",
+                figee_le: "2026-11-27T12:00:00Z",
+              }),
+              livraison_commencee: true,
+            },
           ],
           total: 2,
         }),
@@ -907,8 +939,11 @@ describe("liste et fiche", () => {
     await screen.findByText("Commandes à livrer du magasin Médine : 2");
     expect(serveur.appels[0].chemin).toContain("etat=ouvertes");
     expect(serveur.appels[0].chemin).toContain("magasin=1");
-    expect(screen.getByText("Jamais livrée")).toBeTruthy();
-    expect(screen.getByText("En cours de livraison")).toBeTruthy();
+    const table = within(screen.getByRole("table"));
+    const jamais = table.getByRole("row", { name: /Boutique Sidibé/ });
+    const partielle = table.getByRole("row", { name: /Kiosque Coulibaly/ });
+    expect(within(jamais).getByText("Jamais livrée")).toBeTruthy();
+    expect(within(partielle).getByText("Livrée en partie")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: /Boutique Sidibé/ }));
     await screen.findByDisplayValue("20");
     expect(routeur.state.location.pathname).toBe("/commandes/42/livraison");
@@ -938,9 +973,12 @@ describe("liste et fiche", () => {
     });
     afficher("/livrer", GESTIONNAIRE);
     await screen.findByText("Commandes à livrer du magasin Médine : 2");
-    // La référence est lue sous la commande qui en a une, et seulement là.
-    expect(screen.getAllByText(/^Référence : /)).toHaveLength(1);
-    expect(screen.getByText("Référence : FAC-2026-118")).toBeTruthy();
+    // La référence est lue dans la ligne de la commande concernée.
+    const table = within(screen.getByRole("table"));
+    const avecReference = table.getByRole("row", { name: /Boutique Sidibé/ });
+    const sansReference = table.getByRole("row", { name: /Kiosque Coulibaly/ });
+    expect(within(avecReference).getByText("FAC-2026-118")).toBeTruthy();
+    expect(within(sansReference).queryByText("FAC-2026-118")).toBeNull();
     expect(serveur.appels[0].chemin).not.toContain("reference=");
 
     const champ = screen.getByRole("searchbox", { name: "Référence" });

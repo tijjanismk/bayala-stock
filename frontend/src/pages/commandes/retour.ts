@@ -99,13 +99,16 @@ export function dateDuRetour({
   jourChoisi,
   aujourdhui,
   livraison,
+  antidatagePermis = true,
 }: {
   cause: CauseRetour;
   /** `undefined` : jour non touché ; `null` : aujourd'hui, choisi. */
   jourChoisi: string | null | undefined;
   aujourdhui: string;
   livraison: Pick<Livraison, "date_reelle">;
+  antidatagePermis?: boolean;
 }): { jour: string; envoyee: string | null } {
+  if (!antidatagePermis) return { jour: aujourdhui, envoyee: null };
   const jourLivraison = jourABamako(new Date(livraison.date_reelle));
   const jour =
     jourChoisi === undefined

@@ -5,6 +5,7 @@ aucun import ni service ne les crée) ; articles, clients et stocks initiaux des
 sites par les routes d'import, comme l'écran, avec des `.xlsx` faits en mémoire ;
 utilisateurs mis dans les groupes par `initialiser_groupes`, avec leurs sites autorisés :
 - le chef (groupe Chef, pas superutilisateur : tous les sites par le droit) ;
+- le superutilisateur, qui peut corriger le stock ;
 - awa (Gestionnaire de magasin, M1), binta (Gestionnaire de magasin, M2) ;
 - dia (Gestionnaire d'entrepôt, D1).
 
@@ -31,7 +32,7 @@ d'antidater n'entre en jeu ; `date_saisie`, posée par la base, reste l'heure r�
   mil 25 à D1) ; le geste refusé faute de stock sur M1 et sur D1, joué avant lui jusqu'à
   M-25, est retiré : le stock ne refuse plus (ADR 0027), il aurait livré ;
 - J4 : retour client de 5 riz sur la livraison de D1, remis à D1 (awa, API, ADR 0016) ;
-  correction sur M1 (chef).
+  correction sur M1 (superutilisateur).
 Gestes anciens par leurs services ; gestes neufs (imports, livraison depuis plusieurs
 sites, retour au dépôt) par l'API, horloge des routes figée à l'heure du geste (T390).
 Chaque valeur attendue est écrite à la main, avec son calcul en commentaire.
@@ -115,6 +116,7 @@ def construire_monde():
         m2=m2,
         d1=d1,
         chef=membre(django_user_model, "chef", "Chef"),
+        admin=django_user_model.objects.create_superuser("admin"),
         awa=membre(django_user_model, "awa", "Gestionnaire de magasin", m1),
         binta=membre(django_user_model, "binta", "Gestionnaire de magasin", m2),
         dia=membre(django_user_model, "dia", "Gestionnaire d'entrepôt", d1),
@@ -503,9 +505,9 @@ def jouer_scenario(w):
     # J3 après-midi : une commande de M1 servie depuis M1 et D1 en un geste (API).
     servir_depuis_m1_et_d1(w)
 
-    # J4 : retour au dépôt (API), puis correction par le chef.
+    # J4 : retour au dépôt (API), puis correction par le superutilisateur.
     reprendre_au_depot(w)
-    corriger(w.chef, w.m1, a(J4, 9), (w.mil, "-2"), motif="deux sacs percés")
+    corriger(w.admin, w.m1, a(J4, 9), (w.mil, "-2"), motif="deux sacs percés")
     return w
 
 
@@ -671,7 +673,7 @@ def test_fiche_du_mil_garde_le_motif_et_l_auteur_de_la_correction(scenario):
         D(-2),
         D(6),  # 8 après la livraison depuis M1 (38 - 30), puis - 2
     )
-    assert (derniere.motif, derniere.auteur) == ("deux sacs percés", "chef")
+    assert (derniere.motif, derniere.auteur) == ("deux sacs percés", "admin")
 
 
 def test_fiche_du_riz_sur_d1(scenario):
@@ -821,11 +823,14 @@ def refuse(erreur, geste, *args, **kwargs):
     return refus.value
 
 
-def test_le_chef_vient_du_groupe_et_peut_corriger(scenario):
+def test_seul_le_superutilisateur_peut_corriger(scenario):
     w = scenario
-    assert not w.chef.is_superuser
-    operation = corriger(w.chef, w.d1, a(J4, 10), (w.riz, "-1"), motif="sac mouillé")
-    assert operation.nature == Nature.CORRECTION and operation.auteur_id == w.chef.pk
+    moment = a(J4, 10)
+    assert w.chef.has_perm("stock.corriger_stock")
+    refus = refuse(RefusMetier, corriger, w.chef, w.d1, moment, (w.riz, "-1"), motif="essai")
+    assert refus.details["droit"] == "superutilisateur"
+    operation = corriger(w.admin, w.d1, moment, (w.riz, "-1"), motif="sac mouillé")
+    assert operation.nature == Nature.CORRECTION and operation.auteur_id == w.admin.pk
     # D1 : riz 95 (150 - 60 livrés + 5 repris) - 1 = 94.
     assert Solde.objects.get(site=w.d1, article=w.riz).quantite == D(94)
     assert par_site(stock_a_date(w.chef, J4, sites=[w.d1.pk]))[(w.d1.pk, w.riz.pk)] == (
@@ -858,7 +863,7 @@ def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
     w = scenario
     moment = a(J4, 11)
     refus = refuse(RefusMetier, corriger, w.awa, w.m1, moment, (w.riz, "-1"), motif="essai")
-    assert refus.details["droit"] == "stock.corriger_stock"
+    assert refus.details["droit"] == "superutilisateur"
     refus = refuse(RefusMetier, initial, w.awa, w.m1, moment, (w.riz, "1"))
     assert refus.details["droit"] == "stock.importer_stock_initial"
     refus = refuse(RefusMetier, commander, w.dia, w.client, w.m1, moment, (w.riz, "1"))

@@ -65,7 +65,8 @@ Proposées par l'assistant, acceptées par le porteur le 2026-11-26.
    les pages de création et d'import la gardent collée.*
 4. **Valeurs déjà remplies** : site courant, date du jour, tout le reste à
    livrer, toutes les quantités envoyées. La date est un champ pré-rempli
-   dans la ligne d'en-tête du document.
+   dans la ligne d'en-tête du document. Elle est modifiable par les
+   superutilisateurs et reste à la date du jour à Bamako pour les autres (H35).
    *Changée le 2026-11-29 (E-21, « Oui, les trois ») : la date n'est plus
    repliée.*
 5. **Relecture avant un geste définitif** : le récapitulatif suffit pour
@@ -134,7 +135,7 @@ de recherche, liste, case à cocher) ne compte pas (T149).
 | Envoyer un transfert | 2 | tuile « Envoyer un transfert », « Enregistrer l'envoi » | `transfert-envoi.html` |
 | Reprendre un envoi (retour à l'expéditeur) | 4 | tuile « Envoyer un transfert », « Mes envois en transit », l'envoi, « Enregistrer le retour à l'expéditeur » ; geste rare, laissé derrière l'envoi | `transfert-retour.html` |
 | Enregistrer le retour d'un client | 3 | tuile « Retour », la livraison, « Enregistrer le retour » | `retour.html` |
-| Corriger le stock (chef) | 3 | tuile « Correction », « Enregistrer la correction », « Confirmer la correction » | `correction.html` |
+| Corriger le stock (superutilisateur) | 3 | tuile « Correction », « Enregistrer la correction », « Confirmer la correction » | `correction.html` |
 | Créer un article (chef) ou un client | 3, 4 sur téléphone | « Articles » ou « Clients » dans le menu, « Nouvel article » ou « Nouveau client », « Enregistrer » ; le tiroir du téléphone coûte un clic | `article-nouveau.html`, `client.html` |
 | Archiver un client | 4, 5 sur téléphone | « Clients », le client, « Archiver ce client », « Archiver le client » : confirmation voulue | `client.html` |
 | Afficher un rapport | 3 | tuile « Rapports », le rapport, « Afficher » ; l'export Excel est un clic de plus | `rapport-client.html` |
@@ -220,7 +221,15 @@ annulé. Ce libellé vaut aussi dans les rapports et les impressions.
   saisie, rouvert avec ses lignes.
 - Les autres rapports : ils suivent le modèle des deux rapports dessinés.
 - Les imports (articles, clients, stock initial : tâches I-1 à I-3).
-- Comptes, groupes, droits et sites : administration de Django (H38).
+- Les superutilisateurs qui ont le statut équipe arrivent à l'administration
+  (`/admin/`) après connexion.
+  Le lien « Administration » est accessible depuis leur compte. L'administration
+  reprend la marque, le fond clair et les cartes de Bayala, avec un lien de retour
+  à l'application.
+- Les comptes, groupes, droits et sites se gèrent dans l'administration (H38).
+- L'inventaire part d'un comptage physique par site. Les écarts sont appliqués
+  au stock à la date de validation. La correction ajuste directement la quantité
+  des articles saisis et exige un motif. Elle relève des superutilisateurs (H9).
 - La validation des brouillons du MCP (E-11, après la V1).
 
 ## Ce que les maquettes proposent en plus de la demande

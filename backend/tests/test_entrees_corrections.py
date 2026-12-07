@@ -148,11 +148,12 @@ def test_une_entree_sans_le_droit_est_refusee_sans_rien_ecrire(django_user_model
     assert comptes() == (0, 0, 0)
 
 
-def test_une_correction_sans_le_droit_est_refusee_sans_rien_ecrire(chef, awa, magasin, riz):
+def test_une_correction_est_refusee_meme_avec_l_ancien_droit(chef, awa, magasin, riz):
     entree(chef, magasin, (riz, "10"))
+    awa = donner_droits(awa, "corriger_stock")
     avant = comptes()
 
-    with pytest.raises(RefusMetier, match="pas le droit de corriger le stock"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         correction(awa, magasin, (riz, "-2"))
     assert comptes() == avant
     assert solde(magasin, riz) == D("10")
@@ -407,12 +408,12 @@ def test_le_rejeu_d_une_correction_rend_la_meme_operation_sans_rien_ecrire(chef,
     assert solde(magasin, riz) == D("3")
 
 
-def test_une_correction_hors_des_sites_autorises_est_refusee(chef, awa, magasin, depot, riz):
+def test_une_correction_hors_des_sites_autorises_est_refusee(chef, awa, depot, riz):
     entree(chef, depot, (riz, "5"))
     awa = donner_droits(awa, "corriger_stock")
     avant = comptes()
 
-    with pytest.raises(SiteNonAutorise):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         correction(awa, depot, (riz, "-1"))
     assert comptes() == avant
 

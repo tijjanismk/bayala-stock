@@ -51,7 +51,11 @@ export function gestesArticle(article: ArticleTrouve): Geste[] {
  * de son entrée du menu ; l'écran arrive avec l'article déjà en ligne
  * (paramètre `article`).
  */
-export function gestesDeStock(article: ArticleTrouve, droits: Droits): Geste[] {
+export function gestesDeStock(
+  article: ArticleTrouve,
+  droits: Droits,
+  superutilisateur = false,
+): Geste[] {
   const qui = `${article.code} ${article.nom}`;
   const gestes: Geste[] = [];
   if (permis("entree", droits)) {
@@ -61,7 +65,7 @@ export function gestesDeStock(article: ArticleTrouve, droits: Droits): Geste[] {
       chemin: `/entree?article=${article.id}`,
     });
   }
-  if (permis("correction", droits)) {
+  if (droits === null || estPermise("correction", droits, superutilisateur)) {
     gestes.push({
       texte: "Correction",
       nom: `Correction de ${qui}`,

@@ -287,17 +287,16 @@ def test_une_date_future_est_refusee(chef, magasin, riz):
         geste(chef, magasin, (riz, "1"), date=timezone.now() + timedelta(hours=1))
 
 
-def test_la_veille_demande_le_droit_antidater(awa, magasin, riz):
+def test_la_veille_demande_le_superutilisateur(awa, magasin, riz):
     maintenant = timezone.now()
     veille = maintenant - timedelta(days=1)
 
-    with pytest.raises(RefusMetier, match="antidater"):
+    with pytest.raises(RefusMetier, match="superutilisateur"):
         geste(awa, magasin, (riz, "1"), date=veille, maintenant=maintenant)
 
     awa = donner_droit(awa, "antidater")
-    geste(awa, magasin, (riz, "1"), date=veille, maintenant=maintenant)
-    with pytest.raises(RefusMetier, match="antidater long"):
-        geste(awa, magasin, (riz, "1"), date=maintenant - timedelta(days=3), maintenant=maintenant)
+    with pytest.raises(RefusMetier, match="superutilisateur"):
+        geste(awa, magasin, (riz, "1"), date=veille, maintenant=maintenant)
 
 
 def test_les_deux_droits_d_antidater_sont_declares():

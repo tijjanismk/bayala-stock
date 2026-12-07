@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Champ, ValeurLue } from "@/components/formulaire/Champ";
 import { ChampDate } from "@/components/formulaire/ChampDate";
+import { usePeutAntidater } from "@/coque/moi";
 import {
   BoutonsFiges,
   MessageEnvoi,
@@ -226,7 +227,14 @@ function FormulaireRetour({
     commande.lignes.map((ligne) => [ligne.article_id, ligne.unite]),
   );
   const unite = (article: number) => unites.get(article) ?? "";
-  const date = dateDuRetour({ cause, jourChoisi, aujourdhui, livraison });
+  const antidatagePermis = usePeutAntidater();
+  const date = dateDuRetour({
+    cause,
+    jourChoisi,
+    aujourdhui,
+    livraison,
+    antidatagePermis,
+  });
   const aEnvoyer = lignesEnvoyees(
     livraison.lignes.map((ligne) => ({
       article: ligne.article_id,

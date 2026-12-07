@@ -9,6 +9,7 @@ import { BoutonsFiges } from "@/components/formulaire/MessageEnvoi";
 import { RefusDeLaSaisie } from "@/components/formulaire/RefusDeLaSaisie";
 import type { Colonne } from "@/components/formulaire/TableLignes";
 import { NotificationSucces } from "@/components/Notifications";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/coque/Page";
+import { useSession } from "@/coque/moi";
 import { auSite } from "@/lib/sites";
 import { pointsDesLignes } from "@/pages/commandes/lignes";
 import { useArticleDeLArrivee } from "@/pages/articleDeLArrivee";
@@ -63,13 +65,27 @@ function enMots(ligne: Ligne) {
 }
 
 /**
- * Correction du stock (E-6, H9) : droit dédié (jugé par le serveur), sens de
+ * Correction du stock (E-6, H9) : superutilisateur (jugé par le serveur), sens de
  * chaque ligne, motif, confirmation avant l'envoi (règle 5 de
  * docs/interface.md). « Retirer » est coché d'avance (T154) ; le sens seul
  * donne le signe envoyé, le champ n'en porte jamais (T248). Clé
  * d'idempotence et saisie figée comme l'entrée (`useGeste`, ADR 0007, T249).
  */
 export function Correction() {
+  const session = useSession();
+  if (session && !session.moi.superutilisateur) {
+    return (
+      <Page titre="Correction" fil={FIL}>
+        <Alert variant="refus">
+          La correction du stock est réservée aux superutilisateurs.
+        </Alert>
+      </Page>
+    );
+  }
+  return <SaisieCorrection />;
+}
+
+function SaisieCorrection() {
   const sites = useSitesEnEcriture();
   const [siteChoisi, setSiteChoisi] = useState<number>();
   const site =

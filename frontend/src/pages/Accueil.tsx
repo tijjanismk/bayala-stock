@@ -98,11 +98,14 @@ const TUILES: Tuile[] = [
  * commande », sinon « Entrée » (accueil d'un dépôt, maquette `accueil-depot`).
  * Hors de la garde de session (tests des écrans, T265), toutes les tuiles.
  */
-function tuilesPermises(droits: readonly string[] | null): Tuile[] {
+function tuilesPermises(
+  droits: readonly string[] | null,
+  superutilisateur = false,
+): Tuile[] {
   const permises = droits
     ? TUILES.filter(
         (tuile) =>
-          estPermise(tuile.id, droits) &&
+          estPermise(tuile.id, droits, superutilisateur) &&
           (!tuile.droit || droits.includes(tuile.droit)),
       )
     : TUILES;
@@ -116,7 +119,10 @@ function tuilesPermises(droits: readonly string[] | null): Tuile[] {
 
 export function Accueil() {
   const session = useSession();
-  const tuiles = tuilesPermises(session?.moi.droits ?? null);
+  const tuiles = tuilesPermises(
+    session?.moi.droits ?? null,
+    session?.moi.superutilisateur,
+  );
   const principale = tuiles.find(
     (tuile) => tuile.id === "commande-nouvelle" || tuile.id === "entree",
   );

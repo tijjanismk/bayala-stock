@@ -1423,7 +1423,7 @@
         },
         "security": [
           {
-            "Porte": []
+            "PorteSuperutilisateur": []
           }
         ]
       }
@@ -13164,6 +13164,10 @@
           "superutilisateur": {
             "title": "Superutilisateur",
             "type": "boolean"
+          },
+          "administration": {
+            "title": "Administration",
+            "type": "boolean"
           }
         },
         "required": [
@@ -13171,7 +13175,8 @@
           "nom",
           "droits",
           "sites",
-          "superutilisateur"
+          "superutilisateur",
+          "administration"
         ],
         "title": "Moi",
         "type": "object"
