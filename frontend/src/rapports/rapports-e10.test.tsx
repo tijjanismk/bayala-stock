@@ -540,9 +540,18 @@ test("les colonnes des journaux masquent les cellules et conservent les liens et
       { ...mouvement(1), stock_apres: "20", groupe: "2026-11-26" },
     ]),
     groupe: "jour",
+    sous_totaux: [
+      {
+        groupe: "2026-11-26",
+        libelle: "2026-11-26",
+        lignes: 1,
+        quantites: { entree: "0.000", sortie: "-12.000" },
+      },
+    ],
   };
   simuler({
     "/api/sites": ok(SITES),
+    "/api/articles/12": ok(RIZ),
     "/api/rapports/mouvements": ok(mouvements),
     "/api/rapports/audit": ok(pageAudit(1, [changement()])),
   });
@@ -555,7 +564,7 @@ test("les colonnes des journaux masquent les cellules et conservent les liens et
   const audit = within(screen.getByRole("group", { name: "Journal d'audit" }));
   fireEvent.click(audit.getByRole("checkbox", { name: "Avant" }));
 
-  await routeur.navigate("/rapports/mouvements");
+  await routeur.navigate("/rapports/mouvements?article=12&groupe=jour");
   expect(
     (
       await screen.findByRole("link", { name: "Livraison LIV-901" })
@@ -567,9 +576,10 @@ test("les colonnes des journaux masquent les cellules et conservent les liens et
   ).toBeNull();
   const colonnes = screen.getAllByRole("columnheader").length;
   expect(screen.getAllByRole("cell")).toHaveLength(colonnes);
-  expect(
-    document.querySelector('th[scope="rowgroup"]')?.getAttribute("colspan"),
-  ).toBe(String(colonnes));
+  const groupe = screen.getByRole("rowheader", { name: /2026-11-26/ });
+  expect(groupe.getAttribute("colspan")).toBe(String(colonnes));
+  expect(groupe.textContent).toContain("Entrée : 0");
+  expect(groupe.textContent).not.toContain("Sortie");
 
   await routeur.navigate("/rapports/audit");
   expect(

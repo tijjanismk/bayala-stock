@@ -397,6 +397,7 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
               page={premiere}
               tri={tri}
               colonnes={corrections ? 7 : entetes.length}
+              quantitesMasquees={corrections ? undefined : masquees}
               formaterQuantite={corrections ? mouvementLisible : sommeDuJournal}
               ligne={(ligne) =>
                 corrections ? (

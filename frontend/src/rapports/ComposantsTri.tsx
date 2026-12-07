@@ -95,6 +95,7 @@ export function CorpsDuRapport<L extends Groupee, C extends string>({
   page,
   tri,
   colonnes,
+  quantitesMasquees = [],
   formaterQuantite = quantiteLisible,
   ligne,
 }: {
@@ -103,6 +104,8 @@ export function CorpsDuRapport<L extends Groupee, C extends string>({
   tri: TriApplique<C>;
   /** Nombre de colonnes du tableau, pour la ligne de groupe. */
   colonnes: number;
+  /** Clés des colonnes à omettre dans le sous-total du groupe. */
+  quantitesMasquees?: readonly string[];
   /** `cle` : la colonne additionnée (« entree », « sortie »), pour qui en écrit une autrement (E-32). */
   formaterQuantite?: (valeur: string, cle: string) => string;
   ligne: (ligne: L) => ReactNode;
@@ -132,10 +135,12 @@ export function CorpsDuRapport<L extends Groupee, C extends string>({
           total?.commandes != null
             ? pluriel(total.commandes, "commande", "commandes")
             : null,
-          ...Object.entries(total?.quantites ?? {}).map(
-            ([cle, valeur]) =>
-              `${specs[cle]?.libelle ?? cle} : ${formaterQuantite(valeur, cle)}`,
-          ),
+          ...Object.entries(total?.quantites ?? {})
+            .filter(([cle]) => !quantitesMasquees.includes(cle))
+            .map(
+              ([cle, valeur]) =>
+                `${specs[cle]?.libelle ?? cle} : ${formaterQuantite(valeur, cle)}`,
+            ),
         ].filter(Boolean);
         return (
           <TableBody key={bloc.groupe}>
