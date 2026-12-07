@@ -1,9 +1,8 @@
 """Routes des rapports des mouvements (A-5) : journal (enrichi par A-26 et A-27, avec la liste
 de ses auteurs), corrections, ruptures, bilan de période par article (A-25).
 
-Deux routes par rapport, une seule requête (`rapports/mouvements.py`) :
-`GET /rapports/<nom>` rend une page JSON pour l'écran, `GET /rapports/<nom>.xlsx`
-le fichier Excel de toutes les lignes (`rapports/export.py`, plafond T208). Aucun
+Chaque rapport utilise la même sélection pour la page JSON, l'Excel et le PDF
+(`GET /rapports/<nom>`, `.xlsx`, `.pdf`). Chaque export vérifie son plafond. Aucun
 droit à part (`docs/schema-donnees.md`) : session et périmètre ; un site demandé
 hors de la lecture répond 403 (porte `site="site"`).
 Sans période, les 90 derniers jours (porteur, 2026-11-26, comme la fiche article ;
@@ -12,12 +11,15 @@ Aides communes à tous les rapports : `rapports/commun.py`.
 """
 
 from datetime import date, datetime
+from functools import partial
 from typing import Literal
 
 from ninja import Field, Query, Router, Schema
 
 from comptes.portes import PERIMETRE, porte
 from config.pagination import Pagination, paginer
+from documents.pdf import FICHIER_PDF, Format
+from documents.rapports import exporter_rapport_excel, imprimer_rapport
 from stock.models import Nature
 
 from .bilan import (
@@ -28,7 +30,7 @@ from .bilan import (
     bilan_de_periode,
 )
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
-from .export import en_json, telecharger
+from .export import en_json
 from .mouvements import (
     COLONNES_CORRECTIONS,
     COLONNES_JOURNAL,
@@ -236,15 +238,18 @@ def page_du_journal(request, filtres, nature: str | None, ordre: Ordre) -> dict:
     }
 
 
-def fichier_du_journal(request, filtres, nature: str | None, ordre: Ordre, nom, titre, colonnes):
+def fichier_du_journal(
+    request, filtres, nature: str | None, ordre: Ordre, nom, titre, colonnes, exporter
+):
     requete, depuis, jusqua, selection = lignes_du_journal(request, filtres, nature, ordre)
-    return telecharger(
+    return exporter(
         nom_de_fichier(nom, depuis, jusqua),
         titre,
         colonnes,
         requete,
         groupes_du_journal(request, filtres, selection, ordre),
         completer_documents(request.user),
+        periode_appliquee=(depuis, jusqua),
     )
 
 
@@ -284,6 +289,19 @@ def auteurs_du_journal(request, filtres: Query[Pagination]):
 
 
 @router.get(
+    "/rapports/mouvements.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_mouvements_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def journal_pdf(request, filtres: Query[ParametresJournal], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="mouvements", filtres=filtres)
+    return _journal_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/mouvements.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -292,6 +310,10 @@ def auteurs_du_journal(request, filtres: Query[Pagination]):
     summary="Journal des mouvements en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def journal_xlsx(request, filtres: Query[ParametresJournal]):
+    return _journal_export(request, filtres, exporter_rapport_excel)
+
+
+def _journal_export(request, filtres, exporter):
     return fichier_du_journal(
         request,
         filtres,
@@ -300,6 +322,7 @@ def journal_xlsx(request, filtres: Query[ParametresJournal]):
         "mouvements",
         "Journal des mouvements",
         COLONNES_JOURNAL,
+        exporter,
     )
 
 
@@ -315,6 +338,19 @@ def corrections(request, filtres: Query[PageCorrectionsFiltres]):
 
 
 @router.get(
+    "/rapports/corrections.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_corrections_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def corrections_pdf(request, filtres: Query[ParametresCorrections], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="corrections", filtres=filtres)
+    return _corrections_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/corrections.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -323,6 +359,10 @@ def corrections(request, filtres: Query[PageCorrectionsFiltres]):
     summary="Corrections de stock en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def corrections_xlsx(request, filtres: Query[ParametresCorrections]):
+    return _corrections_export(request, filtres, exporter_rapport_excel)
+
+
+def _corrections_export(request, filtres, exporter):
     return fichier_du_journal(
         request,
         filtres,
@@ -331,6 +371,7 @@ def corrections_xlsx(request, filtres: Query[ParametresCorrections]):
         "corrections",
         "Corrections",
         COLONNES_CORRECTIONS,
+        exporter,
     )
 
 
@@ -401,6 +442,19 @@ def rapport_ruptures(request, filtres: Query[PageRupturesFiltres]):
 
 
 @router.get(
+    "/rapports/ruptures.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_ruptures_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def rapport_ruptures_pdf(request, filtres: Query[ParametresRuptures], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="ruptures", filtres=filtres)
+    return _rapport_ruptures_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/ruptures.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -409,9 +463,17 @@ def rapport_ruptures(request, filtres: Query[PageRupturesFiltres]):
     summary="Ruptures en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def rapport_ruptures_xlsx(request, filtres: Query[ParametresRuptures]):
+    return _rapport_ruptures_export(request, filtres, exporter_rapport_excel)
+
+
+def _rapport_ruptures_export(request, filtres, exporter):
     requete, depuis, jusqua = lignes_des_ruptures(request, filtres)
-    return telecharger(
-        nom_de_fichier("ruptures", depuis, jusqua), "Ruptures", COLONNES_RUPTURES, requete
+    return exporter(
+        nom_de_fichier("ruptures", depuis, jusqua),
+        "Ruptures",
+        COLONNES_RUPTURES,
+        requete,
+        periode_appliquee=(depuis, jusqua),
     )
 
 
@@ -502,6 +564,19 @@ def rapport_bilan(request, filtres: Query[PageBilanFiltres]):
 
 
 @router.get(
+    "/rapports/bilan.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_bilan_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def rapport_bilan_pdf(request, filtres: Query[ParametresBilan], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="bilan", filtres=filtres)
+    return _rapport_bilan_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/bilan.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -510,7 +585,15 @@ def rapport_bilan(request, filtres: Query[PageBilanFiltres]):
     summary="Bilan de période par article en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def rapport_bilan_xlsx(request, filtres: Query[ParametresBilan]):
+    return _rapport_bilan_export(request, filtres, exporter_rapport_excel)
+
+
+def _rapport_bilan_export(request, filtres, exporter):
     requete, depuis, jusqua = lignes_du_bilan(request, filtres)
-    return telecharger(
-        nom_de_fichier("bilan", depuis, jusqua), "Bilan de période", COLONNES_BILAN, requete
+    return exporter(
+        nom_de_fichier("bilan", depuis, jusqua),
+        "Bilan de période",
+        COLONNES_BILAN,
+        requete,
+        periode_appliquee=(depuis, jusqua),
     )

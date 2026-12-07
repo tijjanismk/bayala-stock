@@ -643,15 +643,16 @@ test("l'export Excel demande le fichier avec les mêmes réglages que l'écran :
   });
 });
 
-test("« Imprimer » lance l'impression du navigateur ; filtres, boutons et aide ne s'impriment pas, la feuille passe en largeur", async () => {
+test("le bilan propose les deux formats PDF et conserve ses styles d'impression", async () => {
   simuler({ "/api/sites": ok(SITES), [BILAN]: fauxBilan() });
-  const imprimer = vi.fn();
-  vi.stubGlobal("print", imprimer);
   afficher("/rapports/bilan?site=3");
   const bouton = await screen.findByRole("button", { name: "Imprimer" });
   fireEvent.click(bouton);
-  expect(imprimer).toHaveBeenCalledOnce();
-  expect(bouton.className).toContain("pas-a-l-impression");
+  const choix = within(screen.getByRole("dialog", { name: "Imprimer" }));
+  expect(choix.getByRole("button", { name: "A4" })).toBeTruthy();
+  expect(choix.getByRole("button", { name: "A5" })).toBeTruthy();
+  fireEvent.click(choix.getByRole("button", { name: "Fermer" }));
+  expect(bouton.parentElement!.className).toContain("pas-a-l-impression");
   expect(
     screen.getByRole("button", { name: "Afficher" }).closest("form")!.className,
   ).toContain("pas-a-l-impression");

@@ -144,6 +144,9 @@ EXEMPLES = {
     ("GET", "/deplacements"): lambda m: _appel("/deplacements"),
     ("POST", "/deplacements"): preparer,
     ("GET", "/deplacements/{deplacement_id}"): lire_deplacement,
+    ("GET", "/deplacements/{deplacement_id}.pdf"): lambda m: _appel(
+        f"{lire_deplacement(m).chemin}.pdf?format=a5"
+    ),
     ("PATCH", "/deplacements/{deplacement_id}"): modifier,
     ("POST", "/deplacements/{deplacement_id}/rejet"): rejeter,
     ("POST", "/deplacements/{deplacement_id}/validation"): valider,

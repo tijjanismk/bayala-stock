@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { useSession } from "@/coque/moi";
 import { Page } from "@/coque/Page";
-import { BoutonImprimer } from "@/stock/BoutonImprimer";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import {
   appelerApi,
   CLASSES_CHOIX,
@@ -138,7 +138,7 @@ export function JournalAudit() {
       <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
-            <BoutonImprimer />
+            <ImprimerPdf chemin="/api/rapports/audit" requete={requete} />
             <ExportExcel href={lienExcel("/api/rapports/audit", requete)} />
           </div>
         )}

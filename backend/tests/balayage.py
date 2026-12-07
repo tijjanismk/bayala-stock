@@ -200,6 +200,26 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     # A-7 : journal d'audit (transit et écarts retirés par A-23, ADR 0024)
     ("GET", "/rapports/audit"): lambda m: Appel("/rapports/audit"),
     ("GET", "/rapports/audit.xlsx"): lambda m: Appel("/rapports/audit.xlsx"),
+    **{
+        ("GET", f"/rapports/{rapport}.pdf"): (
+            lambda m, rapport=rapport: Appel(
+                f"/rapports/{rapport}.pdf?format=a5&site={m.site_interdit.pk}"
+            )
+        )
+        for rapport in (
+            "mouvements",
+            "corrections",
+            "ruptures",
+            "bilan",
+            "commandes",
+            "clients",
+            "retours",
+        )
+    },
+    ("GET", "/rapports/client.pdf"): lambda m: Appel(
+        f"/rapports/client.pdf?format=a5&client={m.client.pk}&site={m.site_interdit.pk}"
+    ),
+    ("GET", "/rapports/audit.pdf"): lambda m: Appel("/rapports/audit.pdf?format=a5"),
     # I-1 : imports ; porte sans site, refusée avant la lecture du fichier (401, 403)
     ("POST", "/imports/articles/apercu"): lambda m: Appel("/imports/articles/apercu"),
     ("POST", "/imports/articles"): lambda m: Appel("/imports/articles"),

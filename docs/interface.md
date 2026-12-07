@@ -182,6 +182,23 @@ qui n'ont pas leur maquette suivent le modèle des deux rapports dessinés.
   « Tout est vert », 834 tests du serveur et 3 du navigateur. Les maquettes
   ne touchent ni au serveur ni à `frontend/`.
 
+## Imprimer les fiches et les rapports
+
+Depuis la liste des commandes, **Rapport des commandes** ouvre le suivi des
+quantités et du reste à livrer. Sur une fiche de commande, **Journal des
+mouvements** ouvre l'historique filtré par le numéro de la commande.
+
+Sur une opération, une fiche de commande, de déplacement ou d'inventaire,
+et sur les rapports, **Imprimer** propose le format A4 ou A5. Le PDF s'ouvre
+dans un onglet. Il reprend les droits de lecture de l'écran. Les rapports
+impriment toutes les lignes de la sélection, dans l'ordre demandé, avec
+leurs sous-totaux si un regroupement est appliqué. Au-delà de 5 000 lignes,
+le dialogue invite à affiner les filtres ou à exporter en Excel.
+
+Le journal d'audit suit ce parcours PDF, avec ses filtres et son droit
+de lecture. Le stock, la fiche des mouvements d'un article et les rapports
+d'import utilisent l'impression du navigateur.
+
 ## Ce qui n'est pas dessiné
 
 - Modifier une commande tant que rien n'est livré : c'est l'écran de

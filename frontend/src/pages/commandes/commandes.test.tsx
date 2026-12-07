@@ -1050,7 +1050,9 @@ describe("relecture du 2026-11-28", () => {
       screen.getByRole("button", { name: "Abandonner cette saisie" }),
     );
     await screen.findByText("Saisie abandonnée");
-    expect(screen.getByText(/demandez au chef de vérifier/)).toBeDefined();
+    expect(
+      screen.getByText(/vérifiez dans la liste des commandes/i),
+    ).toBeDefined();
     expect(screen.queryByText(/commandes du client/)).toBeNull();
     // Le client reste ; les lignes, peut-être enregistrées, sont vidées.
     expect(

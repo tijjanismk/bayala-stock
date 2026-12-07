@@ -35,6 +35,9 @@ EXEMPLES = {
         "/inventaires", {"site": m.site_interdit.pk}, _cle()
     ),
     ("GET", "/inventaires/{inventaire_id}"): lambda m: _appel(f"/inventaires/{_inventaire(m)}"),
+    ("GET", "/inventaires/{inventaire_id}.pdf"): lambda m: _appel(
+        f"/inventaires/{_inventaire(m)}.pdf?format=a5"
+    ),
     ("POST", "/inventaires/{inventaire_id}/lignes"): lambda m: _appel(
         f"/inventaires/{_inventaire(m)}/lignes", {"article": m.article.pk, "quantite": "2"}
     ),

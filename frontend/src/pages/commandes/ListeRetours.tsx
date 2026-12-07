@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { LienDeLigne } from "@/components/LienDeLigne";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -336,7 +337,10 @@ export function ListeRetours() {
             </Button>
           )}
           {premiere && (
-            <ExportExcel href={lienExcel("/api/rapports/retours", requete)} />
+            <>
+              <ImprimerPdf chemin="/api/rapports/retours" requete={requete} />
+              <ExportExcel href={lienExcel("/api/rapports/retours", requete)} />
+            </>
           )}
         </div>
 

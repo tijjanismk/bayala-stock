@@ -1,8 +1,7 @@
 """Routes des rapports des commandes et des clients (A-6).
 
-Deux routes par rapport, une seule requête (`rapports/commandes.py`) : `GET
-/rapports/<nom>` rend une page JSON pour l'écran, `GET /rapports/<nom>.xlsx` le fichier
-Excel de toutes les lignes (`rapports/export.py`, plafond T208). Aucun droit à part
+Chaque rapport utilise la même sélection pour la page JSON, l'Excel et le PDF
+(`GET /rapports/<nom>`, `.xlsx`, `.pdf`). Chaque export vérifie son plafond. Aucun droit à part
 (`docs/schema-donnees.md`) : session et périmètre ; un site demandé hors de la lecture
 répond 403 (porte `site="site"`). Dates des filtres en `AAAA-MM-JJ` seulement (T207).
 Période (T212, T213) : la date réelle de la commande ; sans période, les commandes
@@ -11,6 +10,7 @@ rapports des clients.
 """
 
 from datetime import date, datetime
+from functools import partial
 from typing import Literal
 
 from django.http import Http404
@@ -19,6 +19,8 @@ from ninja import Query, Router, Schema
 from comptes.portes import porte
 from config.erreurs import Erreur
 from config.pagination import Pagination, paginer
+from documents.pdf import FICHIER_PDF, Format
+from documents.rapports import exporter_rapport_excel, imprimer_rapport
 from referentiels.models import Client
 
 from .commandes import (
@@ -35,7 +37,7 @@ from .commandes import (
     sous_totaux_des_commandes,
 )
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
-from .export import en_json, telecharger
+from .export import en_json
 from .tri import Groupee, PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
@@ -158,6 +160,19 @@ def commandes(request, filtres: Query[PageRapportCommandesFiltres]):
 
 
 @router.get(
+    "/rapports/commandes.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_commandes_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def commandes_pdf(request, filtres: Query[ParametresCommandes], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="commandes", filtres=filtres)
+    return _commandes_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/commandes.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -168,13 +183,19 @@ def commandes(request, filtres: Query[PageRapportCommandesFiltres]):
 def commandes_xlsx(request, filtres: Query[ParametresCommandes]):
     """L'état se lit dans le nom du fichier, comme la période : « commandes_ouvertes_debut_au_…»
     sans filtre (T213)."""
+    return _commandes_export(request, filtres, exporter_rapport_excel)
+
+
+def _commandes_export(request, filtres, exporter):
     requete, depuis, jusqua, etat, totaux = lignes_des_commandes(request, filtres)
-    return telecharger(
+    return exporter(
         nom_de_fichier(f"commandes_{etat}", depuis, jusqua),
         "Commandes et reste à livrer",
         COLONNES_COMMANDES,
         requete,
         totaux,
+        periode_appliquee=(depuis, jusqua),
+        etat_applique=etat,
     )
 
 
@@ -273,6 +294,19 @@ def client(request, filtres: Query[PageRapportClientFiltres]):
 
 
 @router.get(
+    "/rapports/client.pdf",
+    auth=porte(site="site"),
+    response=ERREURS_CLIENT,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_client_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def client_pdf(request, filtres: Query[ParametresClient], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="client", filtres=filtres)
+    return _client_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/client.xlsx",
     auth=porte(site="site"),
     response=ERREURS_CLIENT,
@@ -281,12 +315,17 @@ def client(request, filtres: Query[PageRapportClientFiltres]):
     summary="Rapport d'un client en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def client_xlsx(request, filtres: Query[ParametresClient]):
+    return _client_export(request, filtres, exporter_rapport_excel)
+
+
+def _client_export(request, filtres, exporter):
     client, requete, depuis, jusqua = lignes_du_client(request, filtres)
-    return telecharger(
+    return exporter(
         nom_de_fichier(f"client_{client.pk}", depuis, jusqua),
         f"Client {client.nom}",
         COLONNES_CLIENT,
         requete,
+        periode_appliquee=(depuis, jusqua),
     )
 
 
@@ -360,6 +399,19 @@ def clients(request, filtres: Query[PageRapportClientsFiltres]):
 
 
 @router.get(
+    "/rapports/clients.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_clients_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def clients_pdf(request, filtres: Query[ParametresClients], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="clients", filtres=filtres)
+    return _clients_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/clients.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -368,7 +420,15 @@ def clients(request, filtres: Query[PageRapportClientsFiltres]):
     summary="Rapport global des clients en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def clients_xlsx(request, filtres: Query[ParametresClients]):
+    return _clients_export(request, filtres, exporter_rapport_excel)
+
+
+def _clients_export(request, filtres, exporter):
     requete, depuis, jusqua = lignes_des_clients(request, filtres)
-    return telecharger(
-        nom_de_fichier("clients", depuis, jusqua), "Clients", COLONNES_CLIENTS, requete
+    return exporter(
+        nom_de_fichier("clients", depuis, jusqua),
+        "Clients",
+        COLONNES_CLIENTS,
+        requete,
+        periode_appliquee=(depuis, jusqua),
     )

@@ -2603,6 +2603,98 @@
         ]
       }
     },
+    "/api/deplacements/{deplacement_id}.pdf": {
+      "get": {
+        "operationId": "fiche_deplacement_pdf",
+        "summary": "Fiche de déplacement en PDF, en A4 ou en A5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deplacement_id",
+            "schema": {
+              "title": "Deplacement Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "déplacements"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/deplacements/{deplacement_id}": {
       "get": {
         "operationId": "lire_deplacement",
@@ -3159,6 +3251,98 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/inventaires/{inventaire_id}.pdf": {
+      "get": {
+        "operationId": "fiche_inventaire_pdf",
+        "summary": "Fiche d'inventaire en PDF, en A4 ou en A5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventaire_id",
+            "schema": {
+              "title": "Inventaire Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventaires"
+        ],
         "security": [
           {
             "Porte": []
@@ -3850,6 +4034,98 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/commandes/{commande_id}.pdf": {
+      "get": {
+        "operationId": "fiche_commande_pdf",
+        "summary": "Fiche de commande en PDF, en A4 ou en A5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commande_id",
+            "schema": {
+              "title": "Commande Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "commandes"
+        ],
         "security": [
           {
             "Porte": []
@@ -5669,6 +5945,342 @@
         ]
       }
     },
+    "/api/rapports/mouvements.pdf": {
+      "get": {
+        "operationId": "rapport_mouvements_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "entree",
+                    "sortie",
+                    "en_transit",
+                    "nature_libelle",
+                    "numero",
+                    "annule_numero",
+                    "document_etat",
+                    "remplacant_numero",
+                    "remplace_numero",
+                    "auteur",
+                    "date_saisie",
+                    "saisi_apres_coup",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article",
+                    "nature"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "nature",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "contre_passation",
+                    "inventaire"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nature"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "apres_coup",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apres Coup"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/mouvements.xlsx": {
       "get": {
         "operationId": "rapport_mouvements_xlsx",
@@ -6230,6 +6842,237 @@
         ]
       }
     },
+    "/api/rapports/corrections.pdf": {
+      "get": {
+        "operationId": "rapport_corrections_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "numero",
+                    "auteur",
+                    "date_saisie",
+                    "motif",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "site",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/corrections.xlsx": {
       "get": {
         "operationId": "rapport_corrections_xlsx",
@@ -6642,6 +7485,193 @@
         ]
       }
     },
+    "/api/rapports/ruptures.pdf": {
+      "get": {
+        "operationId": "rapport_ruptures_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "site_code",
+                    "site_nom",
+                    "article_code",
+                    "article_nom",
+                    "quantite",
+                    "annulations"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/ruptures.xlsx": {
       "get": {
         "operationId": "rapport_ruptures_xlsx",
@@ -6995,6 +8025,193 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan.pdf": {
+      "get": {
+        "operationId": "rapport_bilan_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "stock_debut",
+                    "stock_initial",
+                    "entree",
+                    "correction",
+                    "livraison",
+                    "retour",
+                    "envoi",
+                    "reception",
+                    "inventaire",
+                    "stock_fin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -7435,6 +8652,265 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/commandes.pdf": {
+      "get": {
+        "operationId": "rapport_commandes_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "commande_numero",
+                    "commande_reference",
+                    "magasin_code",
+                    "client_nom",
+                    "client_quartier",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "site_code",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "sites_livraison",
+                    "soldee"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "groupe",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "jour",
+                    "magasin",
+                    "client",
+                    "article"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupe"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "etat",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ouvertes",
+                    "soldees",
+                    "toutes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Etat"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -7899,6 +9375,201 @@
         ]
       }
     },
+    "/api/rapports/client.pdf": {
+      "get": {
+        "operationId": "rapport_client_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "magasin_code",
+                    "magasin_nom",
+                    "article_code",
+                    "article_nom",
+                    "unite",
+                    "commandee",
+                    "livre",
+                    "annule",
+                    "retourne",
+                    "reste",
+                    "commandes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Client",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/client.xlsx": {
       "get": {
         "operationId": "rapport_client_xlsx",
@@ -8243,6 +9914,176 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/clients.pdf": {
+      "get": {
+        "operationId": "rapport_clients_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client_nom",
+                    "client_quartier",
+                    "magasins",
+                    "commandes",
+                    "commandes_ouvertes",
+                    "lignes_a_livrer",
+                    "derniere_commande"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -8696,6 +10537,295 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/retours.pdf": {
+      "get": {
+        "operationId": "rapport_retours_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "date_reelle",
+                    "numero",
+                    "client_nom",
+                    "client_quartier",
+                    "commande_numero",
+                    "livraison_numero",
+                    "site_code",
+                    "site_nom",
+                    "articles",
+                    "quantite",
+                    "cause_libelle",
+                    "motif",
+                    "auteur",
+                    "date_saisie",
+                    "document_etat",
+                    "remplacant_numero",
+                    "remplace_numero"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "magasin",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Magasin"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "commande",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commande"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cause",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "erreur_saisie"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cause"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -9200,6 +11330,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/audit.pdf": {
+      "get": {
+        "operationId": "rapport_audit_pdf",
+        "summary": "Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tri",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "quand",
+                    "table_libelle",
+                    "objet_id",
+                    "action_libelle",
+                    "auteur_nom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tri"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sens",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sens"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "depuis",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "jusqua",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqua"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "referentiels_site",
+                    "referentiels_article",
+                    "referentiels_client",
+                    "referentiels_unite",
+                    "comptes_utilisateur",
+                    "comptes_utilisateur_groups",
+                    "comptes_utilisateur_user_permissions",
+                    "auth_group",
+                    "auth_group_permissions",
+                    "auth_permission",
+                    "comptes_siteautorise",
+                    "commandes_commande",
+                    "commandes_lignecommande",
+                    "stock_deplacement",
+                    "stock_lignedeplacement",
+                    "stock_inventaire",
+                    "stock_ligneinventaire"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Table"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "objet",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Objet"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "auteur",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auteur"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

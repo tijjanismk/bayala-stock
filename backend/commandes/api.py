@@ -70,6 +70,8 @@ from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination, paginer
+from documents.fiches import commande_pdf
+from documents.pdf import FICHIER_PDF, Format
 from metier.commandes import reste_a_livrer
 from metier.erreurs import RefusMetier
 from metier.numeros import cle_de_commande, numero_commande, numero_operation
@@ -383,6 +385,18 @@ def lister_commandes(request, filtres: Query[FiltresCommandes]):
         commande.livraison_commencee = compte.get("lignes_livrees", 0) > 0
     applique = reglage(ordre, filtres.tri, filtres.sens, None)
     return {**page, "tri": applique["tri"], "sens": applique["sens"]}
+
+
+@router.get(
+    "/commandes/{commande_id}.pdf",
+    auth=porte(site=OBJET),
+    response={404: Erreur, **ERREURS},
+    openapi_extra=FICHIER_PDF,
+    operation_id="fiche_commande_pdf",
+    summary="Fiche de commande en PDF, en A4 ou en A5",
+)
+def fiche_commande_pdf(request, commande_id: int, format: Format = "a4"):
+    return commande_pdf(detail(commande_lue(request, commande_id).pk), format)
 
 
 @router.get(

@@ -131,6 +131,9 @@ EXEMPLES = {
     ("POST", "/commandes"): creer,
     ("GET", "/commandes"): lambda m: balayage.Appel("/commandes"),
     ("GET", "/commandes/{commande_id}"): lire,
+    ("GET", "/commandes/{commande_id}.pdf"): lambda m: balayage.Appel(
+        f"/commandes/{_commande(m)}.pdf?format=a5"
+    ),
     ("PATCH", "/commandes/{commande_id}"): changer_la_reference,  # A-17
     ("POST", "/commandes/{commande_id}/lignes"): ajouter,
     ("PATCH", "/commandes/{commande_id}/lignes/{article_id}"): changer,

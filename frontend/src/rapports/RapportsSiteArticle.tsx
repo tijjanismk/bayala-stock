@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
-import { BoutonImprimer } from "@/stock/BoutonImprimer";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import {
   appelerApi,
   lienExcel,
@@ -176,7 +176,7 @@ function CadreRapport({
       <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
-            <BoutonImprimer />
+            <ImprimerPdf chemin={CHEMINS[nom]} requete={requete} />
             <ExportExcel href={lienExcel(CHEMINS[nom], requete)} />
           </div>
         )}

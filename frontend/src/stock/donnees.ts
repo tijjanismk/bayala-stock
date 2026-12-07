@@ -108,10 +108,11 @@ export type Requete = Record<string, string | number | undefined>;
  * `.xlsx`, avec les mêmes filtres que l'écran, sans la pagination (le fichier
  * a toutes les lignes). Le serveur le produit (`CONTEXT.md`, Interface).
  */
-export function lienExcel(
+export function lienFichier(
   chemin: string,
   // Un filtre coché (`negatifs`, ADR 0027) part en « true », comme dans la requête.
   requete: Record<string, string | number | boolean | undefined>,
+  extension: "xlsx" | "pdf",
 ): string {
   const parametres = new URLSearchParams();
   for (const [nom, valeur] of Object.entries(requete)) {
@@ -119,5 +120,12 @@ export function lienExcel(
       parametres.set(nom, String(valeur));
   }
   const texte = parametres.toString();
-  return `${chemin}.xlsx${texte ? `?${texte}` : ""}`;
+  return `${chemin}.${extension}${texte ? `?${texte}` : ""}`;
+}
+
+export function lienExcel(
+  chemin: string,
+  requete: Parameters<typeof lienFichier>[1],
+) {
+  return lienFichier(chemin, requete, "xlsx");
 }

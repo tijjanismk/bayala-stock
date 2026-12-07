@@ -1,23 +1,26 @@
 """Route du journal d'audit (A-7) ; les rapports du transit et des écarts sont retirés (A-23).
 
-Deux routes, une seule requête, comme A-5 (`rapports/api.py`) : `GET /rapports/audit` rend
-une page JSON, `GET /rapports/audit.xlsx` le fichier Excel ; droit `audit.voir_journal_audit`,
-sans site (T221). Dates des filtres en `AAAA-MM-JJ` seulement (T207) ; période inversée : 422.
+Une seule sélection pour la page JSON (`GET /rapports/audit`), l'Excel et le PDF (`.xlsx`,
+`.pdf`). Le droit `audit.voir_journal_audit` vaut pour les trois routes, sans site (T221).
+Les dates des filtres sont en `AAAA-MM-JJ` (T207). Une période inversée donne un refus 422.
 Le transit et les écarts n'existent plus depuis l'ADR 0024 : leurs routes et leur requête
 (`rapports/transferts.py`) sont retirées (T827).
 """
 
 from datetime import date, datetime
+from functools import partial
 from typing import Any, Literal
 
 from ninja import Query, Router, Schema
 
 from comptes.portes import GLOBALE, porte
 from config.pagination import Pagination, paginer
+from documents.pdf import FICHIER_PDF, Format
+from documents.rapports import exporter_rapport_excel, imprimer_rapport
 
 from .audit import COLONNES_AUDIT, ORDRE_AUDIT, TABLES, journal_d_audit
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
-from .export import en_json, telecharger
+from .export import en_json
 from .tri import PageReglee, Sens, reglage
 
 router = Router(tags=["rapports"])
@@ -107,6 +110,19 @@ def rapport_audit(request, filtres: Query[PageAuditFiltres]):
 
 
 @router.get(
+    "/rapports/audit.pdf",
+    auth=porte(DROIT_AUDIT, site=GLOBALE),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_audit_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def rapport_audit_pdf(request, filtres: Query[ParametresAudit], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="audit", filtres=filtres)
+    return _rapport_audit_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/audit.xlsx",
     auth=porte(DROIT_AUDIT, site=GLOBALE),
     response=ERREURS,
@@ -115,7 +131,15 @@ def rapport_audit(request, filtres: Query[PageAuditFiltres]):
     summary="Journal d'audit en fichier Excel (mêmes filtres, toutes les lignes)",
 )
 def rapport_audit_xlsx(request, filtres: Query[ParametresAudit]):
+    return _rapport_audit_export(request, filtres, exporter_rapport_excel)
+
+
+def _rapport_audit_export(request, filtres, exporter):
     requete, depuis, jusqua = lignes_du_journal_d_audit(filtres)
-    return telecharger(
-        nom_de_fichier("audit", depuis, jusqua), "Journal d'audit", COLONNES_AUDIT, requete
+    return exporter(
+        nom_de_fichier("audit", depuis, jusqua),
+        "Journal d'audit",
+        COLONNES_AUDIT,
+        requete,
+        periode_appliquee=(depuis, jusqua),
     )

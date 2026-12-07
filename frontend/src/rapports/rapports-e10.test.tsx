@@ -898,14 +898,22 @@ test.each([
   ["/rapports/ruptures", "/api/rapports/ruptures"], // à la place du transit, retiré (A-23)
   ["/rapports/audit", "/api/rapports/audit"],
 ])(
-  "%s : « Imprimer » ouvre l'impression du navigateur",
+  "%s : « Imprimer » envoie les paramètres au PDF du serveur",
   async (chemin, api) => {
-    simuler({ "/api/sites": ok(SITES), [api]: ok(pageAudit(0, [])) });
-    const imprimer = vi.fn();
-    vi.stubGlobal("print", imprimer);
+    const reseau = simuler({
+      "/api/sites": ok(SITES),
+      [api]: ok(pageAudit(0, [])),
+      [`${api}.pdf`]: () => json(422, { detail: "Impression refusée." }),
+    });
+    vi.stubGlobal(
+      "open",
+      vi.fn(() => ({ opener: null, close: vi.fn() })),
+    );
     afficher(chemin, AUDITEUR);
     fireEvent.click(await screen.findByRole("button", { name: "Imprimer" }));
-    expect(imprimer).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "A4" }));
+    await screen.findByText("Impression refusée.");
+    expect(reseau.vers(`${api}.pdf`)[0]?.searchParams.get("format")).toBe("a4");
   },
 );
 

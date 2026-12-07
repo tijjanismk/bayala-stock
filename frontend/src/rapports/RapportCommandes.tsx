@@ -12,7 +12,7 @@ import {
 import { Page } from "@/coque/Page";
 import type { Client } from "@/pages/commandes/commandes";
 import { RechercheClient } from "@/pages/commandes/RechercheClient";
-import { BoutonImprimer } from "@/stock/BoutonImprimer";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import {
   appelerApi,
   CLASSES_CHOIX,
@@ -161,7 +161,7 @@ export function RapportCommandes() {
       <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
-            <BoutonImprimer />
+            <ImprimerPdf chemin="/api/rapports/commandes" requete={requete} />
             <ExportExcel href={lienExcel("/api/rapports/commandes", requete)} />
           </div>
         )}

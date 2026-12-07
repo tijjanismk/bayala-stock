@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useBlocker, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import {
@@ -15,6 +15,14 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Page } from "@/coque/Page";
 import { NouveauClientRapide } from "@/pages/clients/NouveauClientRapide";
@@ -125,6 +133,29 @@ export function NouvelleCommande() {
     setArriveeFaite(true);
     if (!client) choisirClient(clientDeLArrivee.data);
   }
+  const aEnregistre = useRef(false);
+  const focusAvantSortie = useRef<HTMLElement | null>(null);
+  const saisieEnCours =
+    (client !== null && client.id !== clientDeLArrivee.data?.id) ||
+    (magasin !== undefined && magasin.id !== magasins?.[0]?.id) ||
+    jour !== null ||
+    reference.trim() !== "" ||
+    saisie.lignes.length > 0 ||
+    (livrer && livraisonPermise);
+  const sortie = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !aEnregistre.current &&
+      saisieEnCours &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!saisieEnCours) return;
+    const avertir = (evenement: BeforeUnloadEvent) => {
+      if (!aEnregistre.current) evenement.preventDefault();
+    };
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, [saisieEnCours]);
   // Le client choisi, la suite est l'article ; sinon, revenir au champ. Dans
   // un effet, et après lui : la fenêtre de création rapide rend d'abord le
   // focus à son bouton, qui vient de disparaître (vérifié au clavier, T278).
@@ -144,6 +175,7 @@ export function NouvelleCommande() {
   ) => {
     if (!issue) return;
     if ("enregistre" in issue) {
+      aEnregistre.current = true;
       const fait = issue.enregistre.livraisons.length
         ? "enregistrée et livrée"
         : "enregistrée";
@@ -222,9 +254,15 @@ export function NouvelleCommande() {
     await envoyer(livrer && livraisonPermise);
   };
 
+  const lienListe = (
+    <Button asChild variant="outline" className="self-start">
+      <Link to="/commandes">Liste des commandes</Link>
+    </Button>
+  );
   if (!sites.data?.length) {
     return (
       <Page titre="Nouvelle commande" fil={FIL}>
+        {lienListe}
         <EtatDesSites requete={sites} />
       </Page>
     );
@@ -232,6 +270,7 @@ export function NouvelleCommande() {
   if (!magasin) {
     return (
       <Page titre="Nouvelle commande" fil={FIL}>
+        {lienListe}
         <Alert variant="attention">
           <AlertTitle>Aucun magasin où saisir</AlertTitle>
           <AlertDescription>
@@ -263,6 +302,44 @@ export function NouvelleCommande() {
   const jourAffiche = jour ?? aujourdhui;
   return (
     <Page titre="Nouvelle commande" fil={FIL}>
+      {lienListe}
+      <Dialog
+        open={sortie.state === "blocked"}
+        onOpenChange={(ouvert) => {
+          if (!ouvert && sortie.state === "blocked") sortie.reset();
+        }}
+      >
+        <DialogContent
+          onOpenAutoFocus={() => {
+            const actif = document.activeElement;
+            focusAvantSortie.current =
+              actif instanceof HTMLElement ? actif : null;
+          }}
+          onCloseAutoFocus={(evenement) => {
+            evenement.preventDefault();
+            focusAvantSortie.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Quitter la saisie ?</DialogTitle>
+            <DialogDescription>
+              En quittant cet écran, vous perdrez la saisie en cours.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={sortie.reset}>
+              Continuer la saisie
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={sortie.proceed}
+            >
+              Quitter la saisie
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <form
         onSubmit={enregistrer}
         noValidate
@@ -284,7 +361,7 @@ export function NouvelleCommande() {
             figee={geste.figee}
             abandonnee={geste.abandonnee}
             geste="La commande"
-            verifier="Aucun écran ne liste encore les commandes : avant de la refaire, demandez au chef de vérifier."
+            verifier="Vérifiez dans la liste des commandes avant de la refaire."
           />
         )}
         <fieldset disabled={geste.figee} className="min-w-0 space-y-4">

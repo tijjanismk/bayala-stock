@@ -27,11 +27,13 @@ from gestes_rapports import (
     stock_initial,
     toutes_les_pages,
 )
+from lire_pdf import pages, plat
 
 from comptes.models import SiteAutorise, Utilisateur
 from rapports.mouvements import COLONNES_CORRECTIONS, COLONNES_JOURNAL
 from referentiels.models import Article, Client, Site
 from stock.entrees import saisir_entree
+from stock.inventaires import compter_ligne, ouvrir_inventaire
 from stock.models import Solde
 
 pytestmark = pytest.mark.django_db
@@ -121,6 +123,60 @@ def lignes(utilisateur, filtres=""):
 
 def de_l_operation(elements, operation_id):
     return [e for e in elements if e["operation_id"] == operation_id]
+
+
+@pytest.mark.parametrize("format", ["a4", "a5"])
+def test_pdf_du_journal_filtre_trie_et_groupe(chef, scenario, depot, format):
+    racine = f"/rapports/mouvements?{TOUT}&site={depot.pk}&groupe=site&tri=date_reelle&sens=asc"
+    ecran, _ = toutes_les_pages(chef, racine, 50)
+    reponse = lire(chef, f"{racine.replace('mouvements?', 'mouvements.pdf?')}&format={format}")
+    assert reponse.status_code == 200
+    assert reponse["Content-Type"] == "application/pdf"
+    assert reponse["Content-Disposition"].startswith("inline;")
+    pdf = pages(reponse.content)
+    assert pdf[0].largeur > pdf[0].hauteur
+    assert round(pdf[0].largeur) == (842 if format == "a4" else 595)
+    texte = plat(" ".join(p.texte for p in pdf))
+    assert "Sous-totaux" in texte and "Entrepôt 1" in texte and "Sac déchiré" in texte
+    assert "Casse" not in texte
+    numeros = list(dict.fromkeys(ligne["numero"] for ligne in ecran))
+    assert [texte.index(f"Numéro : {n}") for n in numeros] == sorted(
+        texte.index(f"Numéro : {n}") for n in numeros
+    )
+    assert (
+        lire(
+            compte(depot), f"/rapports/mouvements.pdf?site={scenario['entree'].site_id}"
+        ).status_code
+        == 403
+    )
+
+
+@pytest.mark.parametrize("format", ["a4", "a5"])
+def test_les_fiches_en_pdf_reprennent_les_lignes_du_serveur(chef, scenario, depot, riz, format):
+    inventaire = ouvrir_inventaire(chef, site=depot, cle=uuid.uuid4()).inventaire
+    compter_ligne(chef, inventaire.pk, article=riz.pk, quantite="2.5")
+    fiches = (
+        ("commandes", scenario["commande"].pk, "CMD-", "Reste à livrer"),
+        ("deplacements", scenario["deplacement"].pk, "DPL-", "Sucre 1 kg"),
+        ("inventaires", inventaire.pk, "CPT-", "2,5"),
+    )
+    for chemin, identifiant, prefixe, contenu in fiches:
+        reponse = lire(chef, f"/{chemin}/{identifiant}.pdf?format={format}")
+        assert reponse.status_code == 200, reponse.content
+        texte = plat(" ".join(page.texte for page in pages(reponse.content)))
+        assert f"{prefixe}{identifiant}" in texte
+        assert contenu in texte
+
+
+def test_pdf_refuse_5001_lignes_et_un_format_inconnu(chef, monkeypatch):
+    monkeypatch.setattr(
+        "rapports.api_retours.lignes_des_retours",
+        lambda *_: (({} for _ in range(5001)), None, None),
+    )
+    reponse = lire(chef, "/rapports/retours.pdf?format=a5")
+    assert reponse.status_code == 422
+    assert "5 000" in reponse.json()["detail"] and "Excel" in reponse.json()["detail"]
+    assert lire(chef, "/rapports/retours.pdf?format=a3").status_code == 422
 
 
 # A-26 : chaque nature rend son document d'origine

@@ -36,6 +36,12 @@ export const MENU: GroupeMenu[] = [
     titre: "Commandes",
     entrees: [
       {
+        id: "commandes",
+        texte: "Commandes",
+        chemin: "/commandes",
+        icone: "commande",
+      },
+      {
         id: "commande-nouvelle",
         texte: "Nouvelle commande",
         chemin: "/commandes/nouvelle",

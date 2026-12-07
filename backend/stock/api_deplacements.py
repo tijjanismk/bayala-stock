@@ -25,6 +25,8 @@ from config.erreurs import Erreur
 from config.horloge import dater
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
+from documents.fiches import deplacement_pdf
+from documents.pdf import FICHIER_PDF, Format
 from metier.numeros import numero_operation
 
 from .api import DateReelle, LigneSaisie, Saisie, paires, quantite
@@ -235,6 +237,18 @@ def preparer(request, saisie: DeplacementSaisi):
         cle=cle,
     )
     return Status(201, detailler(request.user, resultat.deplacement.pk))
+
+
+@router.get(
+    "/deplacements/{deplacement_id}.pdf",
+    auth=porte(site=OBJET),
+    response=ERREURS_OBJET,
+    openapi_extra=FICHIER_PDF,
+    operation_id="fiche_deplacement_pdf",
+    summary="Fiche de déplacement en PDF, en A4 ou en A5",
+)
+def fiche_deplacement_pdf(request, deplacement_id: int, format: Format = "a4"):
+    return deplacement_pdf(detailler(request.user, deplacement_id), format)
 
 
 @router.get(

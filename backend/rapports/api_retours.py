@@ -1,8 +1,8 @@
 """Routes de la liste des retours (A-29).
 
-Deux routes, une seule requête (`rapports/retours.py`) : `GET /rapports/retours` rend une page
-JSON pour l'écran, `GET /rapports/retours.xlsx` le fichier Excel de toutes les lignes
-(`rapports/export.py`, plafond T208). Aucun droit à part, comme les autres rapports : session
+Une seule sélection (`rapports/retours.py`) pour la page JSON (`GET /rapports/retours`),
+l'Excel et le PDF (`.xlsx`, `.pdf`). Chaque export vérifie son plafond. Aucun droit à part,
+comme les autres rapports : session
 et périmètre ; un site ou un magasin demandé hors de la lecture répond 403 (porte
 `site="site"`). Dates des filtres en `AAAA-MM-JJ` seulement (T207) ; sans période, les
 90 derniers jours (T189). Tri par toute colonne du fichier (`tri`, `sens`), par défaut la
@@ -10,6 +10,7 @@ date réelle, du plus récent au plus ancien ; aucun regroupement.
 """
 
 from datetime import date, datetime
+from functools import partial
 from typing import Literal
 
 from ninja import Field, Query, Router, Schema
@@ -17,9 +18,11 @@ from ninja import Field, Query, Router, Schema
 from commandes.models import Retour
 from comptes.portes import porte
 from config.pagination import Pagination, paginer
+from documents.pdf import FICHIER_PDF, Format
+from documents.rapports import exporter_rapport_excel, imprimer_rapport
 
 from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
-from .export import en_json, telecharger
+from .export import en_json
 from .retours import COLONNES_RETOURS, ORDRE_RETOURS, liste_des_retours
 from .tri import PageReglee, Sens, reglage
 
@@ -131,6 +134,19 @@ def retours(request, filtres: Query[PageRetoursFiltres]):
 
 
 @router.get(
+    "/rapports/retours.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_retours_pdf",
+    summary="Imprime ce rapport en A4 ou A5 avec les filtres de la liste",
+)
+def retours_pdf(request, filtres: Query[ParametresRetours], format: Format = "a4"):
+    exporter = partial(imprimer_rapport, format=format, profil="retours", filtres=filtres)
+    return _retours_export(request, filtres, exporter)
+
+
+@router.get(
     "/rapports/retours.xlsx",
     auth=porte(site="site"),
     response=ERREURS,
@@ -139,7 +155,15 @@ def retours(request, filtres: Query[PageRetoursFiltres]):
     summary="Retours en fichier Excel (mêmes filtres et même tri, toutes les lignes)",
 )
 def retours_xlsx(request, filtres: Query[ParametresRetours]):
+    return _retours_export(request, filtres, exporter_rapport_excel)
+
+
+def _retours_export(request, filtres, exporter):
     requete, depuis, jusqua = lignes_des_retours(request, filtres)
-    return telecharger(
-        nom_de_fichier("retours", depuis, jusqua), "Retours", COLONNES_RETOURS, requete
+    return exporter(
+        nom_de_fichier("retours", depuis, jusqua),
+        "Retours",
+        COLONNES_RETOURS,
+        requete,
+        periode_appliquee=(depuis, jusqua),
     )

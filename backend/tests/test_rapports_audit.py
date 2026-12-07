@@ -13,6 +13,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import Client as Navigateur
+from lire_pdf import pages, plat
 from openpyxl import load_workbook
 
 from audit.middleware import poser_auteur
@@ -73,7 +74,9 @@ def client_modifie():
 # Le droit
 
 
-@pytest.mark.parametrize("chemin", ["/rapports/audit", "/rapports/audit.xlsx"])
+@pytest.mark.parametrize(
+    "chemin", ["/rapports/audit", "/rapports/audit.xlsx", "/rapports/audit.pdf"]
+)
 def test_le_journal_est_refuse_sans_le_droit(chemin):
     sans_droit = compte()
     reponse = lire(sans_droit, chemin)
@@ -119,6 +122,22 @@ def test_le_fichier_montre_l_avant_et_l_apres_en_texte_json(lecteur, client_modi
     assert valeurs["auteur_nom"] == SANS_AUTEUR
     assert json.loads(valeurs["avant_texte"])["nom"] == "Awa Traoré"
     assert json.loads(valeurs["apres_texte"])["nom"] == "Awa Traoré et fils"
+
+
+def test_le_pdf_audit_continue_un_instantane_sur_la_page_suivante(lecteur):
+    entree = JournalAudit.objects.create(
+        table_suivie="referentiels_article",
+        objet_id=35,
+        action=JournalAudit.Action.MODIFICATION,
+        avant={"nom": "Article avant correction"},
+        apres={"nom": "Nouvel article", "description": "Détail " * 500 + "Fin de l'instantané"},
+    )
+    reponse = lire(lecteur, f"/rapports/audit.pdf?format=a5&table={entree.table_suivie}&objet=35")
+    assert reponse.status_code == 200
+    feuilles = pages(reponse.content)
+    assert len(feuilles) > 1
+    assert "Article avant correction" in plat(feuilles[0].texte)
+    assert "Fin de l'instantané" in plat(feuilles[-1].texte)
 
 
 # Jamais de mot de passe

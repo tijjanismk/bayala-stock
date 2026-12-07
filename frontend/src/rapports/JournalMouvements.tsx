@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
-import { BoutonImprimer } from "@/stock/BoutonImprimer";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import {
   appelerApi,
   lienExcel,
@@ -233,7 +233,13 @@ export function JournalMouvements({ corrections }: { corrections: boolean }) {
       <div className="impression-stock space-y-3">
         {premiere && (
           <div className="flex flex-wrap items-start gap-2">
-            <BoutonImprimer />
+            <ImprimerPdf
+              chemin={chemin}
+              requete={{
+                ...requete,
+                apres_coup: apresCoup ? "true" : undefined,
+              }}
+            />
             <ExportExcel
               href={lienExcel(chemin, {
                 ...requete,

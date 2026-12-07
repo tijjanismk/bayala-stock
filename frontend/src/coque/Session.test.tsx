@@ -103,6 +103,7 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
 
     expect(entreesDuMenu()).toEqual([
       "Accueil",
+      "Commandes",
       "Nouvelle commande",
       "Livrer",
       "Retours",
@@ -133,6 +134,7 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
     // « Retours » est une liste lue sans droit (E-34), comme « Déplacements ».
     expect(entreesDuMenu()).toEqual([
       "Accueil",
+      "Commandes",
       "Retours",
       "Stock",
       "Entrée",

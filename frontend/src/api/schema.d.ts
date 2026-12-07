@@ -435,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deplacements/{deplacement_id}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche de déplacement en PDF, en A4 ou en A5 */
+        get: operations["fiche_deplacement_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deplacements/{deplacement_id}": {
         parameters: {
             query?: never;
@@ -499,6 +516,23 @@ export interface paths {
         put?: never;
         /** Ouvre un inventaire sur un site, sans stock ; en-tête Idempotency-Key obligatoire */
         post: operations["ouvrir_inventaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventaires/{inventaire_id}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche d'inventaire en PDF, en A4 ou en A5 */
+        get: operations["fiche_inventaire_pdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -591,6 +625,23 @@ export interface paths {
          *     livraisons (ADR 0027, A-30). Sans lui, la commande s'enregistre seule.
          */
         post: operations["creer_commande"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commandes/{commande_id}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche de commande en PDF, en A4 ou en A5 */
+        get: operations["fiche_commande_pdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -821,6 +872,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/mouvements.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_mouvements_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/mouvements.xlsx": {
         parameters: {
             query?: never;
@@ -847,6 +915,23 @@ export interface paths {
         };
         /** Corrections de stock : filtres site, article, auteur, période */
         get: operations["rapport_corrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/corrections.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_corrections_pdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -889,6 +974,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/ruptures.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_ruptures_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/ruptures.xlsx": {
         parameters: {
             query?: never;
@@ -923,6 +1025,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/bilan.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_bilan_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/bilan.xlsx": {
         parameters: {
             query?: never;
@@ -949,6 +1068,23 @@ export interface paths {
         };
         /** Commandes et reste à livrer, ligne par ligne : site, client, article, état, période */
         get: operations["rapport_commandes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/commandes.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_commandes_pdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -995,6 +1131,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/client.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_client_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/client.xlsx": {
         parameters: {
             query?: never;
@@ -1021,6 +1174,23 @@ export interface paths {
         };
         /** Rapport global des clients : une ligne par client, avec ses magasins */
         get: operations["rapport_clients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/clients.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_clients_pdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1063,6 +1233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/retours.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_retours_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/retours.xlsx": {
         parameters: {
             query?: never;
@@ -1089,6 +1276,23 @@ export interface paths {
         };
         /** Journal d'audit : filtres table, objet, auteur, période ; récents d'abord */
         get: operations["rapport_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/audit.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imprime ce rapport en A4 ou A5 avec les filtres de la liste */
+        get: operations["rapport_audit_pdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6090,6 +6294,66 @@ export interface operations {
             };
         };
     };
+    fiche_deplacement_pdf: {
+        parameters: {
+            query?: {
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path: {
+                deplacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     lire_deplacement: {
         parameters: {
             query?: never;
@@ -6482,6 +6746,66 @@ export interface operations {
             };
         };
     };
+    fiche_inventaire_pdf: {
+        parameters: {
+            query?: {
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path: {
+                inventaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     lire_inventaire: {
         parameters: {
             query?: never;
@@ -6856,6 +7180,66 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    fiche_commande_pdf: {
+        parameters: {
+            query?: {
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path: {
+                commande_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7943,6 +8327,68 @@ export interface operations {
             };
         };
     };
+    rapport_mouvements_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "entree" | "sortie" | "en_transit" | "nature_libelle" | "numero" | "annule_numero" | "document_etat" | "remplacant_numero" | "remplace_numero" | "auteur" | "date_saisie" | "saisi_apres_coup" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article" | "nature") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+                nature?: ("stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "contre_passation" | "inventaire") | null;
+                commande?: string | null;
+                reference?: string | null;
+                apres_coup?: boolean | null;
+                magasin?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_mouvements_xlsx: {
         parameters: {
             query?: {
@@ -8031,6 +8477,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageJournal"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_corrections_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("date_reelle" | "site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "numero" | "auteur" | "date_saisie" | "motif" | "reference") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "site" | "article") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                auteur?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Unauthorized */
@@ -8174,6 +8677,61 @@ export interface operations {
             };
         };
     };
+    rapport_ruptures_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("site_code" | "site_nom" | "article_code" | "article_nom" | "quantite" | "annulations") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                article?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_ruptures_xlsx: {
         parameters: {
             query?: {
@@ -8253,6 +8811,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageBilan"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_pdf: {
+        parameters: {
+            query: {
+                depuis?: string | null;
+                jusqua?: string | null;
+                site: number;
+                article?: number | null;
+                tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
+                sens?: ("asc" | "desc") | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Unauthorized */
@@ -8397,6 +9010,64 @@ export interface operations {
             };
         };
     };
+    rapport_commandes_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("date_reelle" | "commande_numero" | "commande_reference" | "magasin_code" | "client_nom" | "client_quartier" | "article_code" | "article_nom" | "unite" | "site_code" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "sites_livraison" | "soldee") | null;
+                sens?: ("asc" | "desc") | null;
+                groupe?: ("jour" | "magasin" | "client" | "article") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                client?: number | null;
+                article?: number | null;
+                etat?: ("ouvertes" | "soldees" | "toutes") | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_commandes_xlsx: {
         parameters: {
             query?: {
@@ -8479,6 +9150,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageRapportClient"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_client_pdf: {
+        parameters: {
+            query: {
+                tri?: ("magasin_code" | "magasin_nom" | "article_code" | "article_nom" | "unite" | "commandee" | "livre" | "annule" | "retourne" | "reste" | "commandes") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                client: number;
+                site?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Unauthorized */
@@ -8637,6 +9372,60 @@ export interface operations {
             };
         };
     };
+    rapport_clients_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("client_nom" | "client_quartier" | "magasins" | "commandes" | "commandes_ouvertes" | "lignes_a_livrer" | "derniere_commande") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
     rapport_clients_xlsx: {
         parameters: {
             query?: {
@@ -8720,6 +9509,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageRapportRetours"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_retours_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("date_reelle" | "numero" | "client_nom" | "client_quartier" | "commande_numero" | "livraison_numero" | "site_code" | "site_nom" | "articles" | "quantite" | "cause_libelle" | "motif" | "auteur" | "date_saisie" | "document_etat" | "remplacant_numero" | "remplace_numero") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                site?: number | null;
+                magasin?: number | null;
+                client?: number | null;
+                commande?: string | null;
+                article?: number | null;
+                cause?: ("client" | "erreur_saisie") | null;
+                auteur?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Unauthorized */
@@ -8836,6 +9685,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageAudit"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_audit_pdf: {
+        parameters: {
+            query?: {
+                tri?: ("quand" | "table_libelle" | "objet_id" | "action_libelle" | "auteur_nom") | null;
+                sens?: ("asc" | "desc") | null;
+                depuis?: string | null;
+                jusqua?: string | null;
+                table?: ("referentiels_site" | "referentiels_article" | "referentiels_client" | "referentiels_unite" | "comptes_utilisateur" | "comptes_utilisateur_groups" | "comptes_utilisateur_user_permissions" | "auth_group" | "auth_group_permissions" | "auth_permission" | "comptes_siteautorise" | "commandes_commande" | "commandes_lignecommande" | "stock_deplacement" | "stock_lignedeplacement" | "stock_inventaire" | "stock_ligneinventaire") | null;
+                objet?: number | null;
+                auteur?: number | null;
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Unauthorized */

@@ -25,6 +25,8 @@ from comptes.portes import OBJET, PERIMETRE, porte
 from config.erreurs import Erreur
 from config.idempotence import lire_cle
 from config.pagination import Page, Pagination
+from documents.fiches import inventaire_pdf
+from documents.pdf import FICHIER_PDF, Format
 from metier.inventaires import etat_de_ligne
 from metier.numeros import numero_operation
 
@@ -220,6 +222,18 @@ def ouvrir(request, saisie: Ouverture):
     cle = lire_cle(request)
     resultat = ouvrir_inventaire(request.user, site=saisie.site, cle=cle)
     return Status(201, detailler(request.user, resultat.inventaire.pk))
+
+
+@router.get(
+    "/inventaires/{inventaire_id}.pdf",
+    auth=porte(site=OBJET),
+    response=ERREURS_OBJET,
+    openapi_extra=FICHIER_PDF,
+    operation_id="fiche_inventaire_pdf",
+    summary="Fiche d'inventaire en PDF, en A4 ou en A5",
+)
+def fiche_inventaire_pdf(request, inventaire_id: int, format: Format = "a4"):
+    return inventaire_pdf(detailler(request.user, inventaire_id), format)
 
 
 @router.get(

@@ -1,3 +1,4 @@
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import { Link, useLocation, useParams } from "react-router";
 import { BarreValidation } from "@/components/formulaire/BarreValidation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -123,6 +124,16 @@ export function FicheCommande() {
       )}
       {/* Après une livraison ou un retour : ce que le serveur a constaté (ADR 0027). */}
       <AvertissementStockNegatif negatifs={negatifsRecus(state)} />
+      <div className="pas-a-l-impression flex flex-wrap gap-2">
+        <ImprimerPdf chemin={`/api/commandes/${lue.id}`} />
+        <Button asChild variant="outline">
+          <Link
+            to={`/rapports/mouvements?${new URLSearchParams({ commande: lue.numero })}`}
+          >
+            Journal des mouvements
+          </Link>
+        </Button>
+      </div>
       <ReferenceDeLaCommande commande={lue} />
       <Card aria-labelledby="titre-lignes">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -909,23 +909,31 @@ test("un double clic sur l'export ne demande le fichier qu'une fois", async () =
   expect(await screen.findByText(/L'export a échoué/)).toBeDefined();
 });
 
-test("« Imprimer » lance l'impression du navigateur ; filtres et boutons ne s'impriment pas", async () => {
-  simuler({
+test("« Imprimer » envoie le format et les filtres du rapport au serveur", async () => {
+  const reseau = simuler({
     "/api/sites": ok(SITES),
     "/api/clients/7": ok(SIDIBE),
     "/api/rapports/client": ok(pageClient(1)),
+    "/api/rapports/client.pdf": () =>
+      json(422, { detail: "Le PDF dépasse 5 000 lignes." }),
   });
-  const imprimer = vi.fn();
-  vi.stubGlobal("print", imprimer);
+  const fermer = vi.fn();
+  vi.stubGlobal(
+    "open",
+    vi.fn(() => ({ opener: null, close: fermer })),
+  );
   afficher("/rapports/client?client=7");
   const bouton = await screen.findByRole("button", { name: "Imprimer" });
   fireEvent.click(bouton);
-  expect(imprimer).toHaveBeenCalledOnce();
-  expect(bouton.className).toContain("pas-a-l-impression");
-  expect(
-    screen.getByRole("button", { name: "Afficher" }).closest("form")!.className,
-  ).toContain("pas-a-l-impression");
-  expect(screen.getByRole("table").closest(".impression-stock")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "A5" }));
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Le PDF dépasse 5 000 lignes.",
+  );
+  const parametres = reseau.vers("/api/rapports/client.pdf")[0]?.searchParams;
+  expect(parametres?.get("format")).toBe("a5");
+  expect(parametres?.get("client")).toBe("7");
+  expect(fermer).toHaveBeenCalledOnce();
 });
 
 test("le rapport d'un client archivé s'affiche comme les autres", async () => {

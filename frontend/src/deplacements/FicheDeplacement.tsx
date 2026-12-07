@@ -1,3 +1,4 @@
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
@@ -125,6 +126,7 @@ export function FicheDeplacement() {
       fil={FIL}
       sousTitre={`De ${lu.origine_nom} vers ${lu.destination_nom}`}
     >
+      <ImprimerPdf chemin={`/api/deplacements/${lu.id}`} />
       <Fiche key={lu.id} lu={lu} annonce={state?.message} />
     </Page>
   );

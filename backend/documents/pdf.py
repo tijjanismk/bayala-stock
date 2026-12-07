@@ -27,7 +27,7 @@ from django.http import HttpResponse
 from PIL import Image
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
-from reportlab.lib.pagesizes import A4, A5
+from reportlab.lib.pagesizes import A4, A5, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
@@ -181,11 +181,10 @@ def entete_de_la_societe() -> EnTete | None:
 class _EnTeteDessine:
     """L'en-tête mis en page une fois, dessiné sur chaque page."""
 
-    def __init__(self, format: Format, document: Document, entete: EnTete | None):
-        self.format = format
-        largeur_feuille, self.hauteur_feuille = FEUILLES[format]
+    def __init__(self, format: Format, feuille, document: Document, entete: EnTete | None):
+        self.largeur_feuille, self.hauteur_feuille = feuille
         self.marge = MARGES[format]
-        utile = largeur_feuille - 2 * self.marge
+        utile = self.largeur_feuille - 2 * self.marge
         corps = CORPS[format]
         st = styles(format)
         titre = ParagraphStyle(
@@ -253,7 +252,7 @@ class _EnTeteDessine:
             p.wrap(self.largeur_gauche, self.hauteur_feuille)
             y -= p.height
             p.drawOn(toile, x, y)
-        largeur_feuille = FEUILLES[self.format][0]
+        largeur_feuille = self.largeur_feuille
         y = haut
         for p in self.droite:
             p.wrap(self.largeur_droite, self.hauteur_feuille)
@@ -300,13 +299,15 @@ def fabriquer(
     *,
     imprime_le: datetime,
     entete: EnTete | None = None,
+    en_largeur: bool = False,
 ) -> bytes:
     """Le PDF du document, sur une feuille A4 ou A5."""
     if format not in FEUILLES:
         raise ValueError(f"format inconnu : {format}")  # la route le refuse avant (422)
-    tete = _EnTeteDessine(format, document, entete)
+    feuille = landscape(FEUILLES[format]) if en_largeur else FEUILLES[format]
+    tete = _EnTeteDessine(format, feuille, document, entete)
     marge = MARGES[format]
-    largeur_feuille, _ = FEUILLES[format]
+    largeur_feuille, _ = feuille
     st = styles(format)
     mise = Mise(
         format=format,
@@ -322,7 +323,9 @@ def fabriquer(
         toile.setFont(POLICE, corps_pied)
         toile.setFillColor(colors.black)
         y = marge
-        mention = f"{document.numero}, imprimé le {date_courte(imprime_le)}"
+        mention = f"Imprimé le {date_courte(imprime_le)}"
+        if document.numero:
+            mention = f"{document.numero}, {mention.lower()}"
         toile.drawString(marge, y, mention)
         toile.drawRightString(largeur_feuille - marge, y, f"Page {rang} sur {total}")
         toile.restoreState()
@@ -330,7 +333,7 @@ def fabriquer(
     tampon = BytesIO()
     gabarit = SimpleDocTemplate(
         tampon,
-        pagesize=FEUILLES[format],
+        pagesize=feuille,
         leftMargin=marge,
         rightMargin=marge,
         topMargin=tete.marge_du_haut,

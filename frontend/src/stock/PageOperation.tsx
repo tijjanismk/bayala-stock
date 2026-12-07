@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Page } from "@/coque/Page";
 import { useSuperutilisateur } from "@/pages/commandes/commandes";
-import { BoutonImprimer } from "./BoutonImprimer";
+import { ImprimerPdf } from "@/components/ImprimerPdf";
 import { entierPositif, nomDuSite, useOperation, useSites } from "./donnees";
 import { dateHeureLongue, mouvementLisible, natureLisible } from "./formats";
 import { negatifsRecus } from "./negatif";
@@ -147,7 +147,7 @@ export function PageOperation() {
                     <Link to={cheminModifier(op.id)}>Modifier</Link>
                   </Button>
                 )}
-                <BoutonImprimer />
+                <ImprimerPdf chemin={`/api/operations/${op.id}`} />
               </div>
             </div>
             {op.remplacee_par_id != null && op.remplacee_par_numero && (
