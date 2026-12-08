@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Navigate, Outlet, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { Marque } from "@/components/Marque";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import {
   ContexteSession,
   lireMoi,
   siteCourant,
-  type EtatConnexion,
   type SessionOuverte,
 } from "@/coque/moi";
 import { viderDerniersOuverts } from "@/coque/palette/derniers";
@@ -22,7 +21,6 @@ import { viderDerniersOuverts } from "@/coque/palette/derniers";
 export function Session() {
   const requetes = useQueryClient();
   const naviguer = useNavigate();
-  const { pathname, search } = useLocation();
   const {
     data: moi,
     isError,
@@ -85,8 +83,7 @@ export function Session() {
   }, [moi]);
 
   if (moi === null) {
-    const etat: EtatConnexion = { depuis: pathname + search };
-    return <Navigate to="/connexion" replace state={etat} />;
+    return <Navigate to="/connexion" replace />;
   }
   if (session) {
     return (

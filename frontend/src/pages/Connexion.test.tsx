@@ -49,32 +49,41 @@ test("les champs se remplissent par le gestionnaire de mots de passe, et le coll
   await waitFor(() => expect(document.title).toBe("Connexion, Bayala Stock"));
 });
 
-test("la connexion envoie le jeton CSRF et ramène à l'écran demandé", async () => {
-  let connecte = false;
-  const reseau = simuler({
-    "GET /api/moi": () => (connecte ? json(200, magasin) : nonConnecte()),
-    "POST /api/connexion": () => {
-      connecte = true;
-      return json(200, magasin);
-    },
-  });
-  const { routeur } = monter("/rapports");
+test.each([
+  ["gestionnaire", magasin],
+  [
+    "administrateur",
+    { ...magasin, superutilisateur: true, administration: true },
+  ],
+])(
+  "la connexion d’un %s envoie le jeton CSRF et ouvre l’accueil",
+  async (_, compte) => {
+    let connecte = false;
+    const reseau = simuler({
+      "GET /api/moi": () => (connecte ? json(200, compte) : nonConnecte()),
+      "POST /api/connexion": () => {
+        connecte = true;
+        return json(200, compte);
+      },
+    });
+    const { routeur } = monter("/rapports");
 
-  await screen.findByRole("heading", { name: "Connexion" });
-  expect(routeur.state.location.pathname).toBe("/connexion");
-  remplir();
+    await screen.findByRole("heading", { name: "Connexion" });
+    expect(routeur.state.location.pathname).toBe("/connexion");
+    remplir();
 
-  await screen.findByRole("heading", { name: "Rapports" });
-  expect(routeur.state.location.pathname).toBe("/rapports");
-  const envoi = reseau.pour("POST /api/connexion")[0];
-  expect(envoi.headers.get("X-CSRFToken")).toBe("jeton");
-  expect(await envoi.json()).toEqual({
-    identifiant: "awa.diarra",
-    mot_de_passe: "secret-essai",
-  });
-  // La réponse de la connexion tient lieu de /api/moi : pas de second appel.
-  expect(reseau.pour("GET /api/moi")).toHaveLength(1);
-});
+    await screen.findByRole("heading", { name: "Que voulez-vous faire ?" });
+    expect(routeur.state.location.pathname).toBe("/");
+    const envoi = reseau.pour("POST /api/connexion")[0];
+    expect(envoi.headers.get("X-CSRFToken")).toBe("jeton");
+    expect(await envoi.json()).toEqual({
+      identifiant: "awa.diarra",
+      mot_de_passe: "secret-essai",
+    });
+    // La réponse de la connexion tient lieu de /api/moi : pas de second appel.
+    expect(reseau.pour("GET /api/moi")).toHaveLength(1);
+  },
+);
 
 describe("un refus s'affiche en toutes lettres, en role=alert", () => {
   test.each([

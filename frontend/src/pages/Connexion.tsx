@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { useId, useState, type FormEvent } from "react";
+import { Navigate } from "react-router";
 import { api, lireJetonCsrf } from "@/api/client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CLE_MOI, lireMoi, type EtatConnexion } from "@/coque/moi";
+import { CLE_MOI, lireMoi } from "@/coque/moi";
 import { viderDerniersOuverts } from "@/coque/palette/derniers";
 import { PageSeule } from "@/coque/Session";
 
@@ -26,13 +26,6 @@ function detailDe(corps: unknown): string | null {
   return null;
 }
 
-/** Écran demandé avant le renvoi, s'il est une adresse de l'application. */
-function adresseDeRetour(depuis: string | undefined): string {
-  if (!depuis?.startsWith("/") || depuis.startsWith("//")) return "/";
-  if (depuis.startsWith("/connexion")) return "/";
-  return depuis;
-}
-
 /**
  * Écran de connexion (E-1b) : identifiant et mot de passe, sans inscription.
  * Champs nommés pour le remplissage automatique (1.3.5 du WCAG 2.2) ; le
@@ -41,9 +34,6 @@ function adresseDeRetour(depuis: string | undefined): string {
  */
 export function Connexion() {
   const requetes = useQueryClient();
-  const naviguer = useNavigate();
-  const etat = useLocation().state as EtatConnexion;
-  const depuis = adresseDeRetour(etat?.depuis);
   const id = useId();
   const [identifiant, setIdentifiant] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
@@ -56,21 +46,7 @@ export function Connexion() {
     queryFn: lireMoi,
     staleTime: Infinity,
   });
-  const administration = moi?.administration === true;
-  useEffect(() => {
-    if (administration) window.location.replace("/admin/");
-  }, [administration]);
-
-  if (administration) {
-    return (
-      <PageSeule titre="Administration">
-        <Button asChild>
-          <a href="/admin/">Ouvrir l’administration</a>
-        </Button>
-      </PageSeule>
-    );
-  }
-  if (moi) return <Navigate to={depuis} replace />;
+  if (moi) return <Navigate to="/" replace />;
 
   const seConnecter = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
@@ -87,7 +63,6 @@ export function Connexion() {
         // même arrivée tout droit sur cette page (E-44).
         viderDerniersOuverts();
         requetes.setQueryData(CLE_MOI, data);
-        if (!data.administration) await naviguer(depuis, { replace: true });
         return;
       }
       if (response.status === 403) {

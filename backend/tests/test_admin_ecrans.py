@@ -176,7 +176,7 @@ def test_la_deconnexion_reste_un_envoi_protege_et_deconnecte(connecte):
 
 @pytest.mark.django_db
 def test_la_connexion_a_l_allure_de_celle_de_l_application(client):
-    page = client.get("/admin/login/").content.decode()
+    page = client.get("/admin/login/", {"next": "/admin/"}).content.decode()
 
     assert '<header id="header">' not in page
     assert "admin/css/login.css" not in page
@@ -187,14 +187,14 @@ def test_la_connexion_a_l_allure_de_celle_de_l_application(client):
     assert '<label for="id_password">Mot de passe</label>' in carte
     assert re.search(r'<input[^>]*name="username"[^>]*autocomplete="username"', carte)
     assert re.search(r'<input[^>]*name="password"[^>]*autocomplete="current-password"', carte)
-    assert '<input type="hidden" name="next"' in carte
+    assert '<input type="hidden" name="next" value="/">' in carte
     assert '<input type="submit" value="Se connecter">' in carte
     assert "L'administrateur vous en donne un nouveau." in carte
     assert 'href="/" class="retour-application">Retour à l\'application</a>' in carte
 
 
 @pytest.mark.django_db
-def test_la_connexion_de_l_admin_marche_et_refuse_comme_avant(client, awa):
+def test_la_connexion_de_l_admin_ouvre_l_accueil_et_garde_l_acces_admin(client, awa):
     refus = client.post("/admin/login/", {"username": "awa", "password": "faux"})
     page = refus.content.decode()
     assert refus.status_code == 200
@@ -206,7 +206,8 @@ def test_la_connexion_de_l_admin_marche_et_refuse_comme_avant(client, awa):
         "/admin/login/", {"username": "awa", "password": MOT_DE_PASSE, "next": "/admin/"}
     )
     assert reponse.status_code == 302
-    assert reponse.url == "/admin/"
+    assert reponse.url == "/"
+    assert client.get("/admin/").status_code == 200
 
 
 # --- Feuille de forme ----------------------------------------------------------------

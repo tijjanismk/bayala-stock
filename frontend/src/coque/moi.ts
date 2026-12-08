@@ -57,6 +57,3 @@ export function useSession(): SessionOuverte | null {
 export function usePeutAntidater(): boolean {
   return useSession()?.moi.superutilisateur ?? true;
 }
-
-/** Où revenir après la connexion : l'écran demandé avant le renvoi. */
-export type EtatConnexion = { depuis?: string } | null;
