@@ -1,0 +1,23 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+<div id="content-main" class="app-list">
+    <nav class="module raccourcis-application" aria-labelledby="titre-raccourcis">
+        <h2 id="titre-raccourcis">Accès à l’application</h2>
+        <ul>
+            <li><a href="/commandes" class="raccourci-application raccourci-commandes">Commandes</a></li>
+            {% if perms.commandes.saisir_commande %}
+            <li><a href="/commandes/nouvelle" class="raccourci-application raccourci-nouvelle-commande">Nouvelle commande</a></li>
+            {% endif %}
+            {% if perms.referentiels.importer_referentiels %}
+            <li><a href="/imports/articles" class="raccourci-application raccourci-importer">Import des articles</a></li>
+            <li><a href="/imports/clients" class="raccourci-application raccourci-importer">Import des clients</a></li>
+            {% endif %}
+            {% if perms.stock.importer_stock_initial %}
+            <li><a href="/imports/stock-initial" class="raccourci-application raccourci-importer">Import du stock initial</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}

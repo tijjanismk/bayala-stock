@@ -36,22 +36,12 @@ body {
 }
 
 .marque {
-    width: 2rem;
-    height: 2rem;
+    width: 2.25rem;
+    height: 2.25rem;
     flex-shrink: 0;
-}
-
-.marque-fond {
-    fill: var(--primary);
-}
-
-.marque-traits {
-    fill: none;
-    stroke: var(--primary-fg);
-}
-
-.marque-point {
-    fill: var(--accent);
+    border-radius: 0.5rem;
+    background: var(--body-bg);
+    object-fit: contain;
 }
 
 #site-name {
@@ -383,7 +373,7 @@ a:is(.addlink, .changelink, .inlinechangelink, .viewlink, .inlineviewlink, .view
     padding-inline: 1rem;
 }
 
-a:is(.addlink, .changelink, .inlinechangelink, .viewlink, .inlineviewlink, .viewsitelink, .deletelink)::before {
+a:is(.addlink, .changelink, .inlinechangelink, .viewlink, .inlineviewlink, .viewsitelink, .deletelink, .raccourci-application)::before {
     content: "";
     display: inline-block;
     inline-size: 1rem;
@@ -411,6 +401,48 @@ a:is(.viewlink, .inlineviewlink, .viewsitelink)::before {
 
 a.deletelink::before {
     mask-image: url("icones/supprimer.svg");
+}
+
+.raccourcis-application {
+    margin-block-end: 1rem;
+}
+
+.raccourcis-application ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+}
+
+.raccourcis-application li {
+    list-style: none;
+}
+
+.raccourci-application {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+}
+
+a.raccourci-application::before {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin-inline-end: 0;
+}
+
+.raccourci-commandes::before {
+    mask-image: url("icones/commandes.svg");
+}
+
+.raccourci-nouvelle-commande::before {
+    mask-image: url("icones/nouvelle-commande.svg");
+}
+
+.raccourci-importer::before {
+    mask-image: url("icones/importer.svg");
 }
 
 /* Recherche d'une liste : champ et bouton de 44 px, texte de 1 rem. */

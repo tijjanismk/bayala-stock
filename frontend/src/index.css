@@ -189,9 +189,15 @@
   @apply shadow-sm;
 }
 
+.marque-bayala {
+  border-radius: 0.5rem;
+  background: var(--carte);
+  object-fit: contain;
+}
+
 .marque-chargement {
-  width: 3rem;
-  height: 3rem;
+  width: 3.5rem;
+  height: 3.5rem;
   margin-bottom: 0.3rem;
 }
 

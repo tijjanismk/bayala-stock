@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.test.utils import override_settings
 from test_admin_allure import COULEURS, TEXTE, TRAIT, rapport, resoudre, sans_commentaires
@@ -61,9 +62,11 @@ def corps_de(morceau: str) -> list[str]:
 
 @pytest.mark.django_db
 def test_l_en_tete_montre_la_marque_le_nom_du_compte_et_son_identifiant(connecte):
-    tete = entete(connecte.get("/admin/").content.decode())
+    page = connecte.get("/admin/").content.decode()
+    tete = entete(page)
 
-    assert re.search(r'<svg class="marque"[^>]*aria-hidden="true"', tete)
+    assert '<img class="marque" src="/static/bayala/marque-cerf.png" alt=""' in tete
+    assert '<link rel="icon" type="image/png" href="/static/bayala/marque-cerf.png">' in page
     assert '<div id="site-name"><a href="/admin/">Bayala Stock</a></div>' in tete
     assert '<span class="libelle-administration">Administration</span>' in tete
     assert "<strong>Awa Traoré</strong>" in tete
@@ -90,6 +93,36 @@ def test_chaque_page_a_le_lien_retour_a_l_application(connecte, adresse):
     tete = entete(connecte.get(adresse).content.decode())
     assert re.search(r'<a href="/" class="retour-application">Retour à l\'application</a>', tete)
     assert "Voir le site" not in tete
+
+
+@pytest.mark.django_db
+def test_l_accueil_de_l_admin_montre_les_raccourcis_et_leurs_libelles(client, django_user_model):
+    compte = django_user_model.objects.create_user("operateur", is_staff=True)
+    client.force_login(compte)
+
+    def raccourcis():
+        page = client.get("/admin/").content.decode()
+        navigation = re.search(r'<nav class="module raccourcis-application".*?</nav>', page, re.S)
+        return re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', navigation.group())
+
+    assert raccourcis() == [("/commandes", "Commandes")]
+
+    for application, codename in (
+        ("commandes", "saisir_commande"),
+        ("referentiels", "importer_referentiels"),
+        ("stock", "importer_stock_initial"),
+    ):
+        compte.user_permissions.add(
+            Permission.objects.get(content_type__app_label=application, codename=codename)
+        )
+
+    assert raccourcis() == [
+        ("/commandes", "Commandes"),
+        ("/commandes/nouvelle", "Nouvelle commande"),
+        ("/imports/articles", "Import des articles"),
+        ("/imports/clients", "Import des clients"),
+        ("/imports/stock-initial", "Import du stock initial"),
+    ]
 
 
 @pytest.mark.django_db
@@ -293,5 +326,6 @@ def test_collectstatic_sert_la_feuille_des_ecrans(tmp_path):
     with override_settings(STATIC_ROOT=tmp_path):
         call_command("collectstatic", interactive=False, verbosity=0)
     assert (tmp_path / "bayala" / "admin-ecrans.css").read_bytes() == FEUILLE.read_bytes()
+    assert (tmp_path / "bayala" / "marque-cerf.png").is_file()
     for chemin in re.findall(r'mask-image: url\("([^\"]+)"\)', CSS):
         assert (tmp_path / "bayala" / chemin).is_file()

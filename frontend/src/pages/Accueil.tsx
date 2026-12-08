@@ -32,7 +32,7 @@ const TUILES: Tuile[] = [
     texte: "Nouvelle commande",
     detail: "Un client, ses articles, ses quantités",
     chemin: "/commandes/nouvelle",
-    icone: "commande",
+    icone: "nouvelle-commande",
   },
   {
     id: "livrer",

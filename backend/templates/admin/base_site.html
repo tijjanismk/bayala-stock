@@ -14,6 +14,8 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Bayala Stock{% endblock %}
 
+{% block extrahead %}{{ block.super }}<link rel="icon" type="image/png" href="{% static 'bayala/marque-cerf.png' %}">{% endblock %}
+
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "bayala/admin.css" %}" {% csp_nonce_attr %}>{% endblock %}
 
 {% block responsive %}{{ block.super }}

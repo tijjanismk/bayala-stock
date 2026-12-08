@@ -1,5 +1,2 @@
-{% comment %}
-  Marque de Bayala Stock (E-41), la même que `frontend/src/components/Marque.tsx` ;
-  décorative : le nom « Bayala Stock » la suit en texte. Couleurs dans
-  `bayala/admin-ecrans.css` (.marque-fond, .marque-traits, .marque-point).
-{% endcomment %}<svg class="marque" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="marque-fond" width="32" height="32" rx="8"/><path class="marque-traits" d="M8 21h16M8 16h16M12 11h8" stroke-width="2.6" stroke-linecap="round"/><circle class="marque-point" cx="24" cy="9" r="3"/></svg>
+{% load static %}
+<img class="marque" src="{% static 'bayala/marque-cerf.png' %}" alt="" width="36" height="36">

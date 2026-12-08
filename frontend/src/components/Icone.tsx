@@ -5,8 +5,6 @@ import { cn } from "@/lib/utils";
 const TRACES = {
   menu: "M4 7h16M4 12h16M4 17h16",
   accueil: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
-  commande:
-    "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9.5 14.5h5M12 12v5",
   livrer:
     "M2 6h11v10H2zM13 9h4l4 4v3h-8zM6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   retour: "M9 5l-5 5 5 5M4 10h11a5 5 0 0 1 0 10h-3",
@@ -32,7 +30,17 @@ const TRACES = {
   recherche: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
 } as const;
 
-export type NomIcone = keyof typeof TRACES;
+const ICONES_PARTAGEES = [
+  "commandes",
+  "nouvelle-commande",
+  "importer",
+] as const;
+
+export type NomIcone = keyof typeof TRACES | (typeof ICONES_PARTAGEES)[number];
+
+function estPartagee(nom: NomIcone): nom is (typeof ICONES_PARTAGEES)[number] {
+  return ICONES_PARTAGEES.some((icone) => icone === nom);
+}
 
 /** Icône décorative : le texte voisin dit ce qu'elle montre (1.1.1). */
 export function Icone({
@@ -42,6 +50,18 @@ export function Icone({
   nom: NomIcone;
   className?: string;
 }) {
+  if (estPartagee(nom)) {
+    return (
+      <span
+        aria-hidden="true"
+        style={{ maskImage: `url("/static/bayala/icones/${nom}.svg")` }}
+        className={cn(
+          "inline-block size-6 shrink-0 bg-current mask-contain mask-center mask-no-repeat",
+          className,
+        )}
+      />
+    );
+  }
   return (
     <svg
       viewBox="0 0 24 24"
