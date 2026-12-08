@@ -179,6 +179,14 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/rapports/bilan.xlsx"): lambda m: Appel(
         f"/rapports/bilan.xlsx?site={m.site_interdit.pk}"
     ),
+    **{
+        ("GET", f"/rapports/bilan-journalier{suffixe}"): (
+            lambda m, suffixe=suffixe: Appel(
+                f"/rapports/bilan-journalier{suffixe}?site={m.site_interdit.pk}&jour=2026-12-03"
+            )
+        )
+        for suffixe in ("", ".pdf", ".xlsx")
+    },
     # A-6 : rapports des commandes et des clients
     ("GET", "/rapports/commandes"): lambda m: Appel(
         f"/rapports/commandes?site={m.site_interdit.pk}"

@@ -1,6 +1,8 @@
 """Initialisation des données de Métal Bayala, lancée explicitement sur le poste client."""
 
+import json
 from getpass import GetPassWarning, getpass
+from pathlib import Path
 from warnings import catch_warnings, simplefilter
 
 from django.contrib.auth.password_validation import validate_password
@@ -13,11 +15,7 @@ from referentiels.models import Site
 from referentiels.services import creer_magasin
 
 IDENTIFIANT = "francise"
-MAGASINS = (
-    ("Métal Bayala Siège", ("Cours 1", "Dépôt 1", "Dépôt 2", "Sabalibougou")),
-    ("Magasin Niamacoro Courani", ("Entrepôt 1 — Niamacoro Courani",)),
-    ("Magasin Sabalibougou", ("Entrepôt 1 — Magasin Sabalibougou",)),
-)
+FICHIER_CLIENT = Path(__file__).with_name("metal_bayala.json")
 
 
 def demander_mot_de_passe() -> str:
@@ -55,6 +53,13 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         try:
+            magasins = json.loads(FICHIER_CLIENT.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as erreur:
+            raise CommandError(
+                f"La configuration client {FICHIER_CLIENT.name} ne peut pas être lue."
+            ) from erreur
+
+        try:
             compte_existant = Utilisateur.objects.filter(username__iexact=IDENTIFIANT).exists()
             mot_de_passe = None if compte_existant else demander_mot_de_passe()
             with transaction.atomic():
@@ -78,7 +83,7 @@ class Command(BaseCommand):
                 ):
                     raise CommandError(f"Le compte « {IDENTIFIANT} » existe avec un autre statut.")
 
-                for nom, entrepots in MAGASINS:
+                for nom, entrepots in magasins.items():
                     magasin = Site.objects.select_for_update().filter(nom=nom).first()
                     if magasin is None:
                         magasin, _ = creer_magasin(
@@ -100,8 +105,10 @@ class Command(BaseCommand):
             raise CommandError("\n".join(erreur.messages)) from erreur
 
         etat = "créé" if compte_cree else "déjà en place"
+        nombre_entrepots = sum(len(entrepots) for entrepots in magasins.values())
         self.stdout.write(
             self.style.SUCCESS(
-                f"Métal Bayala initialisé : 3 magasins, 6 entrepôts, compte {IDENTIFIANT} {etat}."
+                f"Métal Bayala initialisé : {len(magasins)} magasins, "
+                f"{nombre_entrepots} entrepôts, compte {IDENTIFIANT} {etat}."
             )
         )
