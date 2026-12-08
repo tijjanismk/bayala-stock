@@ -445,9 +445,7 @@ def test_l_etat_et_la_periode_se_lisent_dans_le_nom_du_fichier(chef):
     reponse = lire(chef, "/rapports/commandes.xlsx")
     assert reponse["Content-Disposition"] == fichier.format("ouvertes", "debut", aujourdhui())
     reponse = lire(chef, f"/rapports/commandes.xlsx?etat=soldees&{SEPTEMBRE}")
-    assert reponse["Content-Disposition"] == fichier.format(
-        "terminees", "2026-09-01", "2026-09-30"
-    )
+    assert reponse["Content-Disposition"] == fichier.format("terminees", "2026-09-01", "2026-09-30")
     pdf = lire(chef, f"/rapports/commandes.pdf?etat=soldees&{SEPTEMBRE}&format=a5")
     assert pdf["Content-Disposition"] == (
         'inline; filename="commandes_terminees_2026-09-01_au_2026-09-30.pdf"'
