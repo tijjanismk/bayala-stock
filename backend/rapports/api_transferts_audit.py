@@ -66,6 +66,7 @@ class LigneAudit(Schema):
     action_libelle: str
     auteur_id: int | None  # vide : hors application (console, migration)
     auteur_nom: str
+    compte_nom: str | None
     avant_lisible: dict[str, Any] | None  # sans la clé `password` (T222)
     apres_lisible: dict[str, Any] | None
 

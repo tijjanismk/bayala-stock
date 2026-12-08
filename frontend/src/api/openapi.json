@@ -22217,6 +22217,17 @@
             "title": "Auteur Nom",
             "type": "string"
           },
+          "compte_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compte Nom"
+          },
           "avant_lisible": {
             "anyOf": [
               {
@@ -22252,6 +22263,7 @@
           "action_libelle",
           "auteur_id",
           "auteur_nom",
+          "compte_nom",
           "avant_lisible",
           "apres_lisible"
         ],

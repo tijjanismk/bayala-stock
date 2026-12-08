@@ -4241,6 +4241,8 @@ export interface components {
             auteur_id: number | null;
             /** Auteur Nom */
             auteur_nom: string;
+            /** Compte Nom */
+            compte_nom: string | null;
             /** Avant Lisible */
             avant_lisible: {
                 [key: string]: unknown;

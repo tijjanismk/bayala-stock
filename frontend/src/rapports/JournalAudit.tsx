@@ -209,6 +209,11 @@ export function JournalAudit() {
                     ) : (
                       `${ligne.table_libelle}, n° ${ligne.objet_id}`
                     )}
+                    {ligne.compte_nom && (
+                      <p className="text-sm break-words">
+                        Compte concerné&nbsp;: {ligne.compte_nom}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>{ligne.action_libelle}</TableCell>
                   {visible("auteur_nom") && (

@@ -15,19 +15,24 @@ ceux des comptes l'identifiant, le nom, l'adresse électronique et les drapeaux 
 from datetime import date
 
 from django.db.models import (
+    BigIntegerField,
     Case,
     CharField,
     F,
     Func,
     JSONField,
+    OuterRef,
     QuerySet,
+    Subquery,
     TextField,
     Value,
     When,
 )
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast, Coalesce, Concat, NullIf, Trim
 
 from audit.models import Action, DecodeurDecimal, JournalAudit
+from comptes.models import Utilisateur
 
 from .commun import debut, fin
 from .export import Colonne
@@ -54,6 +59,11 @@ TABLES = {
     "stock_ligneinventaire": "lignes d'inventaire",
 }
 SANS_AUTEUR = "hors application (console, migration)"  # ADR 0005
+TABLES_LIEES_A_UN_COMPTE = (
+    "comptes_utilisateur_groups",
+    "comptes_utilisateur_user_permissions",
+    "comptes_siteautorise",
+)
 
 TABLE_LIBELLE = Case(
     *[When(table_suivie=table, then=Value(libelle)) for table, libelle in TABLES.items()],
@@ -76,6 +86,34 @@ class SansMotDePasse(Func):
 
     def __init__(self, champ: str):
         super().__init__(F(champ), Cast(Value("password"), TextField()))
+
+
+def nom_lisible(prenom, nom, identifiant):
+    nom_complet = Trim(Concat(prenom, Value(" "), nom, output_field=CharField()))
+    return Coalesce(NullIf(nom_complet, Value("")), identifiant, output_field=CharField())
+
+
+def compte_concerne():
+    # Après pour une attribution, avant pour un retrait ou la suppression d'un compte.
+    instantane = Coalesce("apres", "avant")
+    compte_actuel = (
+        Utilisateur.objects.filter(pk=OuterRef("compte_id"))
+        .order_by()
+        .annotate(nom_lisible=nom_lisible(F("first_name"), F("last_name"), F("username")))
+        .values("nom_lisible")
+    )
+    return Case(
+        When(
+            table_suivie="comptes_utilisateur",
+            then=nom_lisible(
+                KeyTextTransform("first_name", instantane),
+                KeyTextTransform("last_name", instantane),
+                KeyTextTransform("username", instantane),
+            ),
+        ),
+        When(table_suivie__in=TABLES_LIEES_A_UN_COMPTE, then=Subquery(compte_actuel)),
+        output_field=CharField(),
+    )
 
 
 def journal_d_audit(
@@ -101,22 +139,29 @@ def journal_d_audit(
         lignes = lignes.filter(quand__gte=debut(depuis))
     if jusqua is not None:
         lignes = lignes.filter(quand__lt=fin(jusqua))
-    valeurs = lignes.annotate(
-        avant_lisible=SansMotDePasse("avant"), apres_lisible=SansMotDePasse("apres")
-    ).values(
-        "id",
-        "quand",
-        "table_suivie",
-        "objet_id",
-        "action",
-        "auteur_id",
-        "avant_lisible",
-        "apres_lisible",
-        table_libelle=TABLE_LIBELLE,
-        action_libelle=ACTION_LIBELLE,
-        auteur_nom=Coalesce(F("auteur__username"), Value(SANS_AUTEUR)),
-        avant_texte=Cast("avant_lisible", TextField()),
-        apres_texte=Cast("apres_lisible", TextField()),
+    valeurs = (
+        lignes.alias(
+            compte_id=Cast(
+                KeyTextTransform("utilisateur_id", Coalesce("apres", "avant")), BigIntegerField()
+            )
+        )
+        .annotate(avant_lisible=SansMotDePasse("avant"), apres_lisible=SansMotDePasse("apres"))
+        .values(
+            "id",
+            "quand",
+            "table_suivie",
+            "objet_id",
+            "action",
+            "auteur_id",
+            "avant_lisible",
+            "apres_lisible",
+            table_libelle=TABLE_LIBELLE,
+            action_libelle=ACTION_LIBELLE,
+            auteur_nom=Coalesce(F("auteur__username"), Value(SANS_AUTEUR)),
+            compte_nom=compte_concerne(),
+            avant_texte=Cast("avant_lisible", TextField()),
+            apres_texte=Cast("apres_lisible", TextField()),
+        )
     )
     return ordonner(valeurs, ORDRE_AUDIT, tri, sens)
 

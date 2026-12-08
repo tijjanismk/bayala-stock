@@ -534,6 +534,28 @@ function pageAudit(total: number, elements: unknown[]) {
   return { depuis: "2026-08-28", jusqua: "2026-11-26", total, elements };
 }
 
+test("audit : le compte concerné est lisible à côté de la référence et de l'auteur", async () => {
+  const lien = {
+    ...changement(),
+    table_suivie: "comptes_utilisateur_groups",
+    table_libelle: "groupes d'un compte",
+    compte_nom: "Awa Traoré",
+    action_libelle: "suppression",
+  };
+  simuler({ "/api/rapports/audit": ok(pageAudit(1, [lien])) });
+  afficher("/rapports/audit", AUDITEUR);
+
+  const ligne = await screen.findByRole("row", {
+    name: /Compte concerné.*Awa Traoré/,
+  });
+  expect(
+    within(ligne).getByRole("link", { name: "groupes d'un compte, n° 12" }),
+  ).toBeTruthy();
+  expect(
+    within(ligne).getByRole("link", { name: "Moussa Keïta" }),
+  ).toBeTruthy();
+});
+
 test("les colonnes des journaux masquent les cellules et conservent les liens et les groupes", async () => {
   const mouvements = {
     ...pageJournal(1, [

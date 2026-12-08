@@ -10,7 +10,7 @@ from datetime import datetime
 from io import BytesIO
 
 import pytest
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.test import Client as Navigateur
 from lire_pdf import pages, plat
@@ -18,10 +18,10 @@ from openpyxl import load_workbook
 
 from audit.middleware import poser_auteur
 from audit.models import JournalAudit
-from comptes.models import Utilisateur
+from comptes.models import SiteAutorise, Utilisateur
 from rapports import export
 from rapports.audit import COLONNES_AUDIT, SANS_AUTEUR, TABLES
-from referentiels.models import Client
+from referentiels.models import Client, Site
 
 pytestmark = pytest.mark.django_db
 
@@ -106,7 +106,44 @@ def test_un_instantane_montre_l_avant_et_l_apres_lisibles(lecteur, client_modifi
     assert modification["apres_lisible"]["nom"] == "Awa Traoré et fils"
     assert modification["apres_lisible"]["telephone"] == "76 00 00 01"
     assert (modification["auteur_id"], modification["auteur_nom"]) == (None, SANS_AUTEUR)
+    assert modification["compte_nom"] is None
     datetime.fromisoformat(modification["quand"])
+
+
+def test_le_journal_nomme_le_compte_concerne_par_une_attribution_et_un_retrait(lecteur):
+    awa = Utilisateur.objects.create_user(username="awa", first_name="Awa", last_name="Traoré")
+    groupe = Group.objects.create(name="Gestionnaire de magasin")
+    poser_auteur(lecteur.pk)
+    try:
+        awa.groups.add(groupe)
+        lien = Utilisateur.groups.through.objects.get(utilisateur=awa, group=groupe)
+        awa.groups.remove(groupe)
+    finally:
+        poser_auteur(None)
+
+    filtre = f"table=comptes_utilisateur_groups&objet={lien.pk}"
+    retrait, attribution = json_de(lecteur, f"/rapports/audit?{filtre}")["elements"]
+    assert (attribution["action"], retrait["action"]) == ("creation", "suppression")
+    for ligne in (attribution, retrait):
+        assert ligne["compte_nom"] == "Awa Traoré"
+        assert ligne["auteur_nom"] == lecteur.username
+    assert attribution["apres_lisible"] == retrait["avant_lisible"]
+    assert attribution["apres_lisible"]["utilisateur_id"] == awa.pk
+
+
+def test_le_nom_du_compte_vient_de_l_instantane_ou_de_l_identifiant(lecteur):
+    awa = Utilisateur.objects.create_user(username="awa", first_name="Awa")
+    awa.first_name = ""
+    awa.save(update_fields=["first_name"])
+    compte = f"table=comptes_utilisateur&objet={awa.pk}"
+    modification, creation = json_de(lecteur, f"/rapports/audit?{compte}")["elements"]
+    assert (modification["compte_nom"], creation["compte_nom"]) == ("awa", "Awa")
+
+    site = Site.objects.create(code="MAG", nom="Magasin", nature=Site.Nature.MAGASIN)
+    lien = SiteAutorise.objects.create(utilisateur=awa, site=site)
+    site_autorise = f"table=comptes_siteautorise&objet={lien.pk}"
+    [attribution] = json_de(lecteur, f"/rapports/audit?{site_autorise}")["elements"]
+    assert attribution["compte_nom"] == "awa"
 
 
 def test_le_fichier_montre_l_avant_et_l_apres_en_texte_json(lecteur, client_modifie):
