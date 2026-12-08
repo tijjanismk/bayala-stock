@@ -137,6 +137,12 @@ export const MENU: GroupeMenu[] = [
         chemin: "/rapports",
         icone: "rapport",
       },
+      {
+        id: "bilan-journalier",
+        texte: "Bilan journalier du stock",
+        chemin: "/rapports/bilan-journalier",
+        icone: "rapport",
+      },
     ],
   },
   // Ce qui ne sert pas tous les jours, en dernier (porteur, 2026-11-28, T410).

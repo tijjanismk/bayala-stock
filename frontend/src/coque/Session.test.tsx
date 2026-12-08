@@ -163,6 +163,7 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Articles",
       "Clients",
       "Rapports",
+      "Bilan journalier du stock",
     ]);
     expect(tuiles()).toEqual([
       "Nouvelle commande",
@@ -191,6 +192,7 @@ describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
       "Déplacements",
       "Articles",
       "Rapports",
+      "Bilan journalier du stock",
     ]);
     expect(
       screen.queryByRole("link", { name: "Nouvelle commande" }),
