@@ -96,10 +96,19 @@ def bilan_de_periode(
 
     Sans `depuis`, le début est l'ouverture du site (stock nul) ; sans `jusqua`, la fin est le
     stock présent. Une seule requête, groupée par article, sur les mouvements du site."""
+    mouvements = mouvements_du_bilan(utilisateur, site, article)
+    return ordonner(lignes_du_stock(mouvements, depuis, jusqua), ORDRE_BILAN, tri, sens)
+
+
+def mouvements_du_bilan(utilisateur, site: int, article: int | None = None) -> QuerySet:
     (site_id,) = sites_lus(utilisateur, site)
     mouvements = vivants(Mouvement.objects.filter(site_id=site_id, en_transit=False))
-    if article is not None:
-        mouvements = mouvements.filter(article_id=article)
+    return mouvements.filter(article_id=article) if article is not None else mouvements
+
+
+def lignes_du_stock(
+    mouvements: QuerySet, depuis: date | None, jusqua: date | None, *, journalier: bool = False
+) -> QuerySet:
     if jusqua is not None:
         mouvements = mouvements.filter(date_reelle__lt=fin(jusqua))
     if depuis is not None:
@@ -110,11 +119,17 @@ def bilan_de_periode(
         dans = Q()
         stock_debut = Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=3))
         mouvements_dans = Count("pk")
-    par_nature = {
-        code: Sum("quantite", filter=dans & Q(operation__nature=code), default=ZERO)
-        for code, _ in NATURES
-    }
-    lignes = (
+    if journalier:
+        flux = {
+            "entree": Sum("quantite", filter=dans & Q(quantite__gt=0), default=ZERO),
+            "sortie": Sum("quantite", filter=dans & Q(quantite__lt=0), default=ZERO) * -1,
+        }
+    else:
+        flux = {
+            code: Sum("quantite", filter=dans & Q(operation__nature=code), default=ZERO)
+            for code, _ in NATURES
+        }
+    return (
         mouvements.values(
             "article_id",
             article_code=F("article__code"),
@@ -123,11 +138,10 @@ def bilan_de_periode(
         )
         .annotate(
             stock_debut=stock_debut,
-            **par_nature,
+            **flux,
             stock_fin=Sum("quantite", default=ZERO),
             mouvements_dans=mouvements_dans,
         )
         # Un article sans stock au début ni mouvement dans la période n'a rien à dire.
         .filter(Q(mouvements_dans__gt=0) | ~Q(stock_debut=0))
     )
-    return ordonner(lignes, ORDRE_BILAN, tri, sens)

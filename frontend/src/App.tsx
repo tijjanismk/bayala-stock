@@ -35,6 +35,7 @@ import { ImportArticles } from "@/pages/imports/ImportArticles";
 import { ImportClients } from "@/pages/imports/ImportClients";
 import { ImportStockInitial } from "@/pages/imports/ImportStockInitial";
 import { PageColonnes } from "@/pages/parametres/PageColonnes";
+import { BilanJournalier } from "@/rapports/BilanJournalier";
 import { BilanPeriode } from "@/rapports/BilanPeriode";
 import { JournalAudit } from "@/rapports/JournalAudit";
 import { JournalMouvements } from "@/rapports/JournalMouvements";
@@ -104,6 +105,7 @@ const ECRANS: RouteObject[] = [
   { path: "/rapports/ruptures", element: <RapportRuptures /> }, // E-10
   { path: "/rapports/audit", element: <JournalAudit /> }, // E-10
   { path: "/rapports/bilan", element: <BilanPeriode /> }, // E-31
+  { path: "/rapports/bilan-journalier", element: <BilanJournalier /> },
   { path: "/imports/articles", element: <ImportArticles /> }, // I-1
   { path: "/imports/clients", element: <ImportClients /> }, // I-2
   { path: "/imports/stock-initial", element: <ImportStockInitial /> }, // I-3

@@ -8475,6 +8475,384 @@
         ]
       }
     },
+    "/api/rapports/bilan-journalier": {
+      "get": {
+        "operationId": "rapport_bilan_journalier",
+        "summary": "Rapport Bilan Journalier",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "par_page",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Par Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "format": "date",
+              "title": "Jour",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "detail",
+            "schema": {
+              "default": "aucun",
+              "enum": [
+                "aucun",
+                "commande",
+                "livraison",
+                "retour"
+              ],
+              "title": "Detail",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageBilanJournalier"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan-journalier.pdf": {
+      "get": {
+        "operationId": "rapport_bilan_journalier_pdf",
+        "summary": "Rapport Bilan Journalier Pdf",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "format": "date",
+              "title": "Jour",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "detail",
+            "schema": {
+              "default": "aucun",
+              "enum": [
+                "aucun",
+                "commande",
+                "livraison",
+                "retour"
+              ],
+              "title": "Detail",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "a4",
+              "enum": [
+                "a4",
+                "a5"
+              ],
+              "title": "Format",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Document PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
+    "/api/rapports/bilan-journalier.xlsx": {
+      "get": {
+        "operationId": "rapport_bilan_journalier_xlsx",
+        "summary": "Rapport Bilan Journalier Xlsx",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Site",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "jour",
+            "schema": {
+              "format": "date",
+              "title": "Jour",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "article",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Article"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "detail",
+            "schema": {
+              "default": "aucun",
+              "enum": [
+                "aucun",
+                "commande",
+                "livraison",
+                "retour"
+              ],
+              "title": "Detail",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Fichier Excel du rapport",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rapports"
+        ],
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/rapports/commandes": {
       "get": {
         "operationId": "rapport_commandes",
@@ -20260,6 +20638,223 @@
           "site"
         ],
         "title": "ParametresBilan",
+        "type": "object"
+      },
+      "PageBilanJournalierFiltres": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "par_page": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Par Page",
+            "type": "integer"
+          },
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "jour": {
+            "format": "date",
+            "title": "Jour",
+            "type": "string"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "detail": {
+            "default": "aucun",
+            "enum": [
+              "aucun",
+              "commande",
+              "livraison",
+              "retour"
+            ],
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "jour"
+        ],
+        "title": "PageBilanJournalierFiltres",
+        "type": "object"
+      },
+      "LigneBilanJournalier": {
+        "properties": {
+          "rang": {
+            "title": "Rang",
+            "type": "integer"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "article_nom": {
+            "title": "Article Nom",
+            "type": "string"
+          },
+          "stock_debut": {
+            "title": "Stock Debut",
+            "type": "string"
+          },
+          "entree": {
+            "title": "Entree",
+            "type": "string"
+          },
+          "sortie": {
+            "title": "Sortie",
+            "type": "string"
+          },
+          "stock_fin": {
+            "title": "Stock Fin",
+            "type": "string"
+          },
+          "details_entree": {
+            "items": {
+              "$ref": "#/components/schemas/PieceBilanJournalier"
+            },
+            "title": "Details Entree",
+            "type": "array"
+          },
+          "details_sortie": {
+            "items": {
+              "$ref": "#/components/schemas/PieceBilanJournalier"
+            },
+            "title": "Details Sortie",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rang",
+          "article_id",
+          "article_nom",
+          "stock_debut",
+          "entree",
+          "sortie",
+          "stock_fin",
+          "details_entree",
+          "details_sortie"
+        ],
+        "title": "LigneBilanJournalier",
+        "type": "object"
+      },
+      "PageBilanJournalier": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_nom": {
+            "title": "Site Nom",
+            "type": "string"
+          },
+          "jour": {
+            "format": "date",
+            "title": "Jour",
+            "type": "string"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/LigneBilanJournalier"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "site_id",
+          "site_nom",
+          "jour",
+          "elements"
+        ],
+        "title": "PageBilanJournalier",
+        "type": "object"
+      },
+      "PieceBilanJournalier": {
+        "properties": {
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "quantite": {
+            "title": "Quantite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero",
+          "quantite"
+        ],
+        "title": "PieceBilanJournalier",
+        "type": "object"
+      },
+      "ParametresBilanJournalier": {
+        "properties": {
+          "site": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Site",
+            "type": "integer"
+          },
+          "jour": {
+            "format": "date",
+            "title": "Jour",
+            "type": "string"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "detail": {
+            "default": "aucun",
+            "enum": [
+              "aucun",
+              "commande",
+              "livraison",
+              "retour"
+            ],
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "jour"
+        ],
+        "title": "ParametresBilanJournalier",
         "type": "object"
       },
       "PageRapportCommandesFiltres": {

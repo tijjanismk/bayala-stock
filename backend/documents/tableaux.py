@@ -194,8 +194,12 @@ def tableaux(mise: Mise, colonnes: Sequence[Colonne], lignes, profil: str = ""):
                     )
             if len(groupe) == 1:
                 c, valeur = valeurs[0]
-                style = mise.a_droite if c.genre in GENRES_NUMERIQUES else mise.normal
-                cellules.append(_Cellule(texte(valeur), style))
+                multiligne = c.genre == "texte_multiligne"
+                style = mise.a_droite if multiligne or c.genre in GENRES_NUMERIQUES else mise.normal
+                contenu = texte(valeur)
+                if multiligne:
+                    contenu = contenu.replace("\n", "<br/>")
+                cellules.append(_Cellule(contenu, style))
             else:
                 details = []
                 for c, valeur in valeurs:

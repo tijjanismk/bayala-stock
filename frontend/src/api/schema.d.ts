@@ -1076,6 +1076,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rapports/bilan-journalier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport Bilan Journalier */
+        get: operations["rapport_bilan_journalier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan-journalier.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport Bilan Journalier Pdf */
+        get: operations["rapport_bilan_journalier_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rapports/bilan-journalier.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport Bilan Journalier Xlsx */
+        get: operations["rapport_bilan_journalier_xlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rapports/commandes": {
         parameters: {
             query?: never;
@@ -3776,6 +3827,96 @@ export interface components {
             tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
             /** Sens */
             sens?: ("asc" | "desc") | null;
+        };
+        /** PageBilanJournalierFiltres */
+        PageBilanJournalierFiltres: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Par Page
+             * @default 50
+             */
+            par_page: number;
+            /** Site */
+            site: number;
+            /**
+             * Jour
+             * Format: date
+             */
+            jour: string;
+            /** Article */
+            article?: number | null;
+            /**
+             * Detail
+             * @default aucun
+             * @enum {string}
+             */
+            detail: "aucun" | "commande" | "livraison" | "retour";
+        };
+        /** LigneBilanJournalier */
+        LigneBilanJournalier: {
+            /** Rang */
+            rang: number;
+            /** Article Id */
+            article_id: number;
+            /** Article Nom */
+            article_nom: string;
+            /** Stock Debut */
+            stock_debut: string;
+            /** Entree */
+            entree: string;
+            /** Sortie */
+            sortie: string;
+            /** Stock Fin */
+            stock_fin: string;
+            /** Details Entree */
+            details_entree: components["schemas"]["PieceBilanJournalier"][];
+            /** Details Sortie */
+            details_sortie: components["schemas"]["PieceBilanJournalier"][];
+        };
+        /** PageBilanJournalier */
+        PageBilanJournalier: {
+            /** Total */
+            total: number;
+            /** Site Id */
+            site_id: number;
+            /** Site Nom */
+            site_nom: string;
+            /**
+             * Jour
+             * Format: date
+             */
+            jour: string;
+            /** Elements */
+            elements: components["schemas"]["LigneBilanJournalier"][];
+        };
+        /** PieceBilanJournalier */
+        PieceBilanJournalier: {
+            /** Numero */
+            numero: string;
+            /** Quantite */
+            quantite: string;
+        };
+        /** ParametresBilanJournalier */
+        ParametresBilanJournalier: {
+            /** Site */
+            site: number;
+            /**
+             * Jour
+             * Format: date
+             */
+            jour: string;
+            /** Article */
+            article?: number | null;
+            /**
+             * Detail
+             * @default aucun
+             * @enum {string}
+             */
+            detail: "aucun" | "commande" | "livraison" | "retour";
         };
         /** PageRapportCommandesFiltres */
         PageRapportCommandesFiltres: {
@@ -8995,6 +9136,165 @@ export interface operations {
                 article?: number | null;
                 tri?: ("article_code" | "article_nom" | "unite" | "stock_debut" | "stock_initial" | "entree" | "correction" | "livraison" | "retour" | "envoi" | "reception" | "inventaire" | "stock_fin") | null;
                 sens?: ("asc" | "desc") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier Excel du rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_journalier: {
+        parameters: {
+            query: {
+                page?: number;
+                par_page?: number;
+                site: number;
+                jour: string;
+                article?: number | null;
+                detail?: "aucun" | "commande" | "livraison" | "retour";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageBilanJournalier"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_journalier_pdf: {
+        parameters: {
+            query: {
+                site: number;
+                jour: string;
+                article?: number | null;
+                detail?: "aucun" | "commande" | "livraison" | "retour";
+                format?: "a4" | "a5";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    rapport_bilan_journalier_xlsx: {
+        parameters: {
+            query: {
+                site: number;
+                jour: string;
+                article?: number | null;
+                detail?: "aucun" | "commande" | "livraison" | "retour";
             };
             header?: never;
             path?: never;

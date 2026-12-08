@@ -17,9 +17,11 @@ from typing import Literal
 from ninja import Field, Query, Router, Schema
 
 from comptes.portes import PERIMETRE, porte
-from config.pagination import Pagination, paginer
-from documents.pdf import FICHIER_PDF, Format
+from config.pagination import Page, Pagination, paginer
+from documents.pdf import FICHIER_PDF, Document, Format
 from documents.rapports import ColonnesMasquees, exporter_rapport_excel, imprimer_rapport
+from documents.tableaux import imprimer_tableau, lignes_bornees
+from referentiels.models import Site
 from stock.models import Nature
 
 from .bilan import (
@@ -29,8 +31,15 @@ from .bilan import (
     ORDRE_BILAN,
     bilan_de_periode,
 )
-from .commun import ERREURS, FICHIER_XLSX, Id, Periode, nom_de_fichier, periode
-from .export import en_json
+from .bilan_journalier import (
+    QUANTITES,
+    DetailBilan,
+    bilan_journalier,
+    colonnes_journalieres,
+    completer_journalier,
+)
+from .commun import ERREURS, FICHIER_XLSX, Id, Jour, Periode, nom_de_fichier, periode
+from .export import en_json, telecharger
 from .mouvements import (
     COLONNES_CORRECTIONS,
     COLONNES_JOURNAL,
@@ -607,4 +616,104 @@ def _rapport_bilan_export(request, filtres, exporter):
         COLONNES_BILAN,
         requete,
         periode_appliquee=(depuis, jusqua),
+    )
+
+
+class ParametresBilanJournalier(Schema):
+    site: Id
+    jour: Jour
+    article: Id | None = None
+    detail: DetailBilan = "aucun"
+
+
+class PageBilanJournalierFiltres(ParametresBilanJournalier, Pagination):
+    pass
+
+
+class PieceBilanJournalier(Schema):
+    numero: str
+    quantite: str
+
+
+class LigneBilanJournalier(Schema):
+    rang: int
+    article_id: int
+    article_nom: str
+    stock_debut: str
+    entree: str
+    sortie: str
+    stock_fin: str
+    details_entree: list[PieceBilanJournalier]
+    details_sortie: list[PieceBilanJournalier]
+
+
+class PageBilanJournalier(Page):
+    site_id: int
+    site_nom: str
+    jour: date
+    elements: list[LigneBilanJournalier]
+
+
+@router.get(
+    "/rapports/bilan-journalier",
+    auth=porte(site="site"),
+    response={200: PageBilanJournalier, **ERREURS},
+    operation_id="rapport_bilan_journalier",
+)
+def rapport_bilan_journalier(request, filtres: Query[PageBilanJournalierFiltres]):
+    lignes, mouvements = bilan_journalier(request.user, filtres.site, filtres.jour, filtres.article)
+    page = paginer(lignes, filtres)
+    completer = completer_journalier(
+        request.user,
+        mouvements,
+        filtres.detail,
+        depart=(filtres.page - 1) * filtres.par_page + 1,
+    )
+    return {
+        **page,
+        "site_id": filtres.site,
+        "site_nom": Site.objects.get(pk=filtres.site).nom,
+        "jour": filtres.jour,
+        "elements": [en_json(ligne, QUANTITES, []) for ligne in completer(page["elements"])],
+    }
+
+
+@router.get(
+    "/rapports/bilan-journalier.pdf",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_PDF,
+    operation_id="rapport_bilan_journalier_pdf",
+)
+def rapport_bilan_journalier_pdf(
+    request, filtres: Query[ParametresBilanJournalier], format: Format = "a4"
+):
+    lignes, mouvements = bilan_journalier(request.user, filtres.site, filtres.jour, filtres.article)
+    site = Site.objects.get(pk=filtres.site)
+    completer = completer_journalier(request.user, mouvements, filtres.detail, export=True)
+    return imprimer_tableau(
+        f"bilan-journalier-{filtres.jour}",
+        Document("Bilan journalier du stock", "", [site.nom, f"Le {filtres.jour:%d/%m/%Y}"]),
+        format,
+        colonnes_journalieres(filtres.detail),
+        completer(lignes_bornees(lignes)),
+    )
+
+
+@router.get(
+    "/rapports/bilan-journalier.xlsx",
+    auth=porte(site="site"),
+    response=ERREURS,
+    openapi_extra=FICHIER_XLSX,
+    operation_id="rapport_bilan_journalier_xlsx",
+)
+def rapport_bilan_journalier_xlsx(request, filtres: Query[ParametresBilanJournalier]):
+    lignes, mouvements = bilan_journalier(request.user, filtres.site, filtres.jour, filtres.article)
+    site = Site.objects.get(pk=filtres.site)
+    return telecharger(
+        f"bilan-journalier-{filtres.jour}",
+        f"{site.code} {filtres.jour:%d-%m-%Y}",
+        colonnes_journalieres(filtres.detail),
+        lignes,
+        completer=completer_journalier(request.user, mouvements, filtres.detail, export=True),
     )

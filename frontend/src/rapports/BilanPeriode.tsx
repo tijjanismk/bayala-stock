@@ -50,6 +50,7 @@ import { ExportExcel } from "./ExportExcel";
 import { ChampJour, FormulaireRapport } from "./Filtres";
 import "./impression-bilan.css";
 import { useArticle, useArticleAttendu, type ArticleChoisi } from "./journal";
+import { OngletsBilan } from "./OngletsBilan";
 import {
   legendeAvecOrdre,
   useReglage,
@@ -172,6 +173,7 @@ export function BilanPeriode() {
       sousTitre={sousTitre}
       fil={FIL_RAPPORTS}
     >
+      <OngletsBilan />
       <style>{FEUILLE_EN_LARGEUR}</style>
       <div className="impression-stock impression-bilan space-y-3">
         {premiere && (

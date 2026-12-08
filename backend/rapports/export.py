@@ -28,7 +28,7 @@ from django.http import HttpResponse
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Font
+from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from metier.dates import FUSEAU
@@ -41,7 +41,7 @@ MESSAGE_TROP_DE_LIGNES = (
     f"L'export dépasse {MAX_LIGNES} lignes : réduisez la période ou ajoutez un filtre."
 )
 
-Genre = Literal["texte", "entier", "quantite", "date_heure", "jour", "oui_non"]
+Genre = Literal["texte", "texte_multiligne", "entier", "quantite", "date_heure", "jour", "oui_non"]
 FORMATS = {
     "entier": "0",
     "quantite": "0.000",
@@ -110,6 +110,8 @@ def cellule(feuille, colonne: Colonne, valeur) -> WriteOnlyCell:
         c.data_type = "s"  # « =SOMME(…) » saisi en motif reste un texte, jamais une formule
     if genre in FORMATS:
         c.number_format = FORMATS[genre]
+    if genre == "texte_multiligne":
+        c.alignment = Alignment(horizontal="right", vertical="top", wrap_text=True)
     return c
 
 
