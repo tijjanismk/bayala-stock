@@ -66,7 +66,7 @@ class EchecConnexion(models.Model):
 class SiteAutorise(models.Model):
     """Site sur lequel un utilisateur agit (H17, ADR 0002).
 
-    Le chef n'y figure pas : il a le droit `acces_tous_sites`. Ce qu'un
+    Le chef se rattache aux magasins où il doit travailler. Ce qu'un
     utilisateur lit et écrit se demande à `comptes.perimetre`, jamais à
     cette table directement.
     """

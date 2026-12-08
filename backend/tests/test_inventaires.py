@@ -92,14 +92,13 @@ def awa(django_user_model, magasin):
 
 
 @pytest.fixture
-def kadi(django_user_model):
-    """Chef : tous les sites, compte, valide (groupe du chef, T840) ; antidate par un droit
+def kadi(django_user_model, magasin):
+    """Chef : compte et valide sur le magasin et son entrepôt ; antidate par un droit
     donné à la main, qu'aucun groupe proposé ne porte plus (H35 du 2026-12-03)."""
     return utilisateur_avec(
         django_user_model,
         "kadi",
-        [],
-        "comptes.acces_tous_sites",
+        [magasin],
         "stock.antidater",
         "stock.saisir_inventaire",
         "stock.valider_inventaire",
@@ -536,17 +535,19 @@ def test_un_entrepot_a_son_inventaire(kadi, depot, riz, admin):
     assert solde(depot, riz) == D("4")
 
 
-def test_ouvrir_hors_de_son_site_est_refuse(awa, depot):
+def test_ouvrir_hors_de_son_site_est_refuse(awa):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature="magasin")
     with pytest.raises(SiteNonAutorise):
-        ouvrir(awa, depot)
+        ouvrir(awa, autre)
 
 
-def test_un_inventaire_d_ailleurs_repond_comme_un_inconnu(awa, kadi, depot, riz):
-    inventaire = ouvrir(kadi, depot)
+def test_un_inventaire_d_ailleurs_repond_comme_un_inconnu(awa, admin, riz):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature="magasin")
+    inventaire = ouvrir(admin, autre)
     with pytest.raises(RefusMetier, match="Inventaire inconnu"):
         compter(awa, inventaire, riz, "1")
     assert inventaire not in inventaires_lisibles(awa)
-    assert inventaire in inventaires_lisibles(kadi)
+    assert inventaire in inventaires_lisibles(admin)
 
 
 def test_rejouer_la_cle_d_ouverture_ne_cree_pas_de_doublon(django_user_model, awa, magasin):

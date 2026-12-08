@@ -1,0 +1,14 @@
+<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} class="choix-droits">
+  {% for titre, options, index in widget.optgroups %}
+    {% if forloop.first %}<fieldset><legend>{{ titre }}</legend>
+    {% else %}<details><summary>{{ titre }}</summary>{% endif %}
+      <div class="choix-droits-options">
+        {% for option in options %}
+          <div>{% include option.template_name with widget=option %}</div>
+        {% empty %}
+          <p>Aucun droit disponible.</p>
+        {% endfor %}
+      </div>
+    {% if forloop.first %}</fieldset>{% else %}</details>{% endif %}
+  {% endfor %}
+</div>

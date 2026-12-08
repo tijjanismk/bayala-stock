@@ -11,7 +11,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { MENU, menuPermis, type GroupeMenu } from "@/coque/menu";
-import { useSession } from "@/coque/moi";
+import { useSession, type SessionOuverte } from "@/coque/moi";
 import { Palette } from "@/coque/palette/Palette";
 import { cn } from "@/lib/utils";
 
@@ -198,17 +198,7 @@ export function Coque(proprietes: ProprietesCoque) {
           />
         </div>
 
-        {site && (
-          // Sur portable, le site passe à gauche de la recherche (il ne prend
-          // pas le focus : l'ordre du clavier ne change pas).
-          <p className="ml-auto flex min-h-11 min-w-0 items-center gap-2 font-semibold lg:order-first lg:ml-0">
-            <Icone nom="site" />
-            <span className="truncate">
-              <span className="sr-only">Site courant : </span>
-              {site}
-            </span>
-          </p>
-        )}
+        {site && <MagasinDeTravail nom={site} session={session} />}
 
         {utilisateur && (
           <div className="ml-auto hidden items-center gap-3 lg:flex">
@@ -275,6 +265,62 @@ export function Coque(proprietes: ProprietesCoque) {
           <Outlet />
         </Notifications>
       </main>
+    </div>
+  );
+}
+
+function MagasinDeTravail({
+  nom,
+  session,
+}: {
+  nom: string;
+  session: SessionOuverte | null;
+}) {
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const magasins = session?.moi.magasins_autorises;
+  const changer = session?.changerMagasin;
+  const courant = session?.moi.magasin_courant;
+
+  return (
+    <div className="ml-auto flex min-h-11 min-w-0 flex-col justify-center gap-1 font-semibold lg:order-first lg:ml-0">
+      {changer && courant && magasins && magasins.length > 1 ? (
+        <>
+          <select
+            aria-label="Magasin courant"
+            className="min-h-11 max-w-[44vw] truncate rounded-md border border-current bg-bleu-nuit px-2 text-blanc lg:max-w-64 lg:border-input lg:bg-card lg:text-foreground"
+            value={courant}
+            disabled={envoi}
+            onChange={async (evenement) => {
+              setEnvoi(true);
+              setErreur(null);
+              setErreur(await changer(Number(evenement.target.value)));
+              setEnvoi(false);
+            }}
+          >
+            {magasins.map((magasin) => (
+              <option key={magasin.id} value={magasin.id}>
+                {magasin.nom}
+              </option>
+            ))}
+          </select>
+          {erreur && (
+            <p role="alert" className="max-w-64 text-sm">
+              {erreur}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="flex min-w-0 items-center gap-2">
+          <Icone nom="site" />
+          <span className="truncate">
+            <span className="sr-only">
+              {courant ? "Magasin courant : " : "Site courant : "}
+            </span>
+            {nom}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

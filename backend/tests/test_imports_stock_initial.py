@@ -391,10 +391,10 @@ def test_un_fichier_deja_importe_pour_un_autre_site_est_refuse(magasin, depot):
 
 
 def test_un_site_hors_perimetre_est_refuse_avant_la_lecture_du_fichier(magasin, depot):
-    navigateur = compte(magasin)
+    navigateur = compte(depot)
 
-    vu = apercu(navigateur, depot, b"pas un classeur")
-    reponse = importer(navigateur, depot, b"pas un classeur")
+    vu = apercu(navigateur, magasin, b"pas un classeur")
+    reponse = importer(navigateur, magasin, b"pas un classeur")
 
     assert vu.status_code == 403 and reponse.status_code == 403
     assert not Operation.objects.exists()

@@ -658,6 +658,34 @@ body.login {
     font-weight: 600;
 }
 
+.choix-droits {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.choix-droits summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.choix-droits-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.25rem 1rem;
+    padding-block: 0.5rem;
+}
+
+.choix-droits-options label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    width: auto;
+    min-width: 0;
+    padding: 0.375rem 0;
+    overflow-wrap: anywhere;
+}
+
 /* --- Tablette et téléphone : l'en-tête passe sur deux lignes, calé à gauche
    comme celui de la coque (Django le centre) --- */
 

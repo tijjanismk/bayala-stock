@@ -214,15 +214,17 @@ def test_moi_d_un_gestionnaire_donne_ses_droits_et_ses_sites_exacts(navigateur):
         "identifiant": "awa",
         "nom": "Awa Traoré",
         "droits": ["referentiels.gerer_clients"],
-        "sites": [resume(d1, True), resume(ancien, False), resume(m1, True)],
+        "sites": [resume(d1, True), resume(m1, True)],
+        "magasin_courant": m1.pk,
+        "magasins_autorises": [{"id": m1.pk, "nom": m1.nom}],
         "superutilisateur": False,
         "administration": False,
     }
 
 
-def test_moi_du_chef_donne_tous_les_sites_sans_rattachement(navigateur):
-    m1, m2 = site("M1"), site("M2")
-    ancien = site("M0", archive=True)
+def test_moi_du_chef_ne_donne_pas_de_site_sans_rattachement(navigateur):
+    site("M1")
+    site("M2")
     chef = compte("moussa", droits=["comptes.acces_tous_sites"])
     assert not chef.rattachements.exists()
 
@@ -231,7 +233,8 @@ def test_moi_du_chef_donne_tous_les_sites_sans_rattachement(navigateur):
 
     assert corps["nom"] == "moussa"
     assert corps["droits"] == ["comptes.acces_tous_sites"]
-    assert corps["sites"] == [resume(ancien, False), resume(m1, True), resume(m2, True)]
+    assert corps["sites"] == []
+    assert corps["magasins_autorises"] == []
 
 
 @pytest.mark.parametrize("equipe", [True, False])

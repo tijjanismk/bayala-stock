@@ -471,9 +471,9 @@ def test_filtre_du_magasin_ses_entrepots_compris(chef, scenario, magasin):
 
 
 def test_filtre_du_magasin_respecte_le_perimetre(scenario, magasin, depot, magasin2):
-    vendeur = compte(magasin)  # lit le magasin, pas son entrepôt
+    vendeur = compte(magasin)
     elements = lignes(vendeur, f"magasin={magasin.pk}")
-    assert {e["site_code"] for e in elements} == {"MAG1"}
+    assert {e["site_code"] for e in elements} == {"MAG1", "DEP1"}
     assert lire(vendeur, f"/rapports/mouvements?magasin={magasin2.pk}").status_code == 403
     assert lire(vendeur, "/rapports/mouvements?magasin=999999").status_code == 403
     gardien = compte(depot)

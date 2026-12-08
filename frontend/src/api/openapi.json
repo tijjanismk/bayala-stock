@@ -160,6 +160,70 @@
         }
       }
     },
+    "/api/magasin-courant": {
+      "post": {
+        "operationId": "choisir_magasin_courant",
+        "summary": "Choisit le magasin de travail de la session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erreur"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoixMagasin"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Porte": []
+          }
+        ]
+      }
+    },
     "/api/articles": {
       "get": {
         "operationId": "lister_articles",
@@ -2286,7 +2350,7 @@
     "/api/transferts/destinations": {
       "get": {
         "operationId": "destinations_d_un_envoi",
-        "summary": "Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014)",
+        "summary": "Sites ouverts visibles vers lesquels déplacer de la marchandise",
         "parameters": [],
         "responses": {
           "200": {
@@ -13170,6 +13234,24 @@
         "title": "Sante",
         "type": "object"
       },
+      "MagasinDeTravail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom"
+        ],
+        "title": "MagasinDeTravail",
+        "type": "object"
+      },
       "Moi": {
         "properties": {
           "identifiant": {
@@ -13193,6 +13275,31 @@
             },
             "title": "Sites",
             "type": "array"
+          },
+          "magasin_courant": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasin Courant"
+          },
+          "magasins_autorises": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MagasinDeTravail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magasins Autorises"
           },
           "superutilisateur": {
             "title": "Superutilisateur",
@@ -13359,6 +13466,19 @@
           "mot_de_passe"
         ],
         "title": "Identifiants",
+        "type": "object"
+      },
+      "ChoixMagasin": {
+        "properties": {
+          "magasin": {
+            "title": "Magasin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "magasin"
+        ],
+        "title": "ChoixMagasin",
         "type": "object"
       },
       "FiltresDeListe": {

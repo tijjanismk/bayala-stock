@@ -158,13 +158,8 @@ def test_rattachement_retire_dans_l_admin_journalise(admin_client, admin_user, m
     rattachement = SiteAutorise.objects.create(utilisateur=awa, site=magasin)
     adresse = f"/admin/comptes/utilisateur/{awa.pk}/change/"
     page = admin_client.get(adresse)
-    [en_ligne] = page.context["inline_admin_formsets"]
-    formset = en_ligne.formset
     donnees = donnees_du_formulaire(page.context["adminform"].form)
-    donnees.update(donnees_du_formulaire(formset.management_form))
-    [formulaire] = formset.forms
-    donnees.update(donnees_du_formulaire(formulaire))
-    donnees[f"{formulaire.prefix}-DELETE"] = "on"
+    donnees["magasins"] = []
 
     reponse = admin_client.post(adresse, donnees)
 

@@ -5,11 +5,10 @@ J » = mouvements dont la date réelle précède le début du jour J + 1 à Bama
 (T23) ; à date réelle égale, l'id départage.
 
 Périmètre (ADR 0009, H46, T48) :
-- quantités (`stock_present`, `stock_a_date`, `stock_total`, `transit`) : sites de
-  `sites_en_lecture` (archivés compris, B4), ou tous les sites avec le droit
-  `comptes.voir_stock_tous_sites` ; elles ne portent ni auteur ni motif ;
+- quantités (`stock_present`, `stock_a_date`, `stock_total`, `transit`) : sites
+  du périmètre de lecture, archives comprises. Le superutilisateur voit tout ;
 - fiche article (auteur, motif, opération) : sites de `sites_en_lecture`
-  seulement ; ce droit ne la donne pas. Un site hors lecture lève
+  seulement. Un site hors lecture lève
   `SiteNonAutorise` (même texte, T49).
 Un site demandé explicitement et non lisible (inconnu, hors périmètre, id mal
 formé) lève `SiteNonAutorise` dans toutes les requêtes ; un article mal formé ou
@@ -38,7 +37,6 @@ from referentiels.models import Article, Site
 from .models import Mouvement, Reception, Solde, Transfert
 
 ZERO = Decimal("0.000")
-DROIT_TOUS_SITES = "comptes.voir_stock_tous_sites"
 
 
 @dataclass(frozen=True)
@@ -124,7 +122,7 @@ def _sites_pour_les_quantites(utilisateur, sites: Iterable | None) -> list[int] 
     Un site demandé qui n'est pas lisible (ou qui n'existe pas) lève `SiteNonAutorise` (T49).
     """
     actif = utilisateur.is_authenticated and utilisateur.is_active
-    tous = actif and utilisateur.has_perm(DROIT_TOUS_SITES)
+    tous = actif and utilisateur.is_superuser
     lisibles = Site.objects.all() if tous else sites_en_lecture(utilisateur)
     if sites is None:
         return None if tous else list(lisibles.values_list("pk", flat=True))

@@ -1,6 +1,7 @@
 """S-7 : comptes jamais supprimés, gérés par les superutilisateurs (ADR 0010, T128, T129)."""
 
 import json
+from uuid import uuid4
 
 import pytest
 from django.conf import settings
@@ -11,7 +12,8 @@ from django.db.models import ProtectedError
 from django.test import Client
 
 from comptes.models import SiteAutorise, Utilisateur
-from referentiels.models import Site
+from referentiels.models import Article, Site
+from stock.models import Operation
 
 pytestmark = pytest.mark.django_db
 
@@ -146,6 +148,8 @@ def test_un_superutilisateur_desactive_n_entre_plus(client):
 def test_creation_du_compte_attribue_les_roles_et_le_site_en_un_enregistrement(client):
     client.force_login(superutilisateur())
     site = magasin()
+    second = magasin("M2")
+    depot = Site.objects.create(code="D1", nom="Dépôt D1", nature=Site.Nature.DEPOT, magasin=site)
     groupe = Group.objects.create(name="Gestionnaire de magasin")
     autre_groupe = Group.objects.create(name="Lecture locale")
     droit = Permission.objects.get(content_type__app_label="commandes", codename="livrer")
@@ -157,31 +161,29 @@ def test_creation_du_compte_attribue_les_roles_et_le_site_en_un_enregistrement(c
     formulaire = page.context["adminform"].form
     assert formulaire.fields["groups"].label == "Rôles attribués"
     assert "is_superuser" not in formulaire.fields
-    [en_ligne] = page.context["inline_admin_formsets"]
-    prefixe = en_ligne.formset.prefix
-    assert en_ligne.formset.total_form_count() == 1
+    assert list(formulaire.fields["magasins"].queryset) == [site, second]
+    assert not page.context["inline_admin_formsets"]
 
-    reponse = client.post(
-        adresse,
-        {
-            "username": "awa",
-            "first_name": "Awa",
-            "last_name": "Traoré",
-            "groups": [groupe.pk, autre_groupe.pk],
-            "usable_password": "true",
-            "password1": MOT_DE_PASSE,
-            "password2": MOT_DE_PASSE,
-            f"{prefixe}-TOTAL_FORMS": "1",
-            f"{prefixe}-INITIAL_FORMS": "0",
-            f"{prefixe}-0-site": site.pk,
-        },
-    )
+    donnees = {
+        "username": "awa",
+        "first_name": "Awa",
+        "last_name": "Traoré",
+        "groups": [groupe.pk, autre_groupe.pk],
+        "usable_password": "true",
+        "password1": MOT_DE_PASSE,
+        "password2": MOT_DE_PASSE,
+    }
+    refus = client.post(adresse, {**donnees, "magasins": [site.pk, depot.pk]})
+    assert "magasins" in refus.context["adminform"].form.errors
+    assert not Utilisateur.objects.filter(username="awa").exists()
+
+    reponse = client.post(adresse, {**donnees, "magasins": [site.pk, second.pk]})
     assert reponse.status_code == 302, reponse.context and reponse.context["errors"]
     utilisateur = Utilisateur.objects.get(username="awa")
     assert utilisateur.check_password(MOT_DE_PASSE)
     assert set(utilisateur.groups.all()) == {groupe, autre_groupe}
     assert utilisateur.has_perm("commandes.livrer")
-    assert SiteAutorise.objects.get(utilisateur=utilisateur).site == site
+    assert set(utilisateur.rattachements.values_list("site_id", flat=True)) == {site.pk, second.pk}
     assert utilisateur.is_active and not utilisateur.is_staff and not utilisateur.is_superuser
 
 
@@ -196,7 +198,7 @@ def test_liste_des_comptes_filtre_par_role_et_montre_les_affectations(client):
     page = client.get("/admin/comptes/utilisateur/", {"groups__id__exact": role.pk})
     assert list(page.context["cl"].result_list) == [awa]
     texte = page.content.decode()
-    for libelle in ("Gérer les rôles", "Awa Traoré", role.name, "Sites rattachés", site.code):
+    for libelle in ("Gérer les rôles", "Awa Traoré", role.name, "Magasins autorisés", site.code):
         assert libelle in texte
 
     liste_roles = client.get("/admin/auth/group/")
@@ -207,6 +209,89 @@ def test_liste_des_comptes_filtre_par_role_et_montre_les_affectations(client):
         f'href="/admin/comptes/utilisateur/?groups__id__exact={role.pk}"'
         in liste_roles.content.decode()
     )
+
+
+def test_droits_individuels_sans_double_liste_et_anciens_depots_visibles(client):
+    site = magasin()
+    depot = Site.objects.create(code="D1", nom="Dépôt D1", nature=Site.Nature.DEPOT, magasin=site)
+    awa = compte("awa", site, depot)
+    client.force_login(superutilisateur())
+    page = client.get(f"/admin/comptes/utilisateur/{awa.pk}/change/")
+    assert page.status_code == 200
+    formulaire = page.context["adminform"].form
+    assert formulaire["magasins"].value() == [site.pk]
+    html = formulaire["user_permissions"].as_widget()
+    assert '<input type="checkbox"' in html and "<select" not in html
+    assert "Droits métier" in html and "Autres droits Django" in html
+    [inline] = page.context["inline_admin_formsets"]
+    assert list(inline.formset.get_queryset().values_list("site_id", flat=True)) == [depot.pk]
+    assert not inline.has_add_permission
+
+
+def test_le_magasin_courant_de_la_session_limite_les_operations(client):
+    premier, second, autre = magasin("M1"), magasin("M2"), magasin("M3")
+    depot = Site.objects.create(code="D2", nom="Dépôt D2", nature=Site.Nature.DEPOT, magasin=second)
+    awa = compte("awa", premier, second)
+    awa.user_permissions.add(
+        Permission.objects.get(content_type__app_label="stock", codename="saisir_entree")
+    )
+    article = Article.objects.create(code="A1", nom="Article A1")
+    assert client.login(username=awa.username, password=MOT_DE_PASSE)
+    assert client.get("/api/moi").json()["magasin_courant"] == premier.pk
+    assert {site["id"] for site in client.get("/api/sites").json()} == {premier.pk}
+
+    def entrer(site):
+        return client.post(
+            "/api/stock/entrees",
+            {"site": site.pk, "lignes": [{"article": article.pk, "quantite": "1"}]},
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+
+    def choisir(site):
+        return client.post(
+            "/api/magasin-courant", {"magasin": site.pk}, content_type="application/json"
+        )
+
+    assert entrer(second).status_code == 403
+    assert not Operation.objects.exists()
+    assert choisir(autre).status_code == choisir(depot).status_code == 403
+    assert choisir(second).json()["magasin_courant"] == second.pk
+    assert client.get("/api/moi").json()["magasin_courant"] == second.pk
+    assert {site["id"] for site in client.get("/api/sites").json() if site["ecriture"]} == {
+        second.pk,
+        depot.pk,
+    }
+    assert entrer(depot).status_code == 201
+    assert entrer(premier).status_code == 403
+    assert Operation.objects.get().site_id == depot.pk
+
+
+def test_le_superutilisateur_consulte_tout_et_ecrit_dans_le_magasin_choisi(client):
+    premier, second = magasin("M1"), magasin("M2")
+    article = Article.objects.create(code="A1", nom="Article A1")
+    client.force_login(superutilisateur())
+
+    def entrer(site):
+        return client.post(
+            "/api/stock/entrees",
+            {"site": site.pk, "lignes": [{"article": article.pk, "quantite": "1"}]},
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+
+    assert {site["id"] for site in client.get("/api/moi").json()["sites"]} == {
+        premier.pk,
+        second.pk,
+    }
+    assert entrer(second).status_code == 403
+    assert entrer(premier).status_code == 201
+    changement = client.post(
+        "/api/magasin-courant", {"magasin": second.pk}, content_type="application/json"
+    )
+    assert changement.json()["magasin_courant"] == second.pk
+    assert entrer(premier).status_code == 403
+    assert entrer(second).status_code == 201
 
 
 # Identifiant sans la casse (T129)

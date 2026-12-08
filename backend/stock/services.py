@@ -194,7 +194,11 @@ def enregistrer_operation(
         return deja
 
     if magasin_de_la_commande is None:
-        site_operation = exiger_site(utilisateur, site)
+        # La réception vérifie déjà ce contexte dans ecrire_reception. La réception
+        # attachée à un déplacement se fait sur la destination de l'envoi.
+        site_operation = exiger_site(
+            utilisateur, site, appliquer_magasin_courant=nature != Nature.RECEPTION
+        )
     else:
         site_operation = exiger_site_de_livraison(utilisateur, magasin_de_la_commande, site)
     maintenant = maintenant or timezone.now()

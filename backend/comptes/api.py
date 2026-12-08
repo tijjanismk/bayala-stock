@@ -10,9 +10,18 @@ from typing import Literal
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from ninja import Router, Schema, Status
+from pydantic import StrictInt
 
 from comptes.connexion import identifiant_bloque, saisie_acceptable
-from comptes.perimetre import sites_en_ecriture, sites_en_lecture
+from comptes.perimetre import (
+    CLE_MAGASIN_COURANT,
+    SiteNonAutorise,
+    charger_magasin_courant,
+    magasins_de_travail,
+    sites_du_magasin_courant,
+    sites_en_ecriture,
+    sites_en_lecture,
+)
 from comptes.portes import GLOBALE, exiger_csrf, porte, porte_publique
 from config.erreurs import Erreur
 
@@ -28,6 +37,10 @@ class Identifiants(Schema):
     mot_de_passe: str
 
 
+class ChoixMagasin(Schema):
+    magasin: StrictInt
+
+
 class SiteDuPerimetre(Schema):
     id: int
     code: str
@@ -39,24 +52,34 @@ class SiteDuPerimetre(Schema):
     vend_son_stock: bool | None = None  # magasin : vend son propre stock (ADR 0023) ; nul : dépôt
 
 
+class MagasinDeTravail(Schema):
+    id: int
+    nom: str
+
+
 class Moi(Schema):
     identifiant: str
     nom: str
     droits: list[str]
     sites: list[SiteDuPerimetre]
+    magasin_courant: int | None = None
+    magasins_autorises: list[MagasinDeTravail] | None = None
     # Superutilisateur actif (ADR 0020) : l'écran ne montre que ce qui lui est réservé ;
     # le serveur juge chaque geste.
     superutilisateur: bool
     administration: bool  # superutilisateur actif avec le statut équipe Django
 
 
-def sites_du_perimetre(utilisateur) -> list[dict]:
+def sites_du_perimetre(utilisateur, *, magasin_courant=False) -> list[dict]:
     """Sites que l'utilisateur lit, par code, chacun avec `ecriture` (T69).
 
     Les sites viennent de `comptes.perimetre`, jamais de `rattachements` :
     le chef n'a aucun rattachement, et un site archivé se lit sans s'écrire.
     """
-    ecriture = set(sites_en_ecriture(utilisateur).values_list("pk", flat=True))
+    sites = (
+        sites_du_magasin_courant(utilisateur) if magasin_courant else sites_en_ecriture(utilisateur)
+    )
+    ecriture = set(sites.values_list("pk", flat=True))
     return [
         {
             "id": site.pk,
@@ -79,7 +102,9 @@ def decrire(utilisateur) -> dict:
         "identifiant": utilisateur.get_username(),
         "nom": utilisateur.get_full_name() or utilisateur.get_username(),
         "droits": sorted(utilisateur.get_all_permissions()),
-        "sites": sites_du_perimetre(utilisateur),
+        "sites": sites_du_perimetre(utilisateur, magasin_courant=True),
+        "magasin_courant": getattr(utilisateur, "magasin_courant_id", None),
+        "magasins_autorises": list(magasins_de_travail(utilisateur).values("id", "nom")),
         "superutilisateur": superutilisateur,
         "administration": superutilisateur and utilisateur.is_staff,
     }
@@ -108,6 +133,7 @@ def connexion(request, identifiants: Identifiants):
             return Status(429, {"detail": MESSAGE_TROP_D_ESSAIS})
         return Status(401, {"detail": MESSAGE_IDENTIFIANTS})
     login(request, utilisateur)  # change la clé de session et le jeton CSRF
+    charger_magasin_courant(request, initialiser=True)
     return decrire(utilisateur)
 
 
@@ -135,4 +161,21 @@ def moi(request):
     get_token(request)
     if not request.user.is_authenticated:
         return Status(401, {"detail": MESSAGE_NON_CONNECTE})
+    charger_magasin_courant(request, initialiser=True)
     return decrire(request.user)
+
+
+@router.post(
+    "/magasin-courant",
+    auth=porte(site="magasin"),
+    response={200: Moi, 401: Erreur, 403: Erreur, 422: Erreur},
+    operation_id="choisir_magasin_courant",
+    summary="Choisit le magasin de travail de la session",
+)
+def choisir_magasin_courant(request, choix: ChoixMagasin):
+    utilisateur = request.user
+    if not magasins_de_travail(utilisateur).filter(pk=choix.magasin).exists():
+        raise SiteNonAutorise()
+    request.session[CLE_MAGASIN_COURANT] = choix.magasin
+    charger_magasin_courant(request)
+    return decrire(utilisateur)

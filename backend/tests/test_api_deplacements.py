@@ -28,7 +28,6 @@ pytestmark = pytest.mark.django_db
 
 PREPARER = "stock.envoyer_transfert"
 VALIDER = "stock.valider_deplacement"
-TOUS = "comptes.acces_tous_sites"
 
 
 def compte(*sites, droits=()):
@@ -70,8 +69,8 @@ def a():
 
 
 @pytest.fixture
-def b():
-    return Site.objects.create(code="MAGB", nom="Magasin B", nature="magasin")
+def b(a):
+    return Site.objects.create(code="MAGB", nom="Entrepôt B", nature="depot", magasin=a)
 
 
 @pytest.fixture
@@ -107,8 +106,8 @@ def gestionnaire_a(a):
 
 
 @pytest.fixture
-def chef():
-    return connecte(compte(droits=[TOUS, PREPARER, VALIDER]))
+def chef(a):
+    return connecte(compte(a, droits=[PREPARER, VALIDER]))
 
 
 def corps(origine, destination, *lignes):
@@ -231,8 +230,9 @@ def test_la_liste_des_brouillons_a_valider_respecte_le_perimetre(stock_a, admin,
         admin, site=c, date_reelle=timezone.now(), cle=uuid.uuid4(), lignes=[(riz.pk, "5")]
     )
     de_a = preparer(connecte(compte(a, droits=[PREPARER])), a, b, (riz, "1"))
-    de_c = preparer(connecte(compte(c, droits=[PREPARER])), c, b, (riz, "1"))
-    valide = preparer(connecte(compte(a, droits=[PREPARER])), a, c, (riz, "2"))
+    entrepot_c = Site.objects.create(code="DC", nom="Entrepôt C", nature="depot", magasin=c)
+    de_c = preparer(connecte(compte(c, droits=[PREPARER])), c, entrepot_c, (riz, "1"))
+    valide = preparer(connecte(admin), a, c, (riz, "2"))
     envoyer(connecte(admin), "post", f"/deplacements/{valide['id']}/validation", {})
 
     def ids(navigateur, filtre=""):
@@ -245,7 +245,7 @@ def test_la_liste_des_brouillons_a_valider_respecte_le_perimetre(stock_a, admin,
     assert ids(valideur_de_a, "?etat=valide") == [valide["id"]]
     assert ids(valideur_de_a) == sorted([de_a["id"], valide["id"]])  # tous, par défaut
     destination_b = connecte(compte(b))
-    assert ids(destination_b, "?etat=brouillon") == sorted([de_a["id"], de_c["id"]])
+    assert ids(destination_b, "?etat=brouillon") == [de_a["id"]]
     assert ids(connecte(admin), "?etat=brouillon") == sorted([de_a["id"], de_c["id"]])
     assert lire(
         connecte(compte(Site.objects.create(code="X", nom="X", nature="magasin"))), "/deplacements"
@@ -329,13 +329,14 @@ def test_la_destination_lit_le_brouillon(brouillon, b):
     assert (reponse.status_code, reponse.json()["id"]) == (200, brouillon["id"])
 
 
-def test_modifier_un_brouillon(brouillon, gestionnaire_a, c, riz, mil):
+def test_modifier_un_brouillon(brouillon, gestionnaire_a, a, riz, mil):
+    destination = Site.objects.create(code="DC", nom="Entrepôt C", nature="depot", magasin=a)
     reponse = envoyer(
         gestionnaire_a,
         "patch",
         f"/deplacements/{brouillon['id']}",
         {
-            "destination": c.pk,
+            "destination": destination.pk,
             "lignes": [{"article": riz.pk, "quantite": "4"}, {"article": mil.pk, "quantite": "1"}],
         },
         cle=None,
@@ -343,7 +344,7 @@ def test_modifier_un_brouillon(brouillon, gestionnaire_a, c, riz, mil):
 
     assert reponse.status_code == 200, reponse.json()
     detail = reponse.json()
-    assert detail["destination_id"] == c.pk
+    assert detail["destination_id"] == destination.pk
     assert [(ligne["code"], ligne["quantite"]) for ligne in detail["lignes"]] == [
         ("RIZ", "4.000"),
         ("MIL", "1.000"),

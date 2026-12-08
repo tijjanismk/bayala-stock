@@ -39,6 +39,26 @@ export function Session() {
     return {
       moi,
       site: siteCourant(moi),
+      changerMagasin: async (magasin) => {
+        let resultat;
+        try {
+          resultat = await api.POST("/api/magasin-courant", {
+            body: { magasin },
+          });
+        } catch {
+          return "Le magasin n’a pas été changé. Vérifiez la connexion.";
+        }
+        if (!resultat.data)
+          return resultat.error?.detail ?? "Le magasin n’a pas été changé.";
+        await requetes.cancelQueries();
+        requetes.removeQueries({
+          predicate: (requete) => requete.queryKey[0] !== CLE_MOI[0],
+        });
+        viderDerniersOuverts();
+        requetes.setQueryData(CLE_MOI, resultat.data);
+        await naviguer("/", { replace: true });
+        return null;
+      },
       deconnecter: async () => {
         try {
           const { response } = await api.POST("/api/deconnexion");

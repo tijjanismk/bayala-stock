@@ -206,8 +206,8 @@ def test_voir_le_stock_de_tous_les_sites_ne_donne_pas_le_detail(envoi, c):
 # A-12 : destinations (ADR 0014), unité et nombre d'articles (T263)
 
 
-def test_un_gestionnaire_d_un_seul_site_lit_toutes_les_destinations_ouvertes(a, b, c):
-    depot = Site.objects.create(code="DEPC", nom="Dépôt C", nature="depot", magasin=c)
+def test_un_gestionnaire_ne_lit_que_les_destinations_de_son_magasin(a, b, chef):
+    depot = Site.objects.create(code="DEPA", nom="Entrepôt A", nature="depot", magasin=a)
     Site.objects.create(code="FERME", nom="Fermé", nature="magasin", archive=True)
     gestionnaire = connecte(compte(a, droits=[ENVOI]))
 
@@ -215,15 +215,16 @@ def test_un_gestionnaire_d_un_seul_site_lit_toutes_les_destinations_ouvertes(a, 
     perimetre = lire(gestionnaire, "/sites")
 
     assert reponse.status_code == 200
-    # Tous les sites non archivés, l'origine comprise (l'écran la retire) ; rien d'autre
-    # d'un site non lu que son id, son code, son nom et sa nature (ADR 0014).
     assert reponse.json() == [
-        {"id": depot.pk, "code": "DEPC", "nom": "Dépôt C", "nature": "depot"},
+        {"id": depot.pk, "code": "DEPA", "nom": "Entrepôt A", "nature": "depot"},
         {"id": a.pk, "code": "MAGA", "nom": "Magasin A", "nature": "magasin"},
-        {"id": b.pk, "code": "MAGB", "nom": "Magasin B", "nature": "magasin"},
-        {"id": c.pk, "code": "MAGC", "nom": "Magasin C", "nature": "magasin"},
     ]
-    assert [s["id"] for s in perimetre.json()] == [a.pk]  # le périmètre ne change pas
+    assert [s["id"] for s in perimetre.json()] == [depot.pk, a.pk]
+    assert [s["id"] for s in lire(connecte(chef), "/transferts/destinations").json()] == [
+        depot.pk,
+        a.pk,
+        b.pk,
+    ]
 
 
 def test_les_destinations_demandent_le_droit_d_envoyer(a):
@@ -236,9 +237,10 @@ def test_les_destinations_demandent_le_droit_d_envoyer(a):
     assert sans_session.status_code == 401
 
 
-def test_un_deplacement_vers_une_destination_lue_ainsi_est_accepte(stock_a, a, b, riz):
+def test_un_deplacement_vers_une_destination_lue_ainsi_est_accepte(stock_a, a, riz):
     """ADR 0024 : la liste des destinations sert la préparation d'un déplacement."""
     gestionnaire = connecte(compte(a, droits=[ENVOI]))
+    entrepot = Site.objects.create(code="DEPA", nom="Entrepôt A", nature="depot", magasin=a)
     (destination,) = [
         s for s in lire(gestionnaire, "/transferts/destinations").json() if s["id"] != a.pk
     ]
@@ -255,8 +257,8 @@ def test_un_deplacement_vers_une_destination_lue_ainsi_est_accepte(stock_a, a, b
 
     assert reponse.status_code == 201, reponse.json()
     assert (reponse.json()["destination_id"], reponse.json()["destination_nom"]) == (
-        b.pk,
-        "Magasin B",
+        entrepot.pk,
+        "Entrepôt A",
     )
 
 

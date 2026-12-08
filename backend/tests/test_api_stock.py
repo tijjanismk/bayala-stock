@@ -403,8 +403,9 @@ def test_stock_total_ne_compte_que_les_sites_lisibles(chef, magasin, depot, riz)
     assert quantites(total) == {"RIZ": ("10.000", "0.000", "10.000")}
 
 
-def test_stock_d_un_site_hors_du_perimetre_repond_403(chef, magasin, depot, riz):
-    reponse = connecte(compte(magasin)).get(f"/api/stock/sites/{depot.pk}")
+def test_stock_d_un_site_hors_du_perimetre_repond_403(magasin):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature="magasin")
+    reponse = connecte(compte(magasin)).get(f"/api/stock/sites/{autre.pk}")
 
     assert reponse.status_code == 403
 
@@ -467,15 +468,15 @@ def test_fiche_d_un_article_inconnu_repond_404(magasin):
     assert reponse.json()["detail"] == "Article inconnu."
 
 
-def test_la_fiche_n_est_pas_donnee_par_voir_stock_tous_sites(chef, magasin, depot, riz):
-    utilisateur = compte(magasin, droits=["comptes.voir_stock_tous_sites"])
+def test_l_ancien_droit_global_ne_donne_ni_la_fiche_ni_les_quantites(magasin, depot, riz):
+    utilisateur = compte(depot, droits=["comptes.voir_stock_tous_sites"])
     navigateur = connecte(utilisateur)
 
-    fiche = navigateur.get(f"/api/stock/articles/{riz.pk}", {"site": depot.pk})
-    stock = navigateur.get(f"/api/stock/sites/{depot.pk}")
+    fiche = navigateur.get(f"/api/stock/articles/{riz.pk}", {"site": magasin.pk})
+    stock = navigateur.get(f"/api/stock/sites/{magasin.pk}")
 
     assert fiche.status_code == 403
-    assert stock.status_code == 200
+    assert stock.status_code == 403
 
 
 # Détail d'une opération
@@ -530,8 +531,8 @@ def test_l_envoi_se_lit_par_la_destination_mais_pas_par_un_troisieme_site(
 
 
 def test_voir_stock_tous_sites_ne_donne_pas_le_detail_des_operations(chef, magasin, depot, riz):
-    operation = entree(chef, depot, a(1), riz, "10")
-    utilisateur = compte(magasin, droits=["comptes.voir_stock_tous_sites"])
+    operation = entree(chef, magasin, a(1), riz, "10")
+    utilisateur = compte(depot, droits=["comptes.voir_stock_tous_sites"])
 
     reponse = connecte(utilisateur).get(f"/api/operations/{operation.pk}")
 

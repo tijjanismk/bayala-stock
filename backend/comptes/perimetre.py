@@ -1,28 +1,25 @@
-"""Périmètre d'un utilisateur : les sites où il lit et ceux où il écrit (ADR 0002, 0009).
+"""Périmètre d'un utilisateur : les sites où il lit et ceux où il écrit (ADR 0002, 0009, 0032).
 
 Seul endroit qui le dit. Toute route et tout service passent par ici :
 - `sites_en_ecriture` : où il agit (sites non archivés) ; les listes de saisie
   ne proposent que ceux-là ;
-- `sites_en_lecture` : où il lit, sites archivés compris, pour que
-  l'historique reste entier (B4) ;
+- `sites_en_lecture` : le magasin courant et ses entrepôts, archives
+  comprises. Le superutilisateur peut consulter tous les sites ;
 - `exiger_site` : refuse l'écriture sur un site hors de `sites_en_ecriture` ;
   un site archivé que l'auteur lit reçoit un message à part (`SiteArchive`).
 
-- `sites_de_livraison`, `exiger_site_de_livraison` : écart ciblé de l'ADR 0015 (B1) et
-  de l'ADR 0016 : qui écrit sur un magasin agit aussi sur ses dépôts non archivés, pour
-  la livraison d'une commande de ce magasin et le retour d'une telle livraison, jamais
-  pour un autre geste ; jamais un dépôt d'un autre magasin.
-
-Le droit `voir_stock_tous_sites` n'élargit pas `sites_en_lecture` : il ne
-donne que les quantités, à lire par les requêtes du stock (H46, T48).
+- `sites_de_livraison`, `exiger_site_de_livraison` : une livraison et son retour
+  se traitent dans le magasin de la commande et ses entrepôts (ADR 0015 et 0016).
 """
 
+from django.contrib.sessions.backends.base import SessionBase
 from django.db.models import Q, QuerySet
 
 from referentiels.models import Site
 
 MESSAGE_SITE_NON_AUTORISE = "Ce site ne vous est pas autorisé."
 MESSAGE_SITE_ARCHIVE = "Ce site est archivé : il ne reçoit plus d'écriture."
+CLE_MAGASIN_COURANT = "magasin_courant"
 
 
 class SiteNonAutorise(Exception):
@@ -49,18 +46,30 @@ class SiteArchive(SiteNonAutorise):
     message = MESSAGE_SITE_ARCHIVE
 
 
-def _agit_sur_tous_les_sites(utilisateur) -> bool:
-    # Un superutilisateur actif a tous les droits Django, donc celui-ci.
-    return utilisateur.has_perm("comptes.acces_tous_sites")
+class HorsMagasinCourant(SiteNonAutorise):
+    message = "Sélectionnez le magasin de cette opération dans l’en-tête."
+
+
+def sites_autorises(utilisateur) -> QuerySet[Site]:
+    """Rattachements et entrepôts associés, avant le choix du magasin de travail."""
+    if not utilisateur.is_authenticated or not utilisateur.is_active:
+        return Site.objects.none()
+    if utilisateur.is_superuser:
+        return Site.objects.all()
+    rattaches = Site.objects.filter(utilisateurs_autorises__utilisateur=utilisateur)
+    return Site.objects.filter(
+        Q(pk__in=rattaches.values("pk"))
+        | Q(magasin_id__in=rattaches.filter(nature=Site.Nature.MAGASIN).values("pk"))
+    )
 
 
 def sites_en_lecture(utilisateur) -> QuerySet[Site]:
-    """Sites que l'utilisateur lit : rattachés ou tous, archivés compris."""
-    if not utilisateur.is_authenticated or not utilisateur.is_active:
-        return Site.objects.none()
-    if _agit_sur_tous_les_sites(utilisateur):
-        return Site.objects.all()
-    return Site.objects.filter(utilisateurs_autorises__utilisateur=utilisateur)
+    sites = sites_autorises(utilisateur)
+    if not utilisateur.is_superuser and (
+        magasin := getattr(utilisateur, "magasin_courant_id", None)
+    ):
+        return sites.filter(Q(pk=magasin) | Q(magasin_id=magasin))
+    return sites
 
 
 def sites_en_ecriture(utilisateur) -> QuerySet[Site]:
@@ -68,7 +77,41 @@ def sites_en_ecriture(utilisateur) -> QuerySet[Site]:
     return sites_en_lecture(utilisateur).filter(archive=False)
 
 
-def exiger_site(utilisateur, site: Site | int) -> Site:
+def magasins_de_travail(utilisateur) -> QuerySet[Site]:
+    return (
+        sites_autorises(utilisateur)
+        .filter(nature=Site.Nature.MAGASIN, archive=False)
+        .order_by("code")
+    )
+
+
+def charger_magasin_courant(request, *, initialiser=False) -> int | None:
+    utilisateur = request.user
+    session = getattr(request, "session", None)
+    if not isinstance(session, SessionBase):
+        return None
+    choisi = session.get(CLE_MAGASIN_COURANT)
+    if choisi is None and not initialiser:
+        return None
+    magasins = magasins_de_travail(utilisateur)
+    if not isinstance(choisi, int) or not magasins.filter(pk=choisi).exists():
+        choisi = magasins.values_list("pk", flat=True).first()
+        if choisi is None:
+            session.pop(CLE_MAGASIN_COURANT, None)
+        else:
+            session[CLE_MAGASIN_COURANT] = choisi
+    utilisateur.magasin_courant_id = choisi
+    return choisi
+
+
+def sites_du_magasin_courant(utilisateur) -> QuerySet[Site]:
+    sites = sites_en_ecriture(utilisateur)
+    if magasin := getattr(utilisateur, "magasin_courant_id", None):
+        return sites.filter(Q(pk=magasin) | Q(magasin_id=magasin))
+    return sites
+
+
+def exiger_site(utilisateur, site: Site | int, *, appliquer_magasin_courant=True) -> Site:
     """Rend le site si l'utilisateur peut y écrire ; lève `SiteNonAutorise` sinon.
 
     Un site inconnu ou non rattaché, ou un id mal formé, donne la même erreur
@@ -77,27 +120,29 @@ def exiger_site(utilisateur, site: Site | int) -> Site:
     """
     site_id = site.pk if isinstance(site, Site) else site
     try:
-        trouve = sites_en_lecture(utilisateur).filter(pk=site_id).first()
+        trouve = sites_autorises(utilisateur).filter(pk=site_id).first()
     except TypeError, ValueError:  # id qui n'est pas un entier : « abc », None…
         raise SiteNonAutorise() from None
     if trouve is None:
         raise SiteNonAutorise()
     if trouve.archive:
         raise SiteArchive()
+    courant = getattr(utilisateur, "magasin_courant_id", None)
+    if (
+        appliquer_magasin_courant
+        and courant is not None
+        and courant not in (trouve.pk, trouve.magasin_id)
+    ):
+        raise HorsMagasinCourant()
     return trouve
 
 
 def sites_de_livraison(utilisateur, magasin: Site | int) -> QuerySet[Site]:
-    """Sites d'où l'utilisateur livre une commande du magasin (ADR 0015) : le magasin et
-    ses dépôts non archivés, s'il écrit sur le magasin ; aucun sinon.
-
-    Pour la livraison et son retour seulement (ADR 0016) : aucun autre geste ne
-    l'appelle (`stock.services.enregistrer_operation` le garde par la nature).
-    """
+    """Sites d'une livraison ou d'un retour dans le magasin courant de la commande."""
     magasin_id = magasin.pk if isinstance(magasin, Site) else magasin
     try:
         permis = (
-            sites_en_ecriture(utilisateur)
+            sites_du_magasin_courant(utilisateur)
             .filter(pk=magasin_id, nature=Site.Nature.MAGASIN)
             .exists()
         )

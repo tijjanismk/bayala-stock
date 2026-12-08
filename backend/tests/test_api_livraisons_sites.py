@@ -289,7 +289,7 @@ def test_le_perimetre_de_livraison_est_le_magasin_et_ses_depots_non_archives(
         exiger_site_de_livraison(compte(depot, droits=MAGASIN), magasin.pk, depot.pk)
 
 
-def test_le_compte_du_magasin_reste_refuse_sur_son_depot_pour_les_autres_gestes(
+def test_le_compte_du_magasin_peut_agir_sur_son_entrepot_selon_ses_droits(
     chef, magasin, depot, riz
 ):
     entree(chef, depot, (riz, "10"))
@@ -299,13 +299,13 @@ def test_le_compte_du_magasin_reste_refuse_sur_son_depot_pour_les_autres_gestes(
 
     assert (
         poster(navigateur, "/stock/entrees", {"site": depot.pk, "lignes": lignes}).status_code
-        == 403
+        == 201
     )
     correction = {"site": depot.pk, "lignes": lignes, "motif": "Casse"}
     assert poster(navigateur, "/stock/corrections", correction).status_code == 403
     deplacement = {"origine": depot.pk, "destination": magasin.pk, "lignes": lignes}  # A-23
-    assert poster(navigateur, "/deplacements", deplacement).status_code == 403
-    assert solde(depot, riz) == D("10")
+    assert poster(navigateur, "/deplacements", deplacement).status_code == 201
+    assert solde(depot, riz) == D("11")
 
 
 def test_le_service_refuse_le_magasin_de_la_commande_pour_une_autre_nature(chef, magasin, depot):
@@ -396,7 +396,7 @@ def test_le_compte_du_magasin_lit_les_operations_de_livraison_et_de_retour_du_de
         intrus = connecte(compte(autre_magasin))
         assert lire(intrus, f"/operations/{operation_id}").status_code == 404
     entree_du_depot = Operation.objects.get(site=depot, nature=Nature.ENTREE)
-    assert lire(navigateur, f"/operations/{entree_du_depot.pk}").status_code == 404
+    assert lire(navigateur, f"/operations/{entree_du_depot.pk}").status_code == 200
 
     detail = lire(navigateur, f"/commandes/{commande.pk}/livraisons").json()["elements"][0]
     assert (detail["site_id"], detail["site_code"], detail["site_nom"]) == (

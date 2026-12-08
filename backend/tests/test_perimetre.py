@@ -4,7 +4,6 @@ import json
 import uuid
 
 import pytest
-from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.db import IntegrityError, transaction
 from django.forms import CheckboxInput, MultiWidget
@@ -12,7 +11,6 @@ from django.test import RequestFactory
 from django.utils import timezone
 from unites import unite
 
-from comptes.admin import SiteAutoriseEnLigne
 from comptes.models import SiteAutorise, Utilisateur
 from comptes.perimetre import (
     SiteArchive,
@@ -81,13 +79,13 @@ def test_un_compte_inactif_ou_anonyme_ne_voit_rien():
 # Tous les sites
 
 
-def test_acces_tous_sites_voit_tous_les_sites_non_archives_meme_crees_apres_le_droit():
+def test_ancien_droit_global_ne_donne_plus_acces_aux_autres_magasins():
     m1 = magasin("M1")
-    chef = donner(utilisateur("chef"), "acces_tous_sites")
-    m2 = magasin("M2")  # créé après l'attribution du droit
+    chef = donner(utilisateur("chef", m1), "acces_tous_sites")
+    magasin("M2")
     magasin("M3", archive=True)
 
-    assert set(sites_en_ecriture(chef)) == {m1, m2}
+    assert list(sites_en_ecriture(chef)) == [m1]
 
 
 def test_un_superutilisateur_voit_tous_les_sites_non_archives():
@@ -123,9 +121,9 @@ def test_un_site_archive_reste_lisible_et_est_refuse_en_ecriture():
         exiger_site(u, m1)
 
 
-def test_pour_le_chef_un_site_archive_reste_lisible_et_est_refuse_en_ecriture():
+def test_pour_le_chef_un_site_archive_rattache_reste_lisible():
     archive = magasin("M1", archive=True)
-    chef = donner(utilisateur("chef"), "acces_tous_sites")
+    chef = donner(utilisateur("chef", archive), "acces_tous_sites")
 
     assert list(sites_en_lecture(chef)) == [archive]
     with pytest.raises(SiteArchive, match="Ce site est archivé : il ne reçoit plus d'écriture."):
@@ -171,15 +169,16 @@ def test_exiger_site_refuse_un_id_mal_forme_sans_autre_erreur():
             exiger_site(u, site)
 
 
-def test_acces_tous_sites_donne_par_un_groupe_voit_tous_les_sites_non_archives():
-    m1, m2 = magasin("M1"), magasin("M2")
+def test_un_role_avec_l_ancien_droit_global_ne_donne_pas_de_site():
+    magasin("M1")
+    magasin("M2")
     magasin("M3", archive=True)
     chefs = Group.objects.create(name="Chefs")
     chefs.permissions.add(Permission.objects.get(codename="acces_tous_sites"))
     chef = utilisateur("chef")
     chef.groups.add(chefs)
 
-    assert set(sites_en_ecriture(chef)) == {m1, m2}
+    assert not sites_en_ecriture(chef).exists()
 
 
 def test_site_non_autorise_est_rendu_en_403_avec_le_message_en_francais():
@@ -226,58 +225,6 @@ def test_un_rattachement_en_double_est_refuse_par_la_base():
         SiteAutorise.objects.create(utilisateur=u, site=m1)
 
 
-def _formset_admin(u, lignes):
-    """Formulaire en ligne de la fiche utilisateur, tel que l'admin le construit."""
-    requete = RequestFactory().post("/admin/")
-    requete.user = Utilisateur.objects.create_superuser(username="admin", password="essai-s3")
-    en_ligne = SiteAutoriseEnLigne(Utilisateur, admin.site)
-    Formset = en_ligne.get_formset(requete, u)
-    existants = list(u.rattachements.order_by("pk"))
-    prefixe = Formset.get_default_prefix()
-    donnees = {
-        f"{prefixe}-TOTAL_FORMS": str(len(existants) + len(lignes)),
-        f"{prefixe}-INITIAL_FORMS": str(len(existants)),
-    }
-    for i, ligne in enumerate(existants):
-        donnees[f"{prefixe}-{i}-id"] = str(ligne.pk)
-        donnees[f"{prefixe}-{i}-utilisateur"] = str(u.pk)
-        donnees[f"{prefixe}-{i}-site"] = str(ligne.site_id)
-    for j, site in enumerate(lignes, start=len(existants)):
-        donnees[f"{prefixe}-{j}-utilisateur"] = str(u.pk)
-        donnees[f"{prefixe}-{j}-site"] = str(site.pk)
-    return Formset(donnees, instance=u, prefix=prefixe)
-
-
-def test_l_admin_refuse_un_rattachement_deja_present():
-    m1 = magasin("M1")
-    u = utilisateur("awa", m1)
-
-    formset = _formset_admin(u, [m1])
-
-    assert not formset.is_valid()
-    assert "Ce site est déjà rattaché à cet utilisateur." in str(formset.errors)
-
-
-def test_l_admin_refuse_deux_fois_le_meme_site_dans_une_saisie():
-    m1 = magasin("M1")
-    u = utilisateur("awa")
-
-    formset = _formset_admin(u, [m1, m1])
-
-    assert not formset.is_valid()
-
-
-def test_l_admin_rattache_un_site_archive_ou_non():
-    m1, archive = magasin("M1"), magasin("M2", archive=True)
-    u = utilisateur("awa")
-
-    formset = _formset_admin(u, [m1, archive])
-    assert formset.is_valid(), formset.errors
-    formset.save()
-
-    assert set(sites_en_lecture(u)) == {m1, archive}
-
-
 def test_la_fiche_utilisateur_de_l_admin_montre_les_sites_autorises(client):
     u = utilisateur("awa", magasin("M1"))
     client.force_login(Utilisateur.objects.create_superuser(username="admin", password="essai-s3"))
@@ -285,7 +232,7 @@ def test_la_fiche_utilisateur_de_l_admin_montre_les_sites_autorises(client):
     reponse = client.get(f"/admin/comptes/utilisateur/{u.pk}/change/")
 
     assert reponse.status_code == 200
-    assert "sites autorisés" in reponse.content.decode().lower()
+    assert "magasins autorisés" in reponse.content.decode().lower()
 
 
 def _donnees_du_formulaire(form):
@@ -320,18 +267,8 @@ def test_un_superutilisateur_rattache_un_site_par_la_fiche_utilisateur_de_l_admi
     page = client.get(adresse)
     assert page.status_code == 200
     formulaire = page.context["adminform"].form
-    [en_ligne] = page.context["inline_admin_formsets"]
-    formset = en_ligne.formset
-    # Les champs qu'on va remplir sont bien présents (le formulaire n'est pas en lecture seule).
-    assert {"username", "is_active"} <= set(formulaire.fields)
-    assert "site" in formset.empty_form.fields
-
     donnees = _donnees_du_formulaire(formulaire)
-    donnees.update(_donnees_du_formulaire(formset.management_form))
-    prefixe = formset.prefix
-    donnees[f"{prefixe}-TOTAL_FORMS"] = "1"
-    donnees[f"{prefixe}-0-site"] = str(m1.pk)
-    donnees[f"{prefixe}-0-utilisateur"] = str(u.pk)
+    donnees["magasins"] = [str(m1.pk), str(m1.pk)]
     reponse = client.post(adresse, donnees)
 
     assert reponse.status_code == 302, reponse.context and reponse.context["errors"]

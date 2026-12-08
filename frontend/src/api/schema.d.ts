@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/magasin-courant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choisit le magasin de travail de la session */
+        post: operations["choisir_magasin_courant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/articles": {
         parameters: {
             query?: never;
@@ -390,7 +407,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014) */
+        /** Sites ouverts visibles vers lesquels déplacer de la marchandise */
         get: operations["destinations_d_un_envoi"];
         put?: never;
         post?: never;
@@ -1585,6 +1602,13 @@ export interface components {
              */
             etat: "ok" | "base injoignable";
         };
+        /** MagasinDeTravail */
+        MagasinDeTravail: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+        };
         /** Moi */
         Moi: {
             /** Identifiant */
@@ -1595,6 +1619,10 @@ export interface components {
             droits: string[];
             /** Sites */
             sites: components["schemas"]["SiteDuPerimetre"][];
+            /** Magasin Courant */
+            magasin_courant?: number | null;
+            /** Magasins Autorises */
+            magasins_autorises?: components["schemas"]["MagasinDeTravail"][] | null;
             /** Superutilisateur */
             superutilisateur: boolean;
             /** Administration */
@@ -1648,6 +1676,11 @@ export interface components {
             identifiant: string;
             /** Mot De Passe */
             mot_de_passe: string;
+        };
+        /** ChoixMagasin */
+        ChoixMagasin: {
+            /** Magasin */
+            magasin: number;
         };
         /** FiltresDeListe */
         FiltresDeListe: {
@@ -4789,6 +4822,57 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+        };
+    };
+    choisir_magasin_courant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoixMagasin"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moi"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erreur"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

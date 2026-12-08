@@ -28,7 +28,6 @@ pytestmark = pytest.mark.django_db
 
 SAISIR = "stock.saisir_inventaire"
 VALIDER = "stock.valider_inventaire"
-TOUS = "comptes.acces_tous_sites"
 
 
 def compte(*sites, droits=()):
@@ -109,8 +108,8 @@ def compteur_a(a):
 
 
 @pytest.fixture
-def chef():
-    return connecte(compte(droits=[TOUS, SAISIR, VALIDER]))
+def chef(a, b):
+    return connecte(compte(a, b, droits=[SAISIR, VALIDER]))
 
 
 def ouvrir(navigateur, site):

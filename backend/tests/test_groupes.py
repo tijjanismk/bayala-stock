@@ -36,8 +36,6 @@ ATTENDU = {
         "commandes.livrer",
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
-        "comptes.acces_tous_sites",
-        "comptes.voir_stock_tous_sites",
         "referentiels.gerer_articles",
         "referentiels.gerer_clients",
         "referentiels.importer_referentiels",
@@ -88,12 +86,12 @@ def test_lancee_deux_fois_la_commande_donne_le_meme_resultat():
 
 def test_un_droit_retire_a_la_main_revient():
     lancer()
-    Group.objects.get(name="Chef").permissions.remove(droit("comptes.acces_tous_sites"))
+    Group.objects.get(name="Chef").permissions.remove(droit("stock.valider_deplacement"))
 
     sortie = lancer()
 
     assert etat() == ATTENDU
-    assert "ajouté : comptes.acces_tous_sites" in sortie
+    assert "ajouté : stock.valider_deplacement" in sortie
 
 
 def test_un_droit_ajoute_a_la_main_reste_et_est_signale():
@@ -159,7 +157,7 @@ def test_aucun_groupe_propose_ne_recoit_un_droit_d_antidatage():
     lancer()
 
     assert all(not droits & ANTIDATAGE for droits in etat().values())
-    assert set(commande.RETIRES) == ANTIDATAGE
+    assert set(commande.RETIRES) >= ANTIDATAGE
     assert set(commande.RETIRES) <= set(commande.HORS_GROUPES)
 
 

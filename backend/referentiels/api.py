@@ -236,7 +236,7 @@ def modifier_client(request, client_id: int, saisie: ClientModification):
     summary="Sites que l'utilisateur lit, chacun avec « ecriture » s'il peut y agir",
 )
 def lister_sites(request):
-    return sites_du_perimetre(request.user)
+    return sites_du_perimetre(request.user, magasin_courant=True)
 
 
 class SiteSortie(Schema):

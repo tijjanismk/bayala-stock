@@ -366,16 +366,14 @@ def test_sans_le_droit_un_utilisateur_de_depot_ne_lit_pas_un_autre_site(
     ]  # fmt: skip
 
 
-def test_avec_le_droit_il_lit_les_quantites_sans_auteur_ni_motif(
-    scenario, fanta, magasin, depot, riz, mil
+def test_l_ancien_droit_global_ne_donne_pas_les_quantites_des_autres_sites(
+    scenario, fanta, magasin, depot, riz
 ):
     assert par_site(stock_a_date(fanta, J2)) == {
-        (magasin.pk, riz.pk): (D(94), D(20), D(114)),
-        (magasin.pk, mil.pk): (D(35), D(0), D(35)),
         (depot.pk, riz.pk): (D(30), D(0), D(30)),
     }
-    assert par_site(transit(fanta, J2)) == {(magasin.pk, riz.pk): (D(0), D(20), D(20))}
-    assert par_article(stock_total(fanta, J2))[riz.pk] == (D(124), D(20), D(144))
+    assert not transit(fanta, J2)
+    assert par_article(stock_total(fanta, J2))[riz.pk] == (D(30), D(0), D(30))
     for classe in (StockSite, StockTotal):
         noms = {champ.name for champ in fields(classe)}
         assert not noms & {"auteur", "motif", "operation_id", "reference"}
@@ -410,6 +408,7 @@ def test_le_stock_total_d_une_date_passee_compte_un_site_archive_depuis(chef, fa
     jouer(chef, Nature.CORRECTION, ferme, a(J2, 8), (riz, "-10"), motif="dépôt vidé")
     ferme.archive = True
     ferme.save()
+    SiteAutorise.objects.create(utilisateur=fanta, site=magasin)
 
     for utilisateur in (chef, fanta):
         assert par_article(stock_total(utilisateur, J1))[riz.pk] == (D(15), D(0), D(15))
@@ -434,7 +433,7 @@ def test_stock_present_egal_au_stock_a_date_du_jour(scenario, chef, moussa, fant
         )
         assert all(x.transit == 0 for x in present)
     assert par_site(stock_present(moussa)) == {(depot.pk, riz.pk): (D(30), D(0), D(30))}
-    assert len(stock_present(fanta)) == 3  # quantités des autres sites (H46)
+    assert len(stock_present(fanta)) == 1
 
 
 # Site demandé hors périmètre, saisies mal formées (T49)

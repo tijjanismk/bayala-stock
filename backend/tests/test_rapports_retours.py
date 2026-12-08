@@ -267,7 +267,7 @@ def test_un_site_hors_de_la_lecture_repond_403(s):
     gerant = compte(s.mag1)
     for chemin in ("/rapports/retours", "/rapports/retours.xlsx"):
         assert lire(gerant, f"{chemin}?site={s.mag2.pk}").status_code == 403
-        assert lire(gerant, f"{chemin}?site={s.dep1.pk}").status_code == 403
+        assert lire(gerant, f"{chemin}?site={s.dep1.pk}").status_code == 200
         assert lire(gerant, f"{chemin}?magasin={s.mag2.pk}").status_code == 403
         assert lire(gerant, f"{chemin}?site=999999").status_code == 403
 

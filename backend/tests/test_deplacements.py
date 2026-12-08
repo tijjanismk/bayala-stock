@@ -100,13 +100,12 @@ def awa(django_user_model, magasin):
 
 
 @pytest.fixture
-def kadi(django_user_model):
-    """Chef : tous les sites, prépare et valide (groupe du chef, ADR 0024)."""
+def kadi(django_user_model, magasin):
+    """Chef du magasin : prépare et valide sur son périmètre."""
     return utilisateur_avec(
         django_user_model,
         "kadi",
-        [],
-        "comptes.acces_tous_sites",
+        [magasin],
         "stock.envoyer_transfert",
         "stock.valider_deplacement",
     )
@@ -444,8 +443,12 @@ def test_preparer_hors_de_son_site_est_refuse(awa, depot, tiers, riz):
         preparer(awa, tiers, depot, (riz, "1"))
 
 
-def test_la_destination_est_tout_site_ouvert_lu_ou_non(awa, magasin, tiers, riz):
-    deplacement = preparer(awa, magasin, tiers, (riz, "1"))  # awa ne lit pas M2 (ADR 0014)
+def test_un_deplacement_intermagasins_demande_la_visibilite_de_la_destination(
+    awa, admin, magasin, tiers, riz
+):
+    with pytest.raises(RefusMetier, match="Site de destination inconnu"):
+        preparer(awa, magasin, tiers, (riz, "1"))
+    deplacement = preparer(admin, magasin, tiers, (riz, "1"))
     assert deplacement.destination == tiers
 
 
@@ -475,12 +478,12 @@ def sans_stock_propre(site):
 
 @pytest.mark.parametrize("cote", ["origine", "destination"])
 def test_un_magasin_qui_ne_vend_pas_son_stock_est_refuse_des_le_brouillon(
-    cote, awa, magasin, depot, tiers, riz
+    cote, admin, magasin, depot, tiers, riz
 ):
     sans_stock_propre(magasin if cote == "origine" else tiers)
     with pytest.raises(RefusMetier) as refus:
         preparer_deplacement(
-            awa,
+            admin,
             origine=magasin.pk,
             destination=depot.pk if cote == "origine" else tiers.pk,
             lignes=[(riz.pk, "1")],
@@ -500,15 +503,15 @@ def test_modifier_vers_un_magasin_qui_ne_vend_pas_son_stock_est_refuse(awa, brou
 
 
 def test_la_validation_refuse_une_destination_passee_a_non_et_laisse_le_brouillon(
-    admin, awa, kadi, magasin, tiers, riz
+    admin, magasin, tiers, riz
 ):
     stocker(admin, magasin, riz, "5")
-    deplacement = preparer(awa, magasin, tiers, (riz, "2"))
+    deplacement = preparer(admin, magasin, tiers, (riz, "2"))
     sans_stock_propre(tiers)  # le réglage change entre le brouillon et la validation
     avant = comptes()
 
     with pytest.raises(RefusMetier) as refus:
-        valider(kadi, deplacement)
+        valider(admin, deplacement)
 
     assert "ne vend pas son propre stock" in str(refus.value.details)
     assert comptes() == avant
@@ -560,17 +563,20 @@ def test_rejouer_la_cle_de_preparation_ne_cree_pas_de_doublon(
 # Modification
 
 
-def test_modifier_un_brouillon(awa, brouillon, tiers, riz, mil):
+def test_modifier_un_brouillon(awa, brouillon, magasin, riz, mil):
+    destination = Site.objects.create(
+        code="D2", nom="Entrepôt secondaire", nature="depot", magasin=magasin
+    )
     sucre = Article.objects.create(code="SUC", nom="Sucre 50 kg", unite_id=unite("sac"))
     ligne_riz = LigneDeplacement.objects.get(deplacement=brouillon, article=riz)
 
     modifie = modifier_deplacement(
-        awa, brouillon.pk, destination=tiers.pk, lignes=[(sucre.pk, "2"), (riz.pk, "6")]
+        awa, brouillon.pk, destination=destination.pk, lignes=[(sucre.pk, "2"), (riz.pk, "6")]
     )
 
     assert (modifie.etat, modifie.destination, modifie.origine_id) == (
         "brouillon",
-        tiers,
+        destination,
         brouillon.origine_id,
     )
     assert modifie.modifie_le > brouillon.modifie_le
@@ -597,11 +603,14 @@ def test_la_destination_lit_le_brouillon_mais_ne_le_modifie_pas(
         modifier_deplacement(dia, brouillon.pk, destination=depot.pk, lignes=[(riz.pk, "1")])
 
 
-def test_valider_demande_la_destination_dans_le_perimetre(django_user_model, brouillon, magasin):
+def test_valider_demande_la_destination_dans_le_perimetre(
+    django_user_model, admin, magasin, tiers, riz
+):
     """Le validateur est l'auteur de la réception : il écrit sur la destination (T824)."""
     seul_magasin = utilisateur_avec(
         django_user_model, "bina", [magasin], "stock.valider_deplacement", "stock.envoyer_transfert"
     )
+    brouillon = preparer(admin, magasin, tiers, (riz, "1"))
     with pytest.raises(SiteNonAutorise):
         valider(seul_magasin, brouillon)
     assert Deplacement.objects.get(pk=brouillon.pk).etat == "brouillon"
@@ -611,8 +620,13 @@ def test_valider_demande_la_destination_dans_le_perimetre(django_user_model, bro
 # Journal d'audit (ADR 0005)
 
 
-def test_les_changements_d_un_deplacement_vont_au_journal_d_audit(awa, kadi, brouillon, tiers, riz):
-    modifier_deplacement(awa, brouillon.pk, destination=tiers.pk, lignes=[(riz.pk, "6")])
+def test_les_changements_d_un_deplacement_vont_au_journal_d_audit(
+    awa, kadi, brouillon, magasin, riz
+):
+    autre = Site.objects.create(
+        code="D2", nom="Entrepôt secondaire", nature="depot", magasin=magasin
+    )
+    modifier_deplacement(awa, brouillon.pk, destination=autre.pk, lignes=[(riz.pk, "6")])
     rejeter_deplacement(kadi, brouillon.pk, motif="doublon")
 
     journal = JournalAudit.objects.filter(

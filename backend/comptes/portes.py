@@ -25,6 +25,7 @@ from ninja.errors import HttpError
 from ninja.security import SessionAuth
 from ninja.utils import check_csrf
 
+from comptes.perimetre import charger_magasin_courant
 from metier.erreurs import RefusMetier
 
 GLOBALE = "globale"
@@ -55,6 +56,12 @@ class SessionRequise(SessionAuth):
         if self.csrf and not getattr(request, "_ninja_csrf_exempt", False):
             exiger_csrf(request)
         return request.COOKIES.get(self.param_name)
+
+    def authenticate(self, request, key):
+        utilisateur = super().authenticate(request, key)
+        if utilisateur is not None:
+            charger_magasin_courant(request)
+        return utilisateur
 
 
 session_requise = SessionRequise()

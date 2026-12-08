@@ -1,7 +1,7 @@
 """Déplacement de marchandise entre sites : brouillon, puis validation ou rejet (ADR 0024, M-23).
 
 Préparer et modifier : qui a `stock.envoyer_transfert` et l'origine dans son périmètre en
-écriture ; la destination est tout site ouvert, lu ou non (ADR 0014). Ni l'origine ni la
+écriture ; la destination doit être ouverte et visible (ADR 0032). Ni l'origine ni la
 destination n'est un magasin qui ne vend pas son propre stock (ADR 0023). Le brouillon
 n'écrit aucun stock et ne réserve rien (ADR 0004, 0015).
 
@@ -88,7 +88,7 @@ def preparer_deplacement(
         controler_stock_propre(str(site_origine), site_origine.nature, site_origine.vend_son_stock)
     except RefusMetier as refus:
         raise RefusMetier(refus.message, champs={"origine": refus.message}) from None
-    destination_id = _destination(site_origine.pk, destination)
+    destination_id = _destination(utilisateur, site_origine.pk, destination)
     lues = _lire_lignes(lignes, site_origine.pk)
 
     try:
@@ -131,7 +131,7 @@ def modifier_deplacement(
         lu = _verrouiller(utilisateur, deplacement)
         exiger_site(utilisateur, lu.origine_id)
         controler_brouillon(lu.etat, lu.numero)
-        destination_id = _destination(lu.origine_id, destination)
+        destination_id = _destination(utilisateur, lu.origine_id, destination)
         lues = {ligne.article: ligne.quantite for ligne in _lire_lignes(lignes, lu.origine_id)}
 
         anciennes = {ligne.article_id: ligne for ligne in lu.lignes.all()}
@@ -213,6 +213,7 @@ def valider_deplacement(
             utilisateur,
             transfert=envoi.operation.pk,
             site=lu.destination_id,
+            avec_deplacement=True,
             date_reelle=envoi.operation.date_reelle,  # la même, relue en base
             cle=uuid.uuid4(),  # geste sans écran : sa clé naît ici (ADR 0007)
             lignes=lignes,  # tout l'envoyé : ni écart ni motif
@@ -283,10 +284,10 @@ def _validation_deja_faite(utilisateur, cle: UUID, demande: Deplacement | int) -
     return Resultat(deplacement, deja_enregistre=True)
 
 
-def _destination(origine: int, destination: object) -> int:
+def _destination(utilisateur, origine: int, destination: object) -> int:
     """L'id d'une destination existante et ouverte, autre que l'origine, ou `RefusMetier`."""
     destination_id = id_de_site(destination)
-    site = Site.objects.filter(pk=destination_id).first() if destination_id is not None else None
+    site = sites_en_lecture(utilisateur).filter(pk=destination_id).first()
     if site is None:
         raise RefusMetier(
             "Site de destination inconnu.", champs={"destination": "Site de destination inconnu."}

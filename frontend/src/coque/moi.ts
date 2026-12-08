@@ -29,6 +29,9 @@ export async function lireMoi(): Promise<Moi | null> {
  * archivé (ordre des codes, celui du serveur), sinon le premier lu.
  */
 export function siteCourant(moi: Moi): SiteDuPerimetre | null {
+  if (moi.magasin_courant !== undefined) {
+    return moi.sites.find((site) => site.id === moi.magasin_courant) ?? null;
+  }
   return (
     moi.sites.find((site) => site.ecriture && !site.archive) ??
     moi.sites[0] ??
@@ -39,6 +42,7 @@ export function siteCourant(moi: Moi): SiteDuPerimetre | null {
 export type SessionOuverte = {
   moi: Moi;
   site: SiteDuPerimetre | null;
+  changerMagasin?: (magasin: number) => Promise<string | null>;
   /** Ferme la session ; rend le message d'erreur si le serveur n'a pas fermé. */
   deconnecter: () => Promise<string | null>;
 };

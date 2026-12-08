@@ -157,11 +157,12 @@ def ecrire_reception(
     lignes: Iterable[tuple[object, object]],
     motif: str = "",
     maintenant: datetime | None = None,
+    avec_deplacement: bool = False,
 ) -> Enregistrement:
     """La réception sans le jugement du droit du geste : `recevoir_transfert` après son droit,
     ou la validation d'un déplacement, qui reçoit tout l'envoyé (ADR 0024, T820)."""
     # Avant de lire l'envoi : rien n'en est dit à qui n'a pas ce site (T99).
-    site_reception = exiger_site(utilisateur, site)
+    site_reception = exiger_site(utilisateur, site, appliquer_magasin_courant=not avec_deplacement)
     lues = lire_lignes(
         lignes,
         lire_quantite_ou_zero,

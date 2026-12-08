@@ -40,7 +40,7 @@ from commandes.annulations import annuler_non_livre
 from commandes.livraisons import livrer
 from commandes.retours import recevoir_retour
 from commandes.services import LigneDemandee, creer_commande
-from comptes.models import Utilisateur
+from comptes.models import SiteAutorise, Utilisateur
 from metier.commandes import CAUSES_ANNULATION, CAUSES_RETOUR
 from metier.dates import FUSEAU, jour_a_bamako
 from referentiels.models import Article, Client, Site
@@ -156,8 +156,11 @@ class Generateur:
         if cree:
             compte.set_unusable_password()
             compte.save()
+        SiteAutorise.objects.bulk_create(
+            [SiteAutorise(utilisateur=compte, site_id=pk) for pk in self.magasins],
+            ignore_conflicts=True,
+        )
         compte.user_permissions.add(
-            Permission.objects.get(content_type__app_label="comptes", codename="acces_tous_sites"),
             *Permission.objects.filter(  # gestes du transfert (M-10) et de l'inventaire (M-24)
                 content_type__app_label="stock",
                 codename__in=[

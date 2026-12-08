@@ -239,11 +239,15 @@ annulé. Ce libellé vaut aussi dans les rapports et les impressions.
   Le lien « Administration » est accessible depuis leur compte. L'administration
   reprend la marque, le fond clair et les cartes de Bayala, avec un lien de retour
   à l'application.
-- La liste des utilisateurs de l'administration affiche les rôles, les sites
-  rattachés et l'état de chaque compte. La création attribue les rôles et les
-  sites dans le même formulaire. « Gérer les rôles » ouvre les groupes et leurs
-  permissions. La fiche d'un utilisateur place les droits individuels et le
-  statut de superutilisateur dans « Accès avancé » (H38).
+- La liste des utilisateurs de l'administration affiche les rôles, les magasins
+  autorisés et l'état de chaque compte. La fiche propose les rôles et les
+  magasins dans « Accès ». Les droits individuels sont des cases à cocher dans
+  « Accès avancé ». « Gérer les rôles » ouvre les droits communs du rôle (H38).
+- Un compte autorisé dans plusieurs magasins choisit son magasin de travail
+  depuis l'en-tête. Le serveur garde ce choix pour la session et contrôle les
+  opérations du magasin courant et de ses entrepôts. Le compte ordinaire lit
+  les données de ce périmètre. Le superutilisateur peut consulter tous les sites
+  et agit dans le magasin courant (ADR 0032).
 - L'inventaire part d'un comptage physique par site. Les écarts sont appliqués
   au stock à la date de validation. La correction ajuste directement la quantité
   des articles saisis et exige un motif. Elle relève des superutilisateurs (H9).

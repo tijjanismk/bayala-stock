@@ -292,13 +292,13 @@ def test_le_fichier_du_stock_total_rend_les_lignes_du_json(scenario, magasin, de
 
 
 def test_les_fichiers_du_stock_ferment_leur_porte(scenario, magasin, depot, riz):
-    autre = connecte(compte(magasin))
+    autre = connecte(compte(depot))
 
     assert statut_sans_session(f"/api/stock/sites/{depot.pk}.xlsx") == 401
     assert statut_sans_session("/api/stock/total.xlsx") == 401
     assert statut_sans_session(f"/api/stock/articles/{riz.pk}.xlsx") == 401
-    assert autre.get(f"/api/stock/sites/{depot.pk}.xlsx").status_code == 403
-    assert autre.get(f"/api/stock/articles/{riz.pk}.xlsx", {"site": depot.pk}).status_code == 403
+    assert autre.get(f"/api/stock/sites/{magasin.pk}.xlsx").status_code == 403
+    assert autre.get(f"/api/stock/articles/{riz.pk}.xlsx", {"site": magasin.pk}).status_code == 403
     inconnu = autre.get("/api/stock/articles/999999.xlsx")
     assert (inconnu.status_code, inconnu.json()) == (404, {"detail": "Article inconnu."})
 

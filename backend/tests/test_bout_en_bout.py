@@ -115,7 +115,7 @@ def construire_monde():
         m1=m1,
         m2=m2,
         d1=d1,
-        chef=membre(django_user_model, "chef", "Chef"),
+        chef=membre(django_user_model, "chef", "Chef", m1, m2),
         admin=django_user_model.objects.create_superuser("admin"),
         awa=membre(django_user_model, "awa", "Gestionnaire de magasin", m1),
         binta=membre(django_user_model, "binta", "Gestionnaire de magasin", m2),
@@ -880,9 +880,9 @@ def test_les_gestes_sans_le_droit_du_groupe_sont_refuses(scenario):
     assert refus.details["droit"] == "commandes.recevoir_retour"
 
 
-def test_un_magasin_ne_lit_que_son_site(scenario):
+def test_un_magasin_lit_son_site_et_son_entrepot(scenario):
     w = scenario
-    assert {x.site_id for x in stock_a_date(w.awa, J4)} == {w.m1.pk}
+    assert {x.site_id for x in stock_a_date(w.awa, J4)} == {w.m1.pk, w.d1.pk}
     with pytest.raises(SiteNonAutorise):
         fiche_article(w.awa, w.riz, w.m2)
 
@@ -905,19 +905,19 @@ def test_le_depot_ne_lit_ni_la_fiche_ni_les_quantites_d_un_magasin(scenario):
     )
 
 
-def test_avec_voir_stock_tous_sites_le_depot_lit_les_quantites_pas_la_fiche(scenario):
-    """T115 : droit donné à part à dia ; le groupe Gestionnaire d'entrepôt ne l'a pas."""
+def test_l_ancien_droit_de_stock_global_ne_sort_pas_du_perimetre(scenario):
     w = scenario
     w.dia.user_permissions.add(
         Permission.objects.get(content_type__app_label="comptes", codename="voir_stock_tous_sites")
     )
     dia = type(w.dia).objects.get(pk=w.dia.pk)
     for jour in (J1, J2, J3, J4):
-        assert par_site(stock_a_date(dia, jour)) == par_site(stock_a_date(w.chef, jour))
-        assert par_article(stock_total(dia, jour)) == par_article(stock_total(w.chef, jour))
-    assert par_site(stock_a_date(dia, J4, sites=[w.m1.pk])) == par_site(
-        stock_a_date(w.chef, J4, sites=[w.m1.pk])
-    )
+        assert {ligne.site_id for ligne in stock_a_date(dia, jour)} <= {w.d1.pk}
+        assert par_article(stock_total(dia, jour)) == par_article(
+            stock_a_date(w.chef, jour, sites=[w.d1.pk])
+        )
+    with pytest.raises(SiteNonAutorise):
+        stock_a_date(dia, J4, sites=[w.m1.pk])
     with pytest.raises(SiteNonAutorise):
         fiche_article(dia, w.riz, w.m1)
     # Lire les quantités n'ouvre pas l'écriture : pas d'entrée sur M1.

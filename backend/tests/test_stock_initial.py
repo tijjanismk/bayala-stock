@@ -408,11 +408,11 @@ def test_administrateur_rattache_au_site_importe(moussa, magasin, riz):
 def test_site_hors_perimetre_refuse_avant_de_dire_s_il_a_des_operations(
     moussa, magasin, depot, riz, chef
 ):
-    SiteAutorise.objects.create(utilisateur=moussa, site=magasin)
-    initial(chef, depot, (riz, "1"))
+    SiteAutorise.objects.create(utilisateur=moussa, site=depot)
+    initial(chef, magasin, (riz, "1"))
 
     with pytest.raises(SiteNonAutorise):
-        initial(relu(moussa), depot, (riz, "1"))
+        initial(relu(moussa), magasin, (riz, "1"))
 
 
 def test_rejeu_meme_cle_rend_l_operation_sans_rien_ecrire(chef, magasin, riz):

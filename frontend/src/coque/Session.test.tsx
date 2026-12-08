@@ -118,6 +118,34 @@ test("l'en-tête montre la personne connectée et le site courant", async () => 
   expect(within(entete).getByText("Site courant :")).toBeDefined();
 });
 
+test("changer de magasin depuis l'en-tête prend le choix renvoyé par le serveur", async () => {
+  const actuel: Moi = {
+    ...magasin,
+    magasin_courant: 1,
+    magasins_autorises: [
+      { id: 1, nom: "Magasin Médine" },
+      { id: 4, nom: "Magasin du Centre" },
+    ],
+  };
+  const reseau = simuler({
+    "GET /api/moi": () => json(200, actuel),
+    "POST /api/magasin-courant": () =>
+      json(200, {
+        ...actuel,
+        magasin_courant: 4,
+        sites: [{ ...actuel.sites[0], id: 4, nom: "Magasin du Centre" }],
+      }),
+  });
+  monter("/");
+  const choix: HTMLSelectElement = await screen.findByRole("combobox", {
+    name: "Magasin courant",
+  });
+  expect(choix.value).toBe("1");
+  fireEvent.change(choix, { target: { value: "4" } });
+  await waitFor(() => expect(choix.value).toBe("4"));
+  expect(reseau.pour("POST /api/magasin-courant")).toHaveLength(1);
+});
+
 describe("le menu et les tuiles n'affichent pas les gestes non permis", () => {
   test("gestionnaire de magasin : ni Correction (T244)", async () => {
     await accueilDe(magasin);

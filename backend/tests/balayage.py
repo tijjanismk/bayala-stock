@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from django.contrib.auth.models import Permission
+from django.contrib.sessions.backends.db import SessionStore
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from ninja.testing import TestClient
@@ -92,6 +93,9 @@ EXEMPLES: dict[tuple[str, str], Callable[[Monde], Appel]] = {
     ("GET", "/moi"): lambda m: Appel("/moi"),
     ("POST", "/connexion"): lambda m: Appel("/connexion", {"identifiant": "x"}),
     ("POST", "/deconnexion"): lambda m: Appel("/deconnexion"),
+    ("POST", "/magasin-courant"): lambda m: Appel(
+        "/magasin-courant", {"magasin": m.site_interdit.pk}
+    ),
     ("GET", "/articles"): lambda m: Appel("/articles"),
     ("POST", "/articles"): lambda m: Appel("/articles", {"nom": "Balayage"}),
     ("PATCH", "/articles/{article_id}"): lambda m: Appel(
@@ -293,6 +297,8 @@ class Balayage:
     def appeler(self, route: Route, appel: Appel, utilisateur) -> tuple[int, dict]:
         client = TestClient(self.api)
         options = {"user": utilisateur} if utilisateur is not None else {}
+        if route.chemin == "/magasin-courant":
+            options["session"] = SessionStore()
         if appel.corps is not None:
             options["json"] = appel.corps
         if appel.entetes:

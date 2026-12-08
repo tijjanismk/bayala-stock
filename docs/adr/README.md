@@ -1,7 +1,6 @@
 # Index des ADR
 
-Une ligne par décision : ce qu'elle tranche, et les tâches qui doivent la lire.
-Une session ne charge que les ADR que cet index désigne pour sa tâche.
+Chaque ligne résume une décision et indique les tâches qui doivent la lire.
 Un ADR accepté ne se réécrit jamais : un nouvel ADR le complète ou le remplace.
 Gabarit : [0000-modele.md](0000-modele.md) ; un nouvel ADR vise 120 lignes au plus.
 
@@ -37,3 +36,4 @@ Gabarit : [0000-modele.md](0000-modele.md) ; un nouvel ADR vise 120 lignes au pl
 | [0028](0028-pdf-produit-par-le-serveur.md) | Les PDF (bons des opérations, fiches, rapports, en A4 ou A5) sont fabriqués par le serveur avec ReportLab 5.0, par la même requête que l'écran ; complète l'ADR 0001 (« sans outil PDF en V1 ») | tâches d'impression et de PDF à venir |
 | [0029](0029-fiche-de-la-societe.md) | La société a une fiche (table d'une ligne : nom, adresse, téléphone, NIF, RCCM, logo gardé dans la base), modifiée par le superutilisateur seul ; elle nourrit l'en-tête des PDF | M-26, A-32, E-45, A-33 |
 | [0030](0030-deploiement.md) | Production en compose Docker sur le VPS 189.105.37.99 (avec gi-formation), derrière un Caddy de l'hôte qui tient 80 et 443 ; `stock.gi-conseils.cloud` ; sans Docker en développement et en CI ; complète 0001 | D-2 à D-5, D-7, D-10 |
+| [0032](0032-magasin-de-travail.md) | Magasins autorisés sur le compte et magasin courant de la session | S-14 |

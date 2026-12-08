@@ -159,9 +159,10 @@ def test_une_correction_est_refusee_meme_avec_l_ancien_droit(chef, awa, magasin,
     assert solde(magasin, riz) == D("10")
 
 
-def test_le_droit_ne_suffit_pas_hors_des_sites_autorises(awa, depot, riz):
+def test_le_droit_ne_suffit_pas_hors_des_sites_autorises(awa, riz):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature="magasin")
     with pytest.raises(SiteNonAutorise):
-        entree(awa, depot, (riz, "10"))
+        entree(awa, autre, (riz, "10"))
     assert comptes() == (0, 0, 0)
 
 

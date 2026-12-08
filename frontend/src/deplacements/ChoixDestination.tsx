@@ -7,7 +7,7 @@ export const ID_DESTINATION = "destination-0";
 
 /**
  * La destination d'un déplacement, en boutons radio : les sites ouverts
- * (ADR 0014), l'origine exceptée. Aucun choix d'office. Le refus du serveur
+ * visibles, l'origine exceptée. Aucun choix d'office. Le refus du serveur
  * (destination absente, archivée, magasin qui ne vend pas son propre stock)
  * se dit dessous, relié au groupe.
  */

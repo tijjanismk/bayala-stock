@@ -915,11 +915,10 @@ class Destination(Schema):
     auth=porte(DROIT_ENVOI, site=GLOBALE),
     response={200: list[Destination], 401: Erreur, 403: Erreur},
     operation_id="destinations_d_un_envoi",
-    summary="Sites vers lesquels envoyer : tous les sites ouverts, lus ou non (ADR 0014)",
+    summary="Sites ouverts visibles vers lesquels déplacer de la marchandise",
 )
 def destinations(request):
-    # Exactement ce que l'envoi accepte (T73) : tout site non archivé ; l'écran retire l'origine.
-    return Site.objects.filter(archive=False).order_by("code", "pk")
+    return sites_en_lecture(request.user).filter(archive=False).order_by("code", "pk")
 
 
 @router.get(

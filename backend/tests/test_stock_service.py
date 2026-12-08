@@ -244,9 +244,10 @@ def test_une_operation_refusee_n_ecrit_rien(chef, magasin, depot, riz, mil):
     assert solde(magasin, mil) is None
 
 
-def test_un_site_non_autorise_est_refuse(awa, depot, riz):
+def test_un_site_non_autorise_est_refuse(awa, riz):
+    autre = Site.objects.create(code="M2", nom="Autre magasin", nature="magasin")
     with pytest.raises(SiteNonAutorise):
-        geste(awa, depot, (riz, "1"))
+        geste(awa, autre, (riz, "1"))
     assert comptes() == (0, 0, 0)
 
 

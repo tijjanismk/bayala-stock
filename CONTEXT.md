@@ -35,7 +35,7 @@ Référence courte, 120 lignes au plus. Le périmètre est dans
 - Qui agit vient de la session (cookie protégé par CSRF), jamais d'un paramètre de la
   requête. Comptes créés par l'administrateur, sans inscription libre ; Argon2.
 - Droits : un droit par geste (permissions Django), regroupés en groupes ;
-  liste dans `docs/schema-donnees.md` ; le chef a le droit « tous les sites ».
+  liste dans `docs/schema-donnees.md` ; seul le superutilisateur lit tous les sites (ADR 0032).
 - Isolation (ADR 0002, 0009) : opérations et mouvements portent leur site ;
   `comptes/perimetre.py` dit où lire et où écrire ; routes et outils MCP déclarent leur porte (test).
 - Stock (ADR 0003, 0004) : jamais saisi ; somme des mouvements jusqu'à une

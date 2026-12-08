@@ -142,8 +142,8 @@ def test_un_bon_d_un_site_interdit_est_refuse_comme_sa_lecture(chef, magasin, de
 
 
 def test_voir_stock_tous_sites_ne_donne_pas_le_bon(chef, magasin, depot, riz):
-    operation = entree(chef, depot, a(1), riz, "10")
-    utilisateur = compte(magasin, droits=["comptes.voir_stock_tous_sites"])
+    operation = entree(chef, magasin, a(1), riz, "10")
+    utilisateur = compte(depot, droits=["comptes.voir_stock_tous_sites"])
 
     assert bon(connecte(utilisateur), operation.pk).status_code == 404
 

@@ -43,8 +43,6 @@ PROPOSITION: dict[str, list[str]] = {
         "commandes.livrer",
         "commandes.recevoir_retour",
         "commandes.saisir_commande",
-        "comptes.acces_tous_sites",
-        "comptes.voir_stock_tous_sites",  # « compris dans tous les sites » (T66)
         "referentiels.gerer_articles",
         "referentiels.gerer_clients",
         "referentiels.importer_referentiels",
@@ -63,6 +61,8 @@ PROPOSITION: dict[str, list[str]] = {
 # (ADR 0010), qui peuvent les donner dans l'admin. Le porteur peut donner `gerer_sites`
 # au chef plus tard (T131).
 HORS_GROUPES: dict[str, str] = {
+    "comptes.acces_tous_sites": "ancien droit, accès global réservé au superutilisateur (ADR 0032)",
+    "comptes.voir_stock_tous_sites": "ancien droit, lecture globale réservée au superutilisateur",
     "referentiels.gerer_sites": "créer et archiver un site : superutilisateurs seuls (ADR 0010)",
     "referentiels.gerer_societe": "modifier la fiche de la société : superutilisateurs seuls "
     "(ADR 0029)",
@@ -70,10 +70,13 @@ HORS_GROUPES: dict[str, str] = {
     "stock.antidater_long": "dater jusqu'à sept jours : date du jour (H35, 2026-12-03)",
 }
 
-# Droits retirés des groupes proposés à chaque passage : ils les recevaient avant la
-# révision de H35 du 2026-12-03. Le superutilisateur les donne encore à une personne,
-# ou à un groupe qui n'est pas dans `PROPOSITION`, dans l'admin.
-RETIRES: tuple[str, ...] = ("stock.antidater", "stock.antidater_long")
+# Les groupes proposés relevaient d'anciens réglages d'antidatage et d'accès global.
+RETIRES: tuple[str, ...] = (
+    "stock.antidater",
+    "stock.antidater_long",
+    "comptes.acces_tous_sites",
+    "comptes.voir_stock_tous_sites",
+)
 
 # Ancien nom d'un groupe proposé, vers son nom d'aujourd'hui : le groupe déjà créé est
 # renommé, jamais recréé à côté (S-13 ; le mot montré est « entrepôt », ADR 0023).
