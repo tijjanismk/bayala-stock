@@ -259,8 +259,12 @@ def test_un_article_saisi_apres_le_comptage_est_refuse_les_autres_valides(
 
 
 def test_un_article_date_apres_le_comptage_est_refuse_les_autres_valides(
-    admin, kadi, magasin, riz, mil, stock
+    admin, kadi, magasin, riz, mil, monkeypatch
 ):
+    midi = timezone.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(timezone, "now", lambda: midi)
+    stocker(admin, magasin, riz, "40")
+    stocker(admin, magasin, mil, "10")
     inventaire = ouvrir(kadi, magasin)
     # Saisi avant le relevé, mais daté après l'heure du comptage (papier d'il y a 30 min).
     stocker(admin, magasin, riz, "1", il_y_a=timedelta(minutes=10))
