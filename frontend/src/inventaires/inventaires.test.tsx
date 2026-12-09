@@ -307,7 +307,7 @@ describe("ouvrir un inventaire", () => {
       "site-inventaire",
       "Site",
     );
-    expect(actif().id).toBe("site-inventaire");
+    await waitFor(() => expect(actif().id).toBe("site-inventaire"));
 
     // Un autre site : le refus du premier ne le suit pas.
     fireEvent.change(screen.getByLabelText("Site"), {
