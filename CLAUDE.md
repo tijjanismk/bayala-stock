@@ -12,18 +12,19 @@ ADR 0001. Pas de Docker. Tout en français ; identifiants de code sans accents.
 3. La ligne de la tâche dans `docs/plan/taches.md`, sa section dans `docs/plan/consignes.md`.
 4. Les ADR que l'index `docs/adr/README.md` désigne pour la tâche, et eux seuls.
 
-## Plan en cinq lignes avant le code
+## Règles communes : `~/.claude/skills/REGLES.md` (le lire s'il manque)
 
-Ce que j'ai compris, comment je vais faire, quels fichiers (code et tests),
-quels tests, ce qui est flou. Pas de code avant l'accord du porteur.
+J'annonce en trois lignes et je fais ; je ne m'arrête avant d'agir que
+pour un des quatre points de « Quand tu t'arrêtes ».
 
 ## Règles de travail
 
-1. L'humain décide : périmètre, dépendance, table, données personnelles,
-   déploiement. Je propose avec un avis ; je ne tranche pas.
-2. Un choix fait seul s'écrit avant d'agir (« je choisis X parce que Y ») et
-   se note en T<n> dans `docs/hypotheses.md` ; validé, sa ligne passe dans
-   `docs/choix-techniques.md`, cité dans « Décisions de la session ». Non écrit = n'existe pas.
+1. Le métier (périmètre, règles) est au porteur, la technique à moi. Un geste du
+   point 3 des règles communes (dépendance du produit, table, données personnelles,
+   déploiement) : il décide.
+2. Un choix fait seul se note en une ligne (« je choisis X parce que Y ») en T<n>
+   dans `docs/choix-techniques.md`, cité dans « Décisions de la session », et je
+   continue ; la revue relit. Un choix accepté ne se redemande pas. Non écrit = n'existe pas.
 3. Une tâche par conversation ; si elle déborde, on redécoupe dans le plan.
 4. Les tests s'écrivent avec le code ; une étape est finie quand
    `scripts/verifier.ps1` (ou `.sh`) dit « Tout est vert ».
@@ -37,7 +38,7 @@ quels tests, ce qui est flou. Pas de code avant l'accord du porteur.
    écrit avant la mise en œuvre, numéroté, jamais réécrit.
 9. Rien de non demandé : ni dépendance, ni table, ni fonctionnalité, ni
    abstraction pour un cas futur.
-10. Je ne commite pas, ne pousse pas, ne déploie pas sans demande ; je
+10. Un geste du point 4 des règles communes : jamais sans demande ; je
     propose le message de commit. Deux échecs sur un même problème : on
     change de méthode, on l'écrit dans `en-cours.md`.
 

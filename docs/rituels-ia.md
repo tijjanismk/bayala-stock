@@ -9,10 +9,9 @@ Tâche : <ID> — <titre>.
 Lis dans l'ordre : CONTEXT.md, docs/plan/en-cours.md, la ligne de cette
 tâche dans docs/plan/taches.md et sa section dans docs/plan/consignes.md,
 si elle existe, et le dernier ADR s'il la concerne.
-Dis-moi en cinq lignes : ce que tu as compris, comment tu vas faire,
-quels fichiers (code et tests), ce qui est flou ou risqué.
-Pas de code avant mon accord. Quand je dirai « on arrête », applique la
-fin de session de CLAUDE.md.
+Annonce en trois lignes (quoi, quels fichiers, quels tests) et fais ; ne
+t'arrête que pour les quatre points de ~/.claude/skills/REGLES.md.
+Quand je dirai « on arrête », applique la fin de session de CLAUDE.md.
 ```
 
 Une tâche, une conversation. Tâche finie ou conversation longue : fin de
@@ -21,12 +20,14 @@ sur la compaction automatique, qui résume avec perte.
 
 ## Pendant la tâche
 
-- Plan en cinq lignes, accord, puis code et tests ensemble, puis
-  `scripts/verifier.*` jusqu'à « Tout est vert ».
-- Tout choix fait seul s'écrit avant d'agir (« je choisis X parce que Y ;
-  dis-moi si tu préfères autrement ») et se note « hypothèse de
-  l'assistant, à valider » ; tout choix accepté va dans `en-cours.md`,
-  « Décisions de la session ». Ce qui n'est écrit nulle part n'existe pas.
+- Annonce en trois lignes, puis code et tests ensemble, puis
+  `scripts/verifier.*` jusqu'à « Tout est vert ». Arrêt seulement pour les
+  quatre points de `~/.claude/skills/REGLES.md` (métier absent, test
+  existant, geste difficile à défaire, commit ou dépense).
+- Tout choix technique fait seul se note en une ligne (« je choisis X
+  parce que Y ») en T<n> dans `docs/choix-techniques.md`, cité dans
+  « Décisions de la session » de `en-cours.md`, et l'assistant continue ;
+  la revue relit ces notes. Ce qui n'est écrit nulle part n'existe pas.
 - Si la tâche déborde, on le dit et on redécoupe dans `taches.md` ; on
   n'étire jamais une session.
 - Deux échecs sur le même problème : on change de méthode, on écrit le
@@ -49,8 +50,8 @@ sur la compaction automatique, qui résume avec perte.
    Reste : …
    Bloqué : <le problème> — essayé : … ; pas essayé : …
    À ne pas refaire : …
-   Décisions de la session : <décision> — proposée par l'assistant, acceptée par le porteur le <date>
-   Hypothèses de l'assistant, à valider : …
+   Décisions de la session : <choix> parce que <raison> — assistant ; <décision> — porteur le <date>
+   Hypothèses de l'assistant, à valider : <métier ou test tranché sans porteur (points 1-2 de REGLES.md)>
    Décisions à prendre : …
    ```
 

@@ -1,9 +1,9 @@
-# Bayala Stock — choix techniques validés
+# Bayala Stock — choix techniques
 
-Choix de l'assistant (T<n>) validés par le porteur ou par l'orchestrateur dans
-les limites qu'il lui a données. On y cherche un numéro (`grep "| T42 |"`), on
-ne le lit pas en entier. Un choix encore à trancher reste dans
-[hypotheses.md](hypotheses.md) jusqu'à sa validation, puis sa ligne vient ici.
+Choix de l'assistant (T<n>), notés en une ligne sans attendre de validation
+(`~/.claude/skills/REGLES.md`) ; la revue les relit. On y cherche un numéro
+(`grep "| T42 |"`), on ne le lit pas en entier. Un choix de métier tranché
+sans le porteur reste dans [hypotheses.md](hypotheses.md).
 
 | Id | Date | Choix | Pourquoi | État |
 |---|---|---|---|---|
